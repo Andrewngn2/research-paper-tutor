@@ -21,7 +21,7 @@ The implementation handoff permits adding ticket-specific instructions and obser
 
 ## Application commands
 
-There are no application scripts yet. T0001 must document actual installation, dev server, lint, type checking, and build commands in `README.md`.
+The T0001 branch documents installation, development server, lint, type checking, and build commands in `README.md`. These commands become part of the accepted baseline only after review and merge.
 
 Once defined, run the documented equivalents of `npm run lint`, `npm run typecheck`, and `npm run build`. Run `npm test` or the documented test command only when a meaningful test suite exists. Report a missing suite as unavailable, not passing. Use the committed lockfile for subsequent installs. Do not add tooling or dependencies solely to manufacture a verification result.
 
@@ -38,7 +38,52 @@ After T0001 is implemented:
 7. Run the documented lint, type-check, and production build commands; record results.
 8. Review the diff and dependencies for future-ticket functionality.
 
-Current result: **Not run — T0001 has not been implemented.**
+Current result: **Passed on the T0001 implementation branch; awaiting acceptance review.**
+
+### T0001 verification record
+
+- **Date:** 2026-10-02 (America/Los_Angeles).
+- **Branch:** `codex/t0001-project-skeleton`, based on planning commit `713c967`.
+- **Environment:** macOS, Node.js 24.21.0, npm 11.19.0, Codex in-app browser; no API keys or environment configuration.
+- **Installation:** Initial runtime/dev dependency installs and a subsequent `npm ci` completed successfully. The lockfile pins the installed tree.
+- **Lint:** `npm run lint` passed with zero warnings after replacing the home anchor with Next.js `Link` to satisfy the lint rule. The initial lint run caught that issue.
+- **Types:** `npm run typecheck` passed, including route type generation and `tsc --noEmit`.
+- **Build:** `npm run build` passed and prerendered the landing page. Rebuilt successfully after the `Link` correction.
+- **Dev server:** `npm run dev -- --hostname 127.0.0.1` started successfully at `http://127.0.0.1:3000`. The first sandboxed attempt was denied localhost binding; the authorized retry succeeded.
+- **Browser checks:** The product name, description, coming-soon label, and upload placeholder rendered. At 1280×900 and 375×812, visual inspection found readable layout and no horizontal overflow; document width matched viewport width. The upload button was disabled and there was no file input. The browser reported no warning/error console entries during inspection.
+- **Scope inspection:** Runtime dependencies are only Next.js, React, and React DOM. Application source contains only the root layout, static landing page, and CSS. No file selection, AI, parser, storage, grading, authentication, or future learning functionality was added.
+- **Repository rules:** Initial dev startup auto-appended Next.js agent guidance to `AGENTS.md`. Added the supported `agentRules: false` setting in `next.config.ts` and removed that generated block to preserve the maintained repository constitution. The config is included in strict TypeScript checking. Final lint/types/build passed again; restarting the server and reloading the page succeeded with no console warnings/errors and no changes to `AGENTS.md`.
+- **Automated tests:** No suite or test script; not run. The ticket excludes artificial markup-mirroring tests for this static shell.
+- **Audit:** Production-only audit reported zero vulnerabilities. The full audit reported five high-severity findings in the development lint chain, originating in `braces` and propagated through `micromatch`, `fast-glob`, the Next.js ESLint plugin, and its config. See F008. This result is separate from passing lint/types/build.
+- **Installation notices:** npm reported its environment's unknown `http-proxy` config, ESLint 9 deprecation, and an unapproved `unrs-resolver` postinstall. No global settings or script approval policy was changed; lint, type checks, and build still passed.
+- **Pending:** Planning acceptance review and authorized merge; no application checklist step remains unrun. No production-server browser session was tested; the production build was verified.
+
+### T0001 completion report
+
+1. **Summary:** Implemented a minimal Next.js App Router shell with a responsive landing page, product name/description, and a disabled future-upload placeholder. Added strict TypeScript, linting, reproducible dependency installation, and development/production commands. Ticket status is `VERIFY`; the implementation is not merged.
+2. **Files Changed:** Created `.gitignore`, `.nvmrc`, `package.json`, `package-lock.json`, `tsconfig.json`, `eslint.config.mjs`, `next.config.ts`, `src/app/layout.tsx`, `src/app/page.tsx`, and `src/app/globals.css`. Modified `README.md`, `docs/Tickets.md`, `docs/Manual_Verification_Guide.md`, and `docs/Known_Issues_And_Followups.md`. No files deleted. Generated `.next/`, `next-env.d.ts`, TypeScript build metadata, `node_modules/`, and the existing `.DS_Store` are ignored. The preexisting `.DS_Store` was preserved. Browser screenshots are temporary artifacts outside the repository.
+3. **Dependencies:** Added `next@16.3.8`, `react@19.3.0`, and `react-dom@19.3.0` for the application. Added `typescript@5.9.3`, `@types/node@24.19.1`, `@types/react@19.3.0`, and `@types/react-dom@19.3.0` for strict checking, plus `eslint@9.39.5` and `eslint-config-next@16.3.8` for the required lint checks. None removed; no styling, AI, persistence, or test framework added.
+4. **Commands Run:** Read-only repository/document inspection (`pwd`, `cat`, `rg`, `git status`, `git diff --check`); `node --version`; `npm --version`; `git switch -c codex/t0001-project-skeleton`; npm registry checks for Next.js, its lint config, ESLint, React/JSX lint plugin peer ranges, and `braces`; the following application commands:
+
+   ```sh
+   npm --cache /private/tmp/research-tutor-npm-cache install --save-exact next@16.3.8 react@19 react-dom@19
+   npm --cache /private/tmp/research-tutor-npm-cache install --save-dev --save-exact typescript@5 @types/node@24 @types/react@19 @types/react-dom@19 eslint@9 eslint-config-next@16.3.8
+   npm --cache /private/tmp/research-tutor-npm-cache ci
+   npm run lint
+   npm run typecheck
+   npm run build
+   npm --cache /private/tmp/research-tutor-npm-cache audit --json
+   npm --cache /private/tmp/research-tutor-npm-cache audit --omit=dev --json
+   npm run dev -- --hostname 127.0.0.1
+   ```
+
+   Browser DOM, viewport, screenshot, disabled-control, and console inspection supplemented the shell commands. Final document-link/whitespace checks and Git staging/commit checks record the reviewable branch state.
+5. **Build/Test Results:** Installation, lockfile reinstall, final lint, final strict type checking, and final production build passed. The initial lint failure was corrected and the final build includes the correction. No automated suite exists. Full audit has five high-severity development findings; production-only audit has zero.
+6. **Manual Verification:** Run `npm ci`, then `npm run dev`, open the reported URL, and verify the product name, description, coming-soon notice, and disabled paper button. Repeat at desktop and narrow widths, inspect console, and run lint/typecheck/build. These checks were performed at 1280×900 and 375×812 with no overflow or console warnings/errors. No API configuration or sample paper is needed for T0001.
+7. **Scope Confirmation:** Only T0001 was implemented. No actual upload, PDF processing, OpenAI, questions, grading, Supabase, authentication, or future-ticket functionality exists.
+8. **Risks / Limitations:** Upload is a static placeholder. No automated suite, production-server browser check, or cross-browser matrix exists for this shell. The lint tooling audit/support findings in F008 need acceptance review; they were not hidden or fixed through incompatible dependency changes.
+9. **Follow-Ups:** Review F008 and the T0001 evidence. After acceptance and merge, prepare T0002; do not implement it automatically. Recheck compatible patched lint tooling under a scoped follow-up if required.
+10. **Documentation Updates:** Updated README setup/commands, T0001 status, this verification/report record, and F001/F008. After acceptance and merge, update `Repo_Current_State.md` to the real merged file structure/dependencies/scripts/results, mark T0001 `COMPLETE`, and promote eligible tickets. The merged-state snapshot, design, repository rules, and future tickets were not rewritten during implementation.
 
 ## Standard sample paper
 
