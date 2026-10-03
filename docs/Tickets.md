@@ -1,0 +1,190 @@
+# MVP Tickets
+
+## Status and review rules
+
+| Status | Meaning |
+| --- | --- |
+| PLANNED | Defined, but not yet eligible or approved for handoff |
+| READY | Dependencies are accepted and merged; eligible for a named handoff |
+| IN_PROGRESS | The selected ticket is being implemented |
+| BLOCKED | A concrete blocker prevents completion; record it |
+| VERIFY | Implementation report is ready for checks, manual verification, and acceptance review |
+| COMPLETE | Accepted and merged to `main` |
+
+Normally only one ticket is `IN_PROGRESS`. `READY` does not authorize automatically starting a ticket. A handoff selects exactly one ticket. Dependency IDs below mean accepted and merged tickets, not just implemented branches.
+
+Use `codex/<ticket>-<description>` for implementation branches. Every ticket also permits updating its own status, recording its verification steps/results, and appending discovered issues. It does not permit rewriting other tickets, changing the design, or claiming changes are in the merged state before merge.
+
+All implementation tickets require the ten-part completion report in `AGENTS.md`. Run available checks and document missing checks. Acceptance review records `ACCEPT`, `ACCEPT WITH FOLLOW-UP`, or `FIX REQUIRED` in the review chat or PR. After acceptance and merge, update `Repo_Current_State.md` and promote eligible dependencies to `READY`. T0006 also requires its educational quality review before dependent learning features proceed.
+
+## Milestone 1 — Application Foundation
+
+### T0001 — Project Skeleton
+
+- **Status:** READY
+- **Dependencies:** None
+- **Branch:** `codex/t0001-project-skeleton`
+- **Goal:** Create the initial Next.js + React + strict TypeScript application shell.
+- **Allowed areas:** Project and package configuration, initial application source, basic global styling, setup instructions in `README.md`.
+- **Do not touch / non-goals:** OpenAI, Supabase, PDF parsing, actual file selection, question generation, grading, authentication, paper search, or vector search.
+- **Requirements:** Display the product name, a short description, and a placeholder area for a future paper upload. Configure compatible runtime/dependency versions, lint and type-check commands, and a production build. Add only dependencies needed for the skeleton. Do not add artificial tests that only mirror static page markup.
+- **Acceptance criteria:** Dependencies install; dev server starts; landing page renders; TypeScript check, lint, and production build pass; no future feature is implemented. Record whether automated tests exist.
+- **Manual verification:** Start the dev server, open the landing page, confirm the name, description, and upload placeholder, and check the browser console. Follow the T0001 checklist in the verification guide.
+
+### T0002 — Research Paper Upload UI
+
+- **Status:** PLANNED
+- **Dependencies:** T0001
+- **Branch:** `codex/t0002-paper-upload`
+- **Goal:** Select a PDF research paper in the browser.
+- **Allowed areas:** Browser file-selection UI, local selection state, file metadata and validation, relevant UI styling.
+- **Do not touch / non-goals:** Extraction, remote storage, AI calls, persistence, authentication, or section processing.
+- **Requirements:** Display selected filename, file size, and validation errors. Store the selected valid file in local application state; allow replacing the selection.
+- **Acceptance criteria:** A valid PDF can be selected and represented in state. Invalid file types are rejected with a clear message. File selection alone causes no remote upload or AI call.
+- **Manual verification:** Select a PDF, check name and size, replace it, and try a non-PDF. Check displayed errors and the console.
+
+## Milestone 2 — Paper Processing
+
+### T0003 — PDF Text Extraction
+
+- **Status:** PLANNED
+- **Dependencies:** T0002
+- **Branch:** `codex/t0003-pdf-extraction`
+- **Goal:** Extract text from the selected PDF through a dedicated module.
+- **Allowed areas:** Extraction module, extraction result types, selected-file integration and result/error UI, required parser dependency, one sample paper and its provenance documentation.
+- **Do not touch / non-goals:** Section detection, summaries, questions, OpenAI calls, OCR, remote storage, or persistence.
+- **Requirements:** Return filename, raw extracted text, extraction status, and error details on failure. Select and justify a suitable text-PDF parser. Add one public/open sample at `fixtures/papers/sample-paper.pdf` and document source and reuse terms. Scanned/image-only PDFs should report the limitation clearly.
+- **Acceptance criteria:** The standard text-based sample produces readable text. Malformed, empty-text, and failed extraction inputs receive clear outcomes rather than crashing the application.
+- **Manual verification:** Extract the standard sample and compare text with the original paper; try a malformed input and an image-only PDF if available. Record unavailable fixtures rather than claim their results.
+
+### T0004 — Paper Section Model
+
+- **Status:** PLANNED
+- **Dependencies:** T0003
+- **Branch:** `codex/t0004-paper-sections`
+- **Goal:** Represent extracted paper text as an ordered collection of sections.
+- **Allowed areas:** Section domain types, section detection module, extracted-text integration, section-title display.
+- **Do not touch / non-goals:** AI guides, questions, grading, parser rewrites, or persistence.
+- **Requirements:** Each section has an ID, title, order, and content. Support common headings such as Abstract, Introduction, Background, Method, Experiments, Results, Discussion, and Conclusion. Tolerate heading variations and provide a documented fallback when headings cannot be detected, without discarding the text.
+- **Acceptance criteria:** The sample is represented as ordered sections; titles are visible in the UI; unfamiliar headings or missing headings do not crash processing or lose content.
+- **Manual verification:** Inspect section titles and order against the sample, open detected content, and check a text input with unconventional or absent headings.
+
+## Milestone 3 — AI Learning Features
+
+### T0005 — OpenAI Integration Foundation
+
+- **Status:** PLANNED
+- **Dependencies:** T0001
+- **Branch:** `codex/t0005-openai-foundation`
+- **Goal:** Establish the minimal server-side AI integration for later features.
+- **Allowed areas:** Server-only AI client, environment configuration and example placeholders, controlled internal verification path, provider error handling, required OpenAI dependency and setup documentation.
+- **Do not touch / non-goals:** Questions, guides, grading, summaries, persistence, or client-side credentials. Do not commit real keys or expose a general-purpose public provider proxy.
+- **Requirements:** Keep API keys server-side. Use a small client module with explicit configuration and errors. Provide a test or bounded internal verification path and document how to run it without logging credentials.
+- **Acceptance criteria:** With a supplied valid key, a controlled server request succeeds. Missing configuration and provider failures are handled clearly. Credentials do not appear in browser responses, client bundles, or logs. An unrun live request must be reported as pending verification.
+- **Manual verification:** Run the controlled request with a local key, inspect success, then test missing configuration and a controlled failure. Inspect browser-visible responses for credentials.
+
+### T0006 — Structured Question Generation
+
+- **Status:** PLANNED
+- **Dependencies:** T0004, T0005
+- **Branch:** `codex/t0006-question-generation`
+- **Goal:** Generate useful comprehension questions from one paper section.
+- **Allowed areas:** Question types and Zod schemas, server-side generation function and endpoint, selected-section generation UI, focused generation checks, AI quality evaluation samples/results.
+- **Do not touch / non-goals:** Answer grading, history, adaptation, cross-paper generation, learning-stage orchestration, or persistence.
+- **Requirements:** Support understanding, mechanism, application, and critique questions; avoid recall-dominated sets. Include ID, type, difficulty, question text, expected concepts, grading rubric, source section, and optional hint. Use structured model output validated with Zod. Preserve grounding and keep expected concepts/rubrics from prematurely revealing answers in the question UI.
+- **Acceptance criteria:** One section produces a valid structured question set visible in the UI with type, difficulty, and text. Invalid output and provider failures are recoverable. Questions are answerable from the section. Complete the 25-sample quality evaluation in the verification guide; the reviewer must accept question quality before dependent learning features proceed.
+- **Manual verification:** Use the standard paper's Introduction or equivalent section, generate multiple sets, inspect grounding and displayed fields, and exercise malformed-output handling through a controlled test. Record educational quality separately from software results.
+
+### T0007 — Question Answer Interface
+
+- **Status:** PLANNED
+- **Dependencies:** T0006
+- **Branch:** `codex/t0007-question-answer-ui`
+- **Goal:** Let the user answer generated questions.
+- **Allowed areas:** Question display and navigation, free-response form, submission and local answer state.
+- **Do not touch / non-goals:** Grading, AI feedback, persistence, adaptive questions, or full guided-flow stages.
+- **Requirements:** Display one question, accept free-response text, submit it, and maintain answers locally by question. Preserve answers while moving through the current generated set.
+- **Acceptance criteria:** The user can navigate a set and submit responses without losing previously entered answers. The UI does not imply that answers have been graded.
+- **Manual verification:** Answer two questions, navigate backward and forward, and confirm submitted responses remain associated with the correct questions.
+
+### T0008 — Structured Answer Grading
+
+- **Status:** PLANNED
+- **Dependencies:** T0005, T0006, T0007
+- **Branch:** `codex/t0008-answer-grading`
+- **Goal:** Evaluate submitted answers against each question's rubric.
+- **Allowed areas:** Grading schemas and server function, answer-submission integration, structured feedback UI, focused grading checks and quality samples.
+- **Do not touch / non-goals:** Persistence, adaptive curricula, new questions, guides, or autonomous navigation.
+- **Requirements:** Send the original question, rubric, source section, and user answer as grading context. Validate score, maximum score, correct concepts, missing concepts, misconceptions, and feedback before display. Reject invalid scores and malformed results. Ground grading in the paper and credit semantically correct wording.
+- **Acceptance criteria:** Submitted answers receive valid structured feedback. A correct paraphrase receives credit; a partial answer and misconception receive reasonable feedback. Invalid output and provider failures do not crash the UI.
+- **Manual verification:** Grade a correct paraphrase, partial answer, and misconception against the same question; compare with the rubric and source; exercise invalid-result recovery.
+
+## Milestone 4 — Guided Learning
+
+### T0009 — Section Guide Generation
+
+- **Status:** PLANNED
+- **Dependencies:** T0004, T0005
+- **Branch:** `codex/t0009-section-guide`
+- **Goal:** Provide a short pre-reading guide for a section.
+- **Allowed areas:** Guide types and validation (Zod if not already installed), server guide generation, section guide display, focused guide checks.
+- **Do not touch / non-goals:** Whole-section replacement summaries, whole-paper summaries, grading changes, navigation orchestration, or persistence.
+- **Requirements:** Return a validated objective, prerequisite concepts, key ideas to watch for, important terminology, and reading prompts. Ground the guide in the selected section and encourage reading the original text.
+- **Acceptance criteria:** A supported section displays a structured pre-reading guide. Failures are recoverable. The guide prepares the reader without replacing the section or giving away checkpoint answers.
+- **Manual verification:** Generate guides for the sample's Introduction and another section, compare them with the source, and exercise invalid-output recovery.
+
+### T0010 — Guided Reading Flow
+
+- **Status:** PLANNED
+- **Dependencies:** T0006, T0007, T0008, T0009
+- **Branch:** `codex/t0010-guided-reading-flow`
+- **Goal:** Combine existing features into one controlled section learning flow.
+- **Allowed areas:** Learning stage types and transition logic, composition of existing guide/reading/question/answer/feedback UI, local progress state, focused flow verification.
+- **Do not touch / non-goals:** Autonomous model navigation, persistence, recommendation, authentication, or advanced analytics.
+- **Requirements:** Use explicit `PREVIEW`, `READING`, `CHECKPOINT`, `FEEDBACK`, `REVIEW`, and `NEXT_SECTION` stages. Application code owns progression; handle the final section clearly. Reuse existing AI functions instead of adding an agent.
+- **Acceptance criteria:** A user completes a section from preview through feedback and review, then can advance to the next section or finish the paper. Failed AI requests allow recovery without corrupting the flow.
+- **Manual verification:** Complete one section using the standard paper, advance to the next, verify final-section behavior, and recover from one controlled AI failure.
+
+## Milestone 5 — Persistence
+
+### T0011 — Supabase Foundation
+
+- **Status:** PLANNED
+- **Dependencies:** T0010; the core learning flow must work first
+- **Branch:** `codex/t0011-supabase-foundation`
+- **Goal:** Establish explicit, minimal persistent storage access.
+- **Allowed areas:** Supabase dependency and server-side client, environment placeholders, minimum schema/migration and controlled database verification path, setup documentation.
+- **Do not touch / non-goals:** Migrating all application objects, saving attempts, authentication, profiles, or results UI.
+- **Requirements:** Configure Supabase/PostgreSQL access and document schema setup and credential placement. Restrict privileged database credentials to the server. Define the MVP access boundary before introducing persisted user data; no automatic public exposure of records.
+- **Acceptance criteria:** With configured credentials, a controlled database operation verifies access; missing configuration is handled clearly. The existing learning loop still works. No attempt-saving feature or authentication is introduced.
+- **Manual verification:** Apply documented setup to a development database, run the controlled operation, verify expected data and missing-configuration behavior, and complete the existing local learning loop.
+
+### T0012 — Save Question Attempts
+
+- **Status:** PLANNED
+- **Dependencies:** T0008, T0011
+- **Branch:** `codex/t0012-save-attempts`
+- **Goal:** Persist completed question attempts.
+- **Allowed areas:** Attempt types and schema migration, explicit save/load operations, completed grading integration, persistence status/error display, focused persistence verification.
+- **Do not touch / non-goals:** Authentication, profiles, analytics, recommendations, or saving every transient UI state.
+- **Requirements:** Persist question, paper and section references, user answer, grading result, and timestamp. Report failed saves and define reload retrieval in the MVP access model established in T0011.
+- **Acceptance criteria:** Completed attempts can be retrieved after page reload and application restart. Failed saves are visible and do not masquerade as success. Retrieved attempts retain the correct paper and section associations.
+- **Manual verification:** Submit and grade an answer, save it, reload, restart the application, and retrieve the same attempt. Exercise a controlled database failure.
+
+## Milestone 6 — MVP Results
+
+### T0013 — Paper Learning Results
+
+- **Status:** PLANNED
+- **Dependencies:** T0012
+- **Branch:** `codex/t0013-learning-results`
+- **Goal:** Show a basic learning summary for a paper.
+- **Allowed areas:** Deterministic aggregation of saved attempts, results view and empty/error states, focused calculation checks.
+- **Do not touch / non-goals:** Advanced mastery models, recommendation algorithms, gamification, streaks, global leaderboards, or new AI systems.
+- **Requirements:** Display questions answered, average score, concepts answered well, and concepts needing review. Define the treatment of repeat attempts and normalize scores if maximum scores differ; document the chosen semantics.
+- **Acceptance criteria:** Results reflect the selected paper's saved attempts, handle an empty paper, and agree with manually calculated counts and scores. Other papers' attempts do not leak into the summary.
+- **Manual verification:** Compare the summary against known saved attempts, including different score maxima, repeat attempts, an empty paper, and a second paper.
+
+## Future work — Not MVP
+
+Do not implement without new tickets: paper recommendations, Semantic Scholar search, OpenAlex integration, vector similarity search, cross-paper RAG, user mastery graphs, adaptive curricula, spaced repetition, social features, collaborative annotation, mobile applications, autonomous agents, fine-tuning, or citation graph visualization.
