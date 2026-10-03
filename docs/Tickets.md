@@ -31,6 +31,10 @@ All implementation tickets require the ten-part completion report in `AGENTS.md`
 - **Acceptance criteria:** Dependencies install; dev server starts; landing page renders; TypeScript check, lint, and production build pass; no future feature is implemented. Record whether automated tests exist.
 - **Manual verification:** Start the dev server, open the landing page, confirm the name, description, and upload placeholder, and check the browser console. Follow the T0001 checklist in the verification guide.
 
+#### User-authorized frontend revision
+
+The user requested a Mantari-inspired frontend in a different palette using `gpt-taste`, then specified real floating 3D research papers and mathematical equations instead of static book images. This revision adds an editorial landing-page layout, local Geist font, GSAP/React page motion, and a dynamically loaded Three.js scene with curved paper meshes and extruded equation glyphs. Allowed areas include frontend components, styles, assets, package configuration, and relevant verification/setup documentation. Preserve the upload placeholder and all original feature non-goals. Verify desktop/mobile layout, 3D motion, pause/resume, reduced-motion handling, section links, descriptive panels, and illustrative question carousel. The example carousel contains fixed marketing prompts, not generated questions or a learning flow. The frontend revision report in the verification guide supplements the original skeleton report.
+
 ### T0002 — Research Paper Upload UI
 
 - **Status:** PLANNED
