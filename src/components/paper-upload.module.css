@@ -2,10 +2,10 @@
   width: min(100%, 720px);
   margin: 36px auto 0;
   padding: 24px;
-  border: 1px dashed #67485770;
+  border: 1px dashed #50505070;
   border-radius: 5px;
-  background: #fff8f045;
-  color: #342632;
+  background: #f9f9f945;
+  color: #2a2a2a;
   text-align: left;
 }
 
@@ -42,7 +42,7 @@
   margin-top: 5px;
   font-size: 11px;
   line-height: 1.6;
-  color: #705966;
+  color: #5f5f5f;
 }
 
 .control {
@@ -71,8 +71,8 @@
   padding: 14px 20px;
   border: 1px solid transparent;
   border-radius: 3px;
-  background: #342632;
-  color: #f8f0e7;
+  background: #2a2a2a;
+  color: #f1f1f1;
   font-size: 12px;
   font-weight: 550;
   line-height: 1.4;
@@ -80,12 +80,12 @@
 }
 
 .chooseButton:hover {
-  background: #574051;
+  background: #464646;
 }
 
 .chooseButton:focus-visible,
 .fileInput:focus-visible + .chooseButton {
-  outline: 2px solid #674857;
+  outline: 2px solid #505050;
   outline-offset: 5px;
 }
 
@@ -102,14 +102,14 @@
   margin-top: 16px;
   font-size: 11px;
   line-height: 1.7;
-  color: #705966;
+  color: #5f5f5f;
 }
 
 .error {
   margin-top: 12px;
   padding-top: 12px;
-  border-top: 1px solid #a4444433;
-  color: #842c34;
+  border-top: 1px solid #58585833;
+  color: #3f3f3f;
   font-size: 12px;
   font-weight: 500;
   line-height: 1.7;

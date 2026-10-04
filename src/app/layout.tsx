@@ -3,9 +3,9 @@ import localFont from "next/font/local";
 import type { ReactNode } from "react";
 import "./globals.css";
 
-const geist = localFont({
-  src: "../../public/fonts/Geist-Variable.ttf",
-  variable: "--font-geist",
+const outfit = localFont({
+  src: "../../public/fonts/Outfit-Variable.ttf",
+  variable: "--font-outfit",
   display: "swap",
   weight: "100 900",
 });
@@ -18,7 +18,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={geist.variable}>
+    <html lang="en" className={outfit.variable}>
       <body>{children}</body>
     </html>
   );

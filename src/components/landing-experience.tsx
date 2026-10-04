@@ -134,10 +134,12 @@ export default function LandingExperience() {
         yoyo: true,
         ease: "sine.inOut",
       });
-      const ambient = [glow];
       let heroVisible = true;
+      let marqueeVisible = false;
+      const marquee = gsap.to(".concept-track", { xPercent: -50, duration: 36, repeat: -1, ease: "none" });
       const syncAmbient = () => {
-        ambient.forEach((animation) => animation.paused(document.hidden || !heroVisible));
+        glow.paused(document.hidden || !heroVisible);
+        marquee.paused(document.hidden || !marqueeVisible);
       };
       const heroTrigger = ScrollTrigger.create({
         trigger: "#home",
@@ -149,6 +151,13 @@ export default function LandingExperience() {
         },
       });
       heroVisible = heroTrigger.isActive;
+      const marqueeTrigger = ScrollTrigger.create({
+        trigger: ".concept-marquee",
+        start: "top bottom",
+        end: "bottom top",
+        onToggle: (self) => { marqueeVisible = self.isActive; syncAmbient(); },
+      });
+      marqueeVisible = marqueeTrigger.isActive;
       document.addEventListener("visibilitychange", syncAmbient);
       syncAmbient();
 
@@ -178,6 +187,11 @@ export default function LandingExperience() {
       })
         .fromTo(".perspective-symbol", { scale: 0.8, rotation: -8, opacity: 0.3 }, { scale: 1, rotation: 0, opacity: 1, duration: 0.5, ease: "none" })
         .to(".perspective-symbol", { scale: 1.08, rotation: 5, opacity: 0.2, duration: 0.5, ease: "none" });
+
+      gsap.fromTo(".thought-word", { opacity: 0.2 }, {
+        opacity: 1, stagger: 0.12, ease: "none",
+        scrollTrigger: { trigger: ".perspective-intro", start: "top 85%", end: "top 40%", scrub: 1 },
+      });
 
       const media = gsap.matchMedia();
       media.add("(min-width: 1000px)", () => {
@@ -234,22 +248,19 @@ export default function LandingExperience() {
             </p>
             <div className="hero-actions" data-entrance>
               <a onClick={navigateToSection} className="button button--light" href="#begin">Find your starting point <Arrow /></a>
-              <a onClick={navigateToSection} className="text-link" href="#approach">Discover the approach <span>↗</span></a>
+              <a onClick={navigateToSection} className="button button--outline" href="#approach">Discover the approach <Arrow /></a>
             </div>
           </div>
 
           <div className="hero-art" aria-hidden="true">
-            <div className="orbit orbit--one" />
-            <div className="orbit orbit--two" />
             <ResearchScene paused={motionOff} />
-            <span className="orbit-speck orbit-speck--one" />
-            <span className="orbit-speck orbit-speck--two" />
           </div>
 
           <div className="hero-bottom">
-            <span>A space for curious minds.<br />A new way to see the page.</span>
+            <span>Gradient descent, in motion.<em>θₜ₊₁ = θₜ − η∇L(θₜ)</em></span>
             <a onClick={navigateToSection} href="#approach" className="scroll-link">There’s more to the story <Arrow direction="down" /></a>
           </div>
+
         </section>
 
         <section tabIndex={-1} id="approach" className="approach section-shell" aria-labelledby="approach-title">
@@ -280,13 +291,18 @@ export default function LandingExperience() {
               </article>
             ))}
           </div>
+          <div className="concept-marquee" aria-label="Read. Question. Connect. Understand.">
+            <div className="concept-track" aria-hidden="true">
+              {[0, 1].map((copy) => <div key={copy}>{["Read with curiosity", "Question the assumption", "Connect the ideas", "Make it yours"].map((text) => <span key={text}>{text}</span>)}</div>)}
+            </div>
+          </div>
         </section>
 
         <section tabIndex={-1} id="perspective" className="perspective section-shell" aria-labelledby="perspective-title">
           <div className="perspective-intro">
             <p className="small-intro">Understanding starts with a better question.</p>
             <h2 id="perspective-title">Go beyond<br /><span>“got it.”</span></h2>
-            <p>The best part of a paper isn’t finishing it.<br />It’s finding a new way to think.</p>
+            <p>{"The best part of a paper isn’t finishing it. It’s finding a new way to think.".split(" ").map((word, index) => <span className="thought-word" key={index}>{word} </span>)}</p>
           </div>
           <div className="perspective-right">
             <div className="perspective-symbol" aria-hidden="true">∂</div>
@@ -312,7 +328,7 @@ export default function LandingExperience() {
           <div className="begin-glow" aria-hidden="true" />
           <div className="begin-content" data-reveal>
             <p>Every great idea starts with curiosity.</p>
-            <h2 id="begin-title">Your next <span className="inline-equation" aria-hidden="true">π</span> idea<br />is waiting.</h2>
+            <h2 id="begin-title">Your next <span className="inline-equation" aria-hidden="true"><svg viewBox="0 0 80 40"><ellipse cx="40" cy="20" rx="32" ry="14" /><ellipse cx="40" cy="20" rx="23" ry="10" /><ellipse cx="40" cy="20" rx="13" ry="6" /><path d="M13 9 22 15 31 18 40 20" /><circle cx="22" cy="15" r="2" fill="currentColor" /></svg></span> idea<br />is waiting.</h2>
             <p className="begin-description">Bring a paper. Follow a thought. See where it takes you.</p>
             <PaperUpload />
           </div>
