@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type MouseEvent } from "react";
 import Link from "next/link";
 import ResearchScene from "./research-scene";
+import PaperUpload from "./paper-upload";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
@@ -313,11 +314,7 @@ export default function LandingExperience() {
             <p>Every great idea starts with curiosity.</p>
             <h2 id="begin-title">Your next <span className="inline-equation" aria-hidden="true">π</span> idea<br />is waiting.</h2>
             <p className="begin-description">Bring a paper. Follow a thought. See where it takes you.</p>
-            <div className="upload-placeholder">
-              <BookMark />
-              <span>Make room for your next paper.<small>PDF selection is coming soon.</small></span>
-              <button className="button button--dark" disabled>Choose a paper <Arrow /></button>
-            </div>
+            <PaperUpload />
           </div>
         </section>
       </main>

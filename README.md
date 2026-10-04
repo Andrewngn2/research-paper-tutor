@@ -2,7 +2,7 @@
 
 An MVP for learning from research papers through guided reading, paper-grounded comprehension questions, free-response answers, rubric-based grading, and learning feedback.
 
-The T0001 implementation branch contains a Next.js + React + TypeScript landing page with a live 3D research scene with a future paper-upload placeholder. File selection and learning features arrive in later tickets.
+The T0002 implementation branch adds local PDF selection to the Next.js + React + TypeScript landing page and its live 3D research scene. Select or replace one PDF to see its filename and size. The file remains in browser memory and selection is lost on reload. PDF processing, storage, API calls, and learning features arrive in later tickets.
 
 ## Run locally
 
@@ -20,12 +20,15 @@ Open the local URL reported by Next.js, normally [http://localhost:3000](http://
 | Command | Purpose |
 | --- | --- |
 | `npm run dev` | Start the development server |
+| `npm test` | Run focused PDF selection validation and size-format tests with Node’s built-in runner |
 | `npm run lint` | Run ESLint; warnings fail the check |
 | `npm run typecheck` | Generate Next.js route types and run strict TypeScript checks |
 | `npm run build` | Create the production build |
 | `npm start` | Serve the production build after building |
 
-There is no automated test suite or test script for this frontend shell. Use the [T0001 manual checklist](docs/Manual_Verification_Guide.md#t0001--project-skeleton). The runtime packages are Next.js, React, React DOM, GSAP with its React integration, and Three.js. GSAP drives page reveals and desktop scroll pinning; Three.js renders curved paper meshes and extruded equations in a dynamically loaded WebGL scene. Development packages provide TypeScript, matching type definitions, ESLint, and Next.js lint rules. Exact versions and the dependency tree are pinned in `package.json` and `package-lock.json`.
+Use the [T0002 manual checklist](docs/Manual_Verification_Guide.md#t0002--research-paper-upload-ui) for selection behavior and the [T0001 manual checklist](docs/Manual_Verification_Guide.md#t0001--project-skeleton) for the landing page. The runtime packages are Next.js, React, React DOM, GSAP with its React integration, and Three.js. GSAP drives page reveals and desktop scroll pinning; Three.js renders curved paper meshes and extruded equations in a dynamically loaded WebGL scene. Development packages provide TypeScript, matching type definitions, ESLint, and Next.js lint rules. Exact versions and the dependency tree are pinned in `package.json` and `package-lock.json`.
+
+Selection accepts a nonempty file with a `.pdf` filename (case insensitive) and PDF, unspecified, or generic binary MIME type. Conflicting MIME types and empty files are rejected with a visible error; an invalid replacement preserves the previously selected file. These checks validate file metadata, not PDF contents. Content extraction and malformed-PDF handling belong to T0003. Selection causes no remote upload or AI call.
 
 The setup uses the App Router and plain CSS following the official [installation](https://nextjs.org/docs/app/getting-started/installation) and [ESLint configuration](https://nextjs.org/docs/app/api-reference/config/eslint) documentation. Geist and the equation font are bundled locally with their licenses, so builds and page rendering need no external font service. See `public/fonts/Geist-OFL.txt` and `public/fonts/Helvetiker-LICENSE.txt`. Geist comes from the [Google Fonts repository](https://github.com/google/fonts/tree/main/ofl/geist); the equation typeface comes from the [Three.js examples](https://github.com/mrdoob/three.js/tree/dev/examples/fonts).
 
@@ -56,7 +59,7 @@ Acceptance review belongs in the planning chat or PR review. Implementers must n
 
 ## Next action
 
-Review **T0001 — Project Skeleton** after verification. Acceptance and merge precede the merged-state snapshot update and the next ticket's handoff. The [handoff template](docs/Codex_Ticket_Handoff_Template.md) includes the acceptance-review prompt.
+Review **T0002 — Research Paper Upload UI** after verification. The user explicitly authorized implementation on the verified T0001 branch before its acceptance and merge; both tickets still require review. Merge T0001 before T0002, then update the merged-state snapshot. The [handoff template](docs/Codex_Ticket_Handoff_Template.md) includes the acceptance-review prompt.
 
 ## MVP boundary
 
