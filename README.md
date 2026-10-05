@@ -59,7 +59,7 @@ Acceptance review belongs in the planning chat or PR review. Implementers must n
 
 ## Next action
 
-Review **T0002 — Research Paper Upload UI** after verification. The user explicitly authorized implementation on the verified T0001 branch before its acceptance and merge; both tickets still require review. Merge T0001 before T0002, then update the merged-state snapshot. The [handoff template](docs/Codex_Ticket_Handoff_Template.md) includes the acceptance-review prompt.
+Hand off **T0003 — PDF Text Extraction** from the accepted `main` baseline. T0001 and T0002 are accepted and merged; T0003 is `READY`. Follow the [handoff template](docs/Codex_Ticket_Handoff_Template.md), and do not begin it automatically.
 
 ## MVP boundary
 

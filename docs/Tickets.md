@@ -37,7 +37,7 @@ The user requested a Mantari-inspired frontend in a different palette using `gpt
 
 ### T0002 — Research Paper Upload UI
 
-- **Status:** VERIFY
+- **Status:** COMPLETE
 - **Dependencies:** T0001
 - **Branch:** `codex/t0002-paper-upload`
 - **Goal:** Select a PDF research paper in the browser.
@@ -60,7 +60,7 @@ On 2026-10-03, the user requested `gpt-taste`, a black-and-white palette, and a 
 
 ### T0003 — PDF Text Extraction
 
-- **Status:** PLANNED
+- **Status:** READY
 - **Dependencies:** T0002
 - **Branch:** `codex/t0003-pdf-extraction`
 - **Goal:** Extract text from the selected PDF through a dedicated module.

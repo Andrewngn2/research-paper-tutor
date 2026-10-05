@@ -23,7 +23,7 @@ These entries are reminders for existing ticket decisions, not authorization to 
 ## F008 — Development lint dependency audit and support notices
 
 - **Observed in:** T0001, `codex/t0001-project-skeleton`.
-- **Status:** Open; acceptance reviewer to assess and record follow-up ownership.
+- **Status:** Open; accepted as a nonblocking T0001 follow-up on 2026-10-04. Assign to a future scoped tooling ticket when planned.
 - **Evidence:** After `npm ci`, `npm audit --json` reports five high-severity development findings originating in `braces` and propagated through the glob and Next.js lint chain. `npm audit --omit=dev --json` reports zero vulnerabilities.
 - **Compatibility:** Next.js and its lint config are 16.3.8. ESLint 9.39.5 matches the React and JSX accessibility plugins' declared ESLint 9 peer ranges, but npm marks ESLint 9 unsupported. ESLint 10 was not forced over incompatible plugin peer ranges.
 - **Available remediation:** The registry reports `braces` 3.0.3 as its latest version; the audit proposes downgrading the Next.js lint config to 14.2.35. Neither an incompatible downgrade nor a forced major lint upgrade was applied. No audit result is being reported as clean except the production-only result.

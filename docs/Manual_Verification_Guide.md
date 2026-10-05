@@ -185,6 +185,12 @@ User-authorized frontend extension, dated 2026-10-03 (America/Los_Angeles), on `
 
 To reproduce: run `npm ci` and `npm run dev`, open `/`, compare the desktop and 375px layouts, watch particles descend toward the ring, pause/resume, navigate to selection and back, exercise one feature panel and carousel navigation, select a PDF and attempt an invalid replacement, inspect console/network, then run tests/lint/types/build. Enable reduced motion through the OS to finish that preference check. Screenshots were taken in a separate QA tab, preserving the user's existing selected file.
 
+### T0002 acceptance review
+
+- **Decision:** ACCEPT WITH FOLLOW-UP. Local PDF selection, replacement, metadata display, rejection of invalid selections, and the monochrome gradient-descent revision meet the recorded T0002 criteria. The merged branch passed the integrated 30-test suite, lint, strict type check, production build, and whitespace check.
+- **Follow-ups:** Native picker cancellation, actual screen-reader announcements, complete keyboard-only navigation, runtime network capture, operating-system reduced-motion switching, context-loss recovery, low-end GPU performance, and cross-browser/device coverage remain unverified. Source review found no file upload, AI call, or persistence path, but that is not a runtime network trace. F008 remains open as a nonblocking tooling follow-up.
+- **Merge:** `codex/t0002-paper-upload` merged to `main` on 2026-10-04 (America/Los_Angeles), after T0001.
+
 ## Standard sample paper
 
 T0003 selects one public/open text-based paper, saves `fixtures/papers/sample-paper.pdf`, and records title, authors, source URL, reuse terms, and a checksum alongside the fixture. Use that same input for subsequent manual checks. Do not imply a paper exists until it has been added.
