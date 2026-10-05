@@ -37,7 +37,7 @@ The user requested a Mantari-inspired frontend in a different palette using `gpt
 
 ### T0002 — Research Paper Upload UI
 
-- **Status:** PLANNED
+- **Status:** VERIFY
 - **Dependencies:** T0001
 - **Branch:** `codex/t0002-paper-upload`
 - **Goal:** Select a PDF research paper in the browser.
@@ -46,6 +46,15 @@ The user requested a Mantari-inspired frontend in a different palette using `gpt
 - **Requirements:** Display selected filename, file size, and validation errors. Store the selected valid file in local application state; allow replacing the selection.
 - **Acceptance criteria:** A valid PDF can be selected and represented in state. Invalid file types are rejected with a clear message. File selection alone causes no remote upload or AI call.
 - **Manual verification:** Select a PDF, check name and size, replace it, and try a non-PDF. Check displayed errors and the console.
+
+#### User-authorized T0002 handoff
+
+On 2026-10-03, after the unmerged prerequisite gate was reported, the user explicitly requested work on T0002 with parallel agents on this one ticket. Implement on `codex/t0002-paper-upload` based on verified T0001 commit `0a57f06`. This authorizes a sequencing exception for T0002; it does not accept or merge T0001, change other tickets, or waive verification. Separate agent worktrees own the upload component, validation/tests, and verification/setup documentation. The coordinator integrates and verifies the result. Selection remains local to the browser, with no parsing, remote upload, storage, or AI calls.
+
+#### User-authorized monochrome frontend revision
+
+On 2026-10-03, the user requested `gpt-taste`, a black-and-white palette, and a moving 3D gradient-descent background. This explicitly extends frontend scope on the current `codex/t0002-paper-upload` branch without starting another roadmap ticket or accepting either existing ticket. Replace the decorative floating-paper scene with a computed loss surface and downhill trajectories; update the landing composition, local font asset, monochrome upload styling, focused numerical checks, and verification/setup documentation. Preserve T0002 selection behavior and feature non-goals. No new packages, parser, AI, storage, or architectural layer is required. Verify desktop/mobile readability, scene motion and pause, offscreen suspension, existing controls, selection, and all available checks. See the monochrome revision report in the verification guide. Status remains `VERIFY` pending review.
+
 
 ## Milestone 2 — Paper Processing
 

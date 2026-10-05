@@ -1,0 +1,92 @@
+"use client";
+
+import { useId, useRef, useState, type ChangeEvent } from "react";
+import { formatFileSize, validatePaperFile } from "../lib/paper-file";
+import styles from "./paper-upload.module.css";
+
+export default function PaperUpload() {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const id = useId();
+  const descriptionId = `${id}-description`;
+  const selectionId = `${id}-selection`;
+  const errorId = `${id}-error`;
+  const controlLabel = selectedFile ? "Replace paper" : "Choose a paper";
+  const describedBy = `${descriptionId} ${selectionId}${error ? ` ${errorId}` : ""}`;
+
+  function handleSelection(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.currentTarget.files?.[0];
+    // Keep the File in React state; clearing the input permits selecting it again.
+    event.currentTarget.value = "";
+    if (!file) return;
+
+    const validationError = validatePaperFile(file);
+    if (validationError) {
+      setError(
+        selectedFile
+          ? `${validationError} Your previously selected paper is still selected.`
+          : validationError,
+      );
+      return;
+    }
+
+    setSelectedFile(file);
+    setError(null);
+  }
+
+  return (
+    <div className={styles.upload}>
+      <div className={styles.selectionRow}>
+        <svg className={styles.paperIcon} viewBox="0 0 32 40" aria-hidden="true">
+          <path d="M6 2h13l7 7v29H6zM19 2v7h7M11 17h10M11 23h10M11 29h7" />
+        </svg>
+        <div className={styles.selection}>
+          <div id={selectionId} role="status" aria-live="polite" aria-atomic="true">
+            {selectedFile ? (
+              <>
+                <p className={styles.filename}>{selectedFile.name}</p>
+                <p className={styles.metadata}>
+                  {formatFileSize(selectedFile.size)} · Selected in this browser
+                </p>
+              </>
+            ) : (
+              <>
+                <p className={styles.filename}>Make room for your next paper.</p>
+                <p className={styles.metadata}>Select one PDF research paper.</p>
+              </>
+            )}
+          </div>
+        </div>
+        <div className={styles.control}>
+          <input
+            ref={inputRef}
+            type="file"
+            accept=".pdf,application/pdf"
+            className={styles.fileInput}
+            aria-label={controlLabel}
+            aria-describedby={describedBy}
+            aria-invalid={error ? true : undefined}
+            onChange={handleSelection}
+            tabIndex={-1}
+          />
+          <button
+            type="button"
+            className={styles.chooseButton}
+            aria-describedby={describedBy}
+            onClick={() => inputRef.current?.click()}
+          >
+            {controlLabel}
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 12h15M13 5l7 7-7 7" />
+            </svg>
+          </button>
+        </div>
+      </div>
+      <p id={descriptionId} className={styles.description}>
+        Your PDF stays in this browser. Selection does not upload or process it.
+      </p>
+      {error && <p id={errorId} className={styles.error} role="alert">{error}</p>}
+    </div>
+  );
+}
