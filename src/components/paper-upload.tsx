@@ -2,13 +2,17 @@
 
 import { useId, useRef, useState, type ChangeEvent } from "react";
 import { formatFileSize, validatePaperFile } from "../lib/paper-file";
+import { extractPaper, type PaperExtractionResult } from "../lib/pdf-extraction";
 import styles from "./paper-upload.module.css";
 
 export default function PaperUpload() {
-  const inputRef = useRef<HTMLInputElement>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [extraction, setExtraction] = useState<PaperExtractionResult | null>(null);
+  const [isExtracting, setIsExtracting] = useState(false);
+  const extractionRequest = useRef(0);
   const id = useId();
+  const fileInputId = `${id}-paper`;
   const descriptionId = `${id}-description`;
   const selectionId = `${id}-selection`;
   const errorId = `${id}-error`;
@@ -33,6 +37,23 @@ export default function PaperUpload() {
 
     setSelectedFile(file);
     setError(null);
+    setExtraction(null);
+    setIsExtracting(false);
+    extractionRequest.current += 1;
+  }
+
+  async function handleExtraction() {
+    if (!selectedFile || isExtracting) return;
+    const request = ++extractionRequest.current;
+    setIsExtracting(true);
+    setError(null);
+
+    try {
+      const result = await extractPaper(selectedFile);
+      if (request === extractionRequest.current) setExtraction(result);
+    } finally {
+      if (request === extractionRequest.current) setIsExtracting(false);
+    }
   }
 
   return (
@@ -60,7 +81,7 @@ export default function PaperUpload() {
         </div>
         <div className={styles.control}>
           <input
-            ref={inputRef}
+            id={fileInputId}
             type="file"
             accept=".pdf,application/pdf"
             className={styles.fileInput}
@@ -68,25 +89,50 @@ export default function PaperUpload() {
             aria-describedby={describedBy}
             aria-invalid={error ? true : undefined}
             onChange={handleSelection}
-            tabIndex={-1}
+            tabIndex={0}
           />
-          <button
-            type="button"
+          <label
+            htmlFor={fileInputId}
             className={styles.chooseButton}
             aria-describedby={describedBy}
-            onClick={() => inputRef.current?.click()}
           >
             {controlLabel}
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M4 12h15M13 5l7 7-7 7" />
             </svg>
-          </button>
+          </label>
         </div>
       </div>
       <p id={descriptionId} className={styles.description}>
-        Your PDF stays in this browser. Selection does not upload or process it.
+        Your PDF stays in this browser. Extraction runs locally in this tab.
       </p>
       {error && <p id={errorId} className={styles.error} role="alert">{error}</p>}
+      {selectedFile && (
+        <button
+          type="button"
+          className={styles.extractButton}
+          disabled={isExtracting}
+          onClick={handleExtraction}
+        >
+          {isExtracting ? "Extracting text…" : extraction ? "Extract text again" : "Extract text"}
+        </button>
+      )}
+      {extraction && (
+        <section className={styles.extraction} aria-label="PDF text extraction result">
+          {extraction.status === "success" ? (
+            <>
+              <p className={styles.extractionStatus} role="status">
+                Text extracted from {extraction.filename}.
+              </p>
+              <pre className={styles.extractedText}>{extraction.text}</pre>
+            </>
+          ) : (
+            <p className={styles.extractionError} role="alert">
+              {extraction.error.message}
+            </p>
+          )}
+        </section>
+      )}
     </div>
   );
 }

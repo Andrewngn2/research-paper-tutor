@@ -60,7 +60,7 @@ On 2026-10-03, the user requested `gpt-taste`, a black-and-white palette, and a 
 
 ### T0003 — PDF Text Extraction
 
-- **Status:** READY
+- **Status:** VERIFY
 - **Dependencies:** T0002
 - **Branch:** `codex/t0003-pdf-extraction`
 - **Goal:** Extract text from the selected PDF through a dedicated module.
