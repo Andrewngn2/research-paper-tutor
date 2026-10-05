@@ -72,7 +72,7 @@ On 2026-10-03, the user requested `gpt-taste`, a black-and-white palette, and a 
 
 ### T0004 — Paper Section Model
 
-- **Status:** VERIFY
+- **Status:** COMPLETE
 - **Dependencies:** T0003
 - **Branch:** `codex/t0004-paper-sections`
 - **Goal:** Represent extracted paper text as an ordered collection of sections.
@@ -86,7 +86,7 @@ On 2026-10-03, the user requested `gpt-taste`, a black-and-white palette, and a 
 
 ### T0005 — OpenAI Integration Foundation
 
-- **Status:** VERIFY
+- **Status:** COMPLETE
 - **Dependencies:** T0001
 - **Branch:** `codex/t0005-openai-foundation`
 - **Goal:** Establish the minimal server-side AI integration for later features.
@@ -98,7 +98,7 @@ On 2026-10-03, the user requested `gpt-taste`, a black-and-white palette, and a 
 
 ### T0006 — Structured Question Generation
 
-- **Status:** PLANNED
+- **Status:** READY
 - **Dependencies:** T0004, T0005
 - **Branch:** `codex/t0006-question-generation`
 - **Goal:** Generate useful comprehension questions from one paper section.

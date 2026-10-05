@@ -241,6 +241,11 @@ Additional equation-heavy, two-column, image-only, or malformed fixtures are lat
 - **Manual results:** Not completed. The local development server returned HTTP 200 to a local command, but the in-app browser reported connection refused for localhost. No UI or browser-console result is claimed.
 - **Pending human steps:** Complete checklist steps 1–5 in a browser: inspect sample headings and order, open section content, and exercise unfamiliar and absent headings with text PDFs. Record the exact alternate filenames and observed results.
 - **AI educational quality:** Not applicable; T0004 only structures extracted text.
+
+### T0004 acceptance review
+
+- **Decision:** ACCEPT by the user on 2026-10-04. The remaining browser and alternate-input checks are recorded as follow-ups.
+- **Merge:** `codex/t0004-paper-sections` fast-forwarded to `main` at `517f852` on 2026-10-04 (America/Los_Angeles).
 ## T0005 — Gemini API integration
 
 1. Create or select a Gemini API key in [Google AI Studio](https://aistudio.google.com/app/apikey). Review the [Gemini API free-tier pricing and quota](https://ai.google.dev/gemini-api/docs/pricing); free availability depends on the selected model, account, region, and current limits.
@@ -266,7 +271,7 @@ Additional equation-heavy, two-column, image-only, or malformed fixtures are lat
 ### T0005 acceptance review
 
 - **Decision:** ACCEPT by the user on 2026-10-04 after the controlled Gemini request returned HTTP 200.
-- **Merge:** Not performed. T0005 remains `VERIFY` until its accepted changes are merged to `main`.
+- **Merge:** `codex/t0005-openai-foundation` merged to `main` at `c8cf8b3` on 2026-10-04 (America/Los_Angeles).
 
 ## T0006 — Software correctness
 
@@ -299,7 +304,14 @@ Use these dimensions for each generated set, identifying offending questions whe
 | Duplicate or redundant | Yes/no; identify duplicates |
 | Good rubric | 1–5, with reason |
 
-Before the run, the planning reviewer and ticket handoff should specify the acceptance standard for the ratings. Record the distribution and failure examples, not only an average. Do not label poor or ungrounded questions acceptable merely because JSON validates. The acceptance review must explicitly judge the quality evidence before T0007/T0008/T0010 proceed. If fixes are required, keep the subsystem in review or return it to implementation instead of advancing the dependent tickets.
+Use this acceptance standard for the 25 samples:
+
+- Every sample is grounded in its cited section and answerable from that section.
+- The overall set covers understanding, mechanism, application, and critique question types.
+- No sample has an unresolved duplicate or redundant question.
+- For each rated dimension—tests understanding, useful difficulty, and rubric quality—at least 20 of 25 samples score 4 or 5, and no sample scores below 3.
+
+Record the distribution and failure examples, not only an average. Correct and re-evaluate any sample that fails a criterion. Do not accept the quality gate unless every criterion passes. The acceptance review must explicitly judge the quality evidence before T0007/T0008/T0010 proceed. If the run misses a threshold, keep the subsystem in review or return it to implementation instead of advancing dependent tickets.
 
 ## Other AI features
 

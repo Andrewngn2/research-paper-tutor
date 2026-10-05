@@ -2,8 +2,8 @@
 
 - **Last updated:** 2026-10-04 (America/Los_Angeles)
 - **Accepted baseline branch:** `main`
-- **Accepted ticket commits:** T0001 merge `cbb474c`; T0002 merge `7269351`; T0003 `7c53a9b`
-- **Repository phase:** Application foundation, local PDF selection, and local PDF text extraction are accepted.
+- **Accepted ticket commits:** T0001 merge `cbb474c`; T0002 merge `7269351`; T0003 `7c53a9b`; T0004 `517f852`; T0005 merge `c8cf8b3`
+- **Repository phase:** Application foundation, local PDF selection and extraction, ordered paper sections, and server-side Gemini verification are accepted.
 
 This snapshot describes the accepted, merged repository state. Ticket scope and verification evidence remain in `docs/Tickets.md` and `docs/Manual_Verification_Guide.md`.
 
@@ -13,12 +13,12 @@ Build a research-paper learning application centered on guided reading, structur
 
 ## Ticket state
 
-- **Completed tickets:** T0001 — Project Skeleton; T0002 — Research Paper Upload UI; T0003 — PDF Text Extraction.
+- **Completed tickets:** T0001 — Project Skeleton; T0002 — Research Paper Upload UI; T0003 — PDF Text Extraction; T0004 — Paper Section Model; T0005 — OpenAI Integration Foundation (implemented with Gemini at user direction).
 - **In-progress ticket:** None.
-- **Next eligible ticket:** T0004 — Paper Section Model (`READY`), dependent on accepted and merged T0003.
+- **Next eligible ticket:** T0006 — Structured Question Generation (`READY`), dependent on accepted and merged T0004 and T0005.
 - **Implementation reports awaiting acceptance:** None.
 
-T0001, T0002, and T0003 are accepted and merged to `main` in dependency order. T0003 was accepted with the external-browser picker retest and runtime network capture recorded as follow-ups. F008 development-tooling findings and the other manual checks listed in the verification guide remain follow-ups.
+T0001 through T0005 are accepted and merged to `main` in dependency order. T0003's external-browser picker retest and runtime network capture, T0004's alternate-heading/browser checks, and other manual checks listed in the verification guide remain follow-ups. F008 development-tooling findings also remain open.
 
 ## Current repository structure
 
@@ -37,14 +37,14 @@ Exposure-reserach-question-generator/
 │   └── Outfit-Variable.ttf / Outfit-OFL.txt
 ├── src/
 │   ├── app/ (App Router layout, page, global styles)
-│   ├── components/ (landing experience, 3D scene, local PDF selection and extraction UI)
-│   └── lib/ (PDF metadata validation, PDF text extraction, and gradient-descent model)
+│   ├── components/ (landing experience, 3D scene, local PDF selection, extraction, and section UI)
+│   └── lib/ (PDF processing, paper sections, Gemini verification, and gradient-descent model)
 ├── fixtures/papers/ (attributed CC BY sample paper and provenance)
-├── tests/ (PDF metadata/size, PDF extraction, and gradient-descent math tests)
+├── tests/ (PDF metadata/size, extraction, paper sections, Gemini errors, and gradient-descent math)
 └── docs/ (planning, ticket, verification, issue, and handoff records)
 ```
 
-No AI provider integration, persistence, authentication, or learning-flow implementation exists yet.
+Only the bounded development-only Gemini verification path calls an AI provider. Question generation, guides, grading, persistence, authentication, and learning-flow orchestration do not exist yet.
 
 ## Dependencies and scripts
 
@@ -62,28 +62,30 @@ Planned learning flow: PDF → extracted text → ordered sections → guide →
 
 ## Verification status
 
-- **Automated tests:** `npm test` passed all 33 tests on the merged T0001+T0002+T0003 state.
+- **Automated tests:** `npm test` passed all 41 tests on the merged T0001–T0005 state, including section detection and Gemini provider error handling.
 - **Lint:** `npm run lint` passed with zero warnings.
 - **Type checking:** `npm run typecheck` passed.
 - **Production build:** `npm run build` passed and prerendered `/`.
 - **Whitespace:** `git diff --check` passed before merge; resolved merge content also passed `git diff --cached --check`.
-- **Manual checks:** Desktop and 375px layouts had no horizontal overflow; heading remained two lines. The 3D scene initialized, animated, paused/resumed, and stopped offscreen. PDF selection/replacement, invalid-type and empty-file rejection, retention of the previous valid selection, reload reset, page controls, and clean browser console were observed using a separate QA tab. T0003 extracted readable text from the committed sample, reported malformed and image-only PDFs clearly, and passed selection/replacement checks in the Codex in-app browser.
-- **Pending manual checks:** The T0003 user's regular-browser chooser retest and runtime network capture remain pending, along with native picker cancellation, actual screen-reader announcements, full keyboard-only navigation, OS reduced-motion switching, context-loss recovery, low-end GPU performance, and a cross-browser/device matrix. Source review is not a runtime network trace.
+- **Manual checks:** T0005's controlled Gemini request returned HTTP 200 using the user's local key; the key was absent from the response, server logs, and production client assets. Its internal route returned HTTP 404 in production. T0003 extracted readable sample text and reported malformed and image-only PDFs clearly. Other previously recorded frontend checks remain as documented.
+- **Pending manual checks:** T0004's alternate-heading and section-expansion browser checks, T0003's regular-browser chooser retest and runtime network capture, native picker cancellation, actual screen-reader announcements, full keyboard-only navigation, OS reduced-motion switching, context-loss recovery, low-end GPU performance, and a cross-browser/device matrix. Source review is not a runtime network trace.
 - **Development tooling:** F008 records five high-severity audit findings in the development lint dependency chain; the production-only audit previously reported zero. F008 remains open as a nonblocking follow-up.
 
 ## Known issues and constraints
 
 - PDF extraction supports selectable text only; scanned/image-only PDFs need OCR, which is not implemented. Selection is local and lost on reload.
 - The decorative 3D scene requires WebGL2. The surface is synthetic and for illustration; it does not train a model or depend on selected paper content.
-- See [Known Issues and Follow-ups](Known_Issues_And_Followups.md) for F008 and deferred decisions.
+- Gemini verification uses a free-tier model subject to Google's current access and quotas; see the setup notes and [Known Issues and Follow-ups](Known_Issues_And_Followups.md) for F008 and deferred decisions.
 
 ## Recent changes
 
 - Merged T0001's Next.js/React/TypeScript application shell and authorized landing-page revision.
 - Merged T0002's local PDF selection, validation tests, monochrome styling, and gradient-descent scene.
 - Merged T0003's local PDF text extraction, PDF.js dependency, and attributed sample paper.
-- Accepted T0001, T0002, and T0003; remaining manual checks are recorded as follow-ups.
+- Merged T0004's ordered section model and expandable section display.
+- Merged T0005's server-side Gemini API configuration and bounded development verification route.
+- Accepted T0001 through T0005; remaining manual checks are recorded as follow-ups.
 
 ## Next decision
 
-Begin T0004 — Paper Section Model from `codex/t0004-paper-sections`. Represent extracted text as ordered sections with documented fallback behavior. Do not implement AI guides, questions, grading, parser rewrites, or persistence.
+Hand off T0006 — Structured Question Generation from the accepted `main` baseline. Generate paper-grounded structured questions for one section and complete the 25-sample educational quality evaluation using the acceptance standard in the manual verification guide. Do not implement answer grading, history, adaptation, cross-paper generation, learning-stage orchestration, or persistence.
