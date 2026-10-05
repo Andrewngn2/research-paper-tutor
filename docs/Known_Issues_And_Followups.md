@@ -1,6 +1,6 @@
 # Known Issues and Follow-ups
 
-Last updated: 2026-10-02 (America/Los_Angeles).
+Last updated: 2026-10-04 (America/Los_Angeles).
 
 ## Observed implementation issues
 
@@ -17,6 +17,7 @@ No application defect remains from T0001 verification. Development-tooling audit
 | F005 | Specify question-quality acceptance standard before collecting the 25 samples | T0006 | Pending |
 | F006 | Define persistence access boundary without introducing authentication or publicly exposing attempts | T0011 | Pending |
 | F007 | Define repeated-attempt counting and score normalization for basic results | T0013 | Pending |
+| F009 | Retest the native PDF chooser in the user's regular browser after the T0003 compatibility adjustment | T0003 | Accepted with follow-up; user retest pending |
 
 These entries are reminders for existing ticket decisions, not authorization to implement them early.
 

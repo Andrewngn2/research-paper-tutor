@@ -215,8 +215,13 @@ Additional equation-heavy, two-column, image-only, or malformed fixtures are lat
 - **Malformed PDF:** `/private/tmp/t0003-malformed.pdf` (9-byte file containing `not a PDF`). Extraction showed “This file could not be read as a PDF. Choose a valid, unprotected PDF and try again.” The page remained usable.
 - **Image-only PDF:** `/private/tmp/t0003-image-only.pdf`, generated locally from a 1×1 PNG with macOS `sips`; it contains no selectable text. Extraction showed “No selectable text was found. This may be a scanned or image-only PDF; OCR is not available.”
 - **Console/network:** The in-app browser showed no console warnings or errors during selection, replacement, and extraction. A runtime network trace was not available, so network behavior remains unverified; source inspection is not reported as a trace.
-- **External browser follow-up:** The user reports that the file chooser does not open at `http://127.0.0.1:3001` in their regular browser, while it works in Codex preview. The chooser trigger now uses native label activation for the file input. The user's regular browser could not be inspected because no Chrome browser extension is connected; verify this step there before acceptance.
+- **External browser follow-up:** The user reported that the file chooser did not open at `http://127.0.0.1:3001` in their regular browser, while it worked in Codex preview. The chooser trigger now uses native label activation for the file input, and the rebuilt production server was restarted on that address. The user's regular browser could not be inspected because no Chrome browser extension is connected; direct retest remains pending as an accepted follow-up.
 - **AI educational quality:** Not applicable; T0003 does not generate learning content.
+
+### T0003 acceptance review
+
+- **Decision:** ACCEPT WITH FOLLOW-UP on 2026-10-04. The extraction behavior, public sample provenance, focused failure checks, and automated verification were accepted. The user's external-browser chooser retest and runtime network capture remain unverified follow-ups.
+- **Merge:** `codex/t0003-pdf-extraction` fast-forwarded to `main` at `7c53a9b` on 2026-10-04 (America/Los_Angeles).
 
 ## T0006 — Software correctness
 

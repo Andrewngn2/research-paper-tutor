@@ -60,7 +60,7 @@ On 2026-10-03, the user requested `gpt-taste`, a black-and-white palette, and a 
 
 ### T0003 — PDF Text Extraction
 
-- **Status:** VERIFY
+- **Status:** COMPLETE
 - **Dependencies:** T0002
 - **Branch:** `codex/t0003-pdf-extraction`
 - **Goal:** Extract text from the selected PDF through a dedicated module.
@@ -72,7 +72,7 @@ On 2026-10-03, the user requested `gpt-taste`, a black-and-white palette, and a 
 
 ### T0004 — Paper Section Model
 
-- **Status:** PLANNED
+- **Status:** READY
 - **Dependencies:** T0003
 - **Branch:** `codex/t0004-paper-sections`
 - **Goal:** Represent extracted paper text as an ordered collection of sections.
