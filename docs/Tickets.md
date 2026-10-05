@@ -110,7 +110,7 @@ On 2026-10-03, the user requested `gpt-taste`, a black-and-white palette, and a 
 
 ### T0007 — Question Answer Interface
 
-- **Status:** VERIFY
+- **Status:** COMPLETE
 - **Dependencies:** T0006
 - **Branch:** `codex/t0007-question-answer-ui`
 - **Goal:** Let the user answer generated questions.
@@ -127,11 +127,11 @@ On 2026-10-05, the user accepted T0006 and authorized merging it to `main`, then
 #### T0007 acceptance review
 
 - **Decision:** ACCEPT by the user on 2026-10-05. During the user's browser test, response entry exposed a `currentTarget` event-lifetime error; the implementation captured the textarea value before the deferred state update, then passed the focused and full automated checks.
-- **Merge:** Authorized by the user on 2026-10-05. A post-fix browser retest remains a recorded follow-up. Update this entry after merge and record the accepted main commit.
+- **Merge:** Fast-forwarded to `main` as `4f2a070` on 2026-10-05. A post-fix browser retest remains a recorded follow-up.
 
 ### T0008 — Structured Answer Grading
 
-- **Status:** PLANNED
+- **Status:** READY
 - **Dependencies:** T0005, T0006, T0007
 - **Branch:** `codex/t0008-answer-grading`
 - **Goal:** Evaluate submitted answers against each question's rubric.
@@ -140,6 +140,10 @@ On 2026-10-05, the user accepted T0006 and authorized merging it to `main`, then
 - **Requirements:** Send the original question, rubric, source section, and user answer as grading context. Validate score, maximum score, correct concepts, missing concepts, misconceptions, and feedback before display. Reject invalid scores and malformed results. Ground grading in the paper and credit semantically correct wording.
 - **Acceptance criteria:** Submitted answers receive valid structured feedback. A correct paraphrase receives credit; a partial answer and misconception receive reasonable feedback. Invalid output and provider failures do not crash the UI.
 - **Manual verification:** Grade a correct paraphrase, partial answer, and misconception against the same question; compare with the rubric and source; exercise invalid-result recovery.
+
+#### User-authorized T0008 handoff
+
+On 2026-10-05, after accepting T0007 and authorizing its merge, the user requested the next ticket handoff. Implement only T0008 on `codex/t0008-answer-grading` from accepted main commit `4f2a070`. Grade submitted free-response answers against each question's rubric and source section, validate structured grading results, and display feedback. Do not add persistence, adaptive curricula, new questions, guides, or autonomous navigation. This handoff authorizes T0008 only; do not start T0009 or other tickets.
 
 ## Milestone 4 — Guided Learning
 
