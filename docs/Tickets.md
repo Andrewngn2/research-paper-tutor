@@ -86,7 +86,7 @@ On 2026-10-03, the user requested `gpt-taste`, a black-and-white palette, and a 
 
 ### T0005 — OpenAI Integration Foundation
 
-- **Status:** PLANNED
+- **Status:** VERIFY
 - **Dependencies:** T0001
 - **Branch:** `codex/t0005-openai-foundation`
 - **Goal:** Establish the minimal server-side AI integration for later features.

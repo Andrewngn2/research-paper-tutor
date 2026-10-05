@@ -2,7 +2,7 @@
 
 An MVP for learning from research papers through guided reading, paper-grounded comprehension questions, free-response answers, rubric-based grading, and learning feedback.
 
-The T0002 implementation branch adds local PDF selection to the Next.js + React + TypeScript landing page and its live monochrome 3D gradient-descent scene. Select or replace one PDF to see its filename and size. The file remains in browser memory and selection is lost on reload. PDF processing, storage, API calls, and learning features arrive in later tickets.
+The app has a Next.js + React + TypeScript landing page, a live monochrome 3D gradient-descent scene, and local PDF selection. Select or replace one PDF to see its filename and size. The file remains in browser memory and selection is lost on reload. PDF processing, storage, and learning features are separate capabilities.
 
 ## Run locally
 
@@ -13,14 +13,14 @@ npm ci
 npm run dev
 ```
 
-Open the local URL reported by Next.js, normally [http://localhost:3000](http://localhost:3000). Stop the server with Ctrl+C. No API keys, database, or environment files are needed for this ticket.
+Open the local URL reported by Next.js, normally [http://localhost:3000](http://localhost:3000). Stop the server with Ctrl+C. The landing page does not need API credentials. The optional T0005 provider verification setup is below.
 
 ## Commands
 
 | Command | Purpose |
 | --- | --- |
 | `npm run dev` | Start the development server |
-| `npm test` | Run PDF metadata, size-format, and gradient-descent math tests with Node’s built-in runner |
+| `npm test` | Run the PDF metadata, extraction, gradient-descent, and Gemini error tests with Node’s built-in runner |
 | `npm run lint` | Run ESLint; warnings fail the check |
 | `npm run typecheck` | Generate Next.js route types and run strict TypeScript checks |
 | `npm run build` | Create the production build |
@@ -29,6 +29,20 @@ Open the local URL reported by Next.js, normally [http://localhost:3000](http://
 Use the [T0002 manual checklist](docs/Manual_Verification_Guide.md#t0002--research-paper-upload-ui) for selection behavior and the [T0001 manual checklist](docs/Manual_Verification_Guide.md#t0001--project-skeleton) for the landing page. The runtime packages are Next.js, React, React DOM, GSAP with its React integration, and Three.js. GSAP drives page reveals and desktop scroll pinning; Three.js renders a loss landscape, contour lines, and three computed gradient-descent trajectories in a dynamically loaded WebGL scene. Development packages provide TypeScript, matching type definitions, ESLint, and Next.js lint rules. Exact versions and the dependency tree are pinned in `package.json` and `package-lock.json`.
 
 Selection accepts a nonempty file with a `.pdf` filename (case insensitive) and PDF, unspecified, or generic binary MIME type. Conflicting MIME types and empty files are rejected with a visible error; an invalid replacement preserves the previously selected file. These checks validate file metadata, not PDF contents. Content extraction and malformed-PDF handling belong to T0003. Selection causes no remote upload or AI call.
+
+## T0005 — Gemini API server verification
+
+Create a Gemini API key in [Google AI Studio](https://aistudio.google.com/app/apikey). Google lists `gemini-3.1-flash-lite` as available on the Gemini API free tier; free-tier models and quotas can change, and free-tier usage may be used to improve Google products. Check the [current Gemini API pricing and tier details](https://ai.google.dev/gemini-api/docs/pricing) for your account and region.
+
+Copy `.env.example` to `.env.local`, then set `GEMINI_API_KEY` to your key. `GEMINI_MODEL` defaults to `gemini-3.1-flash-lite`. `.env.local` is ignored by Git. Keep the key server-side: do not put it in `NEXT_PUBLIC_` variables, source files, browser forms, command arguments, screenshots, or logs. Restart the development server after changing environment variables.
+
+POST to the fixed, no-body route below. It exists only in development, sends one fixed prompt, caps output at eight tokens, times out after 15 seconds, and does not retry. It returns only a success message or a sanitized error; it accepts no caller prompt and does not return generated text. Do not deploy it as a public provider proxy.
+
+```sh
+curl -i -X POST http://localhost:3000/api/internal/gemini-check
+```
+
+Without a key, the route returns `GEMINI_NOT_CONFIGURED`. Authentication, free-tier quota, provider outage, timeout, and other failures receive sanitized responses without raw provider details. Error mapping tests run with `npm test`.
 
 The setup uses the App Router and plain CSS following the official [installation](https://nextjs.org/docs/app/getting-started/installation) and [ESLint configuration](https://nextjs.org/docs/app/api-reference/config/eslint) documentation. Outfit is bundled locally under the SIL Open Font License, so builds and page rendering need no external font service. See `public/fonts/Outfit-OFL.txt`; the font and license come from the [Google Fonts Outfit directory](https://github.com/google/fonts/tree/main/ofl/outfit). The earlier Geist and Helvetiker assets/licenses remain in the repository but are not loaded by this revision.
 

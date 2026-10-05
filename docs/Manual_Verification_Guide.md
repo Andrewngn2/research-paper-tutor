@@ -223,6 +223,33 @@ Additional equation-heavy, two-column, image-only, or malformed fixtures are lat
 - **Decision:** ACCEPT WITH FOLLOW-UP on 2026-10-04. The extraction behavior, public sample provenance, focused failure checks, and automated verification were accepted. The user's external-browser chooser retest and runtime network capture remain unverified follow-ups.
 - **Merge:** `codex/t0003-pdf-extraction` fast-forwarded to `main` at `7c53a9b` on 2026-10-04 (America/Los_Angeles).
 
+## T0005 — Gemini API integration
+
+1. Create or select a Gemini API key in [Google AI Studio](https://aistudio.google.com/app/apikey). Review the [Gemini API free-tier pricing and quota](https://ai.google.dev/gemini-api/docs/pricing); free availability depends on the selected model, account, region, and current limits.
+2. Copy `.env.example` to `.env.local`, set `GEMINI_API_KEY` locally, and keep `GEMINI_MODEL=gemini-3.1-flash-lite` unless choosing another model available to the key. Never send credentials in chat or include them in commands, logs, screenshots, source files, or browser code. Restart the development server after environment changes.
+3. POST to `http://localhost:3000/api/internal/gemini-check`. Confirm success. The fixed server request allows at most eight output tokens and has a 15-second timeout.
+4. Without configuration, confirm HTTP 503 and `GEMINI_NOT_CONFIGURED`. Error mapping for authentication, quota, outage, timeout, and unexpected failures is covered by focused tests; do not induce failures by exposing a real key.
+5. Inspect the response, client JavaScript, and server logs. Confirm the key and generated model output are absent.
+6. Confirm the route returns `404` in a production runtime. Run the focused Gemini error test, `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`, and `git diff --check`.
+
+### T0005 verification record
+
+- **Date/environment:** 2026-10-04 (America/Los_Angeles); macOS, Node.js 24.21.0, npm 11.19.0; isolated worktree on `codex/t0005-openai-foundation`.
+- **Provider selection:** At the user's direction, the earlier FreeLLMAPI trial was superseded by the official Gemini API. Its local process was stopped before account credentials or provider keys were entered. Gemini is implemented with the server's built-in `fetch` and Google's `x-goog-api-key` header.
+- **Automated checks:** The focused Gemini error test passed all four cases; `npm test` passed all 37 tests; `npm run lint`, `npm run typecheck`, `npm run build`, and `git diff --check` passed after the provider switch.
+- **Live configuration:** The user configured `GEMINI_API_KEY` in the ignored local `.env.local` file. The key was not printed or added to source control.
+- **Controlled provider request:** POST to `http://127.0.0.1:3016/api/internal/gemini-check` returned HTTP 200 with `{"ok":true,"message":"The controlled Gemini request succeeded."}`. The response contained no key or generated model text.
+- **Browser and credential inspection:** The app landing page loaded in the in-app browser and displayed no credential. The built production client assets under `.next/static` were scanned for `GEMINI_API_KEY`; there were no matches. The JSON route response was inspected with a local HTTP request rather than displayed in the browser.
+- **Missing configuration:** POST to `http://127.0.0.1:3016/api/internal/gemini-check` returned HTTP 503 with `GEMINI_NOT_CONFIGURED` and the safe setup message. The development server log showed only the route, status, and timing; no credential or provider request was logged.
+- **Production route:** POST to `http://127.0.0.1:3200/api/internal/gemini-check` returned HTTP 404 with `{"error":"Not found."}`. The production request generated no key-bearing output.
+- **Remaining manual steps:** If desired, inspect the development response in browser developer tools. The one live request and its server log were checked locally. The key must not be shared in chat. Provider failures are verified through safe error mapping tests rather than a live failure.
+- **AI educational quality:** Not applicable; this ticket verifies provider connectivity only and does not generate learning content.
+
+### T0005 acceptance review
+
+- **Decision:** ACCEPT by the user on 2026-10-04 after the controlled Gemini request returned HTTP 200.
+- **Merge:** Not performed. T0005 remains `VERIFY` until its accepted changes are merged to `main`.
+
 ## T0006 — Software correctness
 
 After prerequisites and question generation exist:

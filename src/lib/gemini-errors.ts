@@ -1,0 +1,80 @@
+export type PublicGeminiErrorCode =
+  | "GEMINI_NOT_CONFIGURED"
+  | "GEMINI_AUTHENTICATION_FAILED"
+  | "GEMINI_RATE_LIMITED"
+  | "GEMINI_UNAVAILABLE"
+  | "GEMINI_REQUEST_FAILED"
+  | "GEMINI_REQUEST_TIMED_OUT";
+
+export type PublicGeminiError = {
+  code: PublicGeminiErrorCode;
+  message: string;
+  status: number;
+};
+
+export class GeminiConfigurationError extends Error {
+  constructor() {
+    super("Set GEMINI_API_KEY in the server environment.");
+    this.name = "GeminiConfigurationError";
+  }
+}
+
+export class GeminiProviderError extends Error {
+  readonly status: number;
+
+  constructor(status: number) {
+    super("Gemini returned an unsuccessful response.");
+    this.name = "GeminiProviderError";
+    this.status = status;
+  }
+}
+
+export function toPublicGeminiError(error: unknown): PublicGeminiError {
+  if (error instanceof GeminiConfigurationError) {
+    return {
+      code: "GEMINI_NOT_CONFIGURED",
+      message: "Gemini is not configured. Set GEMINI_API_KEY on the server.",
+      status: 503,
+    };
+  }
+
+  if (error instanceof GeminiProviderError) {
+    if (error.status === 401 || error.status === 403) {
+      return {
+        code: "GEMINI_AUTHENTICATION_FAILED",
+        message: "Gemini rejected the configured API key.",
+        status: 502,
+      };
+    }
+
+    if (error.status === 429) {
+      return {
+        code: "GEMINI_RATE_LIMITED",
+        message: "Gemini's request limit was reached. Try again later.",
+        status: 503,
+      };
+    }
+
+    if (error.status >= 500) {
+      return {
+        code: "GEMINI_UNAVAILABLE",
+        message: "Gemini is temporarily unavailable. Try again later.",
+        status: 503,
+      };
+    }
+  }
+
+  if (error instanceof Error && error.name === "TimeoutError") {
+    return {
+      code: "GEMINI_REQUEST_TIMED_OUT",
+      message: "The controlled Gemini request timed out. Try again later.",
+      status: 504,
+    };
+  }
+
+  return {
+    code: "GEMINI_REQUEST_FAILED",
+    message: "The controlled Gemini request failed. Check the server configuration and try again.",
+    status: 502,
+  };
+}
