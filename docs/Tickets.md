@@ -72,7 +72,7 @@ On 2026-10-03, the user requested `gpt-taste`, a black-and-white palette, and a 
 
 ### T0004 — Paper Section Model
 
-- **Status:** READY
+- **Status:** VERIFY
 - **Dependencies:** T0003
 - **Branch:** `codex/t0004-paper-sections`
 - **Goal:** Represent extracted paper text as an ordered collection of sections.

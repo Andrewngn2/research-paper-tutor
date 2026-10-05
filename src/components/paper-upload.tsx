@@ -3,6 +3,7 @@
 import { useId, useRef, useState, type ChangeEvent } from "react";
 import { formatFileSize, validatePaperFile } from "../lib/paper-file";
 import { extractPaper, type PaperExtractionResult } from "../lib/pdf-extraction";
+import { splitIntoSections } from "../lib/paper-sections";
 import styles from "./paper-upload.module.css";
 
 export default function PaperUpload() {
@@ -18,6 +19,7 @@ export default function PaperUpload() {
   const errorId = `${id}-error`;
   const controlLabel = selectedFile ? "Replace paper" : "Choose a paper";
   const describedBy = `${descriptionId} ${selectionId}${error ? ` ${errorId}` : ""}`;
+  const sections = extraction?.status === "success" ? splitIntoSections(extraction.text) : [];
 
   function handleSelection(event: ChangeEvent<HTMLInputElement>) {
     const file = event.currentTarget.files?.[0];
@@ -124,7 +126,17 @@ export default function PaperUpload() {
               <p className={styles.extractionStatus} role="status">
                 Text extracted from {extraction.filename}.
               </p>
-              <pre className={styles.extractedText}>{extraction.text}</pre>
+              <div className={styles.sectionList} aria-label="Detected paper sections">
+                {sections.map((section) => (
+                  <details className={styles.paperSection} key={section.id}>
+                    <summary>
+                      <span>{section.title}</span>
+                      <span className={styles.sectionOrder}>Section {section.order}</span>
+                    </summary>
+                    <pre className={styles.extractedText}>{section.content}</pre>
+                  </details>
+                ))}
+              </div>
             </>
           ) : (
             <p className={styles.extractionError} role="alert">
