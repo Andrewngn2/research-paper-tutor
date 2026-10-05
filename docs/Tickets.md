@@ -171,7 +171,7 @@ On 2026-10-05, after accepting T0007 and authorizing its merge, the user request
 
 ### T0010 — Guided Reading Flow
 
-- **Status:** VERIFY
+- **Status:** COMPLETE
 - **Dependencies:** T0006, T0007, T0008, T0009
 - **Branch:** `codex/t0010-guided-reading-flow`
 - **Goal:** Combine existing features into one controlled section learning flow.
@@ -179,13 +179,18 @@ On 2026-10-05, after accepting T0007 and authorizing its merge, the user request
 - **Do not touch / non-goals:** Autonomous model navigation, persistence, recommendation, authentication, or advanced analytics.
 - **Requirements:** Use explicit `PREVIEW`, `READING`, `CHECKPOINT`, `FEEDBACK`, `REVIEW`, and `NEXT_SECTION` stages. Application code owns progression; handle the final section clearly. Reuse existing AI functions instead of adding an agent.
 - **Acceptance criteria:** A user completes a section from preview through feedback and review, then can advance to the next section or finish the paper. Failed AI requests allow recovery without corrupting the flow.
-- **Manual verification:** See the T0010 checklist and verification record in `docs/Manual_Verification_Guide.md`. Automated stage transitions and all project quality gates pass; a live selected-section guide now displays and advances to `READING`. Checkpoint completion, next/final-section behavior, controlled AI-failure recovery, and AI educational quality remain pending browser review.
+- **Manual verification:** See the T0010 checklist and verification record in `docs/Manual_Verification_Guide.md`. Automated stage transitions and project quality gates pass; a live selected-section guide displayed and advanced to `READING`. Remaining checkpoint, section advancement, final-section, controlled AI-failure, and educational-quality checks are recorded as follow-ups.
+
+#### T0010 acceptance review
+
+- **Decision:** ACCEPT WITH FOLLOW-UP by the user on 2026-10-05. The live Introduction guide rendered after the evidence-normalization fix; remaining manual flow and AI-quality checks are recorded in F010 and the verification guide.
+- **Merge:** Fast-forwarded to `main` as `3a7e224` on 2026-10-05.
 
 ## Milestone 5 — Persistence
 
 ### T0011 — Supabase Foundation
 
-- **Status:** PLANNED
+- **Status:** READY
 - **Dependencies:** T0010; the core learning flow must work first
 - **Branch:** `codex/t0011-supabase-foundation`
 - **Goal:** Establish explicit, minimal persistent storage access.

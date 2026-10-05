@@ -392,6 +392,11 @@ These checks also require separate software and educational-quality findings. Ch
 - **Pending human steps:** Complete the remaining T0010 checks in steps 3–6 with configured provider access. Observe next-section and final-section behavior, and one injected AI failure followed by successful retry. Review the displayed guide's usefulness and source-grounding, then record software behavior separately from AI educational quality.
 - **Follow-up after user-reported guide error:** Focused guide, Gemini error, and flow checks passed all 15 tests. Evidence comparison now ignores punctuation/typographic differences while preserving word sequence and handles PDF line-wrap hyphenation. The user-selected Introduction (35,089 extracted characters) generated a valid guide in the open browser and advanced to **READING**. All 10 displayed evidence excerpts matched the selected source under the updated comparison. This verifies the T0010 guide integration for one section; next-section, final-section, and controlled-failure steps above remain pending. Educational quality still needs a human review.
 
+### T0010 acceptance review
+
+- **Decision:** ACCEPT WITH FOLLOW-UP by the user on 2026-10-05 after reviewing the corrected live guide. Remaining section-advancement, final-section, controlled AI-retry, and educational-quality checks are tracked in F010.
+- **Merge:** Fast-forwarded to `main` as `3a7e224` on 2026-10-05.
+
 ## T0009 — Section Guide Generation
 
 ### Manual verification steps
