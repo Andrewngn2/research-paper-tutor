@@ -3,6 +3,7 @@ import test from "node:test";
 
 import {
   GeminiConfigurationError,
+  GeminiInvalidResponseError,
   GeminiProviderError,
   toPublicGeminiError,
 } from "../src/lib/gemini-errors.ts";
@@ -21,6 +22,14 @@ test("Gemini authentication failures do not expose provider details", () => {
   assert.equal(result.status, 502);
   assert.equal(result.code, "GEMINI_AUTHENTICATION_FAILED");
   assert.doesNotMatch(JSON.stringify(result), /secret-bearing provider detail/i);
+});
+
+test("invalid structured model output produces a recoverable safe response", () => {
+  const result = toPublicGeminiError(new GeminiInvalidResponseError());
+
+  assert.equal(result.status, 502);
+  assert.equal(result.code, "GEMINI_INVALID_RESPONSE");
+  assert.match(result.message, /try generating them again/i);
 });
 
 test("Gemini rate limits and provider outages map to safe responses", () => {

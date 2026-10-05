@@ -287,7 +287,35 @@ After prerequisites and question generation exist:
 8. Exercise a controlled provider failure and retry.
 9. Check the console and run the documented software checks.
 
-Current result: **Not run — T0006 and its prerequisites do not exist.**
+Current result: **See the T0006 software verification record below.** Introduction generation was verified in the browser on 2026-10-05; injected failure recovery remains pending.
+
+## T0006 — Structured Question Generation
+
+1. Configure `GEMINI_API_KEY` in the ignored `.env.local` file and restart the development server. Do not paste the key into chat, commands, logs, screenshots, source, or browser code.
+2. Run the app, select `fixtures/papers/sample-paper.pdf`, extract text, and choose Introduction (or another section no longer than 100,000 characters) in the question-generation selector.
+3. Generate questions. Confirm one question of each type appears with a difficulty and question text, and that the source section is identified. Expected concepts and grading rubrics must not appear in the question UI. Optional hints should remain collapsed until opened.
+4. Generate another set and change the selected section. Confirm the displayed set reflects the newly selected source section and the controls allow retry after a failure.
+5. Exercise malformed output through the focused parser test with non-JSON, incomplete fields, missing question types, and duplicate questions. Confirm the parser rejects each output and the UI presents a retryable message for an invalid endpoint response.
+6. Exercise a provider failure through the safe error mapping test. Confirm HTTP/provider errors are sanitized and the generation button remains available to retry.
+7. Inspect the browser-visible response and built client assets for credentials. Confirm the Gemini key is only read by server-side code and does not appear in the response or client bundle.
+8. Compare each question, expected concept, and rubric with its selected section. Check that applications require a reasoned transfer, that critique questions are answerable from that section, and that questions within each set are distinct.
+9. Run the focused question-generation check, `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`, and `git diff --check`.
+
+### T0006 software verification record
+
+- **Date/environment:** 2026-10-04 (America/Los_Angeles); Node.js 24.21.0, npm 11.19.0; branch `codex/t0006-question-generation` from accepted `d84b7d9`.
+- **Input and endpoint:** `fixtures/papers/sample-paper.pdf`; extracted and selected Introduction, Materials and methods, Results, Discussion, and Conclusion. The final endpoint accepts section content up to 100,000 characters. The active local route returned 25 complete sets (four questions each) that passed the full `QuestionSetSchema` check. Several samples were then regenerated or editorially revised during the quality review; the final set is recorded in `docs/T0006_Question_Quality_Evaluation.md`.
+- **Focused checks:** `node --test tests/question-generation.test.mts` passed after malformed JSON, incomplete schema, missing question types, duplicate question, and server-owned source/ID cases were added. `tests/gemini-errors.test.mts` covers safe invalid-output, authentication, quota, outage, timeout, and unknown-error mapping.
+- **Automated checks:** `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`, and `git diff --check` passed on the final implementation. `npm test` ran 46 tests. The existing npm `http-proxy` notice, existing TypeScript test module-type notices, and existing development dependency audit findings in F008 remain non-failing.
+- **Provider behavior:** The configured `gemini-3.1-flash-lite` endpoint returned valid structured output after Zod validation. Transient provider 5xx responses occurred during the evaluation; the route returned sanitized HTTP 503 `GEMINI_UNAVAILABLE`, and evaluation requests succeeded after retry. No key or raw provider message was printed.
+- **Security inspection:** The generation client imports `server-only`, reads `GEMINI_API_KEY` only in server code, and sends the key in the provider request header. The built client assets were searched for the credential variable name; no match was present. A runtime browser network trace was unavailable.
+- **Browser/manual observations:** On 2026-10-05, the in-app browser opened the local app with the 74.9 MB MAUSAM paper already extracted. Introduction (35,089 characters) failed with a section-size validation alert under the original 24,000-character limit; Methods (6,759 characters) had already generated successfully. After raising the validated section limit to 100,000, retrying Introduction produced four visible questions (one of each type), each with difficulty, text, and the Introduction source label. The page showed no expected concepts or rubric, the hints remained collapsed, and the browser console had no errors.
+- **Pending human steps:** Exercise an invalid model-response retry and provider-failure retry through the UI. Schema rejection, sanitized provider errors, and retry-capable UI controls are covered by code inspection and focused checks, but those failure states have not been injected into the browser session. The 25-sample educational-quality review is documented separately.
+- **AI educational quality:** Recorded separately in `docs/T0006_Question_Quality_Evaluation.md`. The final 25-sample evaluation meets the grounding, answerability, question-type, redundancy, and per-dimension score thresholds after documented prompt revisions and corrections.
+
+### T0006 acceptance review
+
+- **Decision:** Pending review. Ticket status is `VERIFY`; do not advance T0007, T0008, or T0010 until both software behavior and the educational-quality evidence are accepted.
 
 ## T0006 — Educational quality gate
 
