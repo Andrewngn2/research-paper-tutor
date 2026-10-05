@@ -58,7 +58,7 @@ Only the bounded development-only Gemini verification path calls an AI provider.
 
 The browser renders the Next.js/React landing experience. Three.js dynamically renders a decorative monochrome loss landscape with analytic gradient-descent trajectories. GSAP animates page elements. PDF selection validates filename, MIME metadata, and nonzero size, then keeps the selected `File` in local React state. PDF.js reads the selected file in the browser tab and returns its filename, selectable text, status, and any extraction error. No remote upload or persistence occurs. Selection and extraction results are lost on reload. Image-only PDFs report that OCR is unavailable.
 
-Planned learning flow: PDF → extracted text → ordered sections → guide → reading → questions → answers → grading → feedback. The landing page, local PDF selection, and local PDF extraction exist. T0004 owns the next step: representing extracted text as ordered sections.
+Planned learning flow: PDF → extracted text → ordered sections → guide → reading → questions → answers → grading → feedback. The landing page, local PDF selection and extraction, ordered section model, and bounded Gemini verification path exist. T0006 owns the next step: generating paper-grounded structured questions from one section.
 
 ## Verification status
 
