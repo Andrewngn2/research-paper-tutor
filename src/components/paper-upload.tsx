@@ -4,6 +4,7 @@ import { useId, useRef, useState, type ChangeEvent } from "react";
 import { formatFileSize, validatePaperFile } from "../lib/paper-file";
 import { extractPaper, type PaperExtractionResult } from "../lib/pdf-extraction";
 import { splitIntoSections } from "../lib/paper-sections";
+import { QuestionSetSchema, type QuestionSet } from "../lib/questions";
 import styles from "./paper-upload.module.css";
 
 export default function PaperUpload() {
@@ -11,7 +12,11 @@ export default function PaperUpload() {
   const [error, setError] = useState<string | null>(null);
   const [extraction, setExtraction] = useState<PaperExtractionResult | null>(null);
   const [isExtracting, setIsExtracting] = useState(false);
+  const [selectedSectionId, setSelectedSectionId] = useState("");
+  const [questionSet, setQuestionSet] = useState<QuestionSet | null>(null);
+  const [isGenerating, setIsGenerating] = useState(false);
   const extractionRequest = useRef(0);
+  const questionGenerationRequest = useRef(0);
   const id = useId();
   const fileInputId = `${id}-paper`;
   const descriptionId = `${id}-description`;
@@ -20,6 +25,7 @@ export default function PaperUpload() {
   const controlLabel = selectedFile ? "Replace paper" : "Choose a paper";
   const describedBy = `${descriptionId} ${selectionId}${error ? ` ${errorId}` : ""}`;
   const sections = extraction?.status === "success" ? splitIntoSections(extraction.text) : [];
+  const selectedSection = sections.find(({ id }) => id === selectedSectionId) ?? sections[0];
 
   function handleSelection(event: ChangeEvent<HTMLInputElement>) {
     const file = event.currentTarget.files?.[0];
@@ -40,21 +46,67 @@ export default function PaperUpload() {
     setSelectedFile(file);
     setError(null);
     setExtraction(null);
+    setQuestionSet(null);
+    questionGenerationRequest.current += 1;
+    setIsGenerating(false);
     setIsExtracting(false);
     extractionRequest.current += 1;
   }
 
   async function handleExtraction() {
-    if (!selectedFile || isExtracting) return;
+    if (!selectedFile || isExtracting || isGenerating) return;
     const request = ++extractionRequest.current;
     setIsExtracting(true);
     setError(null);
 
     try {
       const result = await extractPaper(selectedFile);
-      if (request === extractionRequest.current) setExtraction(result);
+      if (request === extractionRequest.current) {
+        setExtraction(result);
+        setQuestionSet(null);
+        setSelectedSectionId("");
+      }
     } finally {
       if (request === extractionRequest.current) setIsExtracting(false);
+    }
+  }
+
+  async function handleQuestionGeneration() {
+    if (!selectedSection || isGenerating) return;
+    const request = ++questionGenerationRequest.current;
+    setIsGenerating(true);
+    setError(null);
+
+    try {
+      const response = await fetch("/api/questions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: selectedSection.id,
+          title: selectedSection.title,
+          order: selectedSection.order,
+          content: selectedSection.content,
+        }),
+      });
+      const result: unknown = await response.json();
+      if (request !== questionGenerationRequest.current) return;
+      if (!response.ok) {
+        const message = typeof result === "object" && result !== null && "error" in result && typeof result.error === "string"
+          ? result.error
+          : "Questions could not be generated. Try again.";
+        throw new Error(message);
+      }
+
+      const parsed = QuestionSetSchema.safeParse(result);
+      if (!parsed.success) throw new Error("The returned questions could not be read. Try generating them again.");
+      if (request === questionGenerationRequest.current) setQuestionSet(parsed.data);
+    } catch (generationError: unknown) {
+      if (request === questionGenerationRequest.current) {
+        setQuestionSet(null);
+        setError(generationError instanceof Error ? generationError.message : "Questions could not be generated. Try again.");
+      }
+    } finally {
+      if (request === questionGenerationRequest.current) setIsGenerating(false);
     }
   }
 
@@ -113,7 +165,7 @@ export default function PaperUpload() {
         <button
           type="button"
           className={styles.extractButton}
-          disabled={isExtracting}
+          disabled={isExtracting || isGenerating}
           onClick={handleExtraction}
         >
           {isExtracting ? "Extracting text…" : extraction ? "Extract text again" : "Extract text"}
@@ -137,6 +189,53 @@ export default function PaperUpload() {
                   </details>
                 ))}
               </div>
+              {sections.length > 0 && (
+                <div className={styles.questionGenerator}>
+                  <label className={styles.sectionSelectLabel} htmlFor={`${id}-question-section`}>Generate questions from one section</label>
+                  <div className={styles.questionControls}>
+                    <select
+                      id={`${id}-question-section`}
+                      className={styles.sectionSelect}
+                      value={selectedSection?.id ?? ""}
+                      disabled={isGenerating}
+                      onChange={(event) => {
+                        questionGenerationRequest.current += 1;
+                        setSelectedSectionId(event.currentTarget.value);
+                        setQuestionSet(null);
+                        setError(null);
+                        setIsGenerating(false);
+                      }}
+                    >
+                      {sections.map((section) => <option key={section.id} value={section.id}>{section.title}</option>)}
+                    </select>
+                    <button
+                      type="button"
+                      className={styles.generateButton}
+                      disabled={!selectedSection || isGenerating}
+                      onClick={handleQuestionGeneration}
+                    >
+                      {isGenerating ? "Generating questions…" : questionSet ? "Generate another set" : "Generate questions"}
+                    </button>
+                  </div>
+                  {questionSet && (
+                    <section className={styles.questionSet} aria-label="Generated comprehension questions">
+                      <p className={styles.questionSetSource}>Questions from {questionSet.sourceSection.title}</p>
+                      <ol className={styles.generatedQuestions}>
+                        {questionSet.questions.map((question, index) => (
+                          <li className={styles.generatedQuestion} key={question.id}>
+                            <div className={styles.questionMeta}>
+                              <span>{question.type}</span>
+                              <span>{question.difficulty}</span>
+                            </div>
+                            <p>{index + 1}. {question.question}</p>
+                            {question.hint && <details className={styles.questionHint}><summary>Show hint</summary><p>{question.hint}</p></details>}
+                          </li>
+                        ))}
+                      </ol>
+                    </section>
+                  )}
+                </div>
+              )}
             </>
           ) : (
             <p className={styles.extractionError} role="alert">

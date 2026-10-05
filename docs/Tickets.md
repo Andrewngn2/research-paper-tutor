@@ -98,7 +98,7 @@ On 2026-10-03, the user requested `gpt-taste`, a black-and-white palette, and a 
 
 ### T0006 — Structured Question Generation
 
-- **Status:** READY
+- **Status:** VERIFY
 - **Dependencies:** T0004, T0005
 - **Branch:** `codex/t0006-question-generation`
 - **Goal:** Generate useful comprehension questions from one paper section.
@@ -106,7 +106,7 @@ On 2026-10-03, the user requested `gpt-taste`, a black-and-white palette, and a 
 - **Do not touch / non-goals:** Answer grading, history, adaptation, cross-paper generation, learning-stage orchestration, or persistence.
 - **Requirements:** Support understanding, mechanism, application, and critique questions; avoid recall-dominated sets. Include ID, type, difficulty, question text, expected concepts, grading rubric, source section, and optional hint. Use structured model output validated with Zod. Preserve grounding and keep expected concepts/rubrics from prematurely revealing answers in the question UI.
 - **Acceptance criteria:** One section produces a valid structured question set visible in the UI with type, difficulty, and text. Invalid output and provider failures are recoverable. Questions are answerable from the section. Complete the 25-sample quality evaluation in the verification guide; the reviewer must accept question quality before dependent learning features proceed.
-- **Manual verification:** Use the standard paper's Introduction or equivalent section, generate multiple sets, inspect grounding and displayed fields, and exercise malformed-output handling through a controlled test. Record educational quality separately from software results.
+- **Manual verification:** Use the standard paper's Introduction or equivalent section, generate multiple sets, inspect grounding and displayed fields, and exercise malformed-output handling through a controlled test. Software and AI educational-quality results are recorded separately in `docs/Manual_Verification_Guide.md` and `docs/T0006_Question_Quality_Evaluation.md`; Introduction generation was verified in the browser on 2026-10-05, while injected failure recovery remains unverified in the UI.
 
 ### T0007 — Question Answer Interface
 

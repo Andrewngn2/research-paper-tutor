@@ -1,5 +1,6 @@
 export type PublicGeminiErrorCode =
   | "GEMINI_NOT_CONFIGURED"
+  | "GEMINI_INVALID_RESPONSE"
   | "GEMINI_AUTHENTICATION_FAILED"
   | "GEMINI_RATE_LIMITED"
   | "GEMINI_UNAVAILABLE"
@@ -29,7 +30,21 @@ export class GeminiProviderError extends Error {
   }
 }
 
+export class GeminiInvalidResponseError extends Error {
+  constructor() {
+    super("Gemini returned an invalid structured response.");
+    this.name = "GeminiInvalidResponseError";
+  }
+}
+
 export function toPublicGeminiError(error: unknown): PublicGeminiError {
+  if (error instanceof GeminiInvalidResponseError) {
+    return {
+      code: "GEMINI_INVALID_RESPONSE",
+      message: "Gemini returned questions in an unusable format. Try generating them again.",
+      status: 502,
+    };
+  }
   if (error instanceof GeminiConfigurationError) {
     return {
       code: "GEMINI_NOT_CONFIGURED",
@@ -67,14 +82,14 @@ export function toPublicGeminiError(error: unknown): PublicGeminiError {
   if (error instanceof Error && error.name === "TimeoutError") {
     return {
       code: "GEMINI_REQUEST_TIMED_OUT",
-      message: "The controlled Gemini request timed out. Try again later.",
+      message: "The Gemini request timed out. Try again later.",
       status: 504,
     };
   }
 
   return {
     code: "GEMINI_REQUEST_FAILED",
-    message: "The controlled Gemini request failed. Check the server configuration and try again.",
+    message: "The Gemini request failed. Check the server configuration and try again.",
     status: 502,
   };
 }
