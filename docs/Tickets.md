@@ -154,7 +154,7 @@ On 2026-10-05, after accepting T0007 and authorizing its merge, the user request
 
 ### T0009 — Section Guide Generation
 
-- **Status:** PLANNED
+- **Status:** VERIFY
 - **Dependencies:** T0004, T0005
 - **Branch:** `codex/t0009-section-guide`
 - **Goal:** Provide a short pre-reading guide for a section.
@@ -162,7 +162,7 @@ On 2026-10-05, after accepting T0007 and authorizing its merge, the user request
 - **Do not touch / non-goals:** Whole-section replacement summaries, whole-paper summaries, grading changes, navigation orchestration, or persistence.
 - **Requirements:** Return a validated objective, prerequisite concepts, key ideas to watch for, important terminology, and reading prompts. Ground the guide in the selected section and encourage reading the original text.
 - **Acceptance criteria:** A supported section displays a structured pre-reading guide. Failures are recoverable. The guide prepares the reader without replacing the section or giving away checkpoint answers.
-- **Manual verification:** Generate guides for the sample's Introduction and another section, compare them with the source, and exercise invalid-output recovery.
+- **Manual verification:** See the T0009 checklist and verification record in `docs/Manual_Verification_Guide.md`. Live provider calls for Introduction and Results were attempted; the first outputs failed exact-evidence validation, and later calls encountered provider outages. Browser display and failure-retry observations remain pending.
 
 ### T0010 — Guided Reading Flow
 

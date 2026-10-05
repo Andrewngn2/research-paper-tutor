@@ -6,6 +6,7 @@ import {
   GeminiInvalidResponseError,
   GeminiProviderError,
   toPublicGeminiError,
+  toPublicGuideError,
   toPublicGradingError,
 } from "../src/lib/gemini-errors.ts";
 
@@ -57,5 +58,16 @@ test("grading errors are recoverable and use grading-specific safe messages", ()
   assert.match(invalid.message, /answer is saved/i);
   assert.match(outage.message, /grading again later/i);
   assert.match(unknown.message, /grading could not be completed/i);
+  assert.doesNotMatch(JSON.stringify([invalid, outage, unknown]), /secret-bearing/);
+});
+
+test("guide validation and provider failures map to safe retry messages", () => {
+  const invalid = toPublicGuideError(new GeminiInvalidResponseError());
+  const outage = toPublicGuideError(new GeminiProviderError(503));
+  const unknown = toPublicGuideError(new Error("secret-bearing provider detail"));
+
+  assert.match(invalid.message, /guide could not be validated/i);
+  assert.match(outage.message, /try generating the guide again later/i);
+  assert.match(unknown.message, /guide could not be generated/i);
   assert.doesNotMatch(JSON.stringify([invalid, outage, unknown]), /secret-bearing/);
 });

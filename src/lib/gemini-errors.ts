@@ -107,3 +107,17 @@ export function toPublicGradingError(error: unknown): PublicGeminiError {
   };
   return { ...publicError, message: messages[publicError.code] };
 }
+
+export function toPublicGuideError(error: unknown): PublicGeminiError {
+  const publicError = toPublicGeminiError(error);
+  const messages: Record<PublicGeminiErrorCode, string> = {
+    GEMINI_NOT_CONFIGURED: "Guide generation is unavailable because Gemini is not configured on the server.",
+    GEMINI_INVALID_RESPONSE: "The section guide could not be validated. Try generating it again.",
+    GEMINI_AUTHENTICATION_FAILED: "Guide generation could not connect to Gemini. Check the server configuration.",
+    GEMINI_RATE_LIMITED: "Gemini's request limit was reached. Try generating the guide again later.",
+    GEMINI_UNAVAILABLE: "Gemini is temporarily unavailable. Try generating the guide again later.",
+    GEMINI_REQUEST_FAILED: "The guide could not be generated. Try again.",
+    GEMINI_REQUEST_TIMED_OUT: "Guide generation took too long. Try again.",
+  };
+  return { ...publicError, message: messages[publicError.code] };
+}

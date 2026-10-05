@@ -7,6 +7,7 @@ import { splitIntoSections } from "../lib/paper-sections";
 import { AnswerGradeSchema, type AnswerGrade } from "../lib/grading";
 import type { Question } from "../lib/questions";
 import { QuestionSetSchema, type QuestionSet } from "../lib/questions";
+import { SectionGuideSchema, type SectionGuide } from "../lib/guides";
 import styles from "./paper-upload.module.css";
 
 type LocalAnswer = {
@@ -30,8 +31,12 @@ export default function PaperUpload() {
   const [questionIndex, setQuestionIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, LocalAnswer>>({});
   const [isGenerating, setIsGenerating] = useState(false);
+  const [guide, setGuide] = useState<SectionGuide | null>(null);
+  const [guideError, setGuideError] = useState<string | null>(null);
+  const [isGeneratingGuide, setIsGeneratingGuide] = useState(false);
   const extractionRequest = useRef(0);
   const questionGenerationRequest = useRef(0);
+  const guideGenerationRequest = useRef(0);
   const gradingSession = useRef(0);
   const id = useId();
   const fileInputId = `${id}-paper`;
@@ -110,6 +115,10 @@ export default function PaperUpload() {
     setError(null);
     setExtraction(null);
     setQuestionSet(null);
+    setGuide(null);
+    setGuideError(null);
+    guideGenerationRequest.current += 1;
+    setIsGeneratingGuide(false);
     setQuestionIndex(0);
     setAnswers({});
     gradingSession.current += 1;
@@ -130,6 +139,9 @@ export default function PaperUpload() {
       if (request === extractionRequest.current) {
         setExtraction(result);
         setQuestionSet(null);
+        setGuide(null);
+        setGuideError(null);
+        guideGenerationRequest.current += 1;
         setQuestionIndex(0);
         setAnswers({});
         gradingSession.current += 1;
@@ -137,6 +149,38 @@ export default function PaperUpload() {
       }
     } finally {
       if (request === extractionRequest.current) setIsExtracting(false);
+    }
+  }
+
+  async function handleGuideGeneration() {
+    if (!selectedSection || isGeneratingGuide) return;
+    const request = ++guideGenerationRequest.current;
+    setIsGeneratingGuide(true);
+    setGuideError(null);
+    try {
+      const response = await fetch("/api/guides", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(selectedSection),
+      });
+      const result: unknown = await response.json();
+      if (request !== guideGenerationRequest.current) return;
+      if (!response.ok) {
+        const message = typeof result === "object" && result !== null && "error" in result && typeof result.error === "string"
+          ? result.error
+          : "The section guide could not be generated. Try again.";
+        throw new Error(message);
+      }
+      const parsed = SectionGuideSchema.safeParse(result);
+      if (!parsed.success) throw new Error("The returned guide could not be validated. Try generating it again.");
+      setGuide(parsed.data);
+    } catch (generationError: unknown) {
+      if (request === guideGenerationRequest.current) {
+        setGuide(null);
+        setGuideError(generationError instanceof Error ? generationError.message : "The section guide could not be generated. Try again.");
+      }
+    } finally {
+      if (request === guideGenerationRequest.current) setIsGeneratingGuide(false);
     }
   }
 
@@ -239,7 +283,7 @@ export default function PaperUpload() {
         <button
           type="button"
           className={styles.extractButton}
-          disabled={isExtracting || isGenerating}
+          disabled={isExtracting || isGenerating || isGeneratingGuide}
           onClick={handleExtraction}
         >
           {isExtracting ? "Extracting text…" : extraction ? "Extract text again" : "Extract text"}
@@ -265,17 +309,20 @@ export default function PaperUpload() {
               </div>
               {sections.length > 0 && (
                 <div className={styles.questionGenerator}>
-                  <label className={styles.sectionSelectLabel} htmlFor={`${id}-question-section`}>Generate questions from one section</label>
+                  <label className={styles.sectionSelectLabel} htmlFor={`${id}-question-section`}>Selected paper section</label>
                   <div className={styles.questionControls}>
                     <select
                       id={`${id}-question-section`}
                       className={styles.sectionSelect}
                       value={selectedSection?.id ?? ""}
-                      disabled={isGenerating}
+                      disabled={isGenerating || isGeneratingGuide}
                       onChange={(event) => {
                         questionGenerationRequest.current += 1;
+                        guideGenerationRequest.current += 1;
                         setSelectedSectionId(event.currentTarget.value);
                         setQuestionSet(null);
+                        setGuide(null);
+                        setGuideError(null);
                         setQuestionIndex(0);
                         setAnswers({});
                         gradingSession.current += 1;
@@ -288,12 +335,42 @@ export default function PaperUpload() {
                     <button
                       type="button"
                       className={styles.generateButton}
+                      disabled={!selectedSection || isGeneratingGuide}
+                      onClick={handleGuideGeneration}
+                    >
+                      {isGeneratingGuide ? "Preparing guide…" : guide ? "Regenerate guide" : "Prepare reading guide"}
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.generateButton}
                       disabled={!selectedSection || isGenerating}
                       onClick={handleQuestionGeneration}
                     >
                       {isGenerating ? "Generating questions…" : questionSet ? "Generate another set" : "Generate questions"}
                     </button>
                   </div>
+                  {guideError && (
+                    <div className={styles.guideError} role="alert">
+                      <p>{guideError}</p>
+                      <button type="button" className={styles.retryGrade} disabled={isGeneratingGuide} onClick={() => void handleGuideGeneration()}>Retry guide</button>
+                    </div>
+                  )}
+                  {guide && (
+                    <section className={styles.sectionGuide} aria-label={`Reading guide for ${guide.sourceSection.title}`}>
+                      <p className={styles.questionSetSource}>Before reading · {guide.sourceSection.title}</p>
+                      <p className={styles.guideInstruction}>Use these prompts as you read the original section below. This guide is a companion, not a replacement.</p>
+                      <h3>Objective</h3>
+                      <GuideItem item={guide.objective} />
+                      <h3>Prerequisite concepts</h3>
+                      {guide.prerequisiteConcepts.length ? <ul>{guide.prerequisiteConcepts.map((item, index) => <li key={`prerequisite-${index}`}><GuideItem item={item} /></li>)}</ul> : <p className={styles.guideEmpty}>No prerequisite concepts were identified from this section.</p>}
+                      <h3>Key ideas to watch for</h3>
+                      <ul>{guide.keyIdeas.map((item, index) => <li key={`idea-${index}`}><GuideItem item={item} /></li>)}</ul>
+                      <h3>Important terminology</h3>
+                      {guide.terminology.length ? <ul>{guide.terminology.map((item, index) => <li key={`term-${index}`}><strong>{item.term}</strong> — {item.meaning}<details className={styles.guideEvidence}><summary>Source evidence</summary><blockquote>{item.sourceEvidence}</blockquote></details></li>)}</ul> : <p className={styles.guideEmpty}>No section-specific terminology was identified.</p>}
+                      <h3>Reading prompts</h3>
+                      <ol>{guide.readingPrompts.map((item, index) => <li key={`prompt-${index}`}><GuideItem item={item} /></li>)}</ol>
+                    </section>
+                  )}
                   {questionSet && (
                     <section className={styles.questionSet} aria-label="Generated comprehension questions">
                       <p className={styles.questionSetSource}>Questions from {questionSet.sourceSection.title}</p>
@@ -384,4 +461,8 @@ export default function PaperUpload() {
       )}
     </div>
   );
+}
+
+function GuideItem({ item }: { item: { text: string; sourceEvidence: string } }) {
+  return <>{item.text}<details className={styles.guideEvidence}><summary>Source evidence</summary><blockquote>{item.sourceEvidence}</blockquote></details></>;
 }
