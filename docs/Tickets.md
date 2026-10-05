@@ -21,7 +21,7 @@ All implementation tickets require the ten-part completion report in `AGENTS.md`
 
 ### T0001 — Project Skeleton
 
-- **Status:** VERIFY
+- **Status:** COMPLETE
 - **Dependencies:** None
 - **Branch:** `codex/t0001-project-skeleton`
 - **Goal:** Create the initial Next.js + React + strict TypeScript application shell.
