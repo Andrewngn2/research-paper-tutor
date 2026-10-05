@@ -2,7 +2,34 @@
 
 An MVP for learning from research papers through guided reading, paper-grounded comprehension questions, free-response answers, rubric-based grading, and learning feedback.
 
-This repository currently contains the implementation plan only. There is no application, package configuration, or installed dependency yet.
+The T0001 implementation branch contains a Next.js + React + TypeScript landing page with a live 3D research scene with a future paper-upload placeholder. File selection and learning features arrive in later tickets.
+
+## Run locally
+
+Use Node.js 24 and npm 11. The tested Node version is pinned in `.nvmrc`; with nvm installed, run `nvm install` and `nvm use`.
+
+```sh
+npm ci
+npm run dev
+```
+
+Open the local URL reported by Next.js, normally [http://localhost:3000](http://localhost:3000). Stop the server with Ctrl+C. No API keys, database, or environment files are needed for this ticket.
+
+## Commands
+
+| Command | Purpose |
+| --- | --- |
+| `npm run dev` | Start the development server |
+| `npm run lint` | Run ESLint; warnings fail the check |
+| `npm run typecheck` | Generate Next.js route types and run strict TypeScript checks |
+| `npm run build` | Create the production build |
+| `npm start` | Serve the production build after building |
+
+There is no automated test suite or test script for this frontend shell. Use the [T0001 manual checklist](docs/Manual_Verification_Guide.md#t0001--project-skeleton). The runtime packages are Next.js, React, React DOM, GSAP with its React integration, and Three.js. GSAP drives page reveals and desktop scroll pinning; Three.js renders curved paper meshes and extruded equations in a dynamically loaded WebGL scene. Development packages provide TypeScript, matching type definitions, ESLint, and Next.js lint rules. Exact versions and the dependency tree are pinned in `package.json` and `package-lock.json`.
+
+The setup uses the App Router and plain CSS following the official [installation](https://nextjs.org/docs/app/getting-started/installation) and [ESLint configuration](https://nextjs.org/docs/app/api-reference/config/eslint) documentation. Geist and the equation font are bundled locally with their licenses, so builds and page rendering need no external font service. See `public/fonts/Geist-OFL.txt` and `public/fonts/Helvetiker-LICENSE.txt`. Geist comes from the [Google Fonts repository](https://github.com/google/fonts/tree/main/ofl/geist); the equation typeface comes from the [Three.js examples](https://github.com/mrdoob/three.js/tree/dev/examples/fonts).
+
+The scene floats and rotates actual 3D geometry, with lighting, shadows, and mouse parallax. Use the fixed pause button to freeze all motion; the operating system’s reduced-motion preference also disables animation. Rendering stops while the scene is offscreen or the document is hidden. WebGL2 support is needed for the decorative scene; if initialization fails, the page content and controls remain usable. The descriptive panels and example-question carousel are illustrative landing-page interactions.
 
 ## Start here
 
@@ -29,9 +56,7 @@ Acceptance review belongs in the planning chat or PR review. Implementers must n
 
 ## Next action
 
-Hand off **T0001 — Project Skeleton**. The first handoff is included in the [template](docs/Codex_Ticket_Handoff_Template.md#first-handoff--t0001).
-
-There are no setup or build commands yet. T0001 will add and document the applicable commands.
+Review **T0001 — Project Skeleton** after verification. Acceptance and merge precede the merged-state snapshot update and the next ticket's handoff. The [handoff template](docs/Codex_Ticket_Handoff_Template.md) includes the acceptance-review prompt.
 
 ## MVP boundary
 
