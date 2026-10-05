@@ -98,7 +98,7 @@ On 2026-10-03, the user requested `gpt-taste`, a black-and-white palette, and a 
 
 ### T0006 — Structured Question Generation
 
-- **Status:** VERIFY
+- **Status:** COMPLETE
 - **Dependencies:** T0004, T0005
 - **Branch:** `codex/t0006-question-generation`
 - **Goal:** Generate useful comprehension questions from one paper section.
@@ -110,7 +110,7 @@ On 2026-10-03, the user requested `gpt-taste`, a black-and-white palette, and a 
 
 ### T0007 — Question Answer Interface
 
-- **Status:** PLANNED
+- **Status:** READY
 - **Dependencies:** T0006
 - **Branch:** `codex/t0007-question-answer-ui`
 - **Goal:** Let the user answer generated questions.
@@ -119,6 +119,10 @@ On 2026-10-03, the user requested `gpt-taste`, a black-and-white palette, and a 
 - **Requirements:** Display one question, accept free-response text, submit it, and maintain answers locally by question. Preserve answers while moving through the current generated set.
 - **Acceptance criteria:** The user can navigate a set and submit responses without losing previously entered answers. The UI does not imply that answers have been graded.
 - **Manual verification:** Answer two questions, navigate backward and forward, and confirm submitted responses remain associated with the correct questions.
+
+#### User-authorized T0007 handoff
+
+On 2026-10-05, the user accepted T0006 and authorized merging it to `main`, then requested a handoff for the next ticket. Implement only T0007 on `codex/t0007-question-answer-ui` from accepted T0006 merge commit `216982d2d9022b14b190a2ee9dc6611a1d039ca9`. Let the user answer questions in the generated set: display one question at a time, accept free-response text, submit it, and retain answers locally by question while navigating the current set. Do not grade answers or add feedback, persistence, adaptive questions, or full guided-flow stages. Verify that answers to two questions remain with the correct questions after forward and backward navigation, and that the UI makes no grading claim. This handoff authorizes T0007 only; do not start T0008.
 
 ### T0008 — Structured Answer Grading
 

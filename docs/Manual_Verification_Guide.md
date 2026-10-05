@@ -315,7 +315,7 @@ Current result: **See the T0006 software verification record below.** Introducti
 
 ### T0006 acceptance review
 
-- **Decision:** Pending review. Ticket status is `VERIFY`; do not advance T0007, T0008, or T0010 until both software behavior and the educational-quality evidence are accepted.
+- **Decision:** ACCEPT by the user on 2026-10-05 after browser retest and review of the separate 25-sample educational-quality evaluation. Merged to `main` as `216982d2d9022b14b190a2ee9dc6611a1d039ca9`.
 
 ## T0006 — Educational quality gate
 
