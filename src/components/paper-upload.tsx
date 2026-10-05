@@ -8,6 +8,7 @@ import { AnswerGradeSchema, type AnswerGrade } from "../lib/grading";
 import type { Question } from "../lib/questions";
 import { QuestionSetSchema, type QuestionSet } from "../lib/questions";
 import { SectionGuideSchema, type SectionGuide } from "../lib/guides";
+import { transitionLearningStage, type LearningStage } from "../lib/learning-flow";
 import styles from "./paper-upload.module.css";
 
 type LocalAnswer = {
@@ -34,6 +35,7 @@ export default function PaperUpload() {
   const [guide, setGuide] = useState<SectionGuide | null>(null);
   const [guideError, setGuideError] = useState<string | null>(null);
   const [isGeneratingGuide, setIsGeneratingGuide] = useState(false);
+  const [stage, setStage] = useState<LearningStage>("PREVIEW");
   const extractionRequest = useRef(0);
   const questionGenerationRequest = useRef(0);
   const guideGenerationRequest = useRef(0);
@@ -47,6 +49,12 @@ export default function PaperUpload() {
   const describedBy = `${descriptionId} ${selectionId}${error ? ` ${errorId}` : ""}`;
   const sections = extraction?.status === "success" ? splitIntoSections(extraction.text) : [];
   const selectedSection = sections.find(({ id }) => id === selectedSectionId) ?? sections[0];
+  const sectionIndex = selectedSection ? sections.findIndex(({ id }) => id === selectedSection.id) : -1;
+  const hasNextSection = sectionIndex >= 0 && sectionIndex < sections.length - 1;
+
+  function transition(action: Parameters<typeof transitionLearningStage>[1]) {
+    setStage((current) => transitionLearningStage(current, action));
+  }
 
   async function gradeAnswer(question: Question, answerText: string) {
     if (!selectedSection) return;
@@ -82,8 +90,18 @@ export default function PaperUpload() {
         ...current,
         [question.id]: { ...(current[question.id] ?? EMPTY_ANSWER), grade: parsed.data, gradedAnswer: answerText, gradingError: null, isGrading: false },
       }));
+      const allOtherAnswersGraded = questionSet?.questions
+        .filter(({ id }) => id !== question.id)
+        .every(({ id }) => {
+          const otherAnswer = answers[id];
+          return otherAnswer?.grade !== null && otherAnswer?.grade !== undefined && otherAnswer.gradedAnswer === otherAnswer.draft;
+        }) ?? false;
+      if (allOtherAnswersGraded && answerText === (answers[question.id]?.draft ?? answerText)) {
+        transition({ type: "CHECKPOINT_COMPLETE" });
+      }
     } catch (gradingError: unknown) {
       if (session !== gradingSession.current) return;
+      transition({ type: "AI_REQUEST_FAILED" });
       setAnswers((current) => ({
         ...current,
         [question.id]: {
@@ -117,6 +135,7 @@ export default function PaperUpload() {
     setQuestionSet(null);
     setGuide(null);
     setGuideError(null);
+    transition({ type: "RESET" });
     guideGenerationRequest.current += 1;
     setIsGeneratingGuide(false);
     setQuestionIndex(0);
@@ -146,6 +165,7 @@ export default function PaperUpload() {
         setAnswers({});
         gradingSession.current += 1;
         setSelectedSectionId("");
+        transition({ type: "RESET" });
       }
     } finally {
       if (request === extractionRequest.current) setIsExtracting(false);
@@ -174,8 +194,10 @@ export default function PaperUpload() {
       const parsed = SectionGuideSchema.safeParse(result);
       if (!parsed.success) throw new Error("The returned guide could not be validated. Try generating it again.");
       setGuide(parsed.data);
+      transition({ type: "GUIDE_READY" });
     } catch (generationError: unknown) {
       if (request === guideGenerationRequest.current) {
+        transition({ type: "AI_REQUEST_FAILED" });
         setGuide(null);
         setGuideError(generationError instanceof Error ? generationError.message : "The section guide could not be generated. Try again.");
       }
@@ -217,10 +239,11 @@ export default function PaperUpload() {
         setQuestionIndex(0);
         setAnswers({});
         gradingSession.current += 1;
+        transition({ type: "QUESTIONS_READY" });
       }
     } catch (generationError: unknown) {
       if (request === questionGenerationRequest.current) {
-        setQuestionSet(null);
+        transition({ type: "AI_REQUEST_FAILED" });
         setError(generationError instanceof Error ? generationError.message : "Questions could not be generated. Try again.");
       }
     } finally {
@@ -298,7 +321,7 @@ export default function PaperUpload() {
               </p>
               <div className={styles.sectionList} aria-label="Detected paper sections">
                 {sections.map((section) => (
-                  <details className={styles.paperSection} key={section.id}>
+                  <details className={styles.paperSection} key={section.id} open={stage === "READING" && section.id === selectedSection?.id}>
                     <summary>
                       <span>{section.title}</span>
                       <span className={styles.sectionOrder}>Section {section.order}</span>
@@ -309,9 +332,16 @@ export default function PaperUpload() {
               </div>
               {sections.length > 0 && (
                 <div className={styles.questionGenerator}>
-                  <label className={styles.sectionSelectLabel} htmlFor={`${id}-question-section`}>Selected paper section</label>
+                  <p className={styles.flowProgress} role="status">Section {Math.max(sectionIndex + 1, 1)} of {sections.length} · {stage.replaceAll("_", " ")}</p>
+                  {stage === "PREVIEW" && <p className={styles.flowInstruction}>Preview this section with a source-grounded guide before reading the original text.</p>}
+                  {stage === "READING" && <p className={styles.flowInstruction}>Read the selected section above, then start its comprehension checkpoint.</p>}
+                  {stage === "CHECKPOINT" && <p className={styles.flowInstruction}>Answer each question and submit it for feedback. Your progress stays in this browser tab.</p>}
+                  {stage === "FEEDBACK" && <p className={styles.flowInstruction}>You have received feedback for every question in this section.</p>}
+                  {stage === "REVIEW" && <p className={styles.flowInstruction}>Review your answers and feedback before moving on.</p>}
+                  {stage === "NEXT_SECTION" && <p className={styles.flowInstruction}>You finished the final section. This paper has no more sections to review.</p>}
+                  {stage === "PREVIEW" && <label className={styles.sectionSelectLabel} htmlFor={`${id}-question-section`}>Selected paper section</label>}
                   <div className={styles.questionControls}>
-                    <select
+                    {stage === "PREVIEW" && <select
                       id={`${id}-question-section`}
                       className={styles.sectionSelect}
                       value={selectedSection?.id ?? ""}
@@ -323,6 +353,7 @@ export default function PaperUpload() {
                         setQuestionSet(null);
                         setGuide(null);
                         setGuideError(null);
+                        transition({ type: "RESET" });
                         setQuestionIndex(0);
                         setAnswers({});
                         gradingSession.current += 1;
@@ -331,23 +362,23 @@ export default function PaperUpload() {
                       }}
                     >
                       {sections.map((section) => <option key={section.id} value={section.id}>{section.title}</option>)}
-                    </select>
-                    <button
+                    </select>}
+                    {stage === "PREVIEW" && <button
                       type="button"
                       className={styles.generateButton}
                       disabled={!selectedSection || isGeneratingGuide}
                       onClick={handleGuideGeneration}
                     >
                       {isGeneratingGuide ? "Preparing guide…" : guide ? "Regenerate guide" : "Prepare reading guide"}
-                    </button>
-                    <button
+                    </button>}
+                    {stage === "READING" && <button
                       type="button"
                       className={styles.generateButton}
-                      disabled={!selectedSection || isGenerating}
-                      onClick={handleQuestionGeneration}
+                      disabled={!selectedSection || isGenerating || isGeneratingGuide}
+                      onClick={() => void handleQuestionGeneration()}
                     >
-                      {isGenerating ? "Generating questions…" : questionSet ? "Generate another set" : "Generate questions"}
-                    </button>
+                      {isGenerating ? "Generating questions…" : "Start comprehension checkpoint"}
+                    </button>}
                   </div>
                   {guideError && (
                     <div className={styles.guideError} role="alert">
@@ -355,7 +386,7 @@ export default function PaperUpload() {
                       <button type="button" className={styles.retryGrade} disabled={isGeneratingGuide} onClick={() => void handleGuideGeneration()}>Retry guide</button>
                     </div>
                   )}
-                  {guide && (
+                  {guide && stage !== "PREVIEW" && (
                     <section className={styles.sectionGuide} aria-label={`Reading guide for ${guide.sourceSection.title}`}>
                       <p className={styles.questionSetSource}>Before reading · {guide.sourceSection.title}</p>
                       <p className={styles.guideInstruction}>Use these prompts as you read the original section below. This guide is a companion, not a replacement.</p>
@@ -371,7 +402,7 @@ export default function PaperUpload() {
                       <ol>{guide.readingPrompts.map((item, index) => <li key={`prompt-${index}`}><GuideItem item={item} /></li>)}</ol>
                     </section>
                   )}
-                  {questionSet && (
+                  {questionSet && ["CHECKPOINT", "FEEDBACK", "REVIEW"].includes(stage) && (
                     <section className={styles.questionSet} aria-label="Generated comprehension questions">
                       <p className={styles.questionSetSource}>Questions from {questionSet.sourceSection.title}</p>
                       {(() => {
@@ -402,6 +433,7 @@ export default function PaperUpload() {
                                 required
                                 onChange={(event) => {
                                   const draft = event.currentTarget.value;
+                                  transition({ type: "ANSWER_EDITED" });
                                   setAnswers((current) => ({
                                     ...current,
                                     [question.id]: {
@@ -449,6 +481,26 @@ export default function PaperUpload() {
                       })()}
                     </section>
                   )}
+                  {stage === "CHECKPOINT" && questionSet && questionSet.questions.every((question) => {
+                    const answer = answers[question.id];
+                    return answer?.grade !== null && answer?.grade !== undefined && answer.gradedAnswer === answer.draft;
+                  }) && (
+                    <button type="button" className={styles.generateButton} onClick={() => transition({ type: "CHECKPOINT_COMPLETE" })}>View section feedback</button>
+                  )}
+                  {stage === "FEEDBACK" && <button type="button" className={styles.generateButton} onClick={() => transition({ type: "REVIEW_FEEDBACK" })}>Review section</button>}
+                  {stage === "REVIEW" && <button type="button" className={styles.generateButton} onClick={() => {
+                    if (hasNextSection) {
+                      const nextSection = sections[sectionIndex + 1];
+                      setSelectedSectionId(nextSection.id);
+                      setGuide(null);
+                      setGuideError(null);
+                      setQuestionSet(null);
+                      setQuestionIndex(0);
+                      setAnswers({});
+                      gradingSession.current += 1;
+                    }
+                    transition({ type: "ADVANCE_SECTION", hasNextSection });
+                  }}>{hasNextSection ? "Continue to next section" : "Finish paper"}</button>}
                 </div>
               )}
             </>

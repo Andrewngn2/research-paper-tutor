@@ -48,3 +48,15 @@ test("matches source evidence across harmless whitespace and case variation", ()
   evidenceVariation.objective.sourceEvidence = "DATA availability statements   describe access to research data";
   assert.equal(parseSectionGuide(JSON.stringify(evidenceVariation), section).objective.text, draft().objective.text);
 });
+
+test("matches source evidence across PDF line-wrap hyphenation and punctuation", () => {
+  const wrappedSection = {
+    ...section,
+    content: `${section.content} A multi-\nmodel forecast was evaluated.`,
+  };
+  const evidenceVariation = draft();
+  evidenceVariation.objective.sourceEvidence = "A multi-model forecast was evaluated";
+  evidenceVariation.readingPrompts[0].sourceEvidence = "data availability—statements describe access to research data";
+
+  assert.equal(parseSectionGuide(JSON.stringify(evidenceVariation), wrappedSection).objective.text, draft().objective.text);
+});

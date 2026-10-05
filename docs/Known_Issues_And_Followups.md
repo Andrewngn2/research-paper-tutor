@@ -1,6 +1,6 @@
 # Known Issues and Follow-ups
 
-Last updated: 2026-10-04 (America/Los_Angeles).
+Last updated: 2026-10-05 (America/Los_Angeles).
 
 ## Observed implementation issues
 
@@ -18,8 +18,17 @@ No application defect remains from T0001 verification. Development-tooling audit
 | F006 | Define persistence access boundary without introducing authentication or publicly exposing attempts | T0011 | Pending |
 | F007 | Define repeated-attempt counting and score normalization for basic results | T0013 | Pending |
 | F009 | Retest the native PDF chooser in the user's regular browser after the T0003 compatibility adjustment | T0003 | Accepted with follow-up; user retest pending |
+| F010 | Complete T0010's section-to-section and final-section browser checks, plus a controlled AI retry | T0010 | Open; a selected Introduction generated and displayed a validated guide after the evidence-normalization fix; remaining flow checks are pending |
 
 These entries are reminders for existing ticket decisions, not authorization to implement them early.
+
+## F010 — T0010 browser flow remains unverified
+
+- **Observed in:** T0010, `codex/t0010-guided-reading-flow`.
+- **Status:** Open; manual verification pending.
+- **Evidence:** The first in-app attempt could not open the file chooser. In a subsequent user session, the user selected a paper and reported that its Introduction guide failed validation. After the source-evidence normalization fix, retry generated and displayed a validated Introduction guide and moved the flow to **READING**; all 10 evidence excerpts matched the selected section under the updated comparison. Checkpoint completion, section advancement, final-section behavior, and controlled AI-failure recovery have not yet been observed.
+- **Impact:** Guide use in T0010 is now verified for one live section. Automated stage-transition and project checks pass, but the remaining acceptance behavior and guide educational quality still need manual review. T0009's other browser failure-retry checks remain pending.
+- **Follow-up:** Complete the remaining T0010 checklist in the open browser or a regular browser, using the standard sample where possible, and record software behavior separately from AI educational quality. No additional code changes are implied by this follow-up.
 
 ## F008 — Development lint dependency audit and support notices
 

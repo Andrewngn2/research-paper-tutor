@@ -48,7 +48,13 @@ export class InvalidSectionGuideError extends Error {
 }
 
 function normalizeEvidence(text: string): string {
-  return text.toLocaleLowerCase("en-US").replace(/\s+/g, " ").trim();
+  return text
+    .normalize("NFKC")
+    .toLocaleLowerCase("en-US")
+    .replace(/\u00ad/gu, "")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim()
+    .replace(/\s+/gu, " ");
 }
 
 export function parseSectionGuide(text: string, section: SectionGuideRequest): SectionGuide {
@@ -62,9 +68,16 @@ export function parseSectionGuide(text: string, section: SectionGuideRequest): S
   const parsed = GuideDraftSchema.safeParse(candidate);
   if (!parsed.success) throw new InvalidSectionGuideError();
 
-  const source = normalizeEvidence(section.content);
+  const lineWrappedHyphensJoined = section.content.replace(
+    /([\p{L}\p{N}])[-\u2010-\u2011]\s*\n\s*(?=[\p{L}\p{N}])/gu,
+    "$1",
+  );
+  const sources = [normalizeEvidence(section.content), normalizeEvidence(lineWrappedHyphensJoined)];
   const allItems = [parsed.data.objective, ...parsed.data.prerequisiteConcepts, ...parsed.data.keyIdeas, ...parsed.data.terminology.map(({ term, meaning, sourceEvidence }) => ({ text: `${term} ${meaning}`, sourceEvidence })), ...parsed.data.readingPrompts];
-  if (allItems.some(({ sourceEvidence }) => !source.includes(normalizeEvidence(sourceEvidence)))) {
+  if (allItems.some(({ sourceEvidence }) => {
+    const normalizedEvidence = normalizeEvidence(sourceEvidence);
+    return normalizedEvidence.replace(/\s/gu, "").length < 8 || !sources.some((source) => source.includes(normalizedEvidence));
+  })) {
     throw new InvalidSectionGuideError();
   }
 
