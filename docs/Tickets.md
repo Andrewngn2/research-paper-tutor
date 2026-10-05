@@ -110,7 +110,7 @@ On 2026-10-03, the user requested `gpt-taste`, a black-and-white palette, and a 
 
 ### T0007 — Question Answer Interface
 
-- **Status:** READY
+- **Status:** VERIFY
 - **Dependencies:** T0006
 - **Branch:** `codex/t0007-question-answer-ui`
 - **Goal:** Let the user answer generated questions.
@@ -122,7 +122,12 @@ On 2026-10-03, the user requested `gpt-taste`, a black-and-white palette, and a 
 
 #### User-authorized T0007 handoff
 
-On 2026-10-05, the user accepted T0006 and authorized merging it to `main`, then requested a handoff for the next ticket. Implement only T0007 on `codex/t0007-question-answer-ui` from accepted T0006 merge commit `216982d2d9022b14b190a2ee9dc6611a1d039ca9`. Let the user answer questions in the generated set: display one question at a time, accept free-response text, submit it, and retain answers locally by question while navigating the current set. Do not grade answers or add feedback, persistence, adaptive questions, or full guided-flow stages. Verify that answers to two questions remain with the correct questions after forward and backward navigation, and that the UI makes no grading claim. This handoff authorizes T0007 only; do not start T0008.
+On 2026-10-05, the user accepted T0006 and authorized merging it to `main`, then requested a handoff for the next ticket. Implement only T0007 on `codex/t0007-question-answer-ui` from accepted main commit `7361bdb`. Let the user answer questions in the generated set: display one question at a time, accept free-response text, submit it, and retain answers locally by question while navigating the current set. Do not grade answers or add feedback, persistence, adaptive questions, or full guided-flow stages. Verify that answers to two questions remain with the correct questions after forward and backward navigation, and that the UI makes no grading claim. This handoff authorizes T0007 only; do not start T0008.
+
+#### T0007 acceptance review
+
+- **Decision:** ACCEPT by the user on 2026-10-05. During the user's browser test, response entry exposed a `currentTarget` event-lifetime error; the implementation captured the textarea value before the deferred state update, then passed the focused and full automated checks.
+- **Merge:** Authorized by the user on 2026-10-05. A post-fix browser retest remains a recorded follow-up. Update this entry after merge and record the accepted main commit.
 
 ### T0008 — Structured Answer Grading
 

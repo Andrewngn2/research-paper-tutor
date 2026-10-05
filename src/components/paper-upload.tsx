@@ -7,6 +7,11 @@ import { splitIntoSections } from "../lib/paper-sections";
 import { QuestionSetSchema, type QuestionSet } from "../lib/questions";
 import styles from "./paper-upload.module.css";
 
+type LocalAnswer = {
+  draft: string;
+  submitted: string | null;
+};
+
 export default function PaperUpload() {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -14,6 +19,8 @@ export default function PaperUpload() {
   const [isExtracting, setIsExtracting] = useState(false);
   const [selectedSectionId, setSelectedSectionId] = useState("");
   const [questionSet, setQuestionSet] = useState<QuestionSet | null>(null);
+  const [questionIndex, setQuestionIndex] = useState(0);
+  const [answers, setAnswers] = useState<Record<string, LocalAnswer>>({});
   const [isGenerating, setIsGenerating] = useState(false);
   const extractionRequest = useRef(0);
   const questionGenerationRequest = useRef(0);
@@ -47,6 +54,8 @@ export default function PaperUpload() {
     setError(null);
     setExtraction(null);
     setQuestionSet(null);
+    setQuestionIndex(0);
+    setAnswers({});
     questionGenerationRequest.current += 1;
     setIsGenerating(false);
     setIsExtracting(false);
@@ -64,6 +73,8 @@ export default function PaperUpload() {
       if (request === extractionRequest.current) {
         setExtraction(result);
         setQuestionSet(null);
+        setQuestionIndex(0);
+        setAnswers({});
         setSelectedSectionId("");
       }
     } finally {
@@ -99,7 +110,11 @@ export default function PaperUpload() {
 
       const parsed = QuestionSetSchema.safeParse(result);
       if (!parsed.success) throw new Error("The returned questions could not be read. Try generating them again.");
-      if (request === questionGenerationRequest.current) setQuestionSet(parsed.data);
+      if (request === questionGenerationRequest.current) {
+        setQuestionSet(parsed.data);
+        setQuestionIndex(0);
+        setAnswers({});
+      }
     } catch (generationError: unknown) {
       if (request === questionGenerationRequest.current) {
         setQuestionSet(null);
@@ -202,6 +217,8 @@ export default function PaperUpload() {
                         questionGenerationRequest.current += 1;
                         setSelectedSectionId(event.currentTarget.value);
                         setQuestionSet(null);
+                        setQuestionIndex(0);
+                        setAnswers({});
                         setError(null);
                         setIsGenerating(false);
                       }}
@@ -220,18 +237,62 @@ export default function PaperUpload() {
                   {questionSet && (
                     <section className={styles.questionSet} aria-label="Generated comprehension questions">
                       <p className={styles.questionSetSource}>Questions from {questionSet.sourceSection.title}</p>
-                      <ol className={styles.generatedQuestions}>
-                        {questionSet.questions.map((question, index) => (
-                          <li className={styles.generatedQuestion} key={question.id}>
+                      {(() => {
+                        const question = questionSet.questions[questionIndex];
+                        const answer = answers[question.id] ?? { draft: "", submitted: null };
+                        const isSaved = answer.submitted !== null && answer.submitted === answer.draft;
+
+                        return (
+                          <article className={styles.generatedQuestion} aria-live="polite" aria-atomic="true">
                             <div className={styles.questionMeta}>
                               <span>{question.type}</span>
                               <span>{question.difficulty}</span>
                             </div>
-                            <p>{index + 1}. {question.question}</p>
+                            <p className={styles.questionText}>{question.question}</p>
                             {question.hint && <details className={styles.questionHint}><summary>Show hint</summary><p>{question.hint}</p></details>}
-                          </li>
-                        ))}
-                      </ol>
+                            <form
+                              className={styles.answerForm}
+                              onSubmit={(event) => {
+                                event.preventDefault();
+                                setAnswers((current) => ({
+                                  ...current,
+                                  [question.id]: { draft: answer.draft, submitted: answer.draft },
+                                }));
+                              }}
+                            >
+                              <label htmlFor={`${id}-answer-${question.id}`}>Your response</label>
+                              <textarea
+                                id={`${id}-answer-${question.id}`}
+                                value={answer.draft}
+                                required
+                                onChange={(event) => {
+                                  const draft = event.currentTarget.value;
+                                  setAnswers((current) => ({
+                                    ...current,
+                                    [question.id]: {
+                                      ...(current[question.id] ?? { draft: "", submitted: null }),
+                                      draft,
+                                    },
+                                  }));
+                                }}
+                                rows={5}
+                                placeholder="Write your response in your own words…"
+                              />
+                              <div className={styles.answerActions}>
+                                <button type="submit" className={styles.submitAnswer}>Submit response</button>
+                                <span role="status" aria-live="polite">
+                                  {isSaved ? "Response submitted for this question in this tab." : answer.submitted !== null ? "You have changes that are not submitted yet." : ""}
+                                </span>
+                              </div>
+                            </form>
+                            <nav className={styles.questionNavigation} aria-label="Question navigation">
+                              <button type="button" disabled={questionIndex === 0} onClick={() => setQuestionIndex((current) => current - 1)}>Previous question</button>
+                              <span>Question {questionIndex + 1} of {questionSet.questions.length}</span>
+                              <button type="button" disabled={questionIndex === questionSet.questions.length - 1} onClick={() => setQuestionIndex((current) => current + 1)}>Next question</button>
+                            </nav>
+                          </article>
+                        );
+                      })()}
                     </section>
                   )}
                 </div>

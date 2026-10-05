@@ -317,6 +317,26 @@ Current result: **See the T0006 software verification record below.** Introducti
 
 - **Decision:** ACCEPT by the user on 2026-10-05 after browser retest and review of the separate 25-sample educational-quality evaluation. Merged to `main` as `216982d2d9022b14b190a2ee9dc6611a1d039ca9`.
 
+## T0007 — Question Answer Interface
+
+1. Configure `GEMINI_API_KEY` locally if needed, start the app, select `fixtures/papers/sample-paper.pdf`, extract text, and generate a question set from Introduction (or another available section).
+2. Confirm exactly one generated question is shown at a time with its type and difficulty. Confirm the question counter and Previous/Next controls reflect its position; Previous is disabled on the first question and Next on the last.
+3. Enter a distinct response to question 1 and submit it. Confirm the UI says it was submitted for that question in this tab and makes no grading or feedback claim.
+4. Move to question 2, enter a different response, and submit it.
+5. Move backward to question 1 and forward to question 2. Confirm each response remains with its original question and its saved status is shown.
+6. Edit a submitted response without submitting again. Confirm the UI indicates there are unsubmitted changes; submit again and confirm the saved status returns.
+7. Generate a new set or select a different section. Confirm the previous set's local answers do not appear in the new set.
+8. Inspect the browser console, then run the focused component lint, `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`, and `git diff --check`.
+
+### T0007 verification record
+
+- **Date/environment:** 2026-10-05 (America/Los_Angeles); Node.js 24.21.0, npm 11.19.0; branch `codex/t0007-question-answer-ui` from accepted main commit `7361bdb`.
+- **Focused checks:** `npx eslint src/components/paper-upload.tsx --max-warnings=0` passed.
+- **Automated checks:** `npm test` passed all 46 tests; `npm run lint`, `npm run typecheck`, `npm run build`, and `git diff --check` passed. Existing npm `http-proxy` configuration and TypeScript module-type notices appeared; they did not fail the checks.
+- **Manual observations:** The local app loaded in the in-app browser at `http://127.0.0.1:3000`. During the user's browser test, `POST /api/questions` returned 200. Typing a response then produced a `TypeError` because the input handler read `event.currentTarget` inside a deferred state updater. The handler now captures the input value before scheduling the updater. The automated checks pass after this correction; a post-fix browser retest was not observed.
+- **Pending human steps:** Retest answer entry and submission, then submit two different answers and navigate backward and forward to confirm each remains with its question. The user approved T0007; these post-fix manual observations remain a follow-up.
+- **AI educational quality:** Not applicable; T0007 stores local response text and does not grade it.
+
 ## T0006 — Educational quality gate
 
 Software success is separate from question usefulness. Evaluate **five representative paper sections × five generated sets = 25 samples**. Sections can come from the standard paper where suitable; document any extra source and reuse terms. Record section/source, generation configuration, generated set, and review findings so the judgment is reproducible.
