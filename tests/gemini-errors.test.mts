@@ -6,6 +6,7 @@ import {
   GeminiInvalidResponseError,
   GeminiProviderError,
   toPublicGeminiError,
+  toPublicGradingError,
 } from "../src/lib/gemini-errors.ts";
 
 test("missing Gemini configuration produces a safe setup error", () => {
@@ -46,4 +47,15 @@ test("timeouts and unknown errors do not expose raw messages", () => {
   assert.equal(timeoutResult.code, "GEMINI_REQUEST_TIMED_OUT");
   assert.equal(failureResult.code, "GEMINI_REQUEST_FAILED");
   assert.doesNotMatch(JSON.stringify([timeoutResult, failureResult]), /sensitive|secret-bearing/);
+});
+
+test("grading errors are recoverable and use grading-specific safe messages", () => {
+  const invalid = toPublicGradingError(new GeminiInvalidResponseError());
+  const outage = toPublicGradingError(new GeminiProviderError(503));
+  const unknown = toPublicGradingError(new Error("secret-bearing provider detail"));
+
+  assert.match(invalid.message, /answer is saved/i);
+  assert.match(outage.message, /grading again later/i);
+  assert.match(unknown.message, /grading could not be completed/i);
+  assert.doesNotMatch(JSON.stringify([invalid, outage, unknown]), /secret-bearing/);
 });

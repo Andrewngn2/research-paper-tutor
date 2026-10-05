@@ -4,13 +4,21 @@ import { useId, useRef, useState, type ChangeEvent } from "react";
 import { formatFileSize, validatePaperFile } from "../lib/paper-file";
 import { extractPaper, type PaperExtractionResult } from "../lib/pdf-extraction";
 import { splitIntoSections } from "../lib/paper-sections";
+import { AnswerGradeSchema, type AnswerGrade } from "../lib/grading";
+import type { Question } from "../lib/questions";
 import { QuestionSetSchema, type QuestionSet } from "../lib/questions";
 import styles from "./paper-upload.module.css";
 
 type LocalAnswer = {
   draft: string;
   submitted: string | null;
+  grade: AnswerGrade | null;
+  gradedAnswer: string | null;
+  gradingError: string | null;
+  isGrading: boolean;
 };
+
+const EMPTY_ANSWER: LocalAnswer = { draft: "", submitted: null, grade: null, gradedAnswer: null, gradingError: null, isGrading: false };
 
 export default function PaperUpload() {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -24,6 +32,7 @@ export default function PaperUpload() {
   const [isGenerating, setIsGenerating] = useState(false);
   const extractionRequest = useRef(0);
   const questionGenerationRequest = useRef(0);
+  const gradingSession = useRef(0);
   const id = useId();
   const fileInputId = `${id}-paper`;
   const descriptionId = `${id}-description`;
@@ -33,6 +42,53 @@ export default function PaperUpload() {
   const describedBy = `${descriptionId} ${selectionId}${error ? ` ${errorId}` : ""}`;
   const sections = extraction?.status === "success" ? splitIntoSections(extraction.text) : [];
   const selectedSection = sections.find(({ id }) => id === selectedSectionId) ?? sections[0];
+
+  async function gradeAnswer(question: Question, answerText: string) {
+    if (!selectedSection) return;
+    const session = gradingSession.current;
+    setAnswers((current) => ({
+      ...current,
+      [question.id]: { ...(current[question.id] ?? EMPTY_ANSWER), draft: answerText, submitted: answerText, grade: null, gradedAnswer: null, gradingError: null, isGrading: true },
+    }));
+    try {
+      const response = await fetch("/api/grade", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          question: question.question,
+          gradingRubric: question.gradingRubric,
+          sourceSection: selectedSection,
+          answer: answerText,
+        }),
+      });
+      const result: unknown = await response.json();
+      if (session !== gradingSession.current) return;
+      if (!response.ok) {
+        const message = typeof result === "object" && result !== null && "error" in result && typeof result.error === "string"
+          ? result.error
+          : "Grading could not be completed. Try again.";
+        throw new Error(message);
+      }
+      const parsed = AnswerGradeSchema.safeParse(result);
+      if (!parsed.success || parsed.data.maxScore !== question.gradingRubric.length) {
+        throw new Error("The grading result could not be read. Your answer is saved; try grading it again.");
+      }
+      setAnswers((current) => ({
+        ...current,
+        [question.id]: { ...(current[question.id] ?? EMPTY_ANSWER), grade: parsed.data, gradedAnswer: answerText, gradingError: null, isGrading: false },
+      }));
+    } catch (gradingError: unknown) {
+      if (session !== gradingSession.current) return;
+      setAnswers((current) => ({
+        ...current,
+        [question.id]: {
+          ...(current[question.id] ?? EMPTY_ANSWER),
+          gradingError: gradingError instanceof Error ? gradingError.message : "Grading could not be completed. Try again.",
+          isGrading: false,
+        },
+      }));
+    }
+  }
 
   function handleSelection(event: ChangeEvent<HTMLInputElement>) {
     const file = event.currentTarget.files?.[0];
@@ -56,6 +112,7 @@ export default function PaperUpload() {
     setQuestionSet(null);
     setQuestionIndex(0);
     setAnswers({});
+    gradingSession.current += 1;
     questionGenerationRequest.current += 1;
     setIsGenerating(false);
     setIsExtracting(false);
@@ -75,6 +132,7 @@ export default function PaperUpload() {
         setQuestionSet(null);
         setQuestionIndex(0);
         setAnswers({});
+        gradingSession.current += 1;
         setSelectedSectionId("");
       }
     } finally {
@@ -114,6 +172,7 @@ export default function PaperUpload() {
         setQuestionSet(parsed.data);
         setQuestionIndex(0);
         setAnswers({});
+        gradingSession.current += 1;
       }
     } catch (generationError: unknown) {
       if (request === questionGenerationRequest.current) {
@@ -219,6 +278,7 @@ export default function PaperUpload() {
                         setQuestionSet(null);
                         setQuestionIndex(0);
                         setAnswers({});
+                        gradingSession.current += 1;
                         setError(null);
                         setIsGenerating(false);
                       }}
@@ -239,8 +299,9 @@ export default function PaperUpload() {
                       <p className={styles.questionSetSource}>Questions from {questionSet.sourceSection.title}</p>
                       {(() => {
                         const question = questionSet.questions[questionIndex];
-                        const answer = answers[question.id] ?? { draft: "", submitted: null };
+                        const answer = answers[question.id] ?? EMPTY_ANSWER;
                         const isSaved = answer.submitted !== null && answer.submitted === answer.draft;
+                        const isCurrentGrade = answer.grade !== null && answer.gradedAnswer === answer.draft;
 
                         return (
                           <article className={styles.generatedQuestion} aria-live="polite" aria-atomic="true">
@@ -254,10 +315,7 @@ export default function PaperUpload() {
                               className={styles.answerForm}
                               onSubmit={(event) => {
                                 event.preventDefault();
-                                setAnswers((current) => ({
-                                  ...current,
-                                  [question.id]: { draft: answer.draft, submitted: answer.draft },
-                                }));
+                                void gradeAnswer(question, answer.draft);
                               }}
                             >
                               <label htmlFor={`${id}-answer-${question.id}`}>Your response</label>
@@ -270,8 +328,10 @@ export default function PaperUpload() {
                                   setAnswers((current) => ({
                                     ...current,
                                     [question.id]: {
-                                      ...(current[question.id] ?? { draft: "", submitted: null }),
+                                      ...(current[question.id] ?? EMPTY_ANSWER),
                                       draft,
+                                      grade: (current[question.id] ?? EMPTY_ANSWER).gradedAnswer === draft ? (current[question.id] ?? EMPTY_ANSWER).grade : null,
+                                      gradingError: null,
                                     },
                                   }));
                                 }}
@@ -279,11 +339,28 @@ export default function PaperUpload() {
                                 placeholder="Write your response in your own words…"
                               />
                               <div className={styles.answerActions}>
-                                <button type="submit" className={styles.submitAnswer}>Submit response</button>
+                                <button type="submit" className={styles.submitAnswer} disabled={answer.isGrading}>{answer.isGrading ? "Grading answer…" : answer.submitted === null ? "Submit and grade" : "Submit and grade again"}</button>
                                 <span role="status" aria-live="polite">
-                                  {isSaved ? "Response submitted for this question in this tab." : answer.submitted !== null ? "You have changes that are not submitted yet." : ""}
+                                  {answer.isGrading ? "Checking your answer against the rubric and paper section…" : isCurrentGrade ? "Feedback is ready." : isSaved ? "Response submitted for this question in this tab." : answer.submitted !== null ? "You have changes that are not submitted yet." : ""}
                                 </span>
                               </div>
+                              {answer.gradingError && (
+                                <div className={styles.gradingError} role="alert">
+                                  <p>{answer.gradingError}</p>
+                                  <button type="button" className={styles.retryGrade} disabled={answer.isGrading || answer.submitted === null} onClick={() => void gradeAnswer(question, answer.submitted ?? answer.draft)}>Retry grading</button>
+                                </div>
+                              )}
+                              {isCurrentGrade && answer.grade && (
+                                <section className={styles.gradingFeedback} aria-label="Answer feedback">
+                                  <h3>Feedback · {answer.grade.score} / {answer.grade.maxScore}</h3>
+                                  <p>{answer.grade.feedback}</p>
+                                  <div className={styles.feedbackColumns}>
+                                    <div><h4>Correct concepts</h4>{answer.grade.correctConcepts.length ? <ul>{answer.grade.correctConcepts.map((concept, index) => <li key={`correct-${index}`}>{concept}</li>)}</ul> : <p>None identified yet.</p>}</div>
+                                    <div><h4>Missing concepts</h4>{answer.grade.missingConcepts.length ? <ul>{answer.grade.missingConcepts.map((concept, index) => <li key={`missing-${index}`}>{concept}</li>)}</ul> : <p>None identified.</p>}</div>
+                                    <div><h4>Misconceptions</h4>{answer.grade.misconceptions.length ? <ul>{answer.grade.misconceptions.map((concept, index) => <li key={`misconception-${index}`}>{concept}</li>)}</ul> : <p>None identified.</p>}</div>
+                                  </div>
+                                </section>
+                              )}
                             </form>
                             <nav className={styles.questionNavigation} aria-label="Question navigation">
                               <button type="button" disabled={questionIndex === 0} onClick={() => setQuestionIndex((current) => current - 1)}>Previous question</button>

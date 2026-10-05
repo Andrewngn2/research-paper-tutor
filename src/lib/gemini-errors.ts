@@ -93,3 +93,17 @@ export function toPublicGeminiError(error: unknown): PublicGeminiError {
     status: 502,
   };
 }
+
+export function toPublicGradingError(error: unknown): PublicGeminiError {
+  const publicError = toPublicGeminiError(error);
+  const messages: Record<PublicGeminiErrorCode, string> = {
+    GEMINI_NOT_CONFIGURED: "Grading is unavailable because Gemini is not configured on the server.",
+    GEMINI_INVALID_RESPONSE: "A grading result could not be read. Your answer is saved; try grading it again.",
+    GEMINI_AUTHENTICATION_FAILED: "Grading could not connect to Gemini. Check the server configuration.",
+    GEMINI_RATE_LIMITED: "Gemini's request limit was reached. Try grading again later.",
+    GEMINI_UNAVAILABLE: "Gemini is temporarily unavailable. Try grading again later.",
+    GEMINI_REQUEST_FAILED: "Grading could not be completed. Try again.",
+    GEMINI_REQUEST_TIMED_OUT: "Grading took too long. Try again.",
+  };
+  return { ...publicError, message: messages[publicError.code] };
+}
