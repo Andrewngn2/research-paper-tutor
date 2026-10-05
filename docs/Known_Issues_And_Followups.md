@@ -13,7 +13,7 @@ No application defect remains from T0001 verification. Development-tooling audit
 | F001 | Choose compatible runtime and dependency versions and actual setup/check commands | T0001 | Resolved on implementation branch: Node 24/npm 11; exact versions in package.json/lockfile; install, lint, types, dev, and build verified |
 | F002 | Select PDF extraction library and execution placement; document text-PDF limitations | T0003 | Resolved on T0003 branch; PDF.js runs locally in the browser and the OCR limitation is documented and verified |
 | F003 | Select one public/open sample paper, record provenance/reuse terms, and commit fixture | T0003 | Resolved on T0003 branch; PLOS article provenance, CC BY terms, checksum, and fixture are recorded |
-| F004 | Choose server-side model configuration and bounded internal provider verification | T0005 | Pending |
+| F004 | Choose server-side model configuration and bounded internal provider verification | T0005 | Resolved on implementation branch: Gemini API key from server environment, `gemini-3.1-flash-lite` default, development-only fixed generateContent request with an eight-token cap, 15-second timeout, and no retries |
 | F005 | Specify question-quality acceptance standard before collecting the 25 samples | T0006 | Pending |
 | F006 | Define persistence access boundary without introducing authentication or publicly exposing attempts | T0011 | Pending |
 | F007 | Define repeated-attempt counting and score normalization for basic results | T0013 | Pending |
