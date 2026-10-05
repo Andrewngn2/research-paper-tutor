@@ -2,8 +2,8 @@
 
 - **Last updated:** 2026-10-05 (America/Los_Angeles)
 - **Accepted baseline branch:** `main`
-- **Accepted ticket commits:** T0001 merge `cbb474c`; T0002 merge `7269351`; T0003 `7c53a9b`; T0004 `517f852`; T0005 merge `c8cf8b3`; T0006 merge `216982d`; T0007 merge `4f2a070`; T0008 `880cf09`
-- **Repository phase:** Application foundation, local PDF selection and extraction, ordered paper sections, server-side Gemini integration, structured question generation, local question answering, and rubric-based grading with feedback are accepted.
+- **Accepted ticket commits:** T0001 merge `cbb474c`; T0002 merge `7269351`; T0003 `7c53a9b`; T0004 `517f852`; T0005 merge `c8cf8b3`; T0006 merge `216982d`; T0007 merge `4f2a070`; T0008 `880cf09`; T0009 `d417710`
+- **Repository phase:** Application foundation, local PDF selection and extraction, ordered paper sections, server-side Gemini integration, section guides, structured question generation, local question answering, and rubric-based grading with feedback are accepted.
 
 This snapshot describes the accepted, merged repository state. Ticket scope and verification evidence remain in `docs/Tickets.md` and `docs/Manual_Verification_Guide.md`.
 
@@ -13,12 +13,12 @@ Build a research-paper learning application centered on guided reading, structur
 
 ## Ticket state
 
-- **Completed tickets:** T0001 — Project Skeleton; T0002 — Research Paper Upload UI; T0003 — PDF Text Extraction; T0004 — Paper Section Model; T0005 — OpenAI Integration Foundation (implemented with Gemini at user direction); T0006 — Structured Question Generation; T0007 — Question Answer Interface; T0008 — Structured Answer Grading.
+- **Completed tickets:** T0001 — Project Skeleton; T0002 — Research Paper Upload UI; T0003 — PDF Text Extraction; T0004 — Paper Section Model; T0005 — OpenAI Integration Foundation (implemented with Gemini at user direction); T0006 — Structured Question Generation; T0007 — Question Answer Interface; T0008 — Structured Answer Grading; T0009 — Section Guide Generation (accepted with manual-verification follow-ups).
 - **In-progress ticket:** None.
-- **Next planned ticket:** T0009 — Section Guide Generation (`PLANNED`); it has not been handed off.
+- **Next eligible ticket:** T0010 — Guided Reading Flow (`READY`); it awaits a named implementation handoff.
 - **Implementation reports awaiting acceptance:** None.
 
-T0001 through T0008 are accepted and merged to `main`. T0003's external-browser picker retest and runtime network capture, T0004's alternate-heading/browser checks, T0006's injected UI failure-recovery checks, T0007's post-fix answer-entry and two-question navigation retest, T0008's browser feedback and injected error-retry checks, and other manual checks listed in the verification guide remain follow-ups. F008 development-tooling findings also remain open.
+T0001 through T0009 are accepted and merged to `main`. T0003's external-browser picker retest and runtime network capture, T0004's alternate-heading/browser checks, T0006's injected UI failure-recovery checks, T0007's post-fix answer-entry and two-question navigation retest, T0008's browser feedback and injected error-retry checks, and T0009's validated guide generation for Introduction and Results plus browser failure-retry checks remain follow-ups. Other manual checks listed in the verification guide remain follow-ups. F008 development-tooling findings also remain open.
 
 ## Current repository structure
 
@@ -36,15 +36,15 @@ Exposure-reserach-question-generator/
 │   ├── Helvetiker font data / license (retained, unused by current scene)
 │   └── Outfit-Variable.ttf / Outfit-OFL.txt
 ├── src/
-│   ├── app/ (App Router layout, page, global styles, question and grading API routes)
-│   ├── components/ (landing experience, 3D scene, local PDF selection, extraction, section UI, question generation, question answering, and grading feedback)
-│   └── lib/ (PDF processing, paper sections, structured questions and grading, Gemini generation/grading/verification, and gradient-descent model)
+│   ├── app/ (App Router layout, page, global styles, guide, question, and grading API routes)
+│   ├── components/ (landing experience, 3D scene, local PDF selection, extraction, section UI, guide display, question generation, question answering, and grading feedback)
+│   └── lib/ (PDF processing, paper sections, structured guides, questions and grading, Gemini generation/grading/verification, and gradient-descent model)
 ├── fixtures/papers/ (attributed CC BY sample paper and provenance)
 ├── tests/ (PDF metadata/size, extraction, paper sections, structured question generation, Gemini errors, and gradient-descent math)
 └── docs/ (planning, ticket, verification, question-quality evaluation, issue, and handoff records)
 ```
 
-The server-side Gemini integration supports the bounded development verification path, structured section-grounded question generation with bounded retries for transient 5xx responses, and rubric-based answer grading. Validated grading feedback is kept with its answer in local React state for the current generated set. Guides, persistence, authentication, and learning-flow orchestration do not exist yet.
+The server-side Gemini integration supports the bounded development verification path, validated section guides and questions with selected-section source references, and rubric-based answer grading. Question generation retries transient 5xx responses; guide generation makes one bounded repair attempt after invalid structured output. Validated grading feedback is kept with its answer in local React state for the current generated set. Persistence, authentication, and learning-flow orchestration do not exist yet.
 
 ## Dependencies and scripts
 
@@ -59,17 +59,17 @@ The server-side Gemini integration supports the bounded development verification
 
 The browser renders the Next.js/React landing experience. Three.js dynamically renders a decorative monochrome loss landscape with analytic gradient-descent trajectories. GSAP animates page elements. PDF selection validates filename, MIME metadata, and nonzero size, then keeps the selected `File` in local React state. PDF.js reads the selected file in the browser tab and returns its filename, selectable text, status, and any extraction error. No remote upload or persistence occurs. Selection and extraction results are lost on reload. Image-only PDFs report that OCR is unavailable.
 
-Planned learning flow: PDF → extracted text → ordered sections → guide → reading → questions → answers → grading → feedback. The landing page, local PDF selection and extraction, ordered section model, Gemini integration, section-grounded structured question generation, and local free-response answers associated with generated questions exist. T0008 owns rubric-based answer grading and feedback.
+Planned learning flow: PDF → extracted text → ordered sections → guide → reading → questions → answers → grading → feedback. The landing page, local PDF selection and extraction, ordered section model, Gemini integration, validated section-guide generation, section-grounded structured question generation, and local free-response answers associated with generated questions exist. T0008 owns rubric-based answer grading and feedback.
 
 ## Verification status
 
-- **Automated tests:** `npm test` passed all 51 tests on T0008, including structured grading validation and safe Gemini error mapping.
-- **Lint:** `npm run lint` passed with zero warnings on T0008.
-- **Type checking:** `npm run typecheck` passed on T0008.
-- **Production build:** `npm run build` passed on T0008 and prerendered `/`; dynamic routes include `/api/questions`, `/api/grade`, and the internal Gemini verification endpoint.
-- **Whitespace:** `git diff --check` passed after T0008 verification and after the merged-state update.
+- **Automated tests:** `npm test` passed all 55 tests on T0009, including guide schema, source-evidence, and safe retry-error checks.
+- **Lint:** `npm run lint` passed with zero warnings on T0009.
+- **Type checking:** `npm run typecheck` passed on T0009.
+- **Production build:** `npm run build` passed on T0009 and prerendered `/`; dynamic routes include `/api/guides`, `/api/questions`, `/api/grade`, and the internal Gemini verification endpoint.
+- **Whitespace:** `git diff --check` passed after T0009 verification and after the merged-state update.
 - **Manual checks:** T0005's controlled Gemini request returned HTTP 200 using the user's local key; the key was absent from the response, server logs, and production client assets. Its internal route returned HTTP 404 in production. T0003 extracted readable sample text and reported malformed and image-only PDFs clearly. T0006 generated four structured questions from the selected Introduction; after two consecutive Gemini 503 responses and a successful controlled check, the generation route was updated to retry transient 5xx responses and then returned four validated questions. T0008's live route comparison returned 2/2 for a correct paraphrase, 1/2 for a partial answer, and 1/2 for a misconception against the same rubric. During T0007 browser use, response entry exposed a `currentTarget` event-lifetime error, which was fixed and passed automated checks.
-- **Pending manual checks:** T0007 post-fix response entry, submission, and two-question navigation retest; T0008 rendered feedback, invalid-output recovery, and provider-failure UI retry; T0004's alternate-heading and section-expansion browser checks; T0003's regular-browser chooser retest and runtime network capture; native picker cancellation; actual screen-reader announcements; full keyboard-only navigation; OS reduced-motion switching; context-loss recovery; low-end GPU performance; and a cross-browser/device matrix. Source review is not a runtime network trace.
+- **Pending manual checks:** T0007 post-fix response entry, submission, and two-question navigation retest; T0008 rendered feedback, invalid-output recovery, and provider-failure UI retry; T0009 validated guide generation and evidence comparison for Introduction and Results plus malformed-output/provider-failure UI retries; T0004's alternate-heading and section-expansion browser checks; T0003's regular-browser chooser retest and runtime network capture; native picker cancellation; actual screen-reader announcements; full keyboard-only navigation; OS reduced-motion switching; context-loss recovery; low-end GPU performance; and a cross-browser/device matrix. Source review is not a runtime network trace.
 - **Development tooling:** F008 records five high-severity audit findings in the development lint dependency chain; the production-only audit previously reported zero. F008 remains open as a nonblocking follow-up.
 
 ## Known issues and constraints
@@ -88,8 +88,9 @@ Planned learning flow: PDF → extracted text → ordered sections → guide →
 - Merged T0006's structured, Zod-validated section question generation and 25-sample quality evaluation.
 - Merged T0007's one-at-a-time question interface, local answer submission, and per-question navigation state.
 - Merged T0008's structured rubric-based answer grading, recoverable feedback UI, and focused grading checks. A user-requested bounded retry for transient question-generation 5xx responses is also included and documented as a scope deviation.
-- Accepted T0001 through T0008; remaining manual checks are recorded as follow-ups.
+- Merged T0009's source-checked section guide generation and retryable guide display. Live sample guide validation and browser recovery checks remain follow-ups.
+- Accepted T0001 through T0009; remaining manual checks are recorded as follow-ups.
 
 ## Next decision
 
-T0009 — Section Guide Generation is planned. No new ticket is handed off.
+T0010 — Guided Reading Flow is READY and awaits a named implementation handoff. T0009 is accepted and merged; its remaining live-provider and browser checks are documented as follow-ups.
