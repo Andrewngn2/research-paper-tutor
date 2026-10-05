@@ -131,7 +131,7 @@ On 2026-10-05, the user accepted T0006 and authorized merging it to `main`, then
 
 ### T0008 — Structured Answer Grading
 
-- **Status:** VERIFY
+- **Status:** COMPLETE
 - **Dependencies:** T0005, T0006, T0007
 - **Branch:** `codex/t0008-answer-grading`
 - **Goal:** Evaluate submitted answers against each question's rubric.
@@ -140,6 +140,11 @@ On 2026-10-05, the user accepted T0006 and authorized merging it to `main`, then
 - **Requirements:** Send the original question, rubric, source section, and user answer as grading context. Validate score, maximum score, correct concepts, missing concepts, misconceptions, and feedback before display. Reject invalid scores and malformed results. Ground grading in the paper and credit semantically correct wording.
 - **Acceptance criteria:** Submitted answers receive valid structured feedback. A correct paraphrase receives credit; a partial answer and misconception receive reasonable feedback. Invalid output and provider failures do not crash the UI.
 - **Manual verification:** Live grading-route comparison on 2026-10-05 returned valid structured feedback for a correct paraphrase (2/2), partial answer (1/2), and misconception (1/2), using the same Introduction question, two-criterion rubric, and excerpt from the standard sample paper. The result credited both parts of the paraphrase, identified the omitted incentive in the partial answer, and flagged the unsupported causal claim in the misconception. During the user's follow-up test, question generation returned two consecutive sanitized Gemini 503s while the controlled Gemini check succeeded. At the user's request, the existing generation call now retries transient provider 5xx responses twice; the same sample endpoint then returned four valid questions. This is a documented scope deviation from T0008's grading-only areas. Browser/UI grading and retry observations remain pending because the in-app browser could not connect to the active localhost server. Run the T0008 checklist in `docs/Manual_Verification_Guide.md` to verify rendered feedback, invalid-result recovery, and provider-failure retry in a browser.
+
+#### T0008 acceptance review
+
+- **Decision:** ACCEPT by the user on 2026-10-05. The user confirmed that question generation was working after the provider-retry adjustment and authorized merging. The browser-only feedback and injected error-retry checks remain documented follow-ups.
+- **Merge:** Fast-forwarded to `main` as `880cf09` on 2026-10-05 (America/Los_Angeles).
 
 #### User-authorized T0008 handoff
 
