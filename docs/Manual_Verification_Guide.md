@@ -102,6 +102,12 @@ This report supplements the original skeleton record above. The requested revisi
 
 To reproduce the frontend checks: run `npm ci` and `npm run dev`; inspect `/` at desktop and 375px widths; pause/resume the hero; navigate to the lower sections and back; expand each descriptive panel; cycle the fixed examples; confirm the upload button is disabled; check the console; then run lint, typecheck, and build. Enable reduced motion in the operating system to complete the remaining preference check.
 
+### T0001 acceptance review
+
+- **Decision:** ACCEPT WITH FOLLOW-UP. The project shell and authorized frontend revision meet the recorded acceptance criteria based on the documented install, lint, type, build, responsive-layout, interaction, and console checks. The implementation was merged to `main` before T0002.
+- **Follow-ups:** Actual OS reduced-motion preference switching, context-loss recovery, low-end GPU performance, and cross-browser/device coverage were not verified. F008 development-tooling audit/support findings remain open. These are recorded follow-ups; no passing results are claimed.
+- **Merge:** `codex/t0001-project-skeleton` merged to `main` on 2026-10-04 (America/Los_Angeles).
+
 ## Standard sample paper
 
 T0003 selects one public/open text-based paper, saves `fixtures/papers/sample-paper.pdf`, and records title, authors, source URL, reuse terms, and a checksum alongside the fixture. Use that same input for subsequent manual checks. Do not imply a paper exists until it has been added.
