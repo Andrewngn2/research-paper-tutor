@@ -267,7 +267,7 @@ On 2026-10-05, after accepting T0007 and authorizing its merge, the user request
 
 ### T0015 — Separate Landing Page and Learning Dashboard
 
-- **Status:** VERIFY
+- **Status:** COMPLETE
 - **Dependencies:** T0010, T0012, T0013; all accepted and merged to `main`.
 - **Branch:** `codex/t0015-landing-dashboard-separation`
 - **Goal:** Give the public introduction and the paper learning workspace distinct pages, with a clear path between them.
@@ -282,8 +282,9 @@ On 2026-10-05, after accepting T0007 and authorizing its merge, the user request
 - **Acceptance criteria:** Opening `/` shows the introduction without learning controls or a saved-attempt request; its start action reaches `/dashboard`. Opening `/dashboard` directly shows the paper workspace and home navigation. The sample-paper learning flow and per-paper results still work there. Saved attempts remain available after dashboard reload; leaving and returning does not misrepresent unsaved local progress as persisted. Existing API and access behavior is unchanged.
 - **Manual verification:** Open `/` and `/dashboard` directly and through the visible links at desktop and narrow viewport sizes; check headings, landmarks, keyboard navigation, and browser console. On `/dashboard`, use `fixtures/papers/sample-paper.pdf` to extract text, generate a guide and questions, submit an answer, inspect feedback and results, then reload and confirm the saved attempt returns after reselecting the paper. Navigate home and back during an unfinished session and confirm the local-state reset is communicated. Check that `/` makes no saved-attempt request. Run applicable lint, typecheck, tests, production build, and `git diff --check`; record actual results and any provider/database-dependent steps that could not be completed. Record software behavior separately from AI educational quality.
 - **Verification record:** See `docs/Manual_Verification_Guide.md#t0015--separate-landing-page-and-learning-dashboard`. Route, layout, sample extraction, local-state reset, and existing saved-result retrieval checks passed. A live guide request returned a recoverable provider-unavailable message, so question/grading checks await a successful provider call.
+- **Acceptance and merge:** The user accepted T0015 on 2026-10-06 and authorized its merge on 2026-10-06. Fast-forwarded to local `main` at `fd526cb`. Provider-dependent and keyboard/network manual checks remain documented follow-ups.
 
-Implementation is ready for acceptance review. Do not merge or mark `COMPLETE` before acceptance.
+T0016 was started on a separate branch at the user's request before this merge. It remains unmerged and awaits its own acceptance review.
 
 ## Future work — Not MVP
 
