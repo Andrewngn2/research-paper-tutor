@@ -23,17 +23,13 @@ export default function Dashboard() {
           <Link className="nav-link" href="/">Back to home <span aria-hidden="true">↗</span></Link>
         </nav>
       </header>
-      <main id="main-content" tabIndex={-1}>
-        <section className="begin" aria-labelledby="dashboard-title">
-          <div className="begin-glow" aria-hidden="true" />
-          <div className="begin-content">
-            <p>Every great idea starts with curiosity.</p>
-            <h1 id="dashboard-title">Your next <span className="inline-equation" aria-hidden="true"><svg viewBox="0 0 80 40"><ellipse cx="40" cy="20" rx="32" ry="14" /><ellipse cx="40" cy="20" rx="23" ry="10" /><ellipse cx="40" cy="20" rx="13" ry="6" /><path d="M13 9 22 15 31 18 40 20" /><circle cx="22" cy="15" r="2" fill="currentColor" /></svg></span> idea<br />is waiting.</h1>
-            <p className="begin-description">Bring a paper. Follow a thought. See where it takes you.</p>
-            <PaperUpload />
-            <p className="begin-description">Your selected paper and unfinished work stay in this tab. Leaving this page or reloading resets them; saved attempts remain available when you select the paper again.</p>
-          </div>
-        </section>
+      <main id="main-content" className="dashboard-main" tabIndex={-1}>
+        <div className="dashboard-intro">
+          <p className="dashboard-eyebrow">Your reading workspace</p>
+          <h1 id="dashboard-title">Read the paper. Follow the idea.</h1>
+          <p>Keep the original pages, your guide, questions, and progress in one place.</p>
+        </div>
+        <PaperUpload />
       </main>
     </div>
   );
