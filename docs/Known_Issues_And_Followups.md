@@ -16,7 +16,7 @@ No application defect remains from T0001 verification. Development-tooling audit
 | F004 | Choose server-side model configuration and bounded internal provider verification | T0005 | Resolved and merged to main: Gemini API key from server environment, `gemini-3.1-flash-lite` default, development-only fixed generateContent request with an eight-token cap, 15-second timeout, and no retries |
 | F005 | Specify question-quality acceptance standard before collecting the 25 samples | T0006 | Resolved in the T0006 handoff and recorded in the T0006 educational quality gate in Manual_Verification_Guide.md |
 | F006 | Define persistence access boundary without introducing authentication or publicly exposing attempts | T0011/T0012 | Resolved on `codex/t0012-save-attempts`: browser-profile capability cookie, hashed owner key, server-side owner filtering, RLS enabled, and table grants limited to `service_role`; see T0012 verification record |
-| F007 | Define repeated-attempt counting and score normalization for basic results | T0013 | Pending |
+| F007 | Define repeated-attempt counting and score normalization for basic results | T0013 | Resolved on `codex/t0013-learning-results`: each submission counts once; scores normalize to percentages; latest dated concept classification wins |
 | F009 | Retest the native PDF chooser in the user's regular browser after the T0003 compatibility adjustment | T0003 | Accepted with follow-up; user retest pending |
 | F010 | Complete T0010's section-to-section and final-section browser checks, plus a controlled AI retry | T0010 | Accepted with follow-up; a selected Introduction guide generated and displayed; remaining flow checks are pending |
 

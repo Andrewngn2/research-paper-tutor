@@ -226,15 +226,20 @@ On 2026-10-05, after accepting T0007 and authorizing its merge, the user request
 
 ### T0013 — Paper Learning Results
 
-- **Status:** READY
+- **Status:** VERIFY
 - **Dependencies:** T0012
 - **Branch:** `codex/t0013-learning-results`
 - **Goal:** Show a basic learning summary for a paper.
 - **Allowed areas:** Deterministic aggregation of saved attempts, results view and empty/error states, focused calculation checks.
 - **Do not touch / non-goals:** Advanced mastery models, recommendation algorithms, gamification, streaks, global leaderboards, or new AI systems.
-- **Requirements:** Display questions answered, average score, concepts answered well, and concepts needing review. Define the treatment of repeat attempts and normalize scores if maximum scores differ; document the chosen semantics.
+- **Requirements:** Display questions answered, average score, concepts answered well, and concepts needing review. Define the treatment of repeat attempts and normalize scores if maximum scores differ; document the chosen semantics. T0013 implementation: each saved submission counts as one answered question, including repeated submissions; average each submission's score as a percentage of its maximum; a concept's latest dated classification wins if it appears as both correct and missing.
 - **Acceptance criteria:** Results reflect the selected paper's saved attempts, handle an empty paper, and agree with manually calculated counts and scores. Other papers' attempts do not leak into the summary.
 - **Manual verification:** Compare the summary against known saved attempts, including different score maxima, repeat attempts, an empty paper, and a second paper.
+
+#### T0013 acceptance review
+
+- **Decision:** ACCEPT WITH FOLLOW-UP by the user on 2026-10-06 after reviewing the results view in the local app. Automated calculation checks pass for differing maxima, repeated submissions, an empty paper, and second-paper isolation. The native PDF chooser prevented an earlier full manual data-backed pass; remaining browser checks are recorded in `docs/Manual_Verification_Guide.md`.
+- **Merge:** Not authorized. Keep this ticket at `VERIFY` until a separate merge authorization is provided; update `Repo_Current_State.md` and mark T0013 `COMPLETE` only after an authorized merge.
 
 ## Future work — Not MVP
 

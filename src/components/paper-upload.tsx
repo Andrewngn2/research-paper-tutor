@@ -10,6 +10,7 @@ import { QuestionSetSchema, type QuestionSet } from "../lib/questions";
 import { SectionGuideSchema, type SectionGuide } from "../lib/guides";
 import { transitionLearningStage, type LearningStage } from "../lib/learning-flow";
 import { SavedAttemptSchema, type SavedAttempt } from "../lib/attempts";
+import { summarizePaperAttempts } from "../lib/paper-results";
 import styles from "./paper-upload.module.css";
 
 type LocalAnswer = {
@@ -40,6 +41,7 @@ export default function PaperUpload() {
   const [isGeneratingGuide, setIsGeneratingGuide] = useState(false);
   const [stage, setStage] = useState<LearningStage>("PREVIEW");
   const [savedAttempts, setSavedAttempts] = useState<SavedAttempt[]>([]);
+  const [selectedPaperId, setSelectedPaperId] = useState<string | null>(null);
   const [attemptsError, setAttemptsError] = useState<string | null>(null);
   const [attemptsLoading, setAttemptsLoading] = useState(true);
   const extractionRequest = useRef(0);
@@ -57,6 +59,12 @@ export default function PaperUpload() {
   const selectedSection = sections.find(({ id }) => id === selectedSectionId) ?? sections[0];
   const sectionIndex = selectedSection ? sections.findIndex(({ id }) => id === selectedSection.id) : -1;
   const hasNextSection = sectionIndex >= 0 && sectionIndex < sections.length - 1;
+  const paperResults = selectedPaperId ? summarizePaperAttempts(savedAttempts, selectedPaperId) : null;
+
+  async function getPaperId(text: string): Promise<string> {
+    const paperDigest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+    return Array.from(new Uint8Array(paperDigest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  }
 
   async function refreshAttempts() {
     setAttemptsLoading(true);
@@ -83,8 +91,7 @@ export default function PaperUpload() {
     if (!selectedSection || !extraction || extraction.status !== "success") return;
     setAnswers((current) => ({ ...current, [question.id]: { ...(current[question.id] ?? EMPTY_ANSWER), persistence: "saving", persistenceError: null } }));
     try {
-      const paperDigest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(extraction.text));
-      const paperId = Array.from(new Uint8Array(paperDigest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+      const paperId = await getPaperId(extraction.text);
       const response = await fetch("/api/attempts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -186,6 +193,7 @@ export default function PaperUpload() {
     setSelectedFile(file);
     setError(null);
     setExtraction(null);
+    setSelectedPaperId(null);
     setQuestionSet(null);
     setGuide(null);
     setGuideError(null);
@@ -209,8 +217,10 @@ export default function PaperUpload() {
 
     try {
       const result = await extractPaper(selectedFile);
+      const paperId = result.status === "success" ? await getPaperId(result.text) : null;
       if (request === extractionRequest.current) {
         setExtraction(result);
+        setSelectedPaperId(paperId);
         setQuestionSet(null);
         setGuide(null);
         setGuideError(null);
@@ -574,16 +584,27 @@ export default function PaperUpload() {
           )}
         </section>
       )}
-      <section className={styles.savedAttempts} aria-label="Saved question attempts">
-        <h2>Saved attempts</h2>
-        {attemptsLoading ? <p role="status">Loading saved attempts…</p> : attemptsError ? <div role="alert"><p>{attemptsError}</p><button type="button" className={styles.retryGrade} onClick={() => void refreshAttempts()}>Retry loading</button></div> : savedAttempts.length === 0 ? <p>No saved attempts yet.</p> : savedAttempts.map((attempt) => (
-          <article key={attempt.id} className={styles.savedAttempt}>
-            <p className={styles.questionSetSource}>{attempt.paper.filename} · {attempt.section.title} · Section {attempt.section.order}</p>
-            <p><strong>Question:</strong> {attempt.question}</p>
-            <p><strong>Your answer:</strong> {attempt.answer}</p>
-            <p><strong>Score:</strong> {attempt.grade.score} / {attempt.grade.maxScore} · {new Date(attempt.createdAt).toLocaleString()}</p>
-          </article>
-        ))}
+      <section className={styles.savedAttempts} aria-labelledby="paper-results-heading">
+        <h2 id="paper-results-heading">Paper learning results</h2>
+        {!selectedPaperId ? <p>Select and extract a paper to view its learning results.</p> : attemptsLoading ? <p role="status">Loading saved results…</p> : attemptsError ? <div role="alert"><p>{attemptsError}</p><button type="button" className={styles.retryGrade} onClick={() => void refreshAttempts()}>Retry loading</button></div> : paperResults && paperResults.questionsAnswered === 0 ? <p>No saved attempts for this paper yet.</p> : paperResults && (
+          <>
+            <dl className={styles.resultsSummary}>
+              <div><dt>Questions answered</dt><dd>{paperResults.questionsAnswered}</dd></div>
+              <div><dt>Average score</dt><dd>{paperResults.averageScorePercent}%</dd></div>
+              <div><dt>Concepts answered well</dt><dd>{paperResults.conceptsAnsweredWell.length ? paperResults.conceptsAnsweredWell.join(", ") : "None identified yet."}</dd></div>
+              <div><dt>Concepts needing review</dt><dd>{paperResults.conceptsNeedingReview.length ? paperResults.conceptsNeedingReview.join(", ") : "None identified."}</dd></div>
+            </dl>
+            <h3>Attempts for this paper</h3>
+            {savedAttempts.filter((attempt) => attempt.paper.id === selectedPaperId).map((attempt) => (
+              <article key={attempt.id} className={styles.savedAttempt}>
+                <p className={styles.questionSetSource}>{attempt.section.title} · Section {attempt.section.order}</p>
+                <p><strong>Question:</strong> {attempt.question}</p>
+                <p><strong>Your answer:</strong> {attempt.answer}</p>
+                <p><strong>Score:</strong> {attempt.grade.score} / {attempt.grade.maxScore} · {new Date(attempt.createdAt).toLocaleString()}</p>
+              </article>
+            ))}
+          </>
+        )}
       </section>
     </div>
   );
