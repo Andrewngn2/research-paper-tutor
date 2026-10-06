@@ -263,6 +263,28 @@ On 2026-10-05, after accepting T0007 and authorizing its merge, the user request
 - **Manual verification:** Open the deployed URL in the selected access mode. Complete a representative paper flow through a saved attempt and paper results, reload and retrieve the attempt, verify a separate profile cannot see it, verify safe handling of missing/bad service configuration without exposing values, confirm development-only routes return unavailable responses, and exercise the documented rollback procedure in the selected hosting environment.
 - **Decision:** ACCEPTED by the user on 2026-10-06 after the implementation was merged to `main`. Cloudflare Builds, server-side secrets, and Access were reported configured; the Supabase RLS/grant checks were reported as passing for the app-facing roles. The first live deployment and production smoke/rollback checks remain follow-ups in `docs/Manual_Verification_Guide.md`.
 
+## Milestone 8 — Experience Navigation
+
+### T0015 — Separate Landing Page and Learning Dashboard
+
+- **Status:** VERIFY
+- **Dependencies:** T0010, T0012, T0013; all accepted and merged to `main`.
+- **Branch:** `codex/t0015-landing-dashboard-separation`
+- **Goal:** Give the public introduction and the paper learning workspace distinct pages, with a clear path between them.
+- **Allowed areas:** Next.js page routes, the existing landing and paper-learning components, navigation links, focused layout/styling, and T0015 verification documentation.
+- **Do not touch / non-goals:** New learning stages, AI prompts or schemas, API behavior, PDF parsing, database schema or access rules, authentication, a paper library, or a broad visual redesign. Do not change the accepted learning/results semantics.
+- **Requirements:**
+  - Keep `/` as the landing page for the product introduction, feature explanation, and illustrative example questions. The landing page must no longer render the live PDF selector, section guide, generated questions, answer/grading controls, or paper results.
+  - Add `/dashboard` as the learning workspace. Place the existing PDF selection, extraction, section-by-section guide, reading, question, grading, saved-attempt, and per-paper results experience there. Preserve the current learning behavior and server routes.
+  - Make the landing page's primary start actions open `/dashboard`; keep its informational links within the landing page. Give the dashboard an obvious link back to `/`, with clear page titles/landmarks and usable keyboard focus.
+  - Keep selected files and in-progress guide/question/answer state local to the dashboard session. Navigation away and back may reset that local state; explain this in the UI where the user starts or leaves work. Existing saved attempts must remain retrievable through the current browser-profile ownership model.
+  - Make both routes usable at desktop and narrow viewport sizes. Reuse existing components and dependencies where practical.
+- **Acceptance criteria:** Opening `/` shows the introduction without learning controls or a saved-attempt request; its start action reaches `/dashboard`. Opening `/dashboard` directly shows the paper workspace and home navigation. The sample-paper learning flow and per-paper results still work there. Saved attempts remain available after dashboard reload; leaving and returning does not misrepresent unsaved local progress as persisted. Existing API and access behavior is unchanged.
+- **Manual verification:** Open `/` and `/dashboard` directly and through the visible links at desktop and narrow viewport sizes; check headings, landmarks, keyboard navigation, and browser console. On `/dashboard`, use `fixtures/papers/sample-paper.pdf` to extract text, generate a guide and questions, submit an answer, inspect feedback and results, then reload and confirm the saved attempt returns after reselecting the paper. Navigate home and back during an unfinished session and confirm the local-state reset is communicated. Check that `/` makes no saved-attempt request. Run applicable lint, typecheck, tests, production build, and `git diff --check`; record actual results and any provider/database-dependent steps that could not be completed. Record software behavior separately from AI educational quality.
+- **Verification record:** See `docs/Manual_Verification_Guide.md#t0015--separate-landing-page-and-learning-dashboard`. Route, layout, sample extraction, local-state reset, and existing saved-result retrieval checks passed. A live guide request returned a recoverable provider-unavailable message, so question/grading checks await a successful provider call.
+
+Implementation is ready for acceptance review. Do not merge or mark `COMPLETE` before acceptance.
+
 ## Future work — Not MVP
 
 Do not implement without new tickets: paper recommendations, Semantic Scholar search, OpenAlex integration, vector similarity search, cross-paper RAG, user mastery graphs, adaptive curricula, spaced repetition, social features, collaborative annotation, mobile applications, autonomous agents, fine-tuning, or citation graph visualization.

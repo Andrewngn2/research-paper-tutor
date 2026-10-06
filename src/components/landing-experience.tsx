@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type MouseEvent } from "react";
 import Link from "next/link";
 import ResearchScene from "./research-scene";
-import PaperUpload from "./paper-upload";
+import uploadStyles from "./paper-upload.module.css";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
@@ -237,7 +237,7 @@ export default function LandingExperience() {
             </Link>
             <nav className="header-nav" aria-label="Main navigation">
               <a onClick={navigateToSection} href="#approach">The approach</a>
-              <a onClick={navigateToSection} className="nav-link" href="#begin">Begin your journey <Arrow /></a>
+              <Link className="nav-link" href="/dashboard">Begin your journey <Arrow /></Link>
             </nav>
           </header>
 
@@ -249,7 +249,7 @@ export default function LandingExperience() {
               Find a clearer way through research, one paper at a time.
             </p>
             <div className="hero-actions" data-entrance>
-              <a onClick={navigateToSection} className="button button--light" href="#begin">Find your starting point <Arrow /></a>
+              <Link className="button button--light" href="/dashboard">Find your starting point <Arrow /></Link>
               <a onClick={navigateToSection} className="button button--outline" href="#approach">Discover the approach <Arrow /></a>
             </div>
           </div>
@@ -332,7 +332,24 @@ export default function LandingExperience() {
             <p>Every great idea starts with curiosity.</p>
             <h2 id="begin-title">Your next <span className="inline-equation" aria-hidden="true"><svg viewBox="0 0 80 40"><ellipse cx="40" cy="20" rx="32" ry="14" /><ellipse cx="40" cy="20" rx="23" ry="10" /><ellipse cx="40" cy="20" rx="13" ry="6" /><path d="M13 9 22 15 31 18 40 20" /><circle cx="22" cy="15" r="2" fill="currentColor" /></svg></span> idea<br />is waiting.</h2>
             <p className="begin-description">Bring a paper. Follow a thought. See where it takes you.</p>
-            <PaperUpload />
+            <div className={uploadStyles.upload}>
+              <div className={uploadStyles.selectionRow}>
+                <svg className={uploadStyles.paperIcon} viewBox="0 0 32 40" aria-hidden="true">
+                  <path d="M6 2h13l7 7v29H6zM19 2v7h7M11 17h10M11 23h10M11 29h7" />
+                </svg>
+                <div className={uploadStyles.selection}>
+                  <p className={uploadStyles.filename}>Make room for your next paper.</p>
+                  <p className={uploadStyles.metadata}>Select one PDF research paper.</p>
+                </div>
+                <div className={uploadStyles.control}>
+                  <Link className={uploadStyles.chooseButton} href="/dashboard">
+                    Choose a paper
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 5l7 7-7 7" /></svg>
+                  </Link>
+                </div>
+              </div>
+              <p className={uploadStyles.description}>Choose and read your paper in the learning dashboard.</p>
+            </div>
           </div>
         </section>
       </main>
