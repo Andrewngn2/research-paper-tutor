@@ -15,7 +15,7 @@ No application defect remains from T0001 verification. Development-tooling audit
 | F003 | Select one public/open sample paper, record provenance/reuse terms, and commit fixture | T0003 | Resolved on T0003 branch; PLOS article provenance, CC BY terms, checksum, and fixture are recorded |
 | F004 | Choose server-side model configuration and bounded internal provider verification | T0005 | Resolved and merged to main: Gemini API key from server environment, `gemini-3.1-flash-lite` default, development-only fixed generateContent request with an eight-token cap, 15-second timeout, and no retries |
 | F005 | Specify question-quality acceptance standard before collecting the 25 samples | T0006 | Resolved in the T0006 handoff and recorded in the T0006 educational quality gate in Manual_Verification_Guide.md |
-| F006 | Define persistence access boundary without introducing authentication or publicly exposing attempts | T0011 | Pending |
+| F006 | Define persistence access boundary without introducing authentication or publicly exposing attempts | T0011 | Resolved on `codex/t0011-supabase-foundation`: server-only service role, no browser database access, and no user records until authorization/ownership rules are explicitly defined |
 | F007 | Define repeated-attempt counting and score normalization for basic results | T0013 | Pending |
 | F009 | Retest the native PDF chooser in the user's regular browser after the T0003 compatibility adjustment | T0003 | Accepted with follow-up; user retest pending |
 | F010 | Complete T0010's section-to-section and final-section browser checks, plus a controlled AI retry | T0010 | Accepted with follow-up; a selected Introduction guide generated and displayed; remaining flow checks are pending |

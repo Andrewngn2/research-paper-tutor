@@ -48,6 +48,20 @@ The setup uses the App Router and plain CSS following the official [installation
 
 The black-and-white hero shows a real 3D loss surface with a quadrilateral grid, level contours, a marked minimum, and moving particles/trails. Each path is calculated with the analytic gradient of the same loss function; particles interpolate those steps for continuous motion. Trajectories repeat for illustration, with a slow camera-relative turn and mouse parallax. Use the fixed pause button to freeze all motion; the operating system’s reduced-motion preference also disables animation. Rendering stops while the scene is offscreen or the document is hidden. WebGL2 support is needed for the decorative scene; if initialization fails, the page content and controls remain usable. The descriptive panels and example-question carousel are illustrative landing-page interactions.
 
+## T0011 — Supabase development setup
+
+T0011 adds a server-side Supabase client and a fixed development-only access check. It does not store application or user data. The MVP database boundary is server-mediated: browser code has no Supabase client, privileged credentials stay in the server environment, and the check function is executable only by the Postgres `service_role`. Do not add persisted user records until their access and ownership rules are explicitly defined. Supabase secret keys map to a role that bypasses row-level security, so future server operations must perform authorization before accessing records; this foundation does not provide authentication or user isolation.
+
+Create a Supabase project and open its SQL Editor. Run the contents of [`supabase/migrations/202610050001_supabase_foundation.sql`](supabase/migrations/202610050001_supabase_foundation.sql) once. In the project Connect dialog or API keys settings, copy the project URL and a secret API key (`sb_secret_...`). Copy `.env.example` to `.env.local`, set `SUPABASE_URL` and `SUPABASE_SECRET_KEY`, and restart the development server. Never use a `NEXT_PUBLIC_` prefix for the secret key, commit `.env.local`, or share the key in browser code or logs.
+
+With the development server running, call the fixed operation:
+
+```sh
+curl -i http://localhost:3000/api/internal/database-check
+```
+
+Configured access returns HTTP 200 with a success message. Missing either setting returns HTTP 503 with `SUPABASE_NOT_CONFIGURED`; a bad URL, key, missing migration, or rejected operation returns HTTP 502 with a sanitized `SUPABASE_CHECK_FAILED` response. The route accepts no database statement or caller-supplied data and returns HTTP 404 outside development. The exact manual checklist is in the [T0011 verification guide](docs/Manual_Verification_Guide.md#t0011--supabase-foundation).
+
 ## Start here
 
 - [Repository rules](AGENTS.md)

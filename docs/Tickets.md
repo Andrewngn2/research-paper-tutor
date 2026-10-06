@@ -190,7 +190,7 @@ On 2026-10-05, after accepting T0007 and authorizing its merge, the user request
 
 ### T0011 — Supabase Foundation
 
-- **Status:** READY
+- **Status:** VERIFY
 - **Dependencies:** T0010; the core learning flow must work first
 - **Branch:** `codex/t0011-supabase-foundation`
 - **Goal:** Establish explicit, minimal persistent storage access.
@@ -198,7 +198,7 @@ On 2026-10-05, after accepting T0007 and authorizing its merge, the user request
 - **Do not touch / non-goals:** Migrating all application objects, saving attempts, authentication, profiles, or results UI.
 - **Requirements:** Configure Supabase/PostgreSQL access and document schema setup and credential placement. Restrict privileged database credentials to the server. Define the MVP access boundary before introducing persisted user data; no automatic public exposure of records.
 - **Acceptance criteria:** With configured credentials, a controlled database operation verifies access; missing configuration is handled clearly. The existing learning loop still works. No attempt-saving feature or authentication is introduced.
-- **Manual verification:** Apply documented setup to a development database, run the controlled operation, verify expected data and missing-configuration behavior, and complete the existing local learning loop.
+- **Manual verification:** Follow the exact database setup and controlled check in `docs/Manual_Verification_Guide.md#t0011--supabase-foundation`. Live database access and the existing local learning loop remain pending human verification without a configured development project.
 
 ### T0012 — Save Question Attempts
 
