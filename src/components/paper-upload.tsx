@@ -11,6 +11,7 @@ import { SectionGuideSchema, type SectionGuide } from "../lib/guides";
 import { transitionLearningStage, type LearningStage } from "../lib/learning-flow";
 import { SavedAttemptSchema, type SavedAttempt } from "../lib/attempts";
 import { summarizePaperAttempts } from "../lib/paper-results";
+import PdfViewer from "./pdf-viewer";
 import styles from "./paper-upload.module.css";
 
 type LocalAnswer = {
@@ -44,6 +45,8 @@ export default function PaperUpload() {
   const [selectedPaperId, setSelectedPaperId] = useState<string | null>(null);
   const [attemptsError, setAttemptsError] = useState<string | null>(null);
   const [attemptsLoading, setAttemptsLoading] = useState(true);
+  const [activeView, setActiveView] = useState<"guide" | "questions">("guide");
+  const [pdfUrl, setPdfUrl] = useState<string | null>(null);
   const extractionRequest = useRef(0);
   const questionGenerationRequest = useRef(0);
   const guideGenerationRequest = useRef(0);
@@ -60,6 +63,17 @@ export default function PaperUpload() {
   const sectionIndex = selectedSection ? sections.findIndex(({ id }) => id === selectedSection.id) : -1;
   const hasNextSection = sectionIndex >= 0 && sectionIndex < sections.length - 1;
   const paperResults = selectedPaperId ? summarizePaperAttempts(savedAttempts, selectedPaperId) : null;
+  const hasQuestions = questionSet !== null && ["CHECKPOINT", "FEEDBACK", "REVIEW"].includes(stage);
+  const currentQuestion = hasQuestions ? questionSet.questions[questionIndex] : null;
+
+  useEffect(() => {
+    if (!selectedFile) return;
+    const url = URL.createObjectURL(selectedFile);
+    setPdfUrl(url);
+    return () => {
+      URL.revokeObjectURL(url);
+    };
+  }, [selectedFile]);
 
   async function getPaperId(text: string): Promise<string> {
     const paperDigest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
@@ -191,6 +205,8 @@ export default function PaperUpload() {
     }
 
     setSelectedFile(file);
+    setPdfUrl(null);
+    setActiveView("guide");
     setError(null);
     setExtraction(null);
     setSelectedPaperId(null);
@@ -229,6 +245,7 @@ export default function PaperUpload() {
         setAnswers({});
         gradingSession.current += 1;
         setSelectedSectionId("");
+        setActiveView("guide");
         transition({ type: "RESET" });
       }
     } finally {
@@ -258,6 +275,7 @@ export default function PaperUpload() {
       const parsed = SectionGuideSchema.safeParse(result);
       if (!parsed.success) throw new Error("The returned guide could not be validated. Try generating it again.");
       setGuide(parsed.data);
+      setActiveView("guide");
       transition({ type: "GUIDE_READY" });
     } catch (generationError: unknown) {
       if (request === guideGenerationRequest.current) {
@@ -300,6 +318,7 @@ export default function PaperUpload() {
       if (!parsed.success) throw new Error("The returned questions could not be read. Try generating them again.");
       if (request === questionGenerationRequest.current) {
         setQuestionSet(parsed.data);
+        setActiveView("questions");
         setQuestionIndex(0);
         setAnswers({});
         gradingSession.current += 1;
@@ -317,6 +336,13 @@ export default function PaperUpload() {
 
   return (
     <div className={styles.upload}>
+      <div className={styles.workspaceHeading}>
+        <div>
+          <p className={styles.eyebrow}>Current paper</p>
+          <h2>{selectedFile?.name ?? "Choose a paper to begin"}</h2>
+          <p>{selectedSection && extraction?.status === "success" ? `${selectedSection.title} · Section ${sectionIndex + 1} of ${sections.length} · ${stage.replaceAll("_", " ").toLowerCase()}` : "Your paper and unfinished work stay in this browser tab."}</p>
+        </div>
+      </div>
       <div className={styles.selectionRow}>
         <svg className={styles.paperIcon} viewBox="0 0 32 40" aria-hidden="true">
           <path d="M6 2h13l7 7v29H6zM19 2v7h7M11 17h10M11 23h10M11 29h7" />
@@ -363,7 +389,7 @@ export default function PaperUpload() {
         </div>
       </div>
       <p id={descriptionId} className={styles.description}>
-        Your PDF stays in this browser. Extraction runs locally in this tab.
+        Your PDF stays in this browser. Leaving or reloading clears the paper and unfinished work; saved answers return after you reselect and extract the same paper.
       </p>
       {error && <p id={errorId} className={styles.error} role="alert">{error}</p>}
       {selectedFile && (
@@ -376,6 +402,26 @@ export default function PaperUpload() {
           {isExtracting ? "Extracting text…" : extraction ? "Extract text again" : "Extract text"}
         </button>
       )}
+      <div className={styles.progressStrip} aria-label="Paper and session progress">
+        <div><span>Reading</span><strong>{selectedSection ? `${selectedSection.title} · ${sectionIndex + 1}/${sections.length}` : "No section selected"}</strong></div>
+        <div><span>Stage in this tab</span><strong>{selectedSection ? stage.replaceAll("_", " ").toLowerCase() : "Choose a paper"}</strong></div>
+        <div><span>Question in this tab</span><strong>{currentQuestion && questionSet ? `${questionIndex + 1} of ${questionSet.questions.length}` : "Not started"}</strong></div>
+        <div><span>Saved answers for this paper</span><strong>{!selectedPaperId ? "Select and extract" : attemptsLoading ? "Loading…" : attemptsError ? "Unavailable" : paperResults?.questionsAnswered ?? 0}</strong></div>
+        <div><span>Average saved score</span><strong>{!selectedPaperId ? "—" : attemptsLoading ? "Loading…" : attemptsError ? "Unavailable" : paperResults?.questionsAnswered ? `${paperResults.averageScorePercent}%` : "—"}</strong></div>
+      </div>
+      {selectedPaperId && !attemptsLoading && !attemptsError && paperResults && <div className={styles.conceptOverview} aria-label="Saved concept progress">
+        <p><strong>Answered well</strong><span>{paperResults.conceptsAnsweredWell.length ? paperResults.conceptsAnsweredWell.join(", ") : "No concepts identified yet"}</span></p>
+        <p><strong>Needs review</strong><span>{paperResults.conceptsNeedingReview.length ? paperResults.conceptsNeedingReview.join(", ") : "No concepts identified yet"}</span></p>
+      </div>}
+      <div className={styles.workspace}>
+        <section className={styles.pdfPane} aria-labelledby="original-paper-heading">
+          <div className={styles.paneHeader}>
+            <div><p className={styles.eyebrow}>Source material</p><h2 id="original-paper-heading">Original paper</h2></div>
+            {pdfUrl && <a className={styles.openPdf} href={pdfUrl} target="_blank" rel="noopener noreferrer">Open original PDF ↗</a>}
+          </div>
+          {pdfUrl && selectedFile ? <PdfViewer key={pdfUrl} file={selectedFile} /> : <p className={styles.emptyViewer}>Choose a PDF to read its original pages, figures, and tables here.</p>}
+          <p className={styles.viewerNote}>The PDF stays in this browser. Detected text sections are not linked to PDF page numbers.</p>
+        </section>
       {extraction && (
         <section className={styles.extraction} aria-label="PDF text extraction result">
           {extraction.status === "success" ? (
@@ -383,7 +429,13 @@ export default function PaperUpload() {
               <p className={styles.extractionStatus} role="status">
                 Text extracted from {extraction.filename}.
               </p>
-              <div className={styles.sectionList} aria-label="Detected paper sections">
+              <div className={styles.viewButtons} role="group" aria-label="Learning views">
+                <button type="button" aria-pressed={activeView === "guide"} onClick={() => setActiveView("guide")}>Guide</button>
+                <button type="button" aria-pressed={activeView === "questions"} onClick={() => setActiveView("questions")}>Questions</button>
+              </div>
+              {activeView === "guide" && <details className={styles.textFallback}>
+                <summary>Read extracted section text</summary>
+                <div className={styles.sectionList} aria-label="Detected paper sections">
                 {sections.map((section) => (
                   <details className={styles.paperSection} key={section.id} open={stage === "READING" && section.id === selectedSection?.id}>
                     <summary>
@@ -393,19 +445,21 @@ export default function PaperUpload() {
                     <pre className={styles.extractedText}>{section.content}</pre>
                   </details>
                 ))}
-              </div>
+                </div>
+              </details>}
               {sections.length > 0 && (
                 <div className={styles.questionGenerator}>
                   <p className={styles.flowProgress} role="status">Section {Math.max(sectionIndex + 1, 1)} of {sections.length} · {stage.replaceAll("_", " ")}</p>
-                  {stage === "PREVIEW" && <p className={styles.flowInstruction}>Preview this section with a source-grounded guide before reading the original text.</p>}
-                  {stage === "READING" && <p className={styles.flowInstruction}>Read the selected section above, then start its comprehension checkpoint.</p>}
-                  {stage === "CHECKPOINT" && <p className={styles.flowInstruction}>Answer each question and submit it for feedback. Your progress stays in this browser tab.</p>}
-                  {stage === "FEEDBACK" && <p className={styles.flowInstruction}>You have received feedback for every question in this section.</p>}
-                  {stage === "REVIEW" && <p className={styles.flowInstruction}>Review your answers and feedback before moving on.</p>}
+                  {activeView === "guide" && stage === "PREVIEW" && <p className={styles.flowInstruction}>Preview this section with a source-grounded guide before reading the original paper.</p>}
+                  {activeView === "guide" && stage === "READING" && <p className={styles.flowInstruction}>Read the original PDF alongside the guide, then start the checkpoint.</p>}
+                  {activeView === "questions" && stage === "CHECKPOINT" && <p className={styles.flowInstruction}>Answer each question and submit it for feedback. Your draft stays in this tab.</p>}
+                  {activeView === "questions" && stage === "FEEDBACK" && <p className={styles.flowInstruction}>You have received feedback for every question in this section.</p>}
+                  {activeView === "questions" && stage === "REVIEW" && <p className={styles.flowInstruction}>Review your answers and feedback before moving on.</p>}
                   {stage === "NEXT_SECTION" && <p className={styles.flowInstruction}>You finished the final section. This paper has no more sections to review.</p>}
-                  {stage === "PREVIEW" && <label className={styles.sectionSelectLabel} htmlFor={`${id}-question-section`}>Selected paper section</label>}
+                  {activeView === "questions" && !hasQuestions && stage !== "NEXT_SECTION" && <p className={styles.flowInstruction}>Questions open after the guide and reading step. Use the Guide view to continue.</p>}
+                  {activeView === "guide" && stage === "PREVIEW" && <label className={styles.sectionSelectLabel} htmlFor={`${id}-question-section`}>Selected paper section</label>}
                   <div className={styles.questionControls}>
-                    {stage === "PREVIEW" && <select
+                    {activeView === "guide" && stage === "PREVIEW" && <select
                       id={`${id}-question-section`}
                       className={styles.sectionSelect}
                       value={selectedSection?.id ?? ""}
@@ -414,6 +468,7 @@ export default function PaperUpload() {
                         questionGenerationRequest.current += 1;
                         guideGenerationRequest.current += 1;
                         setSelectedSectionId(event.currentTarget.value);
+                        setActiveView("guide");
                         setQuestionSet(null);
                         setGuide(null);
                         setGuideError(null);
@@ -427,7 +482,7 @@ export default function PaperUpload() {
                     >
                       {sections.map((section) => <option key={section.id} value={section.id}>{section.title}</option>)}
                     </select>}
-                    {stage === "PREVIEW" && <button
+                    {activeView === "guide" && stage === "PREVIEW" && <button
                       type="button"
                       className={styles.generateButton}
                       disabled={!selectedSection || isGeneratingGuide}
@@ -435,7 +490,7 @@ export default function PaperUpload() {
                     >
                       {isGeneratingGuide ? "Preparing guide…" : guide ? "Regenerate guide" : "Prepare reading guide"}
                     </button>}
-                    {stage === "READING" && <button
+                    {activeView === "guide" && stage === "READING" && <button
                       type="button"
                       className={styles.generateButton}
                       disabled={!selectedSection || isGenerating || isGeneratingGuide}
@@ -444,16 +499,16 @@ export default function PaperUpload() {
                       {isGenerating ? "Generating questions…" : "Start comprehension checkpoint"}
                     </button>}
                   </div>
-                  {guideError && (
+                  {activeView === "guide" && guideError && (
                     <div className={styles.guideError} role="alert">
                       <p>{guideError}</p>
                       <button type="button" className={styles.retryGrade} disabled={isGeneratingGuide} onClick={() => void handleGuideGeneration()}>Retry guide</button>
                     </div>
                   )}
-                  {guide && stage !== "PREVIEW" && (
+                  {activeView === "guide" && guide && stage !== "PREVIEW" && (
                     <section className={styles.sectionGuide} aria-label={`Reading guide for ${guide.sourceSection.title}`}>
                       <p className={styles.questionSetSource}>Before reading · {guide.sourceSection.title}</p>
-                      <p className={styles.guideInstruction}>Use these prompts as you read the original section below. This guide is a companion, not a replacement.</p>
+                      <p className={styles.guideInstruction}>Use these prompts as you read the original PDF beside this guide. The guide is a companion to the paper.</p>
                       <h3>Objective</h3>
                       <GuideItem item={guide.objective} />
                       <h3>Prerequisite concepts</h3>
@@ -466,7 +521,7 @@ export default function PaperUpload() {
                       <ol>{guide.readingPrompts.map((item, index) => <li key={`prompt-${index}`}><GuideItem item={item} /></li>)}</ol>
                     </section>
                   )}
-                  {questionSet && ["CHECKPOINT", "FEEDBACK", "REVIEW"].includes(stage) && (
+                  {activeView === "questions" && hasQuestions && questionSet && (
                     <section className={styles.questionSet} aria-label="Generated comprehension questions">
                       <p className={styles.questionSetSource}>Questions from {questionSet.sourceSection.title}</p>
                       {(() => {
@@ -554,14 +609,14 @@ export default function PaperUpload() {
                       })()}
                     </section>
                   )}
-                  {stage === "CHECKPOINT" && questionSet && questionSet.questions.every((question) => {
+                  {activeView === "questions" && stage === "CHECKPOINT" && questionSet && questionSet.questions.every((question) => {
                     const answer = answers[question.id];
                     return answer?.grade !== null && answer?.grade !== undefined && answer.gradedAnswer === answer.draft;
                   }) && (
                     <button type="button" className={styles.generateButton} onClick={() => transition({ type: "CHECKPOINT_COMPLETE" })}>View section feedback</button>
                   )}
-                  {stage === "FEEDBACK" && <button type="button" className={styles.generateButton} onClick={() => transition({ type: "REVIEW_FEEDBACK" })}>Review section</button>}
-                  {stage === "REVIEW" && <button type="button" className={styles.generateButton} onClick={() => {
+                  {activeView === "questions" && stage === "FEEDBACK" && <button type="button" className={styles.generateButton} onClick={() => transition({ type: "REVIEW_FEEDBACK" })}>Review section</button>}
+                  {activeView === "questions" && stage === "REVIEW" && <button type="button" className={styles.generateButton} onClick={() => {
                     if (hasNextSection) {
                       const nextSection = sections[sectionIndex + 1];
                       setSelectedSectionId(nextSection.id);
@@ -571,6 +626,7 @@ export default function PaperUpload() {
                       setQuestionIndex(0);
                       setAnswers({});
                       gradingSession.current += 1;
+                      setActiveView("guide");
                     }
                     transition({ type: "ADVANCE_SECTION", hasNextSection });
                   }}>{hasNextSection ? "Continue to next section" : "Finish paper"}</button>}
@@ -584,13 +640,15 @@ export default function PaperUpload() {
           )}
         </section>
       )}
+      {!extraction && <section className={styles.emptyLearning} aria-label="Learning workspace"><p className={styles.eyebrow}>Guide and questions</p><h2>{selectedFile ? "Extract the paper to continue" : "Start with a paper"}</h2><p>{selectedFile ? "Extract its text to see sections and prepare a reading guide." : "Choose a PDF above. The guide and questions will appear here beside the original paper."}</p></section>}
+      </div>
       <section className={styles.savedAttempts} aria-labelledby="paper-results-heading">
         <h2 id="paper-results-heading">Paper learning results</h2>
         {!selectedPaperId ? <p>Select and extract a paper to view its learning results.</p> : attemptsLoading ? <p role="status">Loading saved results…</p> : attemptsError ? <div role="alert"><p>{attemptsError}</p><button type="button" className={styles.retryGrade} onClick={() => void refreshAttempts()}>Retry loading</button></div> : paperResults && paperResults.questionsAnswered === 0 ? <p>No saved attempts for this paper yet.</p> : paperResults && (
           <>
             <dl className={styles.resultsSummary}>
-              <div><dt>Questions answered</dt><dd>{paperResults.questionsAnswered}</dd></div>
-              <div><dt>Average score</dt><dd>{paperResults.averageScorePercent}%</dd></div>
+              <div><dt>Saved questions answered</dt><dd>{paperResults.questionsAnswered}</dd></div>
+              <div><dt>Average saved score</dt><dd>{paperResults.averageScorePercent}%</dd></div>
               <div><dt>Concepts answered well</dt><dd>{paperResults.conceptsAnsweredWell.length ? paperResults.conceptsAnsweredWell.join(", ") : "None identified yet."}</dd></div>
               <div><dt>Concepts needing review</dt><dd>{paperResults.conceptsNeedingReview.length ? paperResults.conceptsNeedingReview.join(", ") : "None identified."}</dd></div>
             </dl>

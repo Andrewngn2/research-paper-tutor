@@ -239,6 +239,19 @@ html:has(.landing[data-motion='off']) { scroll-behavior: auto; }
   .motion-toggle { right: 16px; bottom: 16px; }
 }
 
+.dashboard { background: #f2f1ed; color: #242520; min-height: 100svh; }
+.dashboard .site-header { border-color: #28292325; }
+.dashboard .nav-link { border-color: #28292380; }
+.dashboard-main { padding: 42px max(28px, calc((100vw - 1600px) / 2)) 96px; overflow: visible; }
+.dashboard-intro { max-width: 1500px; margin: 0 auto 28px; }
+.dashboard-eyebrow { color: #6c6d65; font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+.dashboard-intro h1 { max-width: none; margin: 12px 0 0; font-size: clamp(32px, 4.1vw, 62px); line-height: 1.05; letter-spacing: -.055em; }
+.dashboard-intro > p:last-child { margin-top: 12px; color: #666860; font-size: 14px; line-height: 1.6; }
+@media (max-width: 700px) {
+  .dashboard-main { padding: 28px 18px 64px; }
+  .dashboard-intro { margin-bottom: 22px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   *, *::before, *::after { transition: none !important; }
