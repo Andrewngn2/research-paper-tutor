@@ -245,13 +245,13 @@ On 2026-10-05, after accepting T0007 and authorizing its merge, the user request
 
 ### T0014 — Deploy the MVP
 
-- **Status:** PLANNED
+- **Status:** VERIFY
 - **Dependencies:** T0013 and all accepted application tickets
 - **Branch:** `codex/t0014-mvp-deployment`
 - **Goal:** Deploy a working instance of the accepted MVP to an explicitly selected hosting environment.
 - **Allowed areas:** Hosting/build configuration, deployment workflow, production environment-variable setup, production database migration/setup, deployment and rollback documentation, and production smoke checks.
 - **Do not touch / non-goals:** New product features, application authentication/accounts, changing the anonymous browser-profile attempt ownership model, AI/provider changes, schema redesign, or unrelated cleanup. Do not publish secrets or user attempt content in logs or documentation.
-- **Before handoff:** The owner must choose the hosting provider and project, deployment access mode (restricted pilot or public), domain/URL expectations, and the target Supabase project. This ticket stays `PLANNED` until these decisions are recorded in the handoff; do not infer public access or create provider accounts/projects.
+- **Handoff decisions (2026-10-06):** Use the existing Cloudflare Workers project `research-paper-tutor` connected to `Andrewngn2/research-paper-tutor`; restricted pilot access via Cloudflare Access; use the project's `workers.dev` URL for the first deployment; reuse the existing Supabase project already configured for the application. The owner clarified “use the existing project” after the target project question. Do not create provider accounts or projects.
 - **Requirements:**
   - Deploy the existing Next.js app on a supported Node.js 24 runtime with production build and server routes working.
   - Configure `GEMINI_API_KEY`, `SUPABASE_URL`, and `SUPABASE_SECRET_KEY` only in server-side deployment secrets; preserve the current optional `GEMINI_MODEL` behavior. Never place privileged values in browser-visible variables or repository files.

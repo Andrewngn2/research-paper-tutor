@@ -25,6 +25,9 @@ Open the local URL reported by Next.js, normally [http://localhost:3000](http://
 | `npm run typecheck` | Generate Next.js route types and run strict TypeScript checks |
 | `npm run build` | Create the production build |
 | `npm start` | Serve the production build after building |
+| `npm run build:cloudflare` | Build the Next.js app for Cloudflare Workers |
+| `npm run preview:cloudflare` | Build and preview the Worker locally |
+| `npm run deploy:cloudflare` | Deploy the previously built Worker with Wrangler |
 
 Use the [T0002 manual checklist](docs/Manual_Verification_Guide.md#t0002--research-paper-upload-ui) for selection behavior and the [T0001 manual checklist](docs/Manual_Verification_Guide.md#t0001--project-skeleton) for the landing page. The runtime packages are Next.js, React, React DOM, GSAP with its React integration, and Three.js. GSAP drives page reveals and desktop scroll pinning; Three.js renders a loss landscape, contour lines, and three computed gradient-descent trajectories in a dynamically loaded WebGL scene. Development packages provide TypeScript, matching type definitions, ESLint, and Next.js lint rules. Exact versions and the dependency tree are pinned in `package.json` and `package-lock.json`.
 
@@ -45,6 +48,10 @@ curl -i -X POST http://localhost:3000/api/internal/gemini-check
 Without a key, the route returns `GEMINI_NOT_CONFIGURED`. Authentication, free-tier quota, provider outage, timeout, and other failures receive sanitized responses without raw provider details. Error mapping tests run with `npm test`.
 
 The setup uses the App Router and plain CSS following the official [installation](https://nextjs.org/docs/app/getting-started/installation) and [ESLint configuration](https://nextjs.org/docs/app/api-reference/config/eslint) documentation. Outfit is bundled locally under the SIL Open Font License, so builds and page rendering need no external font service. See `public/fonts/Outfit-OFL.txt`; the font and license come from the [Google Fonts Outfit directory](https://github.com/google/fonts/tree/main/ofl/outfit). The earlier Geist and Helvetiker assets/licenses remain in the repository but are not loaded by this revision.
+
+## T0014 — Cloudflare Workers deployment
+
+The app has a Cloudflare Workers build through OpenNext alongside its standard Next.js commands. See [the deployment guide](docs/Deployment.md) for the existing Worker setup, restricted Access configuration, server-side runtime variables, production smoke checks, and rollback steps. Workers Builds settings and production secrets must be configured in the existing Cloudflare project; the guide records the settings and checks that still require the Cloudflare dashboard.
 
 The black-and-white hero shows a real 3D loss surface with a quadrilateral grid, level contours, a marked minimum, and moving particles/trails. Each path is calculated with the analytic gradient of the same loss function; particles interpolate those steps for continuous motion. Trajectories repeat for illustration, with a slow camera-relative turn and mouse parallax. Use the fixed pause button to freeze all motion; the operating system’s reduced-motion preference also disables animation. Rendering stops while the scene is offscreen or the document is hidden. WebGL2 support is needed for the decorative scene; if initialization fails, the page content and controls remain usable. The descriptive panels and example-question carousel are illustrative landing-page interactions.
 
