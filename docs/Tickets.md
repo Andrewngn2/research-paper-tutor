@@ -207,15 +207,20 @@ On 2026-10-05, after accepting T0007 and authorizing its merge, the user request
 
 ### T0012 — Save Question Attempts
 
-- **Status:** READY
+- **Status:** VERIFY
 - **Dependencies:** T0008, T0011
 - **Branch:** `codex/t0012-save-attempts`
 - **Goal:** Persist completed question attempts.
 - **Allowed areas:** Attempt types and schema migration, explicit save/load operations, completed grading integration, persistence status/error display, focused persistence verification.
 - **Do not touch / non-goals:** Authentication, profiles, analytics, recommendations, or saving every transient UI state.
-- **Requirements:** Persist question, paper and section references, user answer, grading result, and timestamp. Report failed saves and define reload retrieval in the MVP access model established in T0011.
+- **Requirements:** Persist question, paper and section references, user answer, grading result, and timestamp. Report failed saves and define reload retrieval in the MVP access model established in T0011. Use a browser-profile capability cookie as anonymous ownership: the cookie is `HttpOnly`, `SameSite=Strict`, random, long-lived, and never returned to browser script; store only its hash and filter server queries by it. Keep RLS enabled and grants limited to `service_role`. Records are recoverable only in the profile retaining this cookie; this does not add accounts or cross-device recovery.
 - **Acceptance criteria:** Completed attempts can be retrieved after page reload and application restart. Failed saves are visible and do not masquerade as success. Retrieved attempts retain the correct paper and section associations.
 - **Manual verification:** Submit and grade an answer, save it, reload, restart the application, and retrieve the same attempt. Exercise a controlled database failure.
+
+#### T0012 acceptance review
+
+- **Decision:** ACCEPT WITH FOLLOW-UP by the user on 2026-10-05 after the saved attempt loaded in the app and its section association appeared. Page reload, application restart, separate-profile isolation, and controlled database failure checks remain pending in `docs/Manual_Verification_Guide.md`.
+- **Merge:** Authorized by the user on 2026-10-05; merge to `main` is now in progress.
 
 ## Milestone 6 — MVP Results
 

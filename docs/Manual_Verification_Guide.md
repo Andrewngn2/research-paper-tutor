@@ -388,6 +388,28 @@ Record the distribution and failure examples, not only an average. Correct and r
 
 These checks also require separate software and educational-quality findings. Checklists for other tickets are in `Tickets.md`.
 
+## T0012 — Save Question Attempts
+
+### Setup and manual verification
+
+1. Use a non-production Supabase project. Apply `supabase/migrations/202610050001_supabase_foundation.sql` if needed, then run `supabase/migrations/202610050002_question_attempts.sql` in the SQL Editor. Confirm `public.question_attempts` exists, row-level security is enabled, and table privileges are available only to `service_role` (not `PUBLIC`, `anon`, or `authenticated`). Keep the project secret key in `.env.local` as `SUPABASE_SECRET_KEY`; never put it in a `NEXT_PUBLIC_` variable.
+2. Start `npm run dev` with `SUPABASE_URL` and `SUPABASE_SECRET_KEY` configured. Select `fixtures/papers/sample-paper.pdf`, extract it, prepare a section guide, generate questions, submit an answer, and wait for grading and the explicit **Feedback and attempt saved** status. Confirm **Saved attempts** shows the paper filename, section title/order, question, answer, score, and timestamp.
+3. Reload the page. The learning flow and selected PDF are still local and reset, while **Saved attempts** reloads the same record. Stop and restart the development server, reload again, and confirm the same record remains. Confirm the `attempt_owner` cookie is `HttpOnly`, `SameSite=Strict`, has a five-year expiry, and is not readable through `document.cookie`; do not copy its value into notes or reports.
+4. In a separate browser profile, load the app. Confirm it has an empty saved-attempt list and cannot see the first profile's record. Return to the original profile and confirm its record remains. Clearing the original profile's cookie deliberately removes its ability to retrieve those records; there is no account or cross-device recovery in T0012.
+5. Exercise a controlled database write failure in the non-production project: temporarily revoke `INSERT` on `public.question_attempts` from `service_role` in SQL Editor, then submit and grade a new answer. Confirm the feedback may render, but the UI explicitly reports that the attempt was **not saved** and offers **Retry saving**. Confirm it does not appear in **Saved attempts**. Restore the grant with `GRANT INSERT ON TABLE public.question_attempts TO service_role`, retry the save, and confirm the status and saved list update. Do not induce this failure by changing or exposing credentials.
+6. Confirm a load failure is surfaced by temporarily revoking `SELECT` from `service_role`, then reload. Restore with `GRANT SELECT ON TABLE public.question_attempts TO service_role`; use **Retry loading** and confirm the attempts return.
+7. Run `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`, and `git diff --check`.
+
+### T0012 verification record
+
+- **Date/environment:** 2026-10-05 (America/Los_Angeles); Node.js 24/npm 11; current branch `codex/t0012-save-attempts`; existing local development server at `http://127.0.0.1:3000`.
+- **Access boundary:** Anonymous browser-profile capability in a random, five-year `HttpOnly`, `SameSite=Strict` cookie; only its SHA-256 hash is stored as owner ID. Every server read/write scopes by that owner ID. The table has RLS enabled, browser roles have no table grants, and only server `service_role` can access it. No authentication or profile feature was added.
+- **Automated checks:** `npm test` passed all 64 tests; `npm run lint`, `npm run typecheck`, `npm run build`, and `git diff --check` passed. Existing npm `http-proxy` and Node module-type notices remain non-failing.
+- **Live database/manual results:** The existing fixed T0011 database-check returned its sanitized configured-access success. T0012 `GET /api/attempts` returned HTTP 503 with `ATTEMPTS_UNAVAILABLE`. A valid synthetic T0012 `POST /api/attempts` returned HTTP 503 with `ATTEMPT_SAVE_FAILED` and “Your answer was graded, but the attempt was not saved. Check database setup and retry saving.” The body and headers were inspected separately; the generated capability cookie was not displayed. This confirms API failure reporting, but not a controlled database permission failure. The T0012 table migration may not yet be applied to the configured project. No live successful insert/retrieval or browser UI check was observed.
+- **Follow-up after migration:** After the user applied the migration, `/api/attempts` returned HTTP 200. The saved record initially failed client validation because Supabase returned a timestamp with a `+00:00` offset. Updated the timestamp schema to accept offsets and added a regression test. In the open app, **Retry loading** then succeeded: one saved attempt appeared, its section association was displayed, and the load error cleared. The attempt's answer and paper details were not copied into this report. This verifies retrieval after the migration was applied; page reload and app-restart retrieval remain to be checked.
+- **Pending human steps:** Complete checklist steps 3–6: verify page reload and app-restart retrieval, check a separate browser profile, and exercise/restore the controlled `INSERT` and `SELECT` grants. Record exact results. The running local server could not be restarted because another Next.js dev server was already active; no existing server was stopped.
+- **AI educational quality:** Not evaluated by persistence checks; grading quality remains covered by T0008 and its recorded follow-ups.
+
 ## T0010 — Guided Reading Flow
 
 ### Manual verification steps

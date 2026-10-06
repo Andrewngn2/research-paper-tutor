@@ -50,9 +50,9 @@ The black-and-white hero shows a real 3D loss surface with a quadrilateral grid,
 
 ## T0011 — Supabase development setup
 
-T0011 adds a server-side Supabase client and a fixed development-only access check. It does not store application or user data. The MVP database boundary is server-mediated: browser code has no Supabase client, privileged credentials stay in the server environment, and the check function is executable only by the Postgres `service_role`. Do not add persisted user records until their access and ownership rules are explicitly defined. Supabase secret keys map to a role that bypasses row-level security, so future server operations must perform authorization before accessing records; this foundation does not provide authentication or user isolation.
+T0011 adds a server-side Supabase client and a fixed development-only access check. T0012 adds server-mediated question-attempt storage. The browser has no Supabase client and privileged credentials stay in the server environment. Supabase secret keys map to a role that bypasses row-level security, so each server operation applies an explicit ownership filter before reading or writing rows.
 
-Create a Supabase project and open its SQL Editor. Run the contents of [`supabase/migrations/202610050001_supabase_foundation.sql`](supabase/migrations/202610050001_supabase_foundation.sql) once. In the project Connect dialog or API keys settings, copy the project URL and a secret API key (`sb_secret_...`). Copy `.env.example` to `.env.local`, set `SUPABASE_URL` and `SUPABASE_SECRET_KEY`, and restart the development server. Never use a `NEXT_PUBLIC_` prefix for the secret key, commit `.env.local`, or share the key in browser code or logs.
+Create a Supabase project and open its SQL Editor. Run the contents of [`supabase/migrations/202610050001_supabase_foundation.sql`](supabase/migrations/202610050001_supabase_foundation.sql), then [`supabase/migrations/202610050002_question_attempts.sql`](supabase/migrations/202610050002_question_attempts.sql), once each and in order. In the project Connect dialog or API keys settings, copy the project URL and a secret API key (`sb_secret_...`). Copy `.env.example` to `.env.local`, set `SUPABASE_URL` and `SUPABASE_SECRET_KEY`, and restart the development server. Never use a `NEXT_PUBLIC_` prefix for the secret key, commit `.env.local`, or share the key in browser code or logs.
 
 With the development server running, call the fixed operation:
 
@@ -61,6 +61,12 @@ curl -i http://localhost:3000/api/internal/database-check
 ```
 
 Configured access returns HTTP 200 with a success message. Missing either setting returns HTTP 503 with `SUPABASE_NOT_CONFIGURED`; a bad URL, key, missing migration, or rejected operation returns HTTP 502 with a sanitized `SUPABASE_CHECK_FAILED` response. The route accepts no database statement or caller-supplied data and returns HTTP 404 outside development. The exact manual checklist is in the [T0011 verification guide](docs/Manual_Verification_Guide.md#t0011--supabase-foundation).
+
+## T0012 — Saved question attempts
+
+The app creates a random 256-bit browser-profile capability in an `HttpOnly`, `SameSite=Strict` cookie and keeps it for five years. The server hashes it and uses that hash as the owner key on every attempt insert and retrieval. The raw capability and Supabase secret key are not returned to browser JavaScript. This is anonymous browser-scoped access, not an account or authentication system: another browser profile cannot load these rows, and clearing the cookie loses access to them. The attempts table has RLS enabled and grants table access only to `service_role`; the server filters every query by the hashed capability.
+
+After both migrations are applied and the development server is configured, completing a grade saves its question, answer, grading result, paper content digest and filename, section reference, and database timestamp. A visible save failure means the grade is not persisted and can be retried. The **Saved attempts** list loads records for this browser profile after reload or server restart. Follow the controlled database failure and reload steps in the [T0012 verification guide](docs/Manual_Verification_Guide.md#t0012--save-question-attempts).
 
 ## Start here
 

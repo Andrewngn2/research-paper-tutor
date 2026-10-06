@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState, type ChangeEvent } from "react";
+import { useEffect, useId, useRef, useState, type ChangeEvent } from "react";
 import { formatFileSize, validatePaperFile } from "../lib/paper-file";
 import { extractPaper, type PaperExtractionResult } from "../lib/pdf-extraction";
 import { splitIntoSections } from "../lib/paper-sections";
@@ -9,6 +9,7 @@ import type { Question } from "../lib/questions";
 import { QuestionSetSchema, type QuestionSet } from "../lib/questions";
 import { SectionGuideSchema, type SectionGuide } from "../lib/guides";
 import { transitionLearningStage, type LearningStage } from "../lib/learning-flow";
+import { SavedAttemptSchema, type SavedAttempt } from "../lib/attempts";
 import styles from "./paper-upload.module.css";
 
 type LocalAnswer = {
@@ -18,9 +19,11 @@ type LocalAnswer = {
   gradedAnswer: string | null;
   gradingError: string | null;
   isGrading: boolean;
+  persistence: "idle" | "saving" | "saved" | "failed";
+  persistenceError: string | null;
 };
 
-const EMPTY_ANSWER: LocalAnswer = { draft: "", submitted: null, grade: null, gradedAnswer: null, gradingError: null, isGrading: false };
+const EMPTY_ANSWER: LocalAnswer = { draft: "", submitted: null, grade: null, gradedAnswer: null, gradingError: null, isGrading: false, persistence: "idle", persistenceError: null };
 
 export default function PaperUpload() {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -36,6 +39,9 @@ export default function PaperUpload() {
   const [guideError, setGuideError] = useState<string | null>(null);
   const [isGeneratingGuide, setIsGeneratingGuide] = useState(false);
   const [stage, setStage] = useState<LearningStage>("PREVIEW");
+  const [savedAttempts, setSavedAttempts] = useState<SavedAttempt[]>([]);
+  const [attemptsError, setAttemptsError] = useState<string | null>(null);
+  const [attemptsLoading, setAttemptsLoading] = useState(true);
   const extractionRequest = useRef(0);
   const questionGenerationRequest = useRef(0);
   const guideGenerationRequest = useRef(0);
@@ -51,6 +57,53 @@ export default function PaperUpload() {
   const selectedSection = sections.find(({ id }) => id === selectedSectionId) ?? sections[0];
   const sectionIndex = selectedSection ? sections.findIndex(({ id }) => id === selectedSection.id) : -1;
   const hasNextSection = sectionIndex >= 0 && sectionIndex < sections.length - 1;
+
+  async function refreshAttempts() {
+    setAttemptsLoading(true);
+    try {
+      const response = await fetch("/api/attempts", { cache: "no-store" });
+      const result: unknown = await response.json();
+      if (!response.ok || typeof result !== "object" || result === null || !("attempts" in result) || !Array.isArray(result.attempts)) {
+        throw new Error(typeof result === "object" && result !== null && "error" in result && typeof result.error === "string" ? result.error : "Saved attempts could not be loaded.");
+      }
+      const parsedAttempts = SavedAttemptSchema.array().safeParse(result.attempts);
+      if (!parsedAttempts.success) throw new Error("Saved attempts could not be validated. Try loading them again.");
+      setSavedAttempts(parsedAttempts.data);
+      setAttemptsError(null);
+    } catch (loadError: unknown) {
+      setAttemptsError(loadError instanceof Error ? loadError.message : "Saved attempts could not be loaded.");
+    } finally {
+      setAttemptsLoading(false);
+    }
+  }
+
+  useEffect(() => { void refreshAttempts(); }, []);
+
+  async function saveCompletedAttempt(question: Question, answerText: string, grade: AnswerGrade) {
+    if (!selectedSection || !extraction || extraction.status !== "success") return;
+    setAnswers((current) => ({ ...current, [question.id]: { ...(current[question.id] ?? EMPTY_ANSWER), persistence: "saving", persistenceError: null } }));
+    try {
+      const paperDigest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(extraction.text));
+      const paperId = Array.from(new Uint8Array(paperDigest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+      const response = await fetch("/api/attempts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          paper: { id: paperId, filename: extraction.filename },
+          section: { id: selectedSection.id, title: selectedSection.title, order: selectedSection.order },
+          question: question.question,
+          answer: answerText,
+          grade,
+        }),
+      });
+      const result: unknown = await response.json();
+      if (!response.ok) throw new Error(typeof result === "object" && result !== null && "error" in result && typeof result.error === "string" ? result.error : "Your answer was graded, but the attempt was not saved.");
+      setAnswers((current) => ({ ...current, [question.id]: { ...(current[question.id] ?? EMPTY_ANSWER), persistence: "saved", persistenceError: null } }));
+      await refreshAttempts();
+    } catch (saveError: unknown) {
+      setAnswers((current) => ({ ...current, [question.id]: { ...(current[question.id] ?? EMPTY_ANSWER), persistence: "failed", persistenceError: saveError instanceof Error ? saveError.message : "Your answer was graded, but the attempt was not saved." } }));
+    }
+  }
 
   function transition(action: Parameters<typeof transitionLearningStage>[1]) {
     setStage((current) => transitionLearningStage(current, action));
@@ -84,12 +137,13 @@ export default function PaperUpload() {
       }
       const parsed = AnswerGradeSchema.safeParse(result);
       if (!parsed.success || parsed.data.maxScore !== question.gradingRubric.length) {
-        throw new Error("The grading result could not be read. Your answer is saved; try grading it again.");
+        throw new Error("The grading result could not be read. The attempt was not saved; try grading it again.");
       }
       setAnswers((current) => ({
         ...current,
         [question.id]: { ...(current[question.id] ?? EMPTY_ANSWER), grade: parsed.data, gradedAnswer: answerText, gradingError: null, isGrading: false },
       }));
+      await saveCompletedAttempt(question, answerText, parsed.data);
       const allOtherAnswersGraded = questionSet?.questions
         .filter(({ id }) => id !== question.id)
         .every(({ id }) => {
@@ -450,7 +504,7 @@ export default function PaperUpload() {
                               <div className={styles.answerActions}>
                                 <button type="submit" className={styles.submitAnswer} disabled={answer.isGrading}>{answer.isGrading ? "Grading answer…" : answer.submitted === null ? "Submit and grade" : "Submit and grade again"}</button>
                                 <span role="status" aria-live="polite">
-                                  {answer.isGrading ? "Checking your answer against the rubric and paper section…" : isCurrentGrade ? "Feedback is ready." : isSaved ? "Response submitted for this question in this tab." : answer.submitted !== null ? "You have changes that are not submitted yet." : ""}
+                                  {answer.isGrading ? "Checking your answer against the rubric and paper section…" : isCurrentGrade ? answer.persistence === "saving" ? "Feedback is ready; saving this attempt…" : answer.persistence === "saved" ? "Feedback and attempt saved." : answer.persistence === "failed" ? "Feedback is ready, but this attempt was not saved." : "Feedback is ready." : isSaved ? "Response submitted for this question in this tab." : answer.submitted !== null ? "You have changes that are not submitted yet." : ""}
                                 </span>
                               </div>
                               {answer.gradingError && (
@@ -469,6 +523,15 @@ export default function PaperUpload() {
                                     <div><h4>Misconceptions</h4>{answer.grade.misconceptions.length ? <ul>{answer.grade.misconceptions.map((concept, index) => <li key={`misconception-${index}`}>{concept}</li>)}</ul> : <p>None identified.</p>}</div>
                                   </div>
                                 </section>
+                              )}
+                              {isCurrentGrade && answer.persistenceError && answer.grade && (
+                                <div className={styles.gradingError} role="alert">
+                                  <p>{answer.persistenceError}</p>
+                                  <button type="button" className={styles.retryGrade} disabled={answer.persistence === "saving"} onClick={() => {
+                                    const grade = answer.grade;
+                                    if (grade) void saveCompletedAttempt(question, answer.gradedAnswer ?? answer.submitted ?? answer.draft, grade);
+                                  }}>Retry saving</button>
+                                </div>
                               )}
                             </form>
                             <nav className={styles.questionNavigation} aria-label="Question navigation">
@@ -511,6 +574,17 @@ export default function PaperUpload() {
           )}
         </section>
       )}
+      <section className={styles.savedAttempts} aria-label="Saved question attempts">
+        <h2>Saved attempts</h2>
+        {attemptsLoading ? <p role="status">Loading saved attempts…</p> : attemptsError ? <div role="alert"><p>{attemptsError}</p><button type="button" className={styles.retryGrade} onClick={() => void refreshAttempts()}>Retry loading</button></div> : savedAttempts.length === 0 ? <p>No saved attempts yet.</p> : savedAttempts.map((attempt) => (
+          <article key={attempt.id} className={styles.savedAttempt}>
+            <p className={styles.questionSetSource}>{attempt.paper.filename} · {attempt.section.title} · Section {attempt.section.order}</p>
+            <p><strong>Question:</strong> {attempt.question}</p>
+            <p><strong>Your answer:</strong> {attempt.answer}</p>
+            <p><strong>Score:</strong> {attempt.grade.score} / {attempt.grade.maxScore} · {new Date(attempt.createdAt).toLocaleString()}</p>
+          </article>
+        ))}
+      </section>
     </div>
   );
 }

@@ -543,6 +543,32 @@
   line-height: 1.6;
 }
 
+.savedAttempts {
+  margin-top: 34px;
+  padding-top: 22px;
+  border-top: 1px solid #58585824;
+}
+
+.savedAttempts > h2 {
+  margin: 0 0 12px;
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.savedAttempt {
+  margin-top: 12px;
+  padding: 14px;
+  border: 1px solid #58585824;
+  border-radius: 3px;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.savedAttempt p + p {
+  margin-top: 8px;
+}
+
 @media (max-width: 600px) {
   .upload {
     padding: 20px;
