@@ -87,7 +87,7 @@ Acceptance review belongs in the planning chat or PR review. Implementers must n
 
 ## Next action
 
-Hand off **T0006 — Structured Question Generation** from the accepted `main` baseline. T0004 and T0005 are accepted and merged; T0006 is `READY`. Follow the [handoff template](docs/Codex_Ticket_Handoff_Template.md), and do not begin it automatically.
+Hand off **T0012 — Save Question Attempts** from the accepted `main` baseline. T0011 is accepted and merged; T0012 is `READY`. Follow the [handoff template](docs/Codex_Ticket_Handoff_Template.md), and do not begin it automatically.
 
 ## MVP boundary
 

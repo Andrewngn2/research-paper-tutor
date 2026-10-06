@@ -190,7 +190,7 @@ On 2026-10-05, after accepting T0007 and authorizing its merge, the user request
 
 ### T0011 — Supabase Foundation
 
-- **Status:** VERIFY
+- **Status:** COMPLETE
 - **Dependencies:** T0010; the core learning flow must work first
 - **Branch:** `codex/t0011-supabase-foundation`
 - **Goal:** Establish explicit, minimal persistent storage access.
@@ -198,11 +198,16 @@ On 2026-10-05, after accepting T0007 and authorizing its merge, the user request
 - **Do not touch / non-goals:** Migrating all application objects, saving attempts, authentication, profiles, or results UI.
 - **Requirements:** Configure Supabase/PostgreSQL access and document schema setup and credential placement. Restrict privileged database credentials to the server. Define the MVP access boundary before introducing persisted user data; no automatic public exposure of records.
 - **Acceptance criteria:** With configured credentials, a controlled database operation verifies access; missing configuration is handled clearly. The existing learning loop still works. No attempt-saving feature or authentication is introduced.
-- **Manual verification:** Follow the exact database setup and controlled check in `docs/Manual_Verification_Guide.md#t0011--supabase-foundation`. Live database access and the existing local learning loop remain pending human verification without a configured development project.
+- **Manual verification:** Follow the exact database setup and controlled check in `docs/Manual_Verification_Guide.md#t0011--supabase-foundation`; observed outcomes are recorded there.
+
+#### T0011 acceptance review
+
+- **Decision:** ACCEPT by the user on 2026-10-05 after configured database access returned HTTP 200, missing configuration returned HTTP 503, the production route returned HTTP 404, grants were confirmed as `true, false, false` for `service_role`, `anon`, and `authenticated`, and the user completed the learning flow.
+- **Merge:** Fast-forwarded to `main` as `c92e6ff` on 2026-10-05.
 
 ### T0012 — Save Question Attempts
 
-- **Status:** PLANNED
+- **Status:** READY
 - **Dependencies:** T0008, T0011
 - **Branch:** `codex/t0012-save-attempts`
 - **Goal:** Persist completed question attempts.
