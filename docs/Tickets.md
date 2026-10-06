@@ -245,7 +245,7 @@ On 2026-10-05, after accepting T0007 and authorizing its merge, the user request
 
 ### T0014 — Deploy the MVP
 
-- **Status:** VERIFY
+- **Status:** COMPLETE
 - **Dependencies:** T0013 and all accepted application tickets
 - **Branch:** `codex/t0014-mvp-deployment`
 - **Goal:** Deploy a working instance of the accepted MVP to an explicitly selected hosting environment.
@@ -261,6 +261,7 @@ On 2026-10-05, after accepting T0007 and authorizing its merge, the user request
   - Add only the deployment automation needed by the chosen host. Do not add a monitoring vendor, logging service, or other dependency unless concretely required and approved in the handoff.
 - **Acceptance criteria:** A clean production deployment serves the accepted MVP; required AI and database configuration works without exposing credentials; selected-profile attempts save and reload while a separate profile cannot read them; production-only checks confirm development routes are unavailable; the documented rollback path is actionable; required build, lint, type, test, and deployment checks pass or their unavailable results are stated.
 - **Manual verification:** Open the deployed URL in the selected access mode. Complete a representative paper flow through a saved attempt and paper results, reload and retrieve the attempt, verify a separate profile cannot see it, verify safe handling of missing/bad service configuration without exposing values, confirm development-only routes return unavailable responses, and exercise the documented rollback procedure in the selected hosting environment.
+- **Decision:** ACCEPTED by the user on 2026-10-06 after the implementation was merged to `main`. Cloudflare Builds, server-side secrets, and Access were reported configured; the Supabase RLS/grant checks were reported as passing for the app-facing roles. The first live deployment and production smoke/rollback checks remain follow-ups in `docs/Manual_Verification_Guide.md`.
 
 ## Future work — Not MVP
 
