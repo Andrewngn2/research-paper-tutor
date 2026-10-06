@@ -241,6 +241,27 @@ On 2026-10-05, after accepting T0007 and authorizing its merge, the user request
 - **Decision:** ACCEPT WITH FOLLOW-UP by the user on 2026-10-06 after reviewing the results view in the local app. Automated calculation checks pass for differing maxima, repeated submissions, an empty paper, and second-paper isolation. The native PDF chooser prevented an earlier full manual data-backed pass; remaining browser checks are recorded in `docs/Manual_Verification_Guide.md`.
 - **Merge:** Fast-forwarded to `main` as `ccc2d0c` on 2026-10-06.
 
+## Milestone 7 — Deployment
+
+### T0014 — Deploy the MVP
+
+- **Status:** PLANNED
+- **Dependencies:** T0013 and all accepted application tickets
+- **Branch:** `codex/t0014-mvp-deployment`
+- **Goal:** Deploy a working instance of the accepted MVP to an explicitly selected hosting environment.
+- **Allowed areas:** Hosting/build configuration, deployment workflow, production environment-variable setup, production database migration/setup, deployment and rollback documentation, and production smoke checks.
+- **Do not touch / non-goals:** New product features, application authentication/accounts, changing the anonymous browser-profile attempt ownership model, AI/provider changes, schema redesign, or unrelated cleanup. Do not publish secrets or user attempt content in logs or documentation.
+- **Before handoff:** The owner must choose the hosting provider and project, deployment access mode (restricted pilot or public), domain/URL expectations, and the target Supabase project. This ticket stays `PLANNED` until these decisions are recorded in the handoff; do not infer public access or create provider accounts/projects.
+- **Requirements:**
+  - Deploy the existing Next.js app on a supported Node.js 24 runtime with production build and server routes working.
+  - Configure `GEMINI_API_KEY`, `SUPABASE_URL`, and `SUPABASE_SECRET_KEY` only in server-side deployment secrets; preserve the current optional `GEMINI_MODEL` behavior. Never place privileged values in browser-visible variables or repository files.
+  - Apply and verify the accepted Supabase migrations in the selected target project. Preserve RLS and `service_role`-only table grants, and verify every attempt read/write remains scoped to the browser-profile owner hash.
+  - Verify production behavior for the home/results UI, PDF extraction in the browser, question/guide/grading server routes, attempt save/load, sanitized failure behavior, and development-only internal verification routes remaining unavailable in production.
+  - Document how to configure secrets, apply migrations, deploy, verify the live instance, and roll back to a known-good deployment. Include the chosen hosting provider, access mode, URL, runtime, and operational limitations.
+  - Add only the deployment automation needed by the chosen host. Do not add a monitoring vendor, logging service, or other dependency unless concretely required and approved in the handoff.
+- **Acceptance criteria:** A clean production deployment serves the accepted MVP; required AI and database configuration works without exposing credentials; selected-profile attempts save and reload while a separate profile cannot read them; production-only checks confirm development routes are unavailable; the documented rollback path is actionable; required build, lint, type, test, and deployment checks pass or their unavailable results are stated.
+- **Manual verification:** Open the deployed URL in the selected access mode. Complete a representative paper flow through a saved attempt and paper results, reload and retrieve the attempt, verify a separate profile cannot see it, verify safe handling of missing/bad service configuration without exposing values, confirm development-only routes return unavailable responses, and exercise the documented rollback procedure in the selected hosting environment.
+
 ## Future work — Not MVP
 
 Do not implement without new tickets: paper recommendations, Semantic Scholar search, OpenAlex integration, vector similarity search, cross-paper RAG, user mastery graphs, adaptive curricula, spaced repetition, social features, collaborative annotation, mobile applications, autonomous agents, fine-tuning, or citation graph visualization.
