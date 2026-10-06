@@ -207,7 +207,7 @@ On 2026-10-05, after accepting T0007 and authorizing its merge, the user request
 
 ### T0012 — Save Question Attempts
 
-- **Status:** VERIFY
+- **Status:** COMPLETE
 - **Dependencies:** T0008, T0011
 - **Branch:** `codex/t0012-save-attempts`
 - **Goal:** Persist completed question attempts.
@@ -220,13 +220,13 @@ On 2026-10-05, after accepting T0007 and authorizing its merge, the user request
 #### T0012 acceptance review
 
 - **Decision:** ACCEPT WITH FOLLOW-UP by the user on 2026-10-05 after the saved attempt loaded in the app and its section association appeared. Page reload, application restart, separate-profile isolation, and controlled database failure checks remain pending in `docs/Manual_Verification_Guide.md`.
-- **Merge:** Authorized by the user on 2026-10-05; merge to `main` is now in progress.
+- **Merge:** Fast-forwarded to `main` as `e98312d` on 2026-10-05 after user authorization.
 
 ## Milestone 6 — MVP Results
 
 ### T0013 — Paper Learning Results
 
-- **Status:** PLANNED
+- **Status:** READY
 - **Dependencies:** T0012
 - **Branch:** `codex/t0013-learning-results`
 - **Goal:** Show a basic learning summary for a paper.

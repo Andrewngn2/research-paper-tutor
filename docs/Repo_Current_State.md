@@ -2,8 +2,8 @@
 
 - **Last updated:** 2026-10-05 (America/Los_Angeles)
 - **Accepted baseline branch:** `main`
-- **Accepted ticket commits:** T0001 merge `cbb474c`; T0002 merge `7269351`; T0003 `7c53a9b`; T0004 `517f852`; T0005 merge `c8cf8b3`; T0006 merge `216982d`; T0007 merge `4f2a070`; T0008 `880cf09`; T0009 `d417710`; T0010 `3a7e224`; T0011 `c92e6ff`
-- **Repository phase:** Application foundation, local PDF selection and extraction, ordered paper sections, server-side Gemini integration, section guides, structured question generation, local question answering and grading, application-controlled guided reading, and the server-side Supabase foundation are accepted. Application data is not yet persisted.
+- **Accepted ticket commits:** T0001 merge `cbb474c`; T0002 merge `7269351`; T0003 `7c53a9b`; T0004 `517f852`; T0005 merge `c8cf8b3`; T0006 merge `216982d`; T0007 merge `4f2a070`; T0008 `880cf09`; T0009 `d417710`; T0010 `3a7e224`; T0011 `c92e6ff`; T0012 `e98312d`
+- **Repository phase:** Application foundation, local PDF selection and extraction, ordered paper sections, server-side Gemini integration, section guides, structured question generation, local question answering and grading, application-controlled guided reading, server-side Supabase access, and browser-profile-scoped attempt persistence are accepted.
 
 This snapshot describes the accepted, merged repository state. Ticket scope and verification evidence remain in `docs/Tickets.md` and `docs/Manual_Verification_Guide.md`.
 
@@ -13,12 +13,12 @@ Build a research-paper learning application centered on guided reading, structur
 
 ## Ticket state
 
-- **Completed tickets:** T0001 — Project Skeleton; T0002 — Research Paper Upload UI; T0003 — PDF Text Extraction; T0004 — Paper Section Model; T0005 — OpenAI Integration Foundation (implemented with Gemini at user direction); T0006 — Structured Question Generation; T0007 — Question Answer Interface; T0008 — Structured Answer Grading; T0009 — Section Guide Generation (accepted with manual-verification follow-ups); T0010 — Guided Reading Flow (accepted with follow-ups); T0011 — Supabase Foundation.
+- **Completed tickets:** T0001 — Project Skeleton; T0002 — Research Paper Upload UI; T0003 — PDF Text Extraction; T0004 — Paper Section Model; T0005 — OpenAI Integration Foundation (implemented with Gemini at user direction); T0006 — Structured Question Generation; T0007 — Question Answer Interface; T0008 — Structured Answer Grading; T0009 — Section Guide Generation (accepted with manual-verification follow-ups); T0010 — Guided Reading Flow (accepted with follow-ups); T0011 — Supabase Foundation; T0012 — Save Question Attempts (accepted with manual-verification follow-ups).
 - **In-progress ticket:** None.
-- **Next eligible ticket:** T0012 — Save Question Attempts (`READY`); it awaits a named implementation handoff.
+- **Next eligible ticket:** T0013 — Paper Learning Results (`READY`); it awaits a named implementation handoff.
 - **Implementation reports awaiting acceptance:** None.
 
-T0001 through T0011 are accepted and merged to `main`. T0003's external-browser picker retest and runtime network capture, T0004's alternate-heading/browser checks, T0006's injected UI failure-recovery checks, T0007's post-fix answer-entry and two-question navigation retest, T0008's browser feedback and injected error-retry checks, T0009's Results guide and browser failure-retry checks, and T0010's section advancement, final-section behavior, controlled AI retry, and AI educational-quality review remain follow-ups. T0011's full learning-flow completion was user-reported; see its verification record. Other manual checks listed in the verification guide remain follow-ups. F008 development-tooling findings also remain open.
+T0001 through T0012 are accepted and merged to `main`. T0003's external-browser picker retest and runtime network capture, T0004's alternate-heading/browser checks, T0006's injected UI failure-recovery checks, T0007's post-fix answer-entry and two-question navigation retest, T0008's browser feedback and injected error-retry checks, T0009's Results guide and browser failure-retry checks, and T0010's section advancement, final-section behavior, controlled AI retry, and AI educational-quality review remain follow-ups. T0012's page reload, application restart, separate-profile isolation, and controlled database-failure checks remain pending; a saved record did load in the browser with its section reference after applying the migration and fixing offset-aware timestamp validation. T0011's full learning-flow completion was user-reported; see its verification record. Other manual checks listed in the verification guide remain follow-ups. F008 development-tooling findings also remain open.
 
 ## Current repository structure
 
@@ -36,16 +36,16 @@ Exposure-reserach-question-generator/
 │   ├── Helvetiker font data / license (retained, unused by current scene)
 │   └── Outfit-Variable.ttf / Outfit-OFL.txt
 ├── src/
-│   ├── app/ (App Router layout, page, global styles, guide, question, grading, and internal verification API routes)
+│   ├── app/ (App Router layout, page, global styles, guide, question, grading, attempt persistence, and internal verification API routes)
 │   ├── components/ (landing experience, 3D scene, local PDF selection, extraction, section UI, guide display, question generation, question answering, grading feedback, and guided learning flow)
-│   └── lib/ (PDF processing, paper sections, structured guides and flow transitions, questions and grading, Gemini generation/grading/verification, server-only Supabase access/configuration, and gradient-descent model)
-├── supabase/migrations/ (minimal server-role-only database access verification function)
+│   └── lib/ (PDF processing, paper sections, structured guides and flow transitions, questions and grading, saved-attempt types, browser-profile ownership, Gemini generation/grading/verification, server-only Supabase access/configuration, and gradient-descent model)
+├── supabase/migrations/ (server-role-only database access verification function and RLS-protected question-attempt table)
 ├── fixtures/papers/ (attributed CC BY sample paper and provenance)
 ├── tests/ (PDF metadata/size, extraction, paper sections, guide grounding and flow transitions, structured question generation, grading, Gemini errors, and gradient-descent math)
 └── docs/ (planning, ticket, verification, question-quality evaluation, issue, and handoff records)
 ```
 
-The server-side Gemini integration supports the bounded development verification path, validated section guides and questions with selected-section source references, and rubric-based answer grading. Question generation retries transient 5xx responses; guide generation makes one bounded repair attempt after invalid structured output and validates evidence across punctuation and PDF line-wrap variations while preserving the cited word sequence. The browser uses explicit application-controlled stages from preview through review and final-section completion. Guide, question, answer, and feedback progress remains local to the current session. T0011 adds a server-only Supabase client and a development-only fixed RPC connectivity check; no application records, attempt persistence, or authentication exist.
+The server-side Gemini integration supports the bounded development verification path, validated section guides and questions with selected-section source references, and rubric-based answer grading. Question generation retries transient 5xx responses; guide generation makes one bounded repair attempt after invalid structured output and validates evidence across punctuation and PDF line-wrap variations while preserving the cited word sequence. The browser uses explicit application-controlled stages from preview through review and final-section completion. Guide, question, answer, and feedback progress remains local to the current session. Completed question attempts are saved through server routes; a random `HttpOnly`, `SameSite=Strict` browser-profile capability scopes reads and writes by its server-side SHA-256 hash. The table has RLS enabled and grants only to `service_role`; the secret key remains server-side.
 
 ## Dependencies and scripts
 
@@ -56,6 +56,7 @@ The server-side Gemini integration supports the bounded development verification
 - **T0003 addition:** `pdfjs-dist` parses selectable PDF text locally in the browser; its legacy build supports Node-based extraction tests. The built-in Node test runner covers selection metadata, size formatting, PDF extraction outcomes, and gradient-descent math.
 - **T0006 addition:** Zod validates structured question requests and model output before application use.
 - **T0011 addition:** `@supabase/supabase-js` is used only in a `server-only` client with `SUPABASE_URL` and `SUPABASE_SECRET_KEY`; the secret key never enters the browser. The fixed access function has execute permission only for Postgres `service_role`.
+- **T0012 addition:** No packages added or removed. Saved attempts use the existing Supabase client and validated Zod schemas.
 
 ## Current architecture and data flow
 
@@ -65,14 +66,15 @@ Planned learning flow: PDF → extracted text → ordered sections → guide →
 
 ## Verification status
 
-- **Automated tests:** `npm test` passed all 62 tests on T0011, including Supabase configuration checks.
+- **Automated tests:** `npm test` passed all 64 tests on T0012, including saved-attempt validation and the T0011 Supabase configuration checks.
 - **Lint:** `npm run lint` passed with zero warnings on T0011.
 - **Type checking:** `npm run typecheck` passed on T0011.
-- **Production build:** `npm run build` passed on T0011 and prerendered `/`; dynamic routes include `/api/guides`, `/api/questions`, `/api/grade`, and the internal Gemini and database verification endpoints.
+- **Production build:** `npm run build` passed on T0012 and prerendered `/`; dynamic routes include `/api/guides`, `/api/questions`, `/api/grade`, `/api/attempts`, and the internal Gemini and database verification endpoints.
 - **Whitespace:** `git diff --check` passed after T0011 verification and after the merged-state update.
 - **Manual checks:** T0005's controlled Gemini request returned HTTP 200 using the user's local key; the key was absent from the response, server logs, and production client assets. Its internal route returned HTTP 404 in production. T0003 extracted readable sample text and reported malformed and image-only PDFs clearly. T0006 generated four structured questions from the selected Introduction; after two consecutive Gemini 503 responses and a successful controlled check, the generation route was updated to retry transient 5xx responses and then returned four validated questions. T0008's live route comparison returned 2/2 for a correct paraphrase, 1/2 for a partial answer, and 1/2 for a misconception against the same rubric. During T0007 browser use, response entry exposed a `currentTarget` event-lifetime error, which was fixed and passed automated checks.
 - **T0011 manual checks:** Missing Supabase configuration returned HTTP 503; configured connectivity returned HTTP 200 after migration application; production returned HTTP 404; and the role privilege query returned `true, false, false` for `service_role`, `anon`, and `authenticated`. The user reported completing the end-to-end learning flow.
-- **Pending manual checks:** T0007 post-fix response entry, submission, and two-question navigation retest; T0008 rendered feedback, invalid-output recovery, and provider-failure UI retry; T0009 Results guide and malformed-output/provider-failure UI retries; T0010 checkpoint completion, section advancement, final-section behavior, controlled AI retry, and educational-quality review; T0004's alternate-heading and section-expansion browser checks; T0003's regular-browser chooser retest and runtime network capture; native picker cancellation; actual screen-reader announcements; full keyboard-only navigation; OS reduced-motion switching; context-loss recovery; low-end GPU performance; and a cross-browser/device matrix. Source review is not a runtime network trace.
+- **T0012 manual checks:** The user applied the attempts migration. The app then loaded one saved attempt successfully after a timestamp-offset validation fix, displaying its paper and section reference. Initial save/load API failure messages were confirmed. Page reload, application restart, separate-profile isolation, and controlled database permission failures remain pending; see the T0012 verification record.
+- **Pending manual checks:** T0007 post-fix response entry, submission, and two-question navigation retest; T0008 rendered feedback, invalid-output recovery, and provider-failure UI retry; T0009 Results guide and malformed-output/provider-failure UI retries; T0010 checkpoint completion, section advancement, final-section behavior, controlled AI retry, and educational-quality review; T0012 page reload, application restart, separate-profile isolation, and controlled database failure; T0004's alternate-heading and section-expansion browser checks; T0003's regular-browser chooser retest and runtime network capture; native picker cancellation; actual screen-reader announcements; full keyboard-only navigation; OS reduced-motion switching; context-loss recovery; low-end GPU performance; and a cross-browser/device matrix. Source review is not a runtime network trace.
 - **Development tooling:** F008 records five high-severity audit findings in the development lint dependency chain; the production-only audit previously reported zero. F008 remains open as a nonblocking follow-up.
 
 ## Known issues and constraints
@@ -94,8 +96,9 @@ Planned learning flow: PDF → extracted text → ordered sections → guide →
 - Merged T0009's source-checked section guide generation and retryable guide display. Live sample guide validation and browser recovery checks remain follow-ups.
 - Merged T0010's application-controlled guided reading stages, local section progress, and focused transition checks. A live Introduction guide now displays; remaining end-to-end and educational-quality checks are recorded as follow-ups.
 - Merged T0011's server-only Supabase access foundation, secret-key configuration, role-restricted connectivity function, and documented manual verification.
-- Accepted T0001 through T0011; remaining manual checks are recorded as follow-ups.
+- Merged T0012's owner-scoped completed-attempt persistence, retrieval display, explicit failure and retry states, schema migration, and verification documentation. Accepted with manual-verification follow-ups.
+- Accepted T0001 through T0012; remaining manual checks are recorded as follow-ups.
 
 ## Next decision
 
-T0012 — Save Question Attempts is READY and awaits a named implementation handoff. T0011 is accepted and merged; T0010's remaining browser and AI-quality checks are documented as follow-ups.
+T0013 — Paper Learning Results is READY and awaits a named implementation handoff. T0012 is accepted and merged; its reload/restart and controlled database-failure checks remain follow-ups.
