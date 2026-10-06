@@ -410,7 +410,7 @@ These checks also require separate software and educational-quality findings. Ch
 ### T0013 acceptance review
 
 - **Decision:** ACCEPT WITH FOLLOW-UP by the user on 2026-10-06 after reviewing the local results view. The calculated cases pass; browser checks requiring saved attempts remain pending.
-- **Merge:** Not authorized; ticket remains `VERIFY` pending separate authorization. Update the accepted repository snapshot only after merge.
+- **Merge:** Fast-forwarded to `main` as `ccc2d0c` on 2026-10-06.
 
 ## T0012 — Save Question Attempts
 

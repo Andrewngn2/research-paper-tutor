@@ -1,9 +1,9 @@
 # Repository Current State
 
-- **Last updated:** 2026-10-05 (America/Los_Angeles)
+- **Last updated:** 2026-10-06 (America/Los_Angeles)
 - **Accepted baseline branch:** `main`
-- **Accepted ticket commits:** T0001 merge `cbb474c`; T0002 merge `7269351`; T0003 `7c53a9b`; T0004 `517f852`; T0005 merge `c8cf8b3`; T0006 merge `216982d`; T0007 merge `4f2a070`; T0008 `880cf09`; T0009 `d417710`; T0010 `3a7e224`; T0011 `c92e6ff`; T0012 `e98312d`
-- **Repository phase:** Application foundation, local PDF selection and extraction, ordered paper sections, server-side Gemini integration, section guides, structured question generation, local question answering and grading, application-controlled guided reading, server-side Supabase access, and browser-profile-scoped attempt persistence are accepted.
+- **Accepted ticket commits:** T0001 merge `cbb474c`; T0002 merge `7269351`; T0003 `7c53a9b`; T0004 `517f852`; T0005 merge `c8cf8b3`; T0006 merge `216982d`; T0007 merge `4f2a070`; T0008 `880cf09`; T0009 `d417710`; T0010 `3a7e224`; T0011 `c92e6ff`; T0012 `e98312d`; T0013 `ccc2d0c`
+- **Repository phase:** Application foundation, local PDF selection and extraction, ordered paper sections, server-side Gemini integration, section guides, structured question generation, local question answering and grading, application-controlled guided reading, server-side Supabase access, browser-profile-scoped attempt persistence, and per-paper learning results are accepted.
 
 This snapshot describes the accepted, merged repository state. Ticket scope and verification evidence remain in `docs/Tickets.md` and `docs/Manual_Verification_Guide.md`.
 
@@ -13,12 +13,12 @@ Build a research-paper learning application centered on guided reading, structur
 
 ## Ticket state
 
-- **Completed tickets:** T0001 — Project Skeleton; T0002 — Research Paper Upload UI; T0003 — PDF Text Extraction; T0004 — Paper Section Model; T0005 — OpenAI Integration Foundation (implemented with Gemini at user direction); T0006 — Structured Question Generation; T0007 — Question Answer Interface; T0008 — Structured Answer Grading; T0009 — Section Guide Generation (accepted with manual-verification follow-ups); T0010 — Guided Reading Flow (accepted with follow-ups); T0011 — Supabase Foundation; T0012 — Save Question Attempts (accepted with manual-verification follow-ups).
+- **Completed tickets:** T0001 — Project Skeleton; T0002 — Research Paper Upload UI; T0003 — PDF Text Extraction; T0004 — Paper Section Model; T0005 — OpenAI Integration Foundation (implemented with Gemini at user direction); T0006 — Structured Question Generation; T0007 — Question Answer Interface; T0008 — Structured Answer Grading; T0009 — Section Guide Generation (accepted with manual-verification follow-ups); T0010 — Guided Reading Flow (accepted with follow-ups); T0011 — Supabase Foundation; T0012 — Save Question Attempts (accepted with manual-verification follow-ups); T0013 — Paper Learning Results (accepted with browser-verification follow-ups).
 - **In-progress ticket:** None.
-- **Next eligible ticket:** T0013 — Paper Learning Results (`READY`); it awaits a named implementation handoff.
+- **Next eligible ticket:** None defined.
 - **Implementation reports awaiting acceptance:** None.
 
-T0001 through T0012 are accepted and merged to `main`. T0003's external-browser picker retest and runtime network capture, T0004's alternate-heading/browser checks, T0006's injected UI failure-recovery checks, T0007's post-fix answer-entry and two-question navigation retest, T0008's browser feedback and injected error-retry checks, T0009's Results guide and browser failure-retry checks, and T0010's section advancement, final-section behavior, controlled AI retry, and AI educational-quality review remain follow-ups. T0012's page reload, application restart, separate-profile isolation, and controlled database-failure checks remain pending; a saved record did load in the browser with its section reference after applying the migration and fixing offset-aware timestamp validation. T0011's full learning-flow completion was user-reported; see its verification record. Other manual checks listed in the verification guide remain follow-ups. F008 development-tooling findings also remain open.
+T0001 through T0013 are accepted and merged to `main`. T0003's external-browser picker retest and runtime network capture, T0004's alternate-heading/browser checks, T0006's injected UI failure-recovery checks, T0007's post-fix answer-entry and two-question navigation retest, T0008's browser feedback and injected error-retry checks, T0009's Results guide and browser failure-retry checks, and T0010's section advancement, final-section behavior, controlled AI retry, and AI educational-quality review remain follow-ups. T0012's page reload, application restart, separate-profile isolation, and controlled database-failure checks remain pending; a saved record did load in the browser with its section reference after applying the migration and fixing offset-aware timestamp validation. T0013's data-backed browser checks for two papers, repeat attempts, empty-paper state, and load-error recovery remain pending; calculation checks pass and the user reviewed the results view. T0011's full learning-flow completion was user-reported; see its verification record. Other manual checks listed in the verification guide remain follow-ups. F008 development-tooling findings also remain open.
 
 ## Current repository structure
 
