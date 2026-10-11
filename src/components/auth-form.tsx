@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { AUTH_CONFIG_MESSAGE, authErrorMessage, validateAuthInput } from "../lib/auth-feedback";
@@ -8,12 +7,14 @@ import { createAuthBrowserClient, isAuthConfigured } from "../lib/supabase-auth"
 
 type Mode = "login" | "signup";
 
-export default function AuthForm({ confirmationFailed }: { confirmationFailed: boolean }) {
+export default function AuthForm({ confirmationFailed, authUnavailable, returnTo }: { confirmationFailed: boolean; authUnavailable: boolean; returnTo: "/dashboard" | null }) {
   const router = useRouter();
   const [mode, setMode] = useState<Mode>("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [message, setMessage] = useState<string | null>(confirmationFailed ? "That confirmation link could not be used. Try logging in or signing up again." : null);
+  const [message, setMessage] = useState<string | null>(confirmationFailed
+    ? "That confirmation link could not be used. Try logging in or signing up again."
+    : authUnavailable ? "Account access is temporarily unavailable. Try again later." : null);
   const [messageType, setMessageType] = useState<"error" | "success">("error");
   const [busy, setBusy] = useState(false);
   const configured = isAuthConfigured();
@@ -52,7 +53,7 @@ export default function AuthForm({ confirmationFailed }: { confirmationFailed: b
         if (error) {
           setMessage(authErrorMessage("signup", error));
         } else if (data.session) {
-          router.push("/dashboard");
+          router.push(returnTo ?? "/dashboard");
           router.refresh();
         } else {
           setMessageType("success");
@@ -64,7 +65,7 @@ export default function AuthForm({ confirmationFailed }: { confirmationFailed: b
         if (error || !data.session) {
           setMessage(authErrorMessage("login", error));
         } else {
-          router.push("/dashboard");
+          router.push(returnTo ?? "/dashboard");
           router.refresh();
         }
       }
@@ -98,8 +99,7 @@ export default function AuthForm({ confirmationFailed }: { confirmationFailed: b
         <button className="auth-submit" type="submit" disabled={busy || !configured}>{busy ? "Please wait…" : mode === "login" ? "Log in" : "Create account"}<span aria-hidden="true">↗</span></button>
       </form>
 
-      <p className="auth-scope">Accounts do not sync saved attempts yet. Your saved learning progress remains in this browser profile.</p>
-      <Link className="auth-continue" href="/dashboard">Continue without an account <span aria-hidden="true">→</span></Link>
+      <p className="auth-scope">Log in to use the learning workspace. Saved attempts remain in this browser profile and do not sync between devices.</p>
     </div>
   );
 }

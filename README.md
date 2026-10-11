@@ -67,7 +67,7 @@ With the development server running, call the fixed operation:
 curl -i http://localhost:3000/api/internal/database-check
 ```
 
-Configured access returns HTTP 200 with a success message. Missing either setting returns HTTP 503 with `SUPABASE_NOT_CONFIGURED`; a bad URL, key, missing migration, or rejected operation returns HTTP 502 with a sanitized `SUPABASE_CHECK_FAILED` response. The route accepts no database statement or caller-supplied data and returns HTTP 404 outside development. The exact manual checklist is in the [T0011 verification guide](docs/Manual_Verification_Guide.md#t0011--supabase-foundation).
+Under T0018, a signed-out request is denied before this check runs. From a signed-in development browser session, configured access returns HTTP 200 with a success message. Missing either database setting returns HTTP 503 with `SUPABASE_NOT_CONFIGURED`; a bad URL, key, missing migration, or rejected operation returns HTTP 502 with a sanitized `SUPABASE_CHECK_FAILED` response. The route accepts no database statement or caller-supplied data and returns HTTP 404 outside development. The historical T0011 checks are in the [verification guide](docs/Manual_Verification_Guide.md#t0011--supabase-foundation).
 
 ## T0012 — Saved question attempts
 
@@ -77,7 +77,7 @@ After both migrations are applied and the development server is configured, comp
 
 ## T0017 — Optional email and password accounts
 
-The login screen is at `/login`. Accounts are optional: `/dashboard` still works without signing in. Signing in does **not** move or sync saved attempts. Attempt ownership remains tied to the existing browser-profile cookie, so another browser or device will not show those attempts even after logging in to the same account. This ticket makes no database migration or table-grant change.
+The login screen is at `/login`. T0017 introduced optional accounts; T0018 requires one for `/dashboard` and its service endpoints. Signing in does **not** move or sync saved attempts. Attempt ownership remains tied to the existing browser-profile cookie, so another browser or device will not show those attempts even after logging in to the same account. Neither auth ticket makes a database migration or table-grant change.
 
 In the existing Supabase project, enable email/password in **Authentication → Providers → Email** and decide whether email confirmation is required. In **Authentication → URL Configuration**, allow the exact local callback for the hostname you use (`http://localhost:3000/auth/confirm` or `http://127.0.0.1:3000/auth/confirm`) and the corresponding production `/auth/confirm` URL. Set the Site URL to the production origin. For confirmation-enabled projects, change the **Confirm signup** email template link to use the token hash, for example:
 
@@ -88,6 +88,10 @@ In the existing Supabase project, enable email/password in **Authentication → 
 The app supplies the current origin's `/auth/confirm` as `emailRedirectTo` during sign-up. That callback verifies the one-time token and returns to `/dashboard`; a missing or invalid token returns to `/login` with a safe message. Keep callback URLs narrowly allowlisted in Supabase. Supabase's default test email service is rate limited, so a production rollout needs an appropriate email sender and a real confirmation check.
 
 Copy the project URL and its **publishable** key from the project's Connect/API Keys screen into `.env.local` as `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, then restart the dev server. These values are intentionally browser-visible and are separate from the server-only `SUPABASE_SECRET_KEY`. Never place the secret key in a `NEXT_PUBLIC_` variable. The public variables are embedded in browser assets at build time; set them in the Cloudflare **build** environment before building the Worker. See [Deployment.md](docs/Deployment.md) and the [T0017 verification checklist](docs/Manual_Verification_Guide.md#t0017--email-and-password-login-and-sign-up).
+
+## T0018 — Required login
+
+The landing page, login/sign-up page, and confirmation callback remain public. Opening `/dashboard` without a valid Supabase session redirects to `/login`; direct calls to learning, attempt, and development-only check endpoints require a server-verified user. Missing Auth configuration denies access, so set both public Auth variables in the local and Cloudflare build environments. Login persists across reloads; signing out returns to login. A Supabase Auth outage produces a safe, retryable error. The saved-attempt cookie still scopes records to one browser profile, even when two profiles use the same account. Follow the [T0018 verification checklist](docs/Manual_Verification_Guide.md#t0018--require-supabase-login-for-the-learning-service).
 
 ## Start here
 

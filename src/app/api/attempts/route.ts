@@ -2,11 +2,14 @@ import { NextResponse } from "next/server";
 import { getAttemptOwnerId } from "../../../lib/attempt-owner";
 import { SaveAttemptRequestSchema } from "../../../lib/attempts";
 import { createSupabaseAdminClient } from "../../../lib/supabase-admin";
+import { requireApiAuth } from "../../../lib/required-auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET(): Promise<NextResponse> {
+  const authResponse = await requireApiAuth();
+  if (authResponse) return authResponse;
   try {
     const ownerId = await getAttemptOwnerId();
     const { data, error } = await createSupabaseAdminClient()
@@ -32,6 +35,8 @@ export async function GET(): Promise<NextResponse> {
 }
 
 export async function POST(request: Request): Promise<NextResponse> {
+  const authResponse = await requireApiAuth();
+  if (authResponse) return authResponse;
   let body: unknown;
   try {
     const text = await request.text();

@@ -27,6 +27,13 @@ type LocalAnswer = {
 
 const EMPTY_ANSWER: LocalAnswer = { draft: "", submitted: null, grade: null, gradedAnswer: null, gradingError: null, isGrading: false, persistence: "idle", persistenceError: null };
 
+function requireSignedInResponse(response: Response): void {
+  if (response.status === 401) {
+    window.location.replace("/login?next=%2Fdashboard");
+    throw new Error("Log in to continue.");
+  }
+}
+
 export default function PaperUpload() {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -84,6 +91,7 @@ export default function PaperUpload() {
     setAttemptsLoading(true);
     try {
       const response = await fetch("/api/attempts", { cache: "no-store" });
+      requireSignedInResponse(response);
       const result: unknown = await response.json();
       if (!response.ok || typeof result !== "object" || result === null || !("attempts" in result) || !Array.isArray(result.attempts)) {
         throw new Error(typeof result === "object" && result !== null && "error" in result && typeof result.error === "string" ? result.error : "Saved attempts could not be loaded.");
@@ -117,6 +125,7 @@ export default function PaperUpload() {
           grade,
         }),
       });
+      requireSignedInResponse(response);
       const result: unknown = await response.json();
       if (!response.ok) throw new Error(typeof result === "object" && result !== null && "error" in result && typeof result.error === "string" ? result.error : "Your answer was graded, but the attempt was not saved.");
       setAnswers((current) => ({ ...current, [question.id]: { ...(current[question.id] ?? EMPTY_ANSWER), persistence: "saved", persistenceError: null } }));
@@ -148,6 +157,7 @@ export default function PaperUpload() {
           answer: answerText,
         }),
       });
+      requireSignedInResponse(response);
       const result: unknown = await response.json();
       if (session !== gradingSession.current) return;
       if (!response.ok) {
@@ -264,6 +274,7 @@ export default function PaperUpload() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(selectedSection),
       });
+      requireSignedInResponse(response);
       const result: unknown = await response.json();
       if (request !== guideGenerationRequest.current) return;
       if (!response.ok) {
@@ -305,6 +316,7 @@ export default function PaperUpload() {
           content: selectedSection.content,
         }),
       });
+      requireSignedInResponse(response);
       const result: unknown = await response.json();
       if (request !== questionGenerationRequest.current) return;
       if (!response.ok) {

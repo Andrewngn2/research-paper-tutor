@@ -19,9 +19,15 @@ export default function AuthNav() {
     const refresh = async () => {
       try {
         const { data, error: authError } = await supabase.auth.getUser();
-        if (active) setEmail(authError ? null : (data.user?.email ?? null));
+        if (active) {
+          setEmail(authError ? null : (data.user?.email ?? null));
+          if ((authError || !data.user) && window.location.pathname === "/dashboard") router.replace("/login?next=%2Fdashboard");
+        }
       } catch {
-        if (active) setEmail(null);
+        if (active) {
+          setEmail(null);
+          if (window.location.pathname === "/dashboard") router.replace("/login?next=%2Fdashboard");
+        }
       }
     };
     void refresh();
@@ -32,7 +38,7 @@ export default function AuthNav() {
       active = false;
       subscription.unsubscribe();
     };
-  }, []);
+  }, [router]);
 
   async function signOut() {
     const supabase = createAuthBrowserClient();
@@ -45,6 +51,7 @@ export default function AuthNav() {
         setError(authErrorMessage("signout", authError));
       } else {
         setEmail(null);
+        router.replace("/login");
         router.refresh();
       }
     } catch {

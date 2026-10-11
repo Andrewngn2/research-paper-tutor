@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { toPublicGeminiError } from "../../../../lib/gemini-errors";
 import { verifyGeminiConnection } from "../../../../lib/gemini";
+import { requireApiAuth } from "../../../../lib/required-auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -10,6 +11,9 @@ export async function POST(): Promise<NextResponse> {
   if (process.env.NODE_ENV !== "development") {
     return NextResponse.json({ error: "Not found." }, { status: 404 });
   }
+
+  const authResponse = await requireApiAuth();
+  if (authResponse) return authResponse;
 
   try {
     await verifyGeminiConnection();

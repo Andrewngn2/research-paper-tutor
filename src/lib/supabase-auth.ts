@@ -3,7 +3,7 @@ import { createBrowserClient } from "@supabase/ssr";
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 
-function authConfig(): { url: string; publishableKey: string } | null {
+export function authConfig(): { url: string; publishableKey: string } | null {
   const candidateUrl = url?.trim();
   const candidateKey = publishableKey?.trim();
   if (!candidateUrl || !candidateKey) return null;

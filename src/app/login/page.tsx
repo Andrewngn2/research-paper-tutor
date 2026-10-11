@@ -2,14 +2,16 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import AuthForm from "../../components/auth-form";
 import AuthNav from "../../components/auth-nav";
+import { safeDashboardReturnTo } from "../../lib/auth-return";
 
 export const metadata: Metadata = {
   title: "Log in | Research Paper Tutor",
   description: "Log in or sign up with your email and password.",
 };
 
-export default async function LoginPage({ searchParams }: { searchParams: Promise<{ confirmation?: string }> }) {
-  const confirmationFailed = (await searchParams).confirmation === "failed";
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ confirmation?: string; next?: string; auth?: string }> }) {
+  const params = await searchParams;
+  const confirmationFailed = params.confirmation === "failed";
   return (
     <div className="auth-page">
       <a className="skip-link" href="#main-content">Skip to content</a>
@@ -34,7 +36,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           <p className="auth-story-foot">Research Paper Tutor <span aria-hidden="true">↗</span></p>
         </section>
         <section className="auth-panel" aria-label="Account access">
-          <AuthForm confirmationFailed={confirmationFailed} />
+          <AuthForm confirmationFailed={confirmationFailed} authUnavailable={params.auth === "unavailable"} returnTo={safeDashboardReturnTo(params.next)} />
         </section>
       </main>
     </div>

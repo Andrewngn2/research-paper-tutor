@@ -1,14 +1,22 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import PaperUpload from "../../components/paper-upload";
 import AuthNav from "../../components/auth-nav";
+import { getAuthStatus } from "../../lib/required-auth";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Learning Dashboard | Research Paper Tutor",
   description: "Read a research paper with a section guide, answer questions, and review feedback.",
 };
 
-export default function Dashboard() {
+export default async function Dashboard() {
+  const authStatus = await getAuthStatus();
+  if (authStatus !== "authenticated") {
+    redirect(authStatus === "unavailable" ? "/login?next=%2Fdashboard&auth=unavailable" : "/login?next=%2Fdashboard");
+  }
   return (
     <div className="dashboard">
       <a className="skip-link" href="#main-content">Skip to content</a>

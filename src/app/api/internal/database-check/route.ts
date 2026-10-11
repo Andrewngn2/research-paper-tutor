@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createSupabaseAdminClient } from "../../../../lib/supabase-admin";
 import { SupabaseNotConfiguredError } from "../../../../lib/supabase-config";
+import { requireApiAuth } from "../../../../lib/required-auth";
 
 export const runtime = "nodejs";
 
@@ -8,6 +9,9 @@ export async function GET() {
   if (process.env.NODE_ENV !== "development") {
     return new NextResponse(null, { status: 404 });
   }
+
+  const authResponse = await requireApiAuth();
+  if (authResponse) return authResponse;
 
   try {
     const { error } = await createSupabaseAdminClient().rpc("verify_database_access");

@@ -1,5 +1,25 @@
 # Manual Verification Guide
 
+## T0018 — Require Supabase Login for the Learning Service
+
+### Manual verification steps
+
+1. In a non-production Supabase project, configure email/password Auth, the publishable URL/key at build time, confirmation callback allowlists, and the server-only database key as described in `README.md`. Use a test account; do not record credentials or tokens.
+2. Signed out, open `/` and `/login`, then navigate directly to `/dashboard`. Confirm the dashboard redirects to login and the screen says login is required, with no **Continue without an account** link. Sign up and complete email confirmation if enabled; sign in and confirm the requested dashboard opens. Reload and confirm access remains; sign out and confirm the dashboard becomes inaccessible.
+3. Signed out, call `GET` and `POST /api/attempts`, `POST /api/guides`, `POST /api/questions`, and `POST /api/grade` directly with valid and malformed payloads. Expect `401 AUTH_REQUIRED`, `Cache-Control: private, no-store`, and no request validation, Gemini, or database operation. In development, also call both `/api/internal/*` checks and expect `401`; in production expect `404`.
+4. Repeat a representative guide, question, grade, and attempt save/load request after sign-in. Test an invalid or expired session and sign-out in another tab; protected requests should be denied and the dashboard should return to login. For a controlled Auth outage, verify a safe service-unavailable response and retry after recovery. With missing public Auth configuration, confirm the learning routes fail closed and `/login` explains the setup problem.
+5. In two separate browser profiles signed into the same account, save an attempt in profile A and confirm profile B cannot retrieve it. Confirm A still can. This checks that authentication does not replace the browser-profile attempt ownership rule.
+6. Check login/dashboard layout at desktop and 375px, keyboard focus and labels, console errors, redirect destination validation, and no credential or token disclosure. Run `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, `npm run build:cloudflare`, and `git diff --check`. Record software behavior separately from AI educational quality.
+
+### T0018 implementation verification record
+
+- **Date/environment:** 2026-10-10 (America/Los_Angeles); `codex/t0018-require-auth` from T0017 commit `bf0e9b3`; Node.js 24.21.0 and npm 11.19.0. No real Supabase Auth configuration or test account was available in this worktree.
+- **Automated checks:** `npm run lint`, `npm run typecheck`, `npm test` (71 passed), `npm run build`, `XDG_CONFIG_HOME=/tmp/t0018-cloudflare-config npm run build:cloudflare`, and `git diff --check` passed. The first `npm ci` was blocked by the sandbox's npm cache permissions; an authorized retry completed. The OpenNext build reports that its Node.js middleware support is experimental.
+- **Local HTTP checks:** With no public Auth settings, Next.js production served `/` and `/login` (200), redirected `/dashboard` to `/login?next=%2Fdashboard&auth=unavailable` (307), and returned safe non-cacheable `503 AUTH_UNAVAILABLE` before malformed request bodies were parsed on the learning endpoints. Production internal check routes remained 404. With dummy public settings in development, direct signed-out dashboard access redirected to login; both methods of `/api/attempts`, all three AI endpoints, and both development-only checks returned non-cacheable `401 AUTH_REQUIRED` before malformed-body validation or provider/database work. No real project key was used in these checks.
+- **Cloudflare preview:** The local Worker preview served `/` (200), redirected signed-out `/dashboard` to login (307), returned non-cacheable `503 AUTH_UNAVAILABLE` from `/api/attempts` and `/api/grade` with missing Auth settings, and completed without a runtime auth error on those requests. The preview was stopped after the checks. Live deployed Worker behavior remains unverified.
+- **Browser observations:** In the in-app browser, direct `/dashboard` navigation opened `/login?next=%2Fdashboard`. The login screen showed labeled email/password fields and the browser-profile progress limitation, without a continue-anonymously link. At 375px, document width equaled viewport width (375px); the desktop and narrow screenshots showed no layout overflow. No browser console warnings or errors were observed.
+- **Pending human/service checks:** Configure a real non-production Supabase project and complete sign-up, email confirmation, sign-in, session reload/refresh, sign-out, revoked/expired session, controlled Auth outage, authorized guide/question/grade/attempt flow, and two-profile isolation. AI educational quality was not reassessed for this access-control ticket.
+
 ## T0017 — Email and Password Login and Sign-Up
 
 ### Manual verification steps

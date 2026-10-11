@@ -18,4 +18,4 @@ export function authErrorMessage(action: AuthAction, error: { code?: string } | 
   return "We could not log you in right now. Try again later.";
 }
 
-export const AUTH_CONFIG_MESSAGE = "Account access is temporarily unavailable. You can continue without an account.";
+export const AUTH_CONFIG_MESSAGE = "Account access is temporarily unavailable. Ask the site owner to check its configuration.";
