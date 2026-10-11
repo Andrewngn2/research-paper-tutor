@@ -79,7 +79,7 @@ After both migrations are applied and the development server is configured, comp
 
 The login screen is at `/login`. T0017 introduced optional accounts; T0018 requires one for `/dashboard` and its service endpoints. Signing in does **not** move or sync saved attempts. Attempt ownership remains tied to the existing browser-profile cookie, so another browser or device will not show those attempts even after logging in to the same account. Neither auth ticket makes a database migration or table-grant change.
 
-In the existing Supabase project, enable email/password in **Authentication → Providers → Email** and decide whether email confirmation is required. In **Authentication → URL Configuration**, allow the exact local callback for the hostname you use (`http://localhost:3000/auth/confirm` or `http://127.0.0.1:3000/auth/confirm`) and the corresponding production `/auth/confirm` URL. Set the Site URL to the production origin. For confirmation-enabled projects, change the **Confirm signup** email template link to use the token hash, for example:
+In the existing Supabase project, enable email/password in **Authentication → Providers → Email** and decide whether email confirmation is required. In **Authentication → URL Configuration**, allow the exact local callback for the hostname and port you use (for example, `http://localhost:3001/auth/confirm`) and the corresponding production `/auth/confirm` URL. For password recovery, also allow that callback with `?flow=recovery` on each origin. Set the Site URL to the production origin. For confirmation-enabled projects, change the **Confirm signup** email template link to use the token hash, for example:
 
 ```html
 <a href="{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=email">Confirm your email</a>
@@ -92,6 +92,8 @@ Copy the project URL and its **publishable** key from the project's Connect/API 
 ## T0018 — Required login
 
 The landing page, login/sign-up page, and confirmation callback remain public. Opening `/dashboard` without a valid Supabase session redirects to `/login`; direct calls to learning, attempt, and development-only check endpoints require a server-verified user. Missing Auth configuration denies access, so set both public Auth variables in the local and Cloudflare build environments. Login persists across reloads; signing out returns to login. A Supabase Auth outage produces a safe, retryable error. The saved-attempt cookie still scopes records to one browser profile, even when two profiles use the same account. Follow the [T0018 verification checklist](docs/Manual_Verification_Guide.md#t0018--require-supabase-login-for-the-learning-service).
+
+The login page also offers **Forgot your password?**. The recovery email returns through `/auth/confirm?flow=recovery`, then opens the new-password form. Open the email link once in the same browser and device where the reset was requested so Supabase can verify the PKCE flow. The form sends only the new password to Supabase Auth. The default Supabase email sender is rate limited and its one-time links can be consumed by email security scanners; use a production email setup for a reliable rollout.
 
 ## Start here
 

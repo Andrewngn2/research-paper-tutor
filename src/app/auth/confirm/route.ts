@@ -1,6 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { type NextRequest, NextResponse } from "next/server";
-import { authCallbackOrigin } from "../../../lib/auth-callback-url";
+import { authCallbackOrigin, authCallbackPaths } from "../../../lib/auth-callback-url";
 
 export const dynamic = "force-dynamic";
 
@@ -11,8 +11,9 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   const code = request.nextUrl.searchParams.get("code");
   const type = request.nextUrl.searchParams.get("type");
   const origin = authCallbackOrigin(request.url, request.headers.get("host"));
-  const destination = new URL("/dashboard", origin);
-  const failure = new URL("/login?confirmation=failed", origin);
+  const paths = authCallbackPaths(request.nextUrl.searchParams.get("flow"));
+  const destination = new URL(paths.destination, origin);
+  const failure = new URL(paths.failure, origin);
   const response = NextResponse.redirect(destination);
   response.headers.set("Cache-Control", "no-store");
   response.headers.set("Referrer-Policy", "no-referrer");

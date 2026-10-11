@@ -9,3 +9,9 @@ export function authCallbackOrigin(requestUrl: string, incomingHost: string | nu
   }
   return origin;
 }
+
+export function authCallbackPaths(flow: string | null): { destination: string; failure: string } {
+  return flow === "recovery"
+    ? { destination: "/login?mode=reset&ready=1", failure: "/login?mode=reset&error=link" }
+    : { destination: "/dashboard", failure: "/login?confirmation=failed" };
+}

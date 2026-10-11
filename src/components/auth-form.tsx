@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { AUTH_CONFIG_MESSAGE, authErrorMessage, validateAuthInput } from "../lib/auth-feedback";
 import { createAuthBrowserClient, isAuthConfigured } from "../lib/supabase-auth";
@@ -98,6 +99,8 @@ export default function AuthForm({ confirmationFailed, authUnavailable, returnTo
         <input id="auth-password" name="password" type="password" autoComplete={mode === "signup" ? "new-password" : "current-password"} required value={password} onChange={(event) => setPassword(event.target.value)} disabled={busy || !configured} />
         <button className="auth-submit" type="submit" disabled={busy || !configured}>{busy ? "Please wait…" : mode === "login" ? "Log in" : "Create account"}<span aria-hidden="true">↗</span></button>
       </form>
+
+      <Link className="auth-continue" href="/login?mode=reset">Forgot your password? <span aria-hidden="true">↗</span></Link>
 
       <p className="auth-scope">Log in to use the learning workspace. Saved attempts remain in this browser profile and do not sync between devices.</p>
     </div>
