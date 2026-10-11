@@ -311,7 +311,7 @@ The user authorized starting T0016 before merging accepted T0015, then authorize
 
 ### T0017 — Email and Password Login and Sign-Up
 
-- **Status:** VERIFY
+- **Status:** COMPLETE
 - **Dependencies:** T0016 and T0012, accepted and merged to `main`.
 - **Branch:** `codex/t0017-email-password-auth`
 - **Goal:** Let a visitor open a login screen, create an account with an email address and password, sign in, and sign out using the existing Supabase project.
@@ -327,6 +327,7 @@ The user authorized starting T0016 before merging accepted T0015, then authorize
 - **Acceptance criteria:** A visitor can navigate from `/` to the login screen, switch to sign-up, create an account, complete email confirmation when enabled, sign in, reload with the session intact, and sign out. Invalid credentials and auth outages show safe errors with retry available. Anonymous dashboard use and existing attempt save/load still work; signing in or out does not expose another browser profile's attempts or promise cross-device retrieval. No privileged credential appears in browser assets or responses. Lint, type checking, meaningful tests, production build, and applicable Cloudflare build pass or unavailable checks are reported accurately.
 - **Manual verification:** With a test email and the existing Supabase project, exercise sign-up, email confirmation, sign-in, reload, sign-out, wrong password, and a controlled auth-service/configuration failure. Check desktop and narrow layouts, keyboard focus, labels, browser console, and safe error text. In two separate browser profiles, confirm anonymous and signed-in dashboard access, existing attempt save/load, and profile isolation; signing in on the second profile must not reveal the first profile's attempts. Run `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, `npm run build:cloudflare`, and `git diff --check`; record software results separately from any AI educational-quality checks.
 - **Verification record:** See `docs/Manual_Verification_Guide.md#t0017--email-and-password-login-and-sign-up`. Code checks and the unconfigured browser state passed; live Supabase account and two-profile checks remain pending.
+- **Acceptance and merge:** The user accepted T0017 on 2026-10-10 (America/Los_Angeles). Fast-forwarded to local `main` as `bf0e9b3`; live Supabase account and two-profile verification remain recorded follow-ups.
 
 ## Future work — Not MVP
 
