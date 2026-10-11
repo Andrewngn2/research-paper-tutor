@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore, type MouseEvent } from "react";
 import Link from "next/link";
+import AuthNav from "./auth-nav";
 import ResearchScene from "./research-scene";
 import uploadStyles from "./paper-upload.module.css";
 import gsap from "gsap";
@@ -237,6 +238,7 @@ export default function LandingExperience() {
             </Link>
             <nav className="header-nav" aria-label="Main navigation">
               <a onClick={navigateToSection} href="#approach">The approach</a>
+              <AuthNav />
               <Link className="nav-link" href="/dashboard">Begin your journey <Arrow /></Link>
             </nav>
           </header>

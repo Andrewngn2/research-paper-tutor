@@ -57,7 +57,7 @@ The black-and-white hero shows a real 3D loss surface with a quadrilateral grid,
 
 ## T0011 — Supabase development setup
 
-T0011 adds a server-side Supabase client and a fixed development-only access check. T0012 adds server-mediated question-attempt storage. The browser has no Supabase client and privileged credentials stay in the server environment. Supabase secret keys map to a role that bypasses row-level security, so each server operation applies an explicit ownership filter before reading or writing rows.
+T0011 adds a server-side Supabase client and a fixed development-only access check. T0012 adds server-mediated question-attempt storage. T0017 adds a separate browser Auth client that uses only the public project URL and publishable key. Privileged credentials stay in the server environment. Supabase secret keys map to a role that bypasses row-level security, so each server attempt operation applies an explicit ownership filter before reading or writing rows.
 
 Create a Supabase project and open its SQL Editor. Run the contents of [`supabase/migrations/202610050001_supabase_foundation.sql`](supabase/migrations/202610050001_supabase_foundation.sql), then [`supabase/migrations/202610050002_question_attempts.sql`](supabase/migrations/202610050002_question_attempts.sql), once each and in order. In the project Connect dialog or API keys settings, copy the project URL and a secret API key (`sb_secret_...`). Copy `.env.example` to `.env.local`, set `SUPABASE_URL` and `SUPABASE_SECRET_KEY`, and restart the development server. Never use a `NEXT_PUBLIC_` prefix for the secret key, commit `.env.local`, or share the key in browser code or logs.
 
@@ -71,9 +71,23 @@ Configured access returns HTTP 200 with a success message. Missing either settin
 
 ## T0012 — Saved question attempts
 
-The app creates a random 256-bit browser-profile capability in an `HttpOnly`, `SameSite=Strict` cookie and keeps it for five years. The server hashes it and uses that hash as the owner key on every attempt insert and retrieval. The raw capability and Supabase secret key are not returned to browser JavaScript. This is anonymous browser-scoped access, not an account or authentication system: another browser profile cannot load these rows, and clearing the cookie loses access to them. The attempts table has RLS enabled and grants table access only to `service_role`; the server filters every query by the hashed capability.
+The app creates a random 256-bit browser-profile capability in an `HttpOnly`, `SameSite=Strict` cookie and keeps it for five years. The server hashes it and uses that hash as the owner key on every attempt insert and retrieval. The raw capability and Supabase secret key are not returned to browser JavaScript. This is browser-scoped attempt access, separate from the optional T0017 account: another browser profile cannot load these rows, and clearing the cookie loses access to them. The attempts table has RLS enabled and grants table access only to `service_role`; the server filters every query by the hashed capability.
 
 After both migrations are applied and the development server is configured, completing a grade saves its question, answer, grading result, paper content digest and filename, section reference, and database timestamp. A visible save failure means the grade is not persisted and can be retried. The **Saved attempts** list loads records for this browser profile after reload or server restart. Follow the controlled database failure and reload steps in the [T0012 verification guide](docs/Manual_Verification_Guide.md#t0012--save-question-attempts).
+
+## T0017 — Optional email and password accounts
+
+The login screen is at `/login`. Accounts are optional: `/dashboard` still works without signing in. Signing in does **not** move or sync saved attempts. Attempt ownership remains tied to the existing browser-profile cookie, so another browser or device will not show those attempts even after logging in to the same account. This ticket makes no database migration or table-grant change.
+
+In the existing Supabase project, enable email/password in **Authentication → Providers → Email** and decide whether email confirmation is required. In **Authentication → URL Configuration**, allow the exact local callback for the hostname you use (`http://localhost:3000/auth/confirm` or `http://127.0.0.1:3000/auth/confirm`) and the corresponding production `/auth/confirm` URL. Set the Site URL to the production origin. For confirmation-enabled projects, change the **Confirm signup** email template link to use the token hash, for example:
+
+```html
+<a href="{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=email">Confirm your email</a>
+```
+
+The app supplies the current origin's `/auth/confirm` as `emailRedirectTo` during sign-up. That callback verifies the one-time token and returns to `/dashboard`; a missing or invalid token returns to `/login` with a safe message. Keep callback URLs narrowly allowlisted in Supabase. Supabase's default test email service is rate limited, so a production rollout needs an appropriate email sender and a real confirmation check.
+
+Copy the project URL and its **publishable** key from the project's Connect/API Keys screen into `.env.local` as `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, then restart the dev server. These values are intentionally browser-visible and are separate from the server-only `SUPABASE_SECRET_KEY`. Never place the secret key in a `NEXT_PUBLIC_` variable. The public variables are embedded in browser assets at build time; set them in the Cloudflare **build** environment before building the Worker. See [Deployment.md](docs/Deployment.md) and the [T0017 verification checklist](docs/Manual_Verification_Guide.md#t0017--email-and-password-login-and-sign-up).
 
 ## Start here
 

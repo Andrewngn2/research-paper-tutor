@@ -1,6 +1,6 @@
 # Known Issues and Follow-ups
 
-Last updated: 2026-10-05 (America/Los_Angeles).
+Last updated: 2026-10-10 (America/Los_Angeles).
 
 ## Observed implementation issues
 
@@ -19,8 +19,16 @@ No application defect remains from T0001 verification. Development-tooling audit
 | F007 | Define repeated-attempt counting and score normalization for basic results | T0013 | Resolved and merged to `main` in `ccc2d0c`: each submission counts once; scores normalize to percentages; latest dated concept classification wins |
 | F009 | Retest the native PDF chooser in the user's regular browser after the T0003 compatibility adjustment | T0003 | Accepted with follow-up; user retest pending |
 | F010 | Complete T0010's section-to-section and final-section browser checks, plus a controlled AI retry | T0010 | Accepted with follow-up; a selected Introduction guide generated and displayed; remaining flow checks are pending |
+| F011 | Review the newly reported Wrangler/Miniflare/Sharp security advisory under a scoped dependency update | Future tooling ticket | Open; T0017 production-only npm audit reports three high findings in the existing deployment toolchain |
 
 These entries are reminders for existing ticket decisions, not authorization to implement them early.
+
+## F011 — Deployment toolchain audit finding
+
+- **Observed in:** T0017, `codex/t0017-email-password-auth`, on 2026-10-10.
+- **Evidence:** `npm --cache=/tmp/t0017-npm-cache audit --omit=dev --json` reports three high findings through existing `wrangler@4.147.0` → `miniflare@5.20261001.0-alpha` → `sharp@0.35.4`. `npm ls` confirms the chain; the newly added `@supabase/ssr` is not in it. The audit reports `wrangler@4.149.0` as an available fix.
+- **Impact:** Dependency audit is no longer clean under `--omit=dev`. Runtime exposure and compatibility of the suggested Wrangler update have not been assessed.
+- **Follow-up:** Review the advisory and update the deployment toolchain in a separate scoped ticket with Cloudflare build and preview checks. T0017 does not change Wrangler.
 
 ## F010 — T0010 remaining browser checks
 

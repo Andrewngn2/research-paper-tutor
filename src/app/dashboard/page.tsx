@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import PaperUpload from "../../components/paper-upload";
+import AuthNav from "../../components/auth-nav";
 
 export const metadata: Metadata = {
   title: "Learning Dashboard | Research Paper Tutor",
@@ -21,6 +22,7 @@ export default function Dashboard() {
         </Link>
         <nav className="header-nav" aria-label="Main navigation">
           <Link className="nav-link" href="/">Back to home <span aria-hidden="true">↗</span></Link>
+          <AuthNav />
         </nav>
       </header>
       <main id="main-content" className="dashboard-main" tabIndex={-1}>

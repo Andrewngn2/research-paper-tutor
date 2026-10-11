@@ -307,6 +307,27 @@ T0016 was started on a separate branch at the user's request before this merge, 
 
 The user authorized starting T0016 before merging accepted T0015, then authorized T0016's merge in a later request.
 
+## Milestone 9 — Optional Account Access
+
+### T0017 — Email and Password Login and Sign-Up
+
+- **Status:** VERIFY
+- **Dependencies:** T0016 and T0012, accepted and merged to `main`.
+- **Branch:** `codex/t0017-email-password-auth`
+- **Goal:** Let a visitor open a login screen, create an account with an email address and password, sign in, and sign out using the existing Supabase project.
+- **Allowed areas:** Login/sign-up page and navigation, focused authentication UI and session handling, Supabase Auth configuration using the existing project, required environment/setup documentation, focused auth tests, and T0017 verification documentation. Add an auth-specific dependency only if the current Supabase/Next.js integration requires it; justify and pin it.
+- **Do not touch / non-goals:** Changing the guided learning stages, AI behavior, PDF handling, question attempts or results calculations; migrating anonymous attempts to accounts; account-linked or cross-device progress; profiles; social login; password reset; mandatory login to use `/dashboard`; or a new identity provider. Do not change the `question_attempts` schema, its RLS/grants, or the browser-profile capability ownership filter.
+- **Requirements:**
+  - Add a visible **Log in** option from the landing page and an accessible login screen with email and password fields and a clear **Sign up with email** option. The sign-up view collects an email address and password, validates required fields, and lets the visitor return to login.
+  - Use Supabase Auth for account creation and password sign-in. Handle the project's email-confirmation setting: when confirmation is required, explain that the visitor must check their email and do not present them as signed in before a session exists. Handle the confirmation return path using an allowlisted application URL.
+  - Keep the authenticated session across reloads, show an accurate signed-in state, provide sign-out, and return the visitor to a sensible page after successful sign-in. Verify identity from the auth service before any server-side identity-dependent decision; never trust only client-supplied user details.
+  - Show clear, recoverable messages for invalid input, incorrect credentials, unconfirmed email, unavailable auth service, and missing public auth configuration without exposing passwords, tokens, privileged keys, or raw provider errors. Keep passwords out of application storage, logs, URLs, and analytics.
+  - Keep `/dashboard` usable without an account and preserve the existing browser-profile-scoped attempt save/load behavior for signed-in and signed-out visitors. Explain on the auth screen that an account in this ticket does not move or sync saved attempts between browsers or devices.
+  - Keep the Supabase secret key server-side. If a browser auth client is needed, expose only the project's publishable key; use current Supabase guidance for Next.js session storage, confirmation redirects, and deployment configuration. Document the required Supabase Auth settings and local/production redirect URLs without committing credentials.
+- **Acceptance criteria:** A visitor can navigate from `/` to the login screen, switch to sign-up, create an account, complete email confirmation when enabled, sign in, reload with the session intact, and sign out. Invalid credentials and auth outages show safe errors with retry available. Anonymous dashboard use and existing attempt save/load still work; signing in or out does not expose another browser profile's attempts or promise cross-device retrieval. No privileged credential appears in browser assets or responses. Lint, type checking, meaningful tests, production build, and applicable Cloudflare build pass or unavailable checks are reported accurately.
+- **Manual verification:** With a test email and the existing Supabase project, exercise sign-up, email confirmation, sign-in, reload, sign-out, wrong password, and a controlled auth-service/configuration failure. Check desktop and narrow layouts, keyboard focus, labels, browser console, and safe error text. In two separate browser profiles, confirm anonymous and signed-in dashboard access, existing attempt save/load, and profile isolation; signing in on the second profile must not reveal the first profile's attempts. Run `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, `npm run build:cloudflare`, and `git diff --check`; record software results separately from any AI educational-quality checks.
+- **Verification record:** See `docs/Manual_Verification_Guide.md#t0017--email-and-password-login-and-sign-up`. Code checks and the unconfigured browser state passed; live Supabase account and two-profile checks remain pending.
+
 ## Future work — Not MVP
 
 Do not implement without new tickets: paper recommendations, Semantic Scholar search, OpenAlex integration, vector similarity search, cross-paper RAG, user mastery graphs, adaptive curricula, spaced repetition, social features, collaborative annotation, mobile applications, autonomous agents, fine-tuning, or citation graph visualization.
