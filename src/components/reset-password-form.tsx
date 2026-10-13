@@ -15,7 +15,7 @@ export default function ResetPasswordForm({ ready, linkFailed }: { ready: boolea
   const [canUpdate, setCanUpdate] = useState(false);
   const [checking, setChecking] = useState(ready && configured);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<string | null>(linkFailed ? "That reset link expired or was already used. Request a new one." : null);
+  const [message, setMessage] = useState<string | null>(linkFailed ? "That reset link could not be completed. Request a new one, then open it in the same browser and device." : null);
   const [messageType, setMessageType] = useState<"error" | "success">("error");
 
   useEffect(() => {
