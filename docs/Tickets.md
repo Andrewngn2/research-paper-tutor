@@ -376,7 +376,7 @@ The owner chose Vercel as the deployment target on 2026-10-13. These five ticket
 
 ### T0020 — Make Saved Attempts Account-Owned
 
-- **Status:** READY
+- **Status:** VERIFY
 - **Dependencies:** T0018, accepted and merged to local `main`.
 - **Branch:** `codex/t0020-account-owned-attempts`
 - **Goal:** Make saved attempts private to the verified Supabase user and retrievable across that user's browser profiles and devices.
