@@ -2,6 +2,8 @@ import "server-only";
 
 import { randomInt } from "node:crypto";
 
+import { reserveAiCall } from "./ai-usage";
+import { callWithReservation } from "./ai-usage-policy";
 import { GeminiConfigurationError, GeminiInvalidResponseError, GeminiProviderError } from "./gemini-errors";
 import { parseGeneratedQuestions } from "./question-generation";
 import { GEMINI_GRADING_OUTPUT_SCHEMA, InvalidGradingOutputError, parseAnswerGrade, type AnswerGradingRequest } from "./grading";
@@ -79,7 +81,7 @@ export async function verifyGeminiConnection(): Promise<void> {
   }
 }
 
-export async function generateSectionQuestions(section: SelectedSection) {
+export async function generateSectionQuestions(section: SelectedSection, userId: string) {
   const { apiKey, model } = getGeminiConfiguration();
   const focusLenses = [
     "the gap in prior knowledge and the authors' argument for the study",
@@ -124,7 +126,10 @@ export async function generateSectionQuestions(section: SelectedSection) {
   };
   let response: Response | undefined;
   for (let attempt = 0; attempt <= QUESTION_GENERATION_RETRY_DELAYS_MS.length; attempt += 1) {
-    response = await fetch(generationUrl, { ...generationRequest, signal: AbortSignal.timeout(45_000) });
+    response = await callWithReservation(
+      () => reserveAiCall(userId),
+      () => fetch(generationUrl, { ...generationRequest, signal: AbortSignal.timeout(45_000) }),
+    );
     if (response.status < 500 || attempt === QUESTION_GENERATION_RETRY_DELAYS_MS.length) break;
     await new Promise((resolve) => setTimeout(resolve, QUESTION_GENERATION_RETRY_DELAYS_MS[attempt]));
   }
@@ -142,11 +147,11 @@ export async function generateSectionQuestions(section: SelectedSection) {
   }
 }
 
-export async function generateSectionGuide(section: SectionGuideRequest) {
+export async function generateSectionGuide(section: SectionGuideRequest, userId: string) {
   const { apiKey, model } = getGeminiConfiguration();
   const generationUrl = `${GEMINI_API_ROOT}/models/${encodeURIComponent(model)}:generateContent`;
   async function requestGuide(repair = false) {
-    const response = await fetch(generationUrl, {
+    const response = await callWithReservation(() => reserveAiCall(userId), () => fetch(generationUrl, {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
       body: JSON.stringify({
@@ -165,7 +170,7 @@ export async function generateSectionGuide(section: SectionGuideRequest) {
       }),
       cache: "no-store",
       signal: AbortSignal.timeout(45_000),
-    });
+    }));
     if (!response.ok) throw new GeminiProviderError(response.status);
     const payload: unknown = await response.json();
     const generatedText = getGeneratedText(payload);
@@ -186,9 +191,9 @@ export async function generateSectionGuide(section: SectionGuideRequest) {
   return requestGuide(true);
 }
 
-export async function gradeSubmittedAnswer(context: AnswerGradingRequest) {
+export async function gradeSubmittedAnswer(context: AnswerGradingRequest, userId: string) {
   const { apiKey, model } = getGeminiConfiguration();
-  const response = await fetch(`${GEMINI_API_ROOT}/models/${encodeURIComponent(model)}:generateContent`, {
+  const response = await callWithReservation(() => reserveAiCall(userId), () => fetch(`${GEMINI_API_ROOT}/models/${encodeURIComponent(model)}:generateContent`, {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
     body: JSON.stringify({
@@ -206,7 +211,7 @@ export async function gradeSubmittedAnswer(context: AnswerGradingRequest) {
     }),
     cache: "no-store",
     signal: AbortSignal.timeout(45_000),
-  });
+  }));
   if (!response.ok) throw new GeminiProviderError(response.status);
   const payload: unknown = await response.json();
   const generatedText = getGeneratedText(payload);

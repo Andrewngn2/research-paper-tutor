@@ -1,17 +1,18 @@
 import { NextResponse } from "next/server";
 
+import { usageErrorResponse } from "../../../lib/ai-usage";
 import { toPublicGeminiError } from "../../../lib/gemini-errors";
 import { generateSectionQuestions } from "../../../lib/gemini";
 import { SelectedSectionSchema } from "../../../lib/questions";
-import { requireApiAuth } from "../../../lib/required-auth";
+import { requireApiUser } from "../../../lib/required-auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 const MAX_REQUEST_LENGTH = 160_000;
 
 export async function POST(request: Request): Promise<NextResponse> {
-  const authResponse = await requireApiAuth();
-  if (authResponse) return authResponse;
+  const user = await requireApiUser();
+  if (user instanceof NextResponse) return user;
   const contentLength = Number(request.headers.get("content-length"));
   if (Number.isFinite(contentLength) && contentLength > MAX_REQUEST_LENGTH) {
     return NextResponse.json(
@@ -46,9 +47,11 @@ export async function POST(request: Request): Promise<NextResponse> {
   }
 
   try {
-    const questionSet = await generateSectionQuestions(parsedSection.data);
+    const questionSet = await generateSectionQuestions(parsedSection.data, user);
     return NextResponse.json(questionSet, { headers: { "Cache-Control": "no-store" } });
   } catch (error: unknown) {
+    const usageResponse = usageErrorResponse(error);
+    if (usageResponse) return usageResponse;
     const publicError = toPublicGeminiError(error);
     return NextResponse.json(
       { code: publicError.code, error: publicError.message },

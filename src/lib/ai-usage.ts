@@ -1,0 +1,39 @@
+import "server-only";
+
+import { NextResponse } from "next/server";
+import { AiUsageLimitedError, AiUsageUnavailableError, parseReservationResult, readAiUsageLimits } from "./ai-usage-policy";
+import { createSupabaseAdminClient } from "./supabase-admin";
+
+export async function reserveAiCall(userId: string): Promise<void> {
+  const limits = readAiUsageLimits(process.env);
+  try {
+    const { data, error } = await createSupabaseAdminClient().rpc("reserve_ai_usage", {
+      p_user_id: userId,
+      p_account_minute_limit: limits.accountMinute,
+      p_account_day_limit: limits.accountDay,
+      p_project_minute_limit: limits.projectMinute,
+      p_project_day_limit: limits.projectDay,
+    });
+    if (error) throw new AiUsageUnavailableError();
+    parseReservationResult(data);
+  } catch (error: unknown) {
+    if (error instanceof AiUsageLimitedError) throw error;
+    throw new AiUsageUnavailableError();
+  }
+}
+
+export function usageErrorResponse(error: unknown): NextResponse | null {
+  if (error instanceof AiUsageLimitedError) {
+    return NextResponse.json(
+      { code: "AI_USAGE_LIMIT_REACHED", error: `AI use is temporarily limited. Try again in ${error.retryAfterSeconds} seconds.` },
+      { status: 429, headers: { "Cache-Control": "private, no-store", "Retry-After": String(error.retryAfterSeconds) } },
+    );
+  }
+  if (error instanceof AiUsageUnavailableError) {
+    return NextResponse.json(
+      { code: "AI_USAGE_UNAVAILABLE", error: "AI requests are temporarily unavailable. Try again later." },
+      { status: 503, headers: { "Cache-Control": "private, no-store" } },
+    );
+  }
+  return null;
+}

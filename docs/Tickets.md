@@ -391,7 +391,7 @@ The owner chose Vercel as the deployment target on 2026-10-13. These five ticket
 
 ### T0021 — Bound AI Usage and Spending
 
-- **Status:** PLANNED
+- **Status:** IN_PROGRESS (branch implementation; live quota, spending, and shared-store verification pending)
 - **Dependencies:** T0019; T0018 already accepted and merged.
 - **Branch:** `codex/t0021-ai-usage-controls`
 - **Goal:** Prevent one account or a burst of requests from exhausting the shared Gemini quota or creating uncontrolled cost.

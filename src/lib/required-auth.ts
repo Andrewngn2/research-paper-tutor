@@ -7,10 +7,11 @@ import { NextResponse } from "next/server";
 import { authConfig } from "./supabase-auth";
 
 export type AuthStatus = "authenticated" | "unauthenticated" | "unavailable";
+type VerifiedUser = { status: AuthStatus; userId: string | null };
 
-export async function getAuthStatus(): Promise<AuthStatus> {
+async function getVerifiedUser(): Promise<VerifiedUser> {
   const config = authConfig();
-  if (!config) return "unavailable";
+  if (!config) return { status: "unavailable", userId: null };
 
   try {
     const cookieStore = await cookies();
@@ -27,17 +28,21 @@ export async function getAuthStatus(): Promise<AuthStatus> {
       },
     });
     const { data, error } = await supabase.auth.getUser();
-    if (error) return isAuthRetryableFetchError(error) || error.status === 429 || (error.status ?? 0) >= 500 || error.status === undefined
-      ? "unavailable" : "unauthenticated";
-    return data.user && !data.user.is_anonymous ? "authenticated" : "unauthenticated";
+    if (error) return { status: isAuthRetryableFetchError(error) || error.status === 429 || (error.status ?? 0) >= 500 || error.status === undefined
+      ? "unavailable" : "unauthenticated", userId: null };
+    return data.user && !data.user.is_anonymous
+      ? { status: "authenticated", userId: data.user.id }
+      : { status: "unauthenticated", userId: null };
   } catch {
-    return "unavailable";
+    return { status: "unavailable", userId: null };
   }
 }
 
-export async function requireApiAuth(): Promise<NextResponse | null> {
-  const status = await getAuthStatus();
-  if (status === "authenticated") return null;
+export async function getAuthStatus(): Promise<AuthStatus> {
+  return (await getVerifiedUser()).status;
+}
+
+function authFailureResponse(status: AuthStatus): NextResponse {
   const unavailable = status === "unavailable";
   return NextResponse.json(
     unavailable
@@ -45,4 +50,14 @@ export async function requireApiAuth(): Promise<NextResponse | null> {
       : { code: "AUTH_REQUIRED", error: "Log in to continue." },
     { status: unavailable ? 503 : 401, headers: { "Cache-Control": "private, no-store" } },
   );
+}
+
+export async function requireApiAuth(): Promise<NextResponse | null> {
+  const status = await getAuthStatus();
+  return status === "authenticated" ? null : authFailureResponse(status);
+}
+
+export async function requireApiUser(): Promise<string | NextResponse> {
+  const verified = await getVerifiedUser();
+  return verified.userId ?? authFailureResponse(verified.status);
 }
