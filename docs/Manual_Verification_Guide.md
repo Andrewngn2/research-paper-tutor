@@ -1,5 +1,9 @@
 # Manual Verification Guide
 
+## T0022 — Production Signup and Recovery Email
+
+The account-side setup and exact live acceptance sequence are in [T0022_Production_Auth_Email.md](T0022_Production_Auth_Email.md). As of 2026-10-21, the production Vercel origin is known and protected, and source review confirms signup supplies `/auth/confirm` while recovery supplies `/auth/confirm?flow=recovery`. Existing T0018 verification records a successful same-browser recovery on local development and a failed cross-browser attempt. The Supabase dashboard is not signed in for this ticket agent, so SMTP, sending-domain DNS, Site URL, redirect allowlist, templates, actual rate limits, external mailbox delivery, and production confirmation/recovery remain **unverified**. Do not treat this documentation as acceptance or invite external users based on it. Software correctness has not changed; AI educational quality is outside this ticket.
+
 ## T0018 — Require Supabase Login for the Learning Service
 
 ### Manual verification steps
