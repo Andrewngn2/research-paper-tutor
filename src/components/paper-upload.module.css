@@ -555,6 +555,18 @@
   font-weight: 500;
 }
 
+.legacyClaim {
+  margin: 14px 0;
+  padding: 14px;
+  border: 1px solid #a88440;
+  border-radius: 3px;
+  line-height: 1.6;
+}
+
+.legacyClaim button {
+  margin-top: 10px;
+}
+
 .savedAttempt {
   margin-top: 12px;
   padding: 14px;

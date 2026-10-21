@@ -52,6 +52,9 @@ export default function PaperUpload() {
   const [selectedPaperId, setSelectedPaperId] = useState<string | null>(null);
   const [attemptsError, setAttemptsError] = useState<string | null>(null);
   const [attemptsLoading, setAttemptsLoading] = useState(true);
+  const [legacyCount, setLegacyCount] = useState(0);
+  const [isClaimingLegacy, setIsClaimingLegacy] = useState(false);
+  const [claimFeedback, setClaimFeedback] = useState<string | null>(null);
   const [activeView, setActiveView] = useState<"guide" | "questions">("guide");
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
   const extractionRequest = useRef(0);
@@ -93,12 +96,14 @@ export default function PaperUpload() {
       const response = await fetch("/api/attempts", { cache: "no-store" });
       requireSignedInResponse(response);
       const result: unknown = await response.json();
-      if (!response.ok || typeof result !== "object" || result === null || !("attempts" in result) || !Array.isArray(result.attempts)) {
+      if (!response.ok || typeof result !== "object" || result === null || !("attempts" in result) || !Array.isArray(result.attempts)
+        || !("legacyCount" in result) || typeof result.legacyCount !== "number" || !Number.isSafeInteger(result.legacyCount) || result.legacyCount < 0) {
         throw new Error(typeof result === "object" && result !== null && "error" in result && typeof result.error === "string" ? result.error : "Saved attempts could not be loaded.");
       }
       const parsedAttempts = SavedAttemptSchema.array().safeParse(result.attempts);
       if (!parsedAttempts.success) throw new Error("Saved attempts could not be validated. Try loading them again.");
       setSavedAttempts(parsedAttempts.data);
+      setLegacyCount(result.legacyCount);
       setAttemptsError(null);
     } catch (loadError: unknown) {
       setAttemptsError(loadError instanceof Error ? loadError.message : "Saved attempts could not be loaded.");
@@ -108,6 +113,28 @@ export default function PaperUpload() {
   }
 
   useEffect(() => { void refreshAttempts(); }, []);
+
+  async function claimLegacyAttempts() {
+    setIsClaimingLegacy(true);
+    setClaimFeedback(null);
+    try {
+      const response = await fetch("/api/attempts/claim", { method: "POST" });
+      requireSignedInResponse(response);
+      const result: unknown = await response.json();
+      if (!response.ok || typeof result !== "object" || result === null || !("claimedCount" in result)
+        || typeof result.claimedCount !== "number" || !Number.isSafeInteger(result.claimedCount) || result.claimedCount < 0) {
+        throw new Error(typeof result === "object" && result !== null && "error" in result && typeof result.error === "string" ? result.error : "Older attempts could not be claimed.");
+      }
+      setClaimFeedback(result.claimedCount > 0
+        ? `${result.claimedCount} older attempt${result.claimedCount === 1 ? "" : "s"} moved to this account.`
+        : "No unclaimed attempts remain in this browser profile.");
+      await refreshAttempts();
+    } catch (claimError: unknown) {
+      setClaimFeedback(claimError instanceof Error ? claimError.message : "Older attempts could not be claimed.");
+    } finally {
+      setIsClaimingLegacy(false);
+    }
+  }
 
   async function saveCompletedAttempt(question: Question, answerText: string, grade: AnswerGrade) {
     if (!selectedSection || !extraction || extraction.status !== "success") return;
@@ -656,6 +683,16 @@ export default function PaperUpload() {
       </div>
       <section className={styles.savedAttempts} aria-labelledby="paper-results-heading">
         <h2 id="paper-results-heading">Paper learning results</h2>
+        <p>New saved attempts belong to your account and appear when you sign in on another device.</p>
+        {legacyCount > 0 && !attemptsLoading && !attemptsError && (
+          <div className={styles.legacyClaim}>
+            <p>{legacyCount} older attempt{legacyCount === 1 ? "" : "s"} are still tied to this browser profile. Its cookie proves access to those attempts, but does not prove who originally saved them. Another person using this browser profile could claim them. Claim only attempts that belong to you.</p>
+            <button type="button" className={styles.retryGrade} disabled={isClaimingLegacy} onClick={() => void claimLegacyAttempts()}>
+              {isClaimingLegacy ? "Claiming…" : "Claim older attempts for my account"}
+            </button>
+          </div>
+        )}
+        {claimFeedback && <p role="status">{claimFeedback}</p>}
         {!selectedPaperId ? <p>Select and extract a paper to view its learning results.</p> : attemptsLoading ? <p role="status">Loading saved results…</p> : attemptsError ? <div role="alert"><p>{attemptsError}</p><button type="button" className={styles.retryGrade} onClick={() => void refreshAttempts()}>Retry loading</button></div> : paperResults && paperResults.questionsAnswered === 0 ? <p>No saved attempts for this paper yet.</p> : paperResults && (
           <>
             <dl className={styles.resultsSummary}>
