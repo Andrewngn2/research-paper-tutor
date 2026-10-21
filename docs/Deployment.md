@@ -1,73 +1,75 @@
-# MVP deployment
+# Vercel deployment
 
-## Target
+## Deployment record
 
-- **Host:** Cloudflare Workers, existing Worker `research-paper-tutor`.
-- **Source:** `Andrewngn2/research-paper-tutor`, production branch `main`.
-- **First URL:** expected from the current dashboard as `https://research-paper-tutor.andrewngn2.workers.dev`; confirm by copying the Worker URL from **Settings → Domains & Routes** when enabling it.
-- **Access:** restricted pilot. Protect the Worker and preview URLs with a Cloudflare Access self-hosted application and an allow policy for the pilot users before enabling or sharing either URL. `workers.dev` is otherwise public.
-- **Build environment:** Node.js 24 and npm 11 as pinned by `.nvmrc` and `package.json`.
-- **Request runtime:** Cloudflare Workers (workerd), with Node.js compatibility APIs enabled. This is not a Node.js 24 server; Workers implements a supported subset of Node APIs. The app’s existing `node:crypto`, `process.env`, and route-handler needs were checked in a local Worker preview. If future server code needs unsupported Node behavior, reassess the host before adding it.
+T0019 changes the intended host to Vercel. The first Git push unexpectedly became the new project's first Production deployment, even though Production branch tracking is `main`. Vercel documents that a new project's first deployment is marked Production. This deployment is restricted to Vercel team members while acceptance checks remain open. It is **not** a release of the reviewed `main` revision.
 
-The existing Worker already has the `ASSETS`, `IMAGES`, and `WORKER_SELF_REFERENCE` bindings used by the OpenNext Cloudflare setup. The repository configuration preserves those names. OpenNext packages the normal Next.js build for the Workers Node compatibility runtime; it does not make Workers a full Node.js server.
+| Item | Observed value |
+| --- | --- |
+| Vercel account and project | `andrew-does-stuff/research-paper-tutor`, connected to `Andrewngn2/research-paper-tutor` |
+| Production URL and access mode | `https://research-paper-tutor.vercel.app`; Vercel Authentication set to **All Deployments** on 2026-10-21. An unauthenticated HEAD request returned 302 to Vercel sign-in. |
+| Deployed Git commit on `main` | None yet. First Production deployment `3LmmPPrknm9maz8vm5znSqdu8xp3` is ticket-branch commit `f36a778`, not accepted `main`. |
+| Preview protection | Preview deployment `5Qny2kC4RmUD9jw6witjXdRhuTTV` of `f36a778` built successfully; unauthenticated HEAD returned 302 to Vercel sign-in. Preview has no Supabase/Gemini variables and was not used for a signed-in learning flow. |
+| Production protection or public landing page | All deployments restricted to Vercel team members during testing. |
+| Supabase project and migration/grant check | Existing `Exposure` project host `bkkoqjznnnxoybfrsssy.supabase.co` observed in dashboard and Vercel request logs. Read-only production SQL showed `question_attempts` RLS enabled, zero policies, no `anon`/`authenticated` SELECT grants, intended `service_role` table privileges and `verify_database_access()` EXECUTE, and five existing rows. The T0020 `owner_user_id` column is absent. No migration was run. |
+| Auth callback and recovery URLs | With owner approval on 2026-10-21, set Site URL to `https://research-paper-tutor.vercel.app/` and added exact `/auth/confirm` and `/auth/confirm?flow=recovery` URLs. Dashboard showed eight redirects; live email callback still pending. |
+| Environment variables, by name and scope only | Production lists `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, and `GEMINI_API_KEY` (Secret). The owner added `GEMINI_API_KEY` after the first deployment; Production was rebuilt as `5q2DqAT29YHhwuxbvfn1bnFWpQBo`. Values and Supabase project matching were not inspected. Preview has no project variables. |
+| Known-good rollback deployment and exercise | On 2026-10-21, rolled back from `5q2DqAT29YHhwuxbvfn1bnFWpQBo` to initial deployment `3LmmPPrknm9maz8vm5znSqdu8xp3`, checked `/` and signed-out `/dashboard`, then undid rollback to restore `5q2DqAT29YHhwuxbvfn1bnFWpQBo`. Both builds use the same source commit but different build-time environment; this verifies alias/configuration rollback, not recovery from a code regression. |
+| Live learning-flow result | Signed-in sample PDF extraction succeeded (seven sections). Guide generation returned 502 for Front matter and Abstract; Vercel recorded an outbound Gemini call. The full flow is blocked pending provider diagnosis. |
 
-## One-time setup in the existing Cloudflare project
+The source repository is `Andrewngn2/research-paper-tutor`. The configured production branch is `main`. As of 2026-10-21, local `main` contains accepted work that has not been pushed to `origin/main`. **Do not treat the current Production deployment as a reviewed `main` release.** The existing Cloudflare project also watches remote `main`; coordinate disabling or disconnecting that build before pushing accepted commits to GitHub for Vercel. Vercel's first-deployment behavior placed the ticket branch in Production, so keep All Deployments protection enabled until the release gate passes.
 
-1. Open **Workers & Pages → research-paper-tutor → Settings → Builds**. Confirm the connected GitHub repository is `Andrewngn2/research-paper-tutor`, the production branch is `main`, and the root directory is the repository root. Set **Build command** to `npm run build:cloudflare` and **Deploy command** to `npm run deploy:cloudflare`. Do not leave the default Wrangler deploy command in place.
-2. In **Settings → Variables & Secrets**, add `GEMINI_API_KEY` as a secret and `SUPABASE_SECRET_KEY` as a secret. Add `SUPABASE_URL` as a server-side text variable. Add optional `GEMINI_MODEL` only if selecting a model other than the app default. Keep these server-side names unprefixed (never `NEXT_PUBLIC_`). Add values directly in Cloudflare; never put values in Git, build logs, or support messages. Configure the equivalent runtime variables for preview deployments before using a preview URL.
+## Project and build settings
 
-   T0018 requires email/password login for the learning service. Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in the Worker **build environment** before `npm run build:cloudflare`; these are public browser values. Keep `SUPABASE_SECRET_KEY` server-only and unprefixed. A build without the public Auth settings denies dashboard and API access and shows an account-configuration message on `/login`. Add the local and production `/auth/confirm` URLs to the existing Supabase project's Auth redirect allowlist and configure the confirmation email template as described in `README.md`. Changing public build values requires a new build.
-3. Confirm the existing Supabase project is the intended target and inspect its SQL Editor before changing anything. If either accepted migration is absent, apply `202610050001_supabase_foundation.sql` followed by `202610050002_question_attempts.sql` once each. Do not rerun the non-idempotent table migration on a database where the table already exists. Verify the resulting setup with:
+1. In the owner's chosen Vercel account, import `Andrewngn2/research-paper-tutor` as a new project. Set the root directory to the repository root, framework to **Next.js**, production branch to **main**, install command to `npm ci`, and build command to `npm run build`. No OpenNext adapter is used for Vercel. Before the import's first deployment, account for the fact that remote `main` currently lacks accepted local commits.
+2. Set the project Node.js version to **24.x**. `package.json` also constrains Node.js to major 24 and npm to major 11. Confirm the actual build log reports Node 24 and npm 11. Keep Fluid Compute enabled so the AI routes' duration settings fit the plan. The route limits are 180 seconds for questions (up to three 45-second provider calls and 2.4 seconds of retry delays), 120 seconds for guides (up to two 45-second calls), and 90 seconds for grading (one 45-second call). Check the effective duration in the deployed function settings and logs; a build alone cannot verify it.
+3. Enable **Standard Protection** with Vercel Authentication for preview and generated deployment URLs. Before testing any preview, verify it requires an authorized Vercel account. Vercel Authentication grants project access, so it is not a practical account system for ordinary pilot users. Decide whether the production landing page is publicly reachable or whether **All Deployments** protection is needed during pre-invitation testing; document the chosen mode above. Application `/dashboard` and learning APIs still require Supabase login. Do not invite pilot users until the later readiness tickets pass.
 
-   ```sql
-   SELECT schemaname, tablename, rowsecurity
-   FROM pg_tables
-   WHERE schemaname = 'public' AND tablename = 'question_attempts';
+Current platform references: [Node.js versions](https://vercel.com/docs/functions/runtimes/node-js/node-js-versions), [function duration](https://vercel.com/docs/functions/configuring-functions/duration), and [deployment protection](https://vercel.com/changelog/protect-production-deployments-for-free-on-every-plan).
 
-   SELECT grantee, privilege_type
-   FROM information_schema.role_table_grants
-   WHERE table_schema = 'public' AND table_name = 'question_attempts'
-   ORDER BY grantee, privilege_type;
+## Environment and Supabase settings
 
-   SELECT has_function_privilege(
-     'service_role', 'public.verify_database_access()', 'EXECUTE'
-   );
-   ```
+Add these variables in Vercel **Project Settings → Environment Variables**. Scope Production and Preview values explicitly; preview may use a separate test Supabase/Gemini project. Do not copy production secrets into preview by default. Change a value in Vercel, then create a fresh deployment; existing deployments retain their build-time public values. Never put keys in Git, command arguments, logs, screenshots, or this record.
 
-   Expect RLS enabled, SELECT/INSERT granted to `service_role`, no application table grants to `PUBLIC`, `anon`, or `authenticated`, and the function privilege check to return true. The accepted app code also filters every attempt operation by the hash of the browser’s `attempt_owner` cookie.
-4. Create a Cloudflare Access application for this Worker’s `workers.dev` hostname. Add an allow policy only for intended pilot identities. Protect branch/preview URLs too. Confirm the Access login and allow policy work before enabling the production `workers.dev` route or sharing its URL.
-5. After the reviewed T0014 change is merged to `main`, Workers Builds will build and deploy when a watched commit lands. Record the deployed version and copy the URL from **Settings → Domains & Routes**. This ticket’s implementation branch must not be used as the production build branch.
+| Variable | Exposure | Purpose |
+| --- | --- | --- |
+| `GEMINI_API_KEY` | Server only | Gemini generation and grading |
+| `SUPABASE_URL` | Server only | Supabase server client |
+| `SUPABASE_SECRET_KEY` | Server only | Privileged attempt storage; never `NEXT_PUBLIC_` |
+| `NEXT_PUBLIC_SUPABASE_URL` | Browser build | Supabase Auth URL; use the matching project |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Browser build | Supabase Auth publishable key |
+| `GEMINI_MODEL` | Server only, optional | Overrides the default Gemini model |
 
-Cloudflare Build settings are account-side settings and are not represented by a repository workflow file. The existing dashboard currently reports manual deployments; verify the build integration and settings above rather than assuming that a Git connection alone deploys commits.
+Check that `SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_URL` point to the same intended project for each environment. In the existing Supabase project, inspect migration history and table/grant state before applying any migration. Do not rerun the accepted table migration. Verify `public.question_attempts` has RLS enabled; the table has only the intended `service_role` application grants and no `PUBLIC`, `anon`, or `authenticated` grants; and `service_role` can execute `public.verify_database_access()`. The app's server code currently filters attempts by the browser-profile capability hash. Never expose the secret key to the browser to make a database request work.
 
-## Local checks and manual deploy
+After obtaining the exact production URL, add `https://<production-host>/auth/confirm` and `https://<production-host>/auth/confirm?flow=recovery` to **Supabase Authentication → URL Configuration → Redirect URLs**. Set **Site URL** to the production origin. Keep local and protected preview callbacks narrow; add an exact preview callback only when that preview's Auth flow is being tested. The existing confirmation email template must use the `{{ .RedirectTo }}` token-hash link shown in [README.md](../README.md#t0017--optional-email-and-password-accounts). Test the link in the same browser that requested it. Production SMTP and deliverability are T0022, not part of this host switch. See [Supabase redirect guidance](https://supabase.com/docs/guides/auth/redirect-urls).
 
-Use Node.js 24 and npm 11. `npm ci` installs the pinned toolchain.
+## Release sequence
+
+1. Run the local checks below on the reviewed ticket branch and review the diff. Confirm the Vercel project, environment scopes, preview protection, production access mode, Supabase target, and exact URL.
+2. Arrange the existing Cloudflare project's Git build setting so pushing accepted commits to remote `main` will not accidentally deploy the historical Worker. Preserve the Cloudflare project as rollback history; do not delete the account or project.
+3. After ticket review and authorized merge, push the reviewed `main` revision to GitHub. Confirm `origin/main` equals the reviewed commit, then verify the Vercel deployment's source commit matches it. A local commit hash or preview deployment is not proof that production has the reviewed code.
+4. Copy the production URL from Vercel, record the deployed commit and environment above, update the exact Supabase callback allowlist, and create a fresh deployment if settings changed. Run all live checks below before sharing the URL.
+
+## Local and live checks
+
+Use Node.js 24 and npm 11:
 
 ```sh
-npm run typecheck
+npm ci
 npm run lint
+npm run typecheck
 npm test
 npm run build
-npm run build:cloudflare
-npm run preview:cloudflare
+git diff --check
 ```
 
-`preview:cloudflare` starts a local Worker preview. Set development values through `.dev.vars` if you need to exercise Gemini or Supabase. Do not commit `.dev.vars` or pass secrets on a command line. For a direct deploy from an authorized checkout, authenticate Wrangler, run `npm run build:cloudflare`, then `npm run deploy:cloudflare`. Check the target Worker and its Access policy before deploying.
+At the copied Vercel URL, confirm the documented landing-page access mode. Signed out, `/dashboard` must redirect to `/login`; direct learning API requests must return `401 AUTH_REQUIRED` with `Cache-Control: private, no-store`. Sign up/confirm or sign in, then use `fixtures/papers/sample-paper.pdf` to extract text locally, generate a guide and four questions, submit an answer, see feedback, save an attempt, reload, and see it in saved results. A separate browser profile must not read that profile's attempt, even when signed into the same account (the T0020 migration changes this later). Confirm `GET /api/internal/database-check` and `POST /api/internal/gemini-check` return 404 on production. Check safe provider/database failure responses and the browser console. Inspect Vercel function logs for errors without copying paper text, answers, tokens, or key values into reports. Record software behavior separately from the educational quality of generated content in [Manual_Verification_Guide.md](Manual_Verification_Guide.md#t0019--deploy-and-verify-on-vercel).
 
 ## Rollback
 
-In Cloudflare, open **Workers & Pages → research-paper-tutor → Deployments**, select the last known-good version, and roll back/promote it to production. Confirm the current version and repeat the public smoke checks below. A rollback changes Worker code/version routing; it does not revert database migrations or secrets. No schema change is part of T0014, and the accepted migrations are additive and remain in place.
+Record a known-good **previous production deployment** first. In Vercel's production deployment tile, choose **Instant Rollback**, inspect the listed source and target deployments and domains, and confirm. Recheck `/`, signed-out `/dashboard`, and a signed-in API/learning request on the production URL. On Hobby, Instant Rollback can target only the immediately previous production deployment; on higher plans more previously aliased production deployments may be eligible. A preview that was never production is not a rollback target. Vercel rollback restores the previous deployment and its build-time configuration; it does not reverse Supabase data, provider settings, or migrations. After the exercise, use **Undo Rollback** to promote the reviewed deployment and restore automatic production-domain assignment, then rerun smoke checks. See [Vercel Instant Rollback](https://vercel.com/docs/instant-rollback).
 
-## Live smoke checks
+## Historical Cloudflare setup
 
-Run these after the first reviewed deployment, with Access enabled:
-
-1. Open the copied `workers.dev` URL as an allowed pilot user; confirm Cloudflare Access gates an unauthenticated visitor and the landing page renders after Access sign-in. Without a Supabase session, confirm `/dashboard` redirects to `/login` and direct learning API requests return `401`.
-2. Sign in through Supabase Auth. Select the committed sample paper, extract it in the browser, generate a section guide and questions, submit an answer, and confirm feedback appears.
-3. Confirm the saved attempt appears after reload and in paper results. Test a separate browser profile and confirm it cannot read the first profile’s attempt.
-4. Confirm expected request routes succeed: `GET /`, `GET /api/attempts`, `POST /api/guides`, `POST /api/questions`, `POST /api/grade`, and the attempt save request. The development-only `GET /api/internal/database-check` and `POST /api/internal/gemini-check` routes should return 404 in production.
-5. In a controlled maintenance window, test missing or invalid service configuration; verify safe error responses contain no key, provider, SQL, or database details. Restore the correct settings immediately.
-6. Exercise the documented rollback and confirm the known-good build serves the landing page and API routes again.
-
-Record actual observations and remaining manual checks in `docs/Manual_Verification_Guide.md`. Do not record API keys, attempt answers, or unpublished paper content.
+T0014's accepted implementation used `open-next.config.ts`, `wrangler.jsonc`, `npm run build:cloudflare`, `npm run preview:cloudflare`, and `npm run deploy:cloudflare`. These files and scripts are retained while the Vercel path is unverified. They do not set Vercel's build command or production route. The Cloudflare account and past verification records remain intact; Cloudflare is not the intended host for this release.

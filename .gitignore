@@ -10,5 +10,6 @@ next-env.d.ts
 npm-debug.log*
 .open-next/
 .wrangler/
+.vercel/
 .dev.vars
 /dist/
