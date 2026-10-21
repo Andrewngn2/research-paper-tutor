@@ -2,7 +2,7 @@
 
 This is the configuration and acceptance checklist for the existing Supabase Auth project and the restricted Vercel pilot at `https://research-paper-tutor.vercel.app`. It does not record that the account-side settings have been applied. Do not invite external users until the checks below pass with a fresh external mailbox.
 
-**Observed 2026-10-21:** The existing Supabase project still uses default SMTP; its Emails page requires custom SMTP before templates can be edited. Its Site URL still points to `https://research-paper-tutor-andrew-does-stuff.vercel.app/`, and the exact new production callback URLs are absent. The release coordinator is handling URL configuration separately. No external delivery or domain-authentication result has been recorded.
+**Observed 2026-10-21:** The existing Supabase project still uses default SMTP; its Emails page requires custom SMTP before templates can be edited. The Site URL previously pointed to `https://research-paper-tutor-andrew-does-stuff.vercel.app/`. The release coordinator saved `https://research-paper-tutor.vercel.app/` as the Site URL and added the exact confirmation and recovery callback URLs listed below; the dashboard reported “Successfully updated site URL” and “Successfully added 2 URLs” and showed eight redirect URLs in total. Existing older URLs have not yet been reviewed for removal. No external delivery or domain-authentication result has been recorded.
 
 ## Configure the existing Supabase project
 
