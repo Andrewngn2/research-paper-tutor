@@ -354,6 +354,82 @@ The user authorized starting T0016 before merging accepted T0015, then authorize
 
 On 2026-10-10, the user requested implementation of T0018 and a report when finished. Start from the T0017 implementation commit `bf0e9b3` on `codex/t0018-require-auth`, without treating T0017 as accepted or merged. Implement only required login for the learning service; keep the existing browser-profile attempt boundary.
 
+## Milestone 11 — Pre-invitation service readiness
+
+The owner chose Vercel as the deployment target on 2026-10-13. These five tickets cover the pre-invitation steps: live deployment verification, account-owned saved work, AI usage controls, production email, and paper-data handling. Complete and verify each ticket before inviting pilot users. Creating these tickets does not select an implementation handoff or change the accepted T0014 Cloudflare history. The existing Cloudflare setup remains historical context until a Vercel deployment is verified.
+
+### T0019 — Deploy and Verify on Vercel
+
+- **Status:** READY
+- **Dependencies:** T0018, accepted and merged to local `main`.
+- **Branch:** `codex/t0019-vercel-deployment`
+- **Goal:** Deploy the accepted Next.js learning service to Vercel and verify the actual production build and rollback path before it is shared.
+- **Allowed areas:** Vercel project/build configuration, deployment-specific environment and callback settings, focused host-compatibility changes if required, `README.md`, `docs/Deployment.md`, and T0019 verification documentation.
+- **Do not touch / non-goals:** Attempt ownership, AI prompts or schemas, learning stages, new persistence, provider replacement, user-facing redesign, or deployment to pilot users before the later readiness tickets. Do not rewrite T0014's accepted decision or remove the existing Cloudflare account/project as part of this ticket.
+- **Requirements:**
+  - Confirm the intended Vercel account/project and production URL; use an existing linked project if one exists, otherwise import `Andrewngn2/research-paper-tutor`. Build the reviewed `main` revision with the standard Next.js build and Node.js 24. Confirm the latest accepted local commits are present on the remote production branch before treating the deployment as current.
+  - Configure `GEMINI_API_KEY`, `SUPABASE_URL`, and `SUPABASE_SECRET_KEY` only as server-side Vercel environment variables; configure `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` for the browser build. Scope production and preview values deliberately, redeploy after changes, and verify no privileged value reaches client assets, responses, or logs. Reuse the existing Supabase project; inspect migration and grant state without rerunning an applied migration.
+  - Add the exact deployed `/auth/confirm` URL to Supabase's allowlist. Check the configured Vercel function duration against the bounded Gemini requests and retries. Protect preview URLs, document whether the production landing page is public or restricted, and do not assume Vercel project authentication is suitable for ordinary pilot users.
+  - Replace the active deployment and rollback instructions with Vercel steps while retaining T0014 as historical evidence. Record the production URL, deployed commit, environment, limitations, and a known-good rollback procedure. Keep Cloudflare-specific tooling only if it remains intentionally supported; otherwise remove it and its dependencies in this ticket after the Vercel path passes, without changing the Cloudflare account.
+- **Acceptance criteria:** A Vercel deployment of the reviewed revision serves `/`, enforces login on `/dashboard` and direct learning APIs, completes a sample-paper guide/question/grade/save/reload flow, and returns 404 for development-only checks. Server secrets stay private; expected failures are sanitized. A separate browser profile cannot read the first profile's existing browser-scoped attempts. Preview and production access match the documented mode, and rollback to a known-good deployment is exercised. All applicable lint, type, test, and Next.js build checks pass or unavailable checks are stated.
+- **Manual verification:** From the copied Vercel URL, check public/protected routes, Supabase confirmation and sign-in, the full `fixtures/papers/sample-paper.pdf` flow, saved-attempt reload, separate-profile isolation, safe provider/database failures, development-only route 404s, browser console, Vercel function logs without sensitive content, and an exercised rollback. Record actual observations separately from AI educational quality. Run `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, and `git diff --check`; add only host-specific checks needed by the final configuration.
+
+### T0020 — Make Saved Attempts Account-Owned
+
+- **Status:** READY
+- **Dependencies:** T0018, accepted and merged to local `main`.
+- **Branch:** `codex/t0020-account-owned-attempts`
+- **Goal:** Make saved attempts private to the verified Supabase user and retrievable across that user's browser profiles and devices.
+- **Allowed areas:** `question_attempts` migration and access controls, server-side attempt ownership and routes, focused saved-results UI/copy, ownership tests, and T0020 verification/setup documentation.
+- **Do not touch / non-goals:** AI generation or grading, paper upload/storage, learning stages, recommendation, social features, or general account profiles. Do not let a browser cookie, client-supplied user ID, or email address alone establish account ownership.
+- **Requirements:**
+  - Define an account-owner field linked to the verified Supabase Auth user, with an index for owner-filtered result queries. Preserve RLS and least-privilege grants; if the server continues using a privileged client, apply explicit verified-user filtering to every account-owned read, insert, and claim. Review and test the database boundary, including direct Data API access.
+  - Save new attempts under the server-verified user ID and load only that user's attempts across devices. Make legacy browser-cookie attempts available for a one-time, explicit claim by a signed-in user holding that cookie; never claim them automatically at login. Explain that the legacy cookie proves possession of a browser profile, not which person originally saved the rows, so someone else using that profile could claim unclaimed rows. Once claimed, the rows must be private to that account. Keep unclaimed rows isolated and document their behavior.
+  - Update UI copy so it accurately explains account persistence. Do not silently change scores, answer text, paper IDs, or timestamps during a claim.
+- **Acceptance criteria:** The same account sees its saved attempt in two fresh browser profiles after reload; a different account in either profile cannot read or modify the account-owned row. Explicit legacy claim requires the matching browser capability and verified user, is safe to retry, and cannot be repeated after another account claimed those rows. The shared-browser legacy risk is disclosed before claim. RLS/grants and owner filters are verified; existing attempt data remains intact.
+- **Manual verification:** With two test accounts and two separate profiles, save and reload an attempt, sign in as the same account on the second profile, then switch one profile to the other account and confirm isolation. Exercise explicit legacy claim, retry, missing capability, and controlled database failure. Verify direct unauthorized API/Data API requests cannot reveal rows. Run lint, typecheck, meaningful tests, build, and `git diff --check`; record pending service-backed checks rather than assuming them.
+
+### T0021 — Bound AI Usage and Spending
+
+- **Status:** PLANNED
+- **Dependencies:** T0019; T0018 already accepted and merged.
+- **Branch:** `codex/t0021-ai-usage-controls`
+- **Goal:** Prevent one account or a burst of requests from exhausting the shared Gemini quota or creating uncontrolled cost.
+- **Allowed areas:** Server-side limits on `/api/guides`, `/api/questions`, and `/api/grade`; the smallest shared counter/store and migration needed for atomic enforcement; focused error UI, configuration, usage documentation, and tests.
+- **Do not touch / non-goals:** Changing prompts, model/provider, grading rubric, question quality criteria, learning stages, a queue/background worker, analytics platform, or broad billing system. Do not rely on per-process memory for a limit that must hold across Vercel instances.
+- **Requirements:**
+  - Inspect the actual Gemini model, project RPM/TPM/day quotas, and expected pilot use before setting documented per-account burst and daily limits. Enforce those limits atomically before each provider call, including retries, using a shared server-controlled store. Return a safe `429` with retry guidance and no Gemini call when the limit is reached; preserve existing provider-error handling.
+  - Keep limit configuration and privileged credentials server-side. Set a Gemini project spending cap and Vercel usage alerts where available, and document who checks them and how to pause access during a cost or quota incident. Avoid recording paper text or answers in usage counters or logs.
+- **Acceptance criteria:** Concurrent calls across separate instances cannot exceed a test limit; rejected calls do not reach Gemini; limits are scoped to the verified account and recover after the stated window. Normal sample-paper use remains possible under production values. Actual provider quotas, cost settings, and controlled `429` behavior are recorded, not inferred from a build.
+- **Manual verification:** With low temporary thresholds, send concurrent authenticated requests and confirm accepted/rejected counts, `Retry-After` or equivalent guidance, and no provider invocation for rejections; verify another account has an independent allowance. Restore production values, complete a normal section, inspect provider/Vercel usage dashboards, and run lint, typecheck, meaningful tests, build, and `git diff --check`.
+
+### T0022 — Production Signup and Recovery Email
+
+- **Status:** PLANNED
+- **Dependencies:** T0019; T0017 and T0018 already accepted and merged.
+- **Branch:** `codex/t0022-production-auth-email`
+- **Goal:** Make Supabase confirmation and password-recovery email reliable for pilot accounts on the Vercel domain.
+- **Allowed areas:** Existing Supabase Auth email and redirect configuration, sender-domain setup documentation, focused auth callback or copy fixes proven necessary by live tests, and T0022 verification records.
+- **Do not touch / non-goals:** Replacing Supabase Auth, adding social login, marketing email, bulk invitation systems, changing attempt ownership, or storing SMTP credentials in the repository.
+- **Requirements:** Configure a production-capable SMTP sender and verified sending domain in the existing Supabase project; keep its credentials in the provider settings. Set the Supabase Site URL to the production Vercel origin and confirm the exact confirmation/recovery redirect allowlist, email templates, sender identity, and rate limits are suitable for the intended invitation pace. Keep preview redirects narrowly scoped and avoid broken links caused by using a different browser for a one-time recovery flow.
+- **Acceptance criteria:** A fresh external test address receives confirmation and recovery mail, each link completes in the intended browser, sign-in works afterward, and bad/expired links fail safely. Sender authentication and configured email limits are verified; no credential or token appears in repository files or logs. Record deliverability observations and any untested mailbox providers.
+- **Manual verification:** On the deployed Vercel domain, sign up with a fresh test address, inspect the delivered confirmation link's host, confirm, sign out/in, request password recovery, reset and sign in with the new password. Test an invalid link, check spam placement and Supabase email/rate-limit events without copying tokens, and run applicable code checks if source changes.
+
+### T0023 — Paper Data Disclosure and Deletion
+
+- **Status:** PLANNED
+- **Dependencies:** T0019 and T0020.
+- **Branch:** `codex/t0023-paper-data-controls`
+- **Goal:** Tell users where paper text and answers go and let an account owner remove saved learning attempts before inviting them to submit papers.
+- **Allowed areas:** Focused paper-selection disclosure and privacy/help copy, account-owned attempt deletion route and UI, necessary database grants or migration, focused tests, and T0023 verification documentation.
+- **Do not touch / non-goals:** Remote PDF storage, OCR, paper sharing, recommendations, a generalized compliance portal, or claims that the app can delete content already processed by an external provider.
+- **Requirements:**
+  - Document the actual data path: the PDF remains local in the browser; selected section text and answers are sent to Gemini; attempt records contain question, answer, grade, paper filename and ID, section reference, and timestamp in Supabase. Decide and state which paper categories the pilot accepts. Check the chosen Gemini tier's data-use terms; do not invite confidential or unpublished-paper submissions under terms that are unsuitable for them.
+  - Show a concise disclosure before the first AI request, link to a readable data-handling notice, and state that local PDF selection and unfinished work disappear on reload. Define a retention period for saved attempts and a support path for data requests.
+  - Let a verified account owner delete an individual saved attempt and all their saved attempts, with clear confirmation and feedback. Enforce owner filtering and least-privilege access server-side/database-side; another account must not delete or enumerate those records. Keep ordinary save/load behavior intact.
+- **Acceptance criteria:** A new user sees accurate data-use information before sending text to Gemini; the notice matches observed network/database behavior and provider terms. Owner deletion removes the selected/all attempts from UI and database, remains removed after reload and another-device login, and cannot affect another account. Error and retry states are clear; no promise of provider-side deletion is made without evidence.
+- **Manual verification:** Compare the disclosure to an actual browser network trace and saved row shape using a test paper with no sensitive content. In two accounts and two profiles, save attempts, delete one and then all for only the first account, reload both, and confirm isolation and failure handling. Review the selected Gemini tier's current terms, run lint, typecheck, meaningful tests, build, and `git diff --check`, and record software correctness separately from any AI educational-quality judgment.
+
 ## Future work — Not MVP
 
 Do not implement without new tickets: paper recommendations, Semantic Scholar search, OpenAlex integration, vector similarity search, cross-paper RAG, user mastery graphs, adaptive curricula, spaced repetition, social features, collaborative annotation, mobile applications, autonomous agents, fine-tuning, or citation graph visualization.
