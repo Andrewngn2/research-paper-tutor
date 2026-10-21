@@ -2,21 +2,21 @@
 
 ## Deployment record
 
-T0019 changes the intended host to Vercel. The repository is prepared for a standard Next.js deployment; **no Vercel production deployment, URL, or rollback has been verified yet**. Fill this record from the actual dashboard after deployment:
+T0019 changes the intended host to Vercel. The first Git push unexpectedly became the new project's first Production deployment, even though Production branch tracking is `main`. Vercel documents that a new project's first deployment is marked Production. This deployment is restricted to Vercel team members while acceptance checks remain open. It is **not** a release of the reviewed `main` revision.
 
 | Item | Observed value |
 | --- | --- |
-| Vercel account and project | Owner selected a new project for `Andrewngn2/research-paper-tutor`; account and project creation pending sign-in |
-| Production URL and access mode | Pending deployment |
-| Deployed Git commit on `main` | Pending deployment |
-| Preview protection | Pending dashboard check |
-| Production protection or public landing page | Pending owner decision and dashboard check |
+| Vercel account and project | `andrew-does-stuff/research-paper-tutor`, connected to `Andrewngn2/research-paper-tutor` |
+| Production URL and access mode | `https://research-paper-tutor.vercel.app`; Vercel Authentication set to **All Deployments** on 2026-10-21. An unauthenticated HEAD request returned 302 to Vercel sign-in. |
+| Deployed Git commit on `main` | None yet. First Production deployment `3LmmPPrknm9maz8vm5znSqdu8xp3` is ticket-branch commit `f36a778`, not accepted `main`. |
+| Preview protection | Vercel Authentication enabled; no Preview deployment has been observed yet. |
+| Production protection or public landing page | All deployments restricted to Vercel team members during testing. |
 | Supabase project and migration/grant check | Pending service check |
-| Auth callback and recovery URLs | Pending exact production URL |
-| Environment variables, by name and scope only | Pending dashboard check |
+| Auth callback and recovery URLs | Production host known; Supabase Site URL and redirect allowlist still need verification. |
+| Environment variables, by name and scope only | Production lists `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `NEXT_PUBLIC_SUPABASE_URL`, and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`; `GEMINI_API_KEY` was not listed under Project or linked Shared variables when checked on 2026-10-21. Values and Supabase project matching were not inspected. |
 | Known-good rollback deployment and exercise | Pending two production deployments |
 
-The source repository is `Andrewngn2/research-paper-tutor`. The production branch is `main`. As of 2026-10-20, local `main` contains accepted work that has not been pushed to `origin/main`. **Do not treat a deployment from the current remote `main` as current.** The existing Cloudflare project also watches remote `main`; coordinate disabling or disconnecting that build before pushing accepted commits to GitHub for Vercel. Do not deploy this ticket's implementation branch as production.
+The source repository is `Andrewngn2/research-paper-tutor`. The configured production branch is `main`. As of 2026-10-21, local `main` contains accepted work that has not been pushed to `origin/main`. **Do not treat the current Production deployment as a reviewed `main` release.** The existing Cloudflare project also watches remote `main`; coordinate disabling or disconnecting that build before pushing accepted commits to GitHub for Vercel. Vercel's first-deployment behavior placed the ticket branch in Production, so keep All Deployments protection enabled until the release gate passes.
 
 ## Project and build settings
 
