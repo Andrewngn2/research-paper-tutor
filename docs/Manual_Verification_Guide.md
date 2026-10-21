@@ -1,5 +1,23 @@
 # Manual Verification Guide
 
+## T0019 — Deploy and Verify on Vercel
+
+### Manual verification steps
+
+1. In the intended Vercel account, inspect or import `Andrewngn2/research-paper-tutor`. Confirm root directory, Next.js framework, Node.js 24, npm 11, `npm ci`, `npm run build`, production branch `main`, Fluid Compute, and the effective duration limits for the three AI routes. Record the project and URL without revealing environment values.
+2. Inspect each Vercel environment variable by name and scope as listed in `docs/Deployment.md`; confirm the public Auth values are for the matching Supabase project. Ensure Preview URLs require authorized Vercel access, and record whether the production landing page is public or protected. Confirm privileged values are absent from browser assets, responses, and function logs.
+3. Inspect the existing Supabase project's migration history, RLS, grants, and fixed database-check function without rerunning an applied migration. Add the exact production `/auth/confirm` and recovery callback URLs and set the Site URL to the production origin. Exercise a fresh confirmation or sign-in on the deployed origin.
+4. Confirm the reviewed `main` commit is present on `origin/main` and is the production deployment's source commit. Before pushing, prevent the historical Cloudflare Git watcher from deploying that push unintentionally. Do not use a preview or an older remote commit as production evidence.
+5. At the copied production URL, check the documented access mode for `/`. Signed out, confirm `/dashboard` redirects to `/login`; direct learning API requests return `401 AUTH_REQUIRED` and are not cached. With a test account, select `fixtures/papers/sample-paper.pdf`; extract, guide, question, answer, grade, save, reload, and review results. In a separate browser profile, confirm the first profile's browser-scoped attempts are absent. Confirm the two development-only internal routes return 404.
+6. In a controlled test, verify sanitized Gemini/Supabase failure responses, no secrets or paper content in logs, no browser console errors, and no timeout on a representative AI flow. Exercise Vercel Instant Rollback to a known-good previous production deployment, rerun smoke checks, then undo rollback to the reviewed version and check again. Record software behavior separately from generated-question and feedback quality.
+
+### T0019 implementation verification record
+
+- **Environment:** 2026-10-20 (America/Los_Angeles); isolated `codex/t0019-vercel-deployment` worktree from baseline `3c0ba5a`; local Node.js 24.21.0 and npm 11.19.0. The owner selected a new Vercel project for `Andrewngn2/research-paper-tutor`. The in-app browser still reached Vercel's login screen, with no active Vercel session; no connected Chrome browser, Vercel CLI, project link, or Vercel connector is available. No production project or URL could be confirmed.
+- **Local software checks:** `npm ci`, `npm run lint`, `npm run typecheck`, `npm test` (72 passed), `npm run build`, and `git diff --check` passed. `npm ci` reported nine high-severity audit findings in the locked dependency tree. `npm audit --omit=dev --audit-level=high` exited 1 with four high findings in the retained OpenNext → Wrangler → Miniflare → Sharp Cloudflare toolchain, reporting no fix available for the Sharp advisory. F008/F011 record prior tooling findings; remove the Cloudflare packages only after the Vercel path is verified. With no Auth environment configured, a local Next.js production server returned 200 for `/`, redirected `/dashboard` to `/login?next=%2Fdashboard&auth=unavailable` with 307, returned safe non-cacheable `503 AUTH_UNAVAILABLE` for `GET /api/attempts`, and returned 404 for both development-only internal routes. The local server was stopped. No real Vercel deployment or configured Gemini/Supabase end-to-end test has been observed.
+- **Service-backed checks:** Pending project creation after Vercel sign-in, environment scopes and values, production URL, exact Supabase callback and database inspection, preview/production access mode, remote `main` synchronization, live learning flow, logs, and exercised rollback. The historical Cloudflare project watches remote `main`; do not push this worktree's `main` as a preparation step.
+- **AI educational quality:** Not reassessed by T0019's local build; inspect actual guide, question, rubric, and feedback quality during the later live flow.
+
 ## T0018 — Require Supabase Login for the Learning Service
 
 ### Manual verification steps

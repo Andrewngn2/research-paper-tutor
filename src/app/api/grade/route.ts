@@ -7,6 +7,7 @@ import { requireApiAuth } from "../../../lib/required-auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 90;
 const MAX_REQUEST_LENGTH = 160_000;
 
 export async function POST(request: Request): Promise<NextResponse> {

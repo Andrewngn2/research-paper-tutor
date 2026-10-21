@@ -360,7 +360,7 @@ The owner chose Vercel as the deployment target on 2026-10-13. These five ticket
 
 ### T0019 — Deploy and Verify on Vercel
 
-- **Status:** READY
+- **Status:** VERIFY
 - **Dependencies:** T0018, accepted and merged to local `main`.
 - **Branch:** `codex/t0019-vercel-deployment`
 - **Goal:** Deploy the accepted Next.js learning service to Vercel and verify the actual production build and rollback path before it is shared.
