@@ -9,12 +9,12 @@ T0019 changes the intended host to Vercel. The first Git push unexpectedly becam
 | Vercel account and project | `andrew-does-stuff/research-paper-tutor`, connected to `Andrewngn2/research-paper-tutor` |
 | Production URL and access mode | `https://research-paper-tutor.vercel.app`; Vercel Authentication set to **All Deployments** on 2026-10-21. An unauthenticated HEAD request returned 302 to Vercel sign-in. |
 | Deployed Git commit on `main` | None yet. First Production deployment `3LmmPPrknm9maz8vm5znSqdu8xp3` is ticket-branch commit `f36a778`, not accepted `main`. |
-| Preview protection | Vercel Authentication enabled; no Preview deployment has been observed yet. |
+| Preview protection | Preview deployment `5Qny2kC4RmUD9jw6witjXdRhuTTV` of `f36a778` built successfully; unauthenticated HEAD returned 302 to Vercel sign-in. Preview has no Supabase/Gemini variables and was not used for a signed-in learning flow. |
 | Production protection or public landing page | All deployments restricted to Vercel team members during testing. |
 | Supabase project and migration/grant check | Pending service check |
 | Auth callback and recovery URLs | Production host known; Supabase Site URL and redirect allowlist still need verification. |
-| Environment variables, by name and scope only | Production lists `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `NEXT_PUBLIC_SUPABASE_URL`, and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`; `GEMINI_API_KEY` was not listed under Project or linked Shared variables when checked on 2026-10-21. Values and Supabase project matching were not inspected. |
-| Known-good rollback deployment and exercise | Pending two production deployments |
+| Environment variables, by name and scope only | Production lists `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, and `GEMINI_API_KEY` (Secret). The owner added `GEMINI_API_KEY` after the first deployment; Production was rebuilt as `5q2DqAT29YHhwuxbvfn1bnFWpQBo`. Values and Supabase project matching were not inspected. Preview has no project variables. |
+| Known-good rollback deployment and exercise | On 2026-10-21, rolled back from `5q2DqAT29YHhwuxbvfn1bnFWpQBo` to initial deployment `3LmmPPrknm9maz8vm5znSqdu8xp3`, checked `/` and signed-out `/dashboard`, then undid rollback to restore `5q2DqAT29YHhwuxbvfn1bnFWpQBo`. Both builds use the same source commit but different build-time environment; this verifies alias/configuration rollback, not recovery from a code regression. |
 
 The source repository is `Andrewngn2/research-paper-tutor`. The configured production branch is `main`. As of 2026-10-21, local `main` contains accepted work that has not been pushed to `origin/main`. **Do not treat the current Production deployment as a reviewed `main` release.** The existing Cloudflare project also watches remote `main`; coordinate disabling or disconnecting that build before pushing accepted commits to GitHub for Vercel. Vercel's first-deployment behavior placed the ticket branch in Production, so keep All Deployments protection enabled until the release gate passes.
 
