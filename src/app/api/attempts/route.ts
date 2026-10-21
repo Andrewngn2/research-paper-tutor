@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { getLegacyAttemptOwnerId } from "../../../lib/attempt-owner";
+import { deleteOwnedAttempts } from "../../../lib/attempt-deletion";
+import { isSameOriginRequest } from "../../../lib/claim-origin";
 import { SaveAttemptRequestSchema } from "../../../lib/attempts";
 import { createSupabaseAdminClient } from "../../../lib/supabase-admin";
 import { requireApiUser } from "../../../lib/required-auth";
@@ -76,5 +78,19 @@ export async function POST(request: Request): Promise<NextResponse> {
     return NextResponse.json({ id: data.id, createdAt: data.created_at }, { status: 201, headers: { "Cache-Control": "private, no-store" } });
   } catch {
     return NextResponse.json({ code: "ATTEMPT_SAVE_FAILED", error: "Your answer was graded, but the attempt was not saved. Check database setup and retry saving." }, { status: 503, headers: { "Cache-Control": "no-store" } });
+  }
+}
+
+export async function DELETE(request: Request): Promise<NextResponse> {
+  const identity = await requireApiUser();
+  if ("response" in identity) return identity.response;
+  if (!isSameOriginRequest(request.headers.get("origin"), request.url, request.headers.get("host"))) {
+    return NextResponse.json({ code: "DELETE_ORIGIN_REQUIRED", error: "Open the dashboard and try deleting again." }, { status: 403, headers: { "Cache-Control": "private, no-store" } });
+  }
+  try {
+    const deletedCount = await deleteOwnedAttempts(createSupabaseAdminClient(), identity.userId);
+    return NextResponse.json({ deletedCount }, { headers: { "Cache-Control": "private, no-store" } });
+  } catch {
+    return NextResponse.json({ code: "ATTEMPT_DELETE_FAILED", error: "Saved attempts could not be deleted. Try again." }, { status: 503, headers: { "Cache-Control": "private, no-store" } });
   }
 }

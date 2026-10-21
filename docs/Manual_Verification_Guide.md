@@ -1,5 +1,22 @@
 # Manual Verification Guide
 
+## T0023 — Paper Data Disclosure and Deletion
+
+### Manual verification steps
+
+1. Apply T0020's account-ownership migration first in a non-production Supabase project. Apply `supabase/migrations/202610210001_attempt_retention_and_deletion.sql`; verify `service_role` has DELETE, `anon` and `authenticated` have no attempt-table grants, RLS stays on, and the named daily Cron job exists. Insert an old test row and run the retention DELETE in the test project, then inspect the Cron job history after a scheduled run. Do not run a destructive retention test against real users' attempts.
+2. Open a fresh signed-in dashboard with a public sample PDF. Before clicking **Prepare reading guide** or **Generate questions**, confirm the paper-selection disclosure and `/data-handling` notice are visible and readable at desktop and mobile widths. Inspect browser network requests: extraction stays local; guide and question requests contain selected section text; grading also contains the answer and rubric. Check a saved test row contains the question, answer, grade, paper filename/ID, section reference, owner ID, and timestamp, without a full PDF or full extracted paper text. Reload and confirm the selected file and unfinished work disappear.
+3. With account A in two profiles, save at least two attempts for the same public sample paper. Delete one from profile A after the confirmation, reload both profiles, and confirm only that row is gone. Delete all remaining account A attempts and confirm the count and summary clear on both devices after reload. Sign into account B, save an attempt, and confirm A cannot enumerate or delete B's row by calling either DELETE route directly. Direct unauthenticated DELETE returns 401; missing or foreign `Origin` returns 403; malformed/non-owned IDs return 404. Simulate a database DELETE failure in the test project and confirm retryable feedback and unchanged rows; restore access and retry.
+4. Check the chosen Gemini API project's actual plan before invitations. Google's [Gemini API terms](https://ai.google.dev/gemini-api/terms) say unpaid content may be used for product improvement and human review, while paid-service treatment differs. Until the tier is verified, accept only public, published papers and answers without confidential or personal information. Verify the invitation email is a working support reply path. Do not claim that local deletion erases Google-processed content or database backups.
+5. Run `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, and `git diff --check`. Record software correctness and AI educational-quality observations separately; deletion checks do not establish AI quality.
+
+### T0023 implementation verification record
+
+- **Date/environment:** 2026-10-21 (America/Los_Angeles); isolated `codex/t0023-paper-data-controls` worktree stacked on T0020 commit `bc81bbc`.
+- **Local checks:** Lint, typecheck, tests, production build, and diff check passed after implementation. A mock-backed HTTP test exercised signed-out, invalid-ID, cross-origin, cross-account, database-failure/retry, individual-delete, and delete-all routes. The mock test used a disposable local backend and does not prove Supabase grants, Cron execution, or cross-device persistence.
+- **Provider review:** Google's [current terms](https://ai.google.dev/gemini-api/terms) and [pricing description](https://ai.google.dev/gemini-api/docs/pricing) were reviewed. The actual API project's paid/unpaid tier is not yet verified, so pilot copy limits papers to public, published material.
+- **Pending service and human checks:** Apply both migrations to a non-production project; inspect grants, RLS, Cron and saved rows; run the two-account/two-profile deletion and browser network checks; verify support reply and the Gemini project tier. No new AI educational-quality judgment was made.
+
 ## T0020 — Account-Owned Saved Attempts
 
 ### Manual verification steps

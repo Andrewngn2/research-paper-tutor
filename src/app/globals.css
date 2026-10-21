@@ -386,3 +386,8 @@ html:has(.landing[data-motion='off']) { scroll-behavior: auto; }
   .dashboard .header-nav { gap: 14px; }
   .dashboard .auth-nav-account { max-width: 150px; }
 }
+.data-notice { width: min(100% - 40px, 720px); margin: 72px auto; line-height: 1.7; color: #292a28; }
+.data-notice h1 { font-size: clamp(30px, 5vw, 48px); line-height: 1.1; margin: 32px 0; }
+.data-notice h2 { font-size: 20px; margin: 32px 0 8px; }
+.data-notice p { margin: 12px 0; }
+.data-notice a { text-decoration: underline; }

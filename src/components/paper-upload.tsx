@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type ChangeEvent } from "react";
+import Link from "next/link";
 import { formatFileSize, validatePaperFile } from "../lib/paper-file";
 import { extractPaper, type PaperExtractionResult } from "../lib/pdf-extraction";
 import { splitIntoSections } from "../lib/paper-sections";
@@ -55,6 +56,10 @@ export default function PaperUpload() {
   const [legacyCount, setLegacyCount] = useState(0);
   const [isClaimingLegacy, setIsClaimingLegacy] = useState(false);
   const [claimFeedback, setClaimFeedback] = useState<string | null>(null);
+  const [deletingAttemptId, setDeletingAttemptId] = useState<string | null>(null);
+  const [deletingAllAttempts, setDeletingAllAttempts] = useState(false);
+  const [deleteFeedback, setDeleteFeedback] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [activeView, setActiveView] = useState<"guide" | "questions">("guide");
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
   const extractionRequest = useRef(0);
@@ -133,6 +138,32 @@ export default function PaperUpload() {
       setClaimFeedback(claimError instanceof Error ? claimError.message : "Older attempts could not be claimed.");
     } finally {
       setIsClaimingLegacy(false);
+    }
+  }
+
+  async function deleteSavedAttempts(attemptId?: string) {
+    const label = attemptId ? "this saved attempt" : "all saved attempts in your account, including attempts for other papers";
+    if (!window.confirm(`Permanently delete ${label}? This cannot be undone.`)) return;
+    setDeleteError(null);
+    setDeleteFeedback(null);
+    if (attemptId) setDeletingAttemptId(attemptId);
+    else setDeletingAllAttempts(true);
+    try {
+      const response = await fetch(attemptId ? `/api/attempts/${encodeURIComponent(attemptId)}` : "/api/attempts", { method: "DELETE" });
+      requireSignedInResponse(response);
+      const result: unknown = await response.json();
+      if (!response.ok || typeof result !== "object" || result === null || !("deletedCount" in result)
+        || typeof result.deletedCount !== "number" || !Number.isSafeInteger(result.deletedCount) || result.deletedCount < 0) {
+        throw new Error(typeof result === "object" && result !== null && "error" in result && typeof result.error === "string" ? result.error : "Saved attempts could not be deleted.");
+      }
+      setSavedAttempts((current) => attemptId ? current.filter(({ id }) => id !== attemptId) : []);
+      setDeleteFeedback(attemptId ? "Saved attempt deleted." : `${result.deletedCount} saved attempt${result.deletedCount === 1 ? "" : "s"} deleted from your account.`);
+      await refreshAttempts();
+    } catch (deletionError: unknown) {
+      setDeleteError(deletionError instanceof Error ? deletionError.message : "Saved attempts could not be deleted. Try again.");
+    } finally {
+      setDeletingAttemptId(null);
+      setDeletingAllAttempts(false);
     }
   }
 
@@ -430,6 +461,9 @@ export default function PaperUpload() {
       <p id={descriptionId} className={styles.description}>
         Your PDF stays in this browser. Leaving or reloading clears the paper and unfinished work; saved answers return after you reselect and extract the same paper.
       </p>
+      <p className={styles.dataDisclosure}>
+        Use only public, published papers. Before Gemini creates a guide or questions, the selected section text is sent to Google; grading also sends your answer. Saved attempts are kept in Supabase for up to 90 days plus daily cleanup. <Link href="/data-handling" target="_blank" rel="noopener noreferrer">Read how your data is handled</Link>.
+      </p>
       {error && <p id={errorId} className={styles.error} role="alert">{error}</p>}
       {selectedFile && (
         <button
@@ -684,6 +718,14 @@ export default function PaperUpload() {
       <section className={styles.savedAttempts} aria-labelledby="paper-results-heading">
         <h2 id="paper-results-heading">Paper learning results</h2>
         <p>New saved attempts belong to your account and appear when you sign in on another device.</p>
+        <p><Link href="/data-handling">Paper data and retention notice</Link></p>
+        {savedAttempts.length > 0 && !attemptsLoading && !attemptsError && (
+          <button type="button" className={styles.deleteButton} disabled={deletingAllAttempts || deletingAttemptId !== null} onClick={() => void deleteSavedAttempts()}>
+            {deletingAllAttempts ? "Deleting all attempts…" : "Delete all saved attempts in my account"}
+          </button>
+        )}
+        {deleteFeedback && <p role="status">{deleteFeedback}</p>}
+        {deleteError && <p role="alert">{deleteError}</p>}
         {legacyCount > 0 && !attemptsLoading && !attemptsError && (
           <div className={styles.legacyClaim}>
             <p>{legacyCount} older attempt{legacyCount === 1 ? "" : "s"} are still tied to this browser profile. Its cookie proves access to those attempts, but does not prove who originally saved them. Another person using this browser profile could claim them. Claim only attempts that belong to you.</p>
@@ -708,6 +750,9 @@ export default function PaperUpload() {
                 <p><strong>Question:</strong> {attempt.question}</p>
                 <p><strong>Your answer:</strong> {attempt.answer}</p>
                 <p><strong>Score:</strong> {attempt.grade.score} / {attempt.grade.maxScore} · {new Date(attempt.createdAt).toLocaleString()}</p>
+                <button type="button" className={styles.deleteButton} disabled={deletingAllAttempts || deletingAttemptId !== null} onClick={() => void deleteSavedAttempts(attempt.id)}>
+                  {deletingAttemptId === attempt.id ? "Deleting…" : "Delete this attempt"}
+                </button>
               </article>
             ))}
           </>
