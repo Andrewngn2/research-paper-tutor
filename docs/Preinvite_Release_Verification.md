@@ -2,7 +2,7 @@
 
 Date: 2026-10-21 (America/Los_Angeles)
 
-Candidate: `codex/preinvite-release-candidate` at `34f4408`, integrating T0019 through T0023. This branch is a protected Vercel Preview and has not been merged to `main` or promoted to production.
+Candidate: `codex/preinvite-release-candidate`, integrating T0019 through T0023 and the focused Gemini 402 handling. This branch is a protected Vercel Preview and has not been merged to `main` or promoted to production.
 
 ## Checks completed
 
@@ -11,10 +11,11 @@ Candidate: `codex/preinvite-release-candidate` at `34f4408`, integrating T0019 t
 - Local production server: `/` and `/data-handling` returned 200; signed-out `/dashboard` redirected to login; signed-out attempt deletion failed closed with 503 when Auth configuration was absent; `/api/internal/database-check` returned 404 outside development.
 - Vercel built the candidate as Preview deployment `yvXVDWTSkLReAoeptS2yX7JreXmR` with Ready status. In its signed-in protected preview, `/` and `/data-handling` rendered; `/dashboard` redirected to login because Preview has no Supabase environment variables. This checks deployment and fail-closed behavior, not a live authenticated learning flow.
 - T0023's corrected migration at `81c2147` built as a separate Ready Preview. No Supabase migration was applied to the existing production project.
+- After integrating the focused Gemini 402 handling, `npm run lint`, `npm run typecheck`, `npm test` (82 tests), `npm run build`, and `git diff --check` passed again on the combined branch. The new handling has not yet been exercised in a configured Vercel environment.
 
 ## Release gates still open
 
-1. **Gemini learning flow:** In the protected production deployment of T0019, the approved `fixtures/papers/sample-paper.pdf` extracted into seven sections. Guide generation for Front matter and Abstract returned HTTP 502, blocking questions, grading, saved progress, and educational-quality review. Vercel logs confirmed outbound Gemini `generateContent` requests. The user reports the AI Studio project status as Ready. The exact upstream error is not yet known; model `gemini-3.1-flash-lite` is listed in Google's current model documentation.
+1. **Gemini learning flow:** In the protected production deployment of T0019, the approved `fixtures/papers/sample-paper.pdf` extracted into seven sections. Guide generation for Front matter and Abstract returned HTTP 502, blocking questions, grading, saved progress, and educational-quality review. Vercel logs confirmed outbound Gemini `generateContent` requests. A local plain-text request using the same owner-provided key returned HTTP 402 `RESOURCE_EXHAUSTED`: the Gemini project's Prepay credits are depleted. The focused error-mapping change has local coverage but is not deployed to production. Restore the project billing state and complete the sample-paper flow before acceptance.
 2. **Database ownership, quotas, deletion, and retention:** The existing Supabase production `public.question_attempts` table has five legacy rows, RLS enabled, and no `owner_user_id` column. A disposable non-production project is required to apply T0020, T0021, and T0023 migrations and verify two-account isolation, cross-instance quota behavior, deletion, and daily retention. No migration or destructive test was run on production.
 3. **Preview credentials:** The Vercel Preview environment has no Supabase or Gemini variables. It cannot run the combined authenticated flow until connected to a non-production Supabase project and a suitable Gemini key.
 4. **Signup and recovery email:** Production Supabase Auth Site URL and exact Vercel callback redirects were configured. Custom SMTP, sender-domain DNS, external mailbox delivery, confirmation, and recovery have not been verified. Supabase's default SMTP is not an accepted external-user sending setup.
