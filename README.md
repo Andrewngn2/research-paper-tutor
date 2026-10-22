@@ -35,9 +35,9 @@ Selection accepts a nonempty file with a `.pdf` filename (case insensitive) and 
 
 ## T0005 — Gemini API server verification
 
-Create a Gemini API key in [Google AI Studio](https://aistudio.google.com/app/apikey). Google lists `gemini-3.1-flash-lite` as available on the Gemini API free tier; free-tier models and quotas can change, and free-tier usage may be used to improve Google products. Check the [current Gemini API pricing and tier details](https://ai.google.dev/gemini-api/docs/pricing) for your account and region.
+Create a Gemini API key in [Google AI Studio](https://aistudio.google.com/app/apikey). Google lists `gemini-3.5-flash-lite` as available on the Gemini API free tier; free-tier models and quotas can change, and free-tier usage may be used to improve Google products. Check the [current Gemini API pricing and tier details](https://ai.google.dev/gemini-api/docs/pricing) for your account and region.
 
-Copy `.env.example` to `.env.local`, then set `GEMINI_API_KEY` to your key. `GEMINI_MODEL` defaults to `gemini-3.1-flash-lite`. `.env.local` is ignored by Git. Keep the key server-side: do not put it in `NEXT_PUBLIC_` variables, source files, browser forms, command arguments, screenshots, or logs. Restart the development server after changing environment variables.
+Copy `.env.example` to `.env.local`, then set `GEMINI_API_KEY` to your key. `GEMINI_MODEL` defaults to `gemini-3.5-flash-lite`. `.env.local` is ignored by Git. Keep the key server-side: do not put it in `NEXT_PUBLIC_` variables, source files, browser forms, command arguments, screenshots, or logs. Restart the development server after changing environment variables.
 
 POST to the fixed, no-body route below. It exists only in development, sends one fixed prompt, caps output at eight tokens, times out after 15 seconds, and does not retry. It returns only a success message or a sanitized error; it accepts no caller prompt and does not return generated text. Do not deploy it as a public provider proxy.
 

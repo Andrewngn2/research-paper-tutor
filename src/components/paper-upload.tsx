@@ -66,7 +66,9 @@ export default function PaperUpload() {
   const controlLabel = selectedFile ? "Replace paper" : "Choose a paper";
   const describedBy = `${descriptionId} ${selectionId}${error ? ` ${errorId}` : ""}`;
   const sections = extraction?.status === "success" ? splitIntoSections(extraction.text) : [];
-  const selectedSection = sections.find(({ id }) => id === selectedSectionId) ?? sections[0];
+  const selectedSection = sections.find(({ id }) => id === selectedSectionId)
+    ?? sections.find(({ title }) => title !== "Front matter")
+    ?? sections[0];
   const sectionIndex = selectedSection ? sections.findIndex(({ id }) => id === selectedSection.id) : -1;
   const hasNextSection = sectionIndex >= 0 && sectionIndex < sections.length - 1;
   const paperResults = selectedPaperId ? summarizePaperAttempts(savedAttempts, selectedPaperId) : null;

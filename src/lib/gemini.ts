@@ -9,7 +9,7 @@ import { GEMINI_QUESTION_OUTPUT_SCHEMA, type SelectedSection } from "./questions
 import { GEMINI_GUIDE_OUTPUT_SCHEMA, InvalidSectionGuideError, parseSectionGuide, type SectionGuideRequest } from "./guides";
 
 const GEMINI_API_ROOT = "https://generativelanguage.googleapis.com/v1beta";
-const DEFAULT_GEMINI_MODEL = "gemini-3.1-flash-lite";
+const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
 const REQUEST_TIMEOUT_MS = 15_000;
 const QUESTION_GENERATION_RETRY_DELAYS_MS = [800, 1_600] as const;
 
