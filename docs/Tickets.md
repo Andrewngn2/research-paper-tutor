@@ -417,7 +417,7 @@ The owner chose Vercel as the deployment target on 2026-10-13. These five ticket
 
 ### T0023 — Paper Data Disclosure and Deletion
 
-- **Status:** PLANNED
+- **Status:** VERIFY — implementation and local checks complete; live Supabase, two-account, and network checks pending.
 - **Dependencies:** T0019 and T0020.
 - **Branch:** `codex/t0023-paper-data-controls`
 - **Goal:** Tell users where paper text and answers go and let an account owner remove saved learning attempts before inviting them to submit papers.
