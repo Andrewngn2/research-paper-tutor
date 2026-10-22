@@ -39,6 +39,18 @@ test("Gemini rate limits and provider outages map to safe responses", () => {
   assert.equal(toPublicGeminiError(new GeminiProviderError(503)).code, "GEMINI_UNAVAILABLE");
 });
 
+test("depleted Gemini credits produce an actionable safe service error", () => {
+  const provider = toPublicGeminiError(new GeminiProviderError(402));
+  const guide = toPublicGuideError(new GeminiProviderError(402));
+  const grading = toPublicGradingError(new GeminiProviderError(402));
+
+  assert.equal(provider.status, 503);
+  assert.equal(provider.code, "GEMINI_BILLING_REQUIRED");
+  assert.match(guide.message, /no available credits/i);
+  assert.match(grading.message, /no available credits/i);
+  assert.doesNotMatch(JSON.stringify([provider, guide, grading]), /prepayment|billing account|api key/i);
+});
+
 test("timeouts and unknown errors do not expose raw messages", () => {
   const timeout = new Error("sensitive timeout detail");
   timeout.name = "TimeoutError";

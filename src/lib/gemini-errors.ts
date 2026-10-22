@@ -2,6 +2,7 @@ export type PublicGeminiErrorCode =
   | "GEMINI_NOT_CONFIGURED"
   | "GEMINI_INVALID_RESPONSE"
   | "GEMINI_AUTHENTICATION_FAILED"
+  | "GEMINI_BILLING_REQUIRED"
   | "GEMINI_RATE_LIMITED"
   | "GEMINI_UNAVAILABLE"
   | "GEMINI_REQUEST_FAILED"
@@ -54,6 +55,14 @@ export function toPublicGeminiError(error: unknown): PublicGeminiError {
   }
 
   if (error instanceof GeminiProviderError) {
+    if (error.status === 402) {
+      return {
+        code: "GEMINI_BILLING_REQUIRED",
+        message: "The site's AI service has no available credits. Contact the site owner.",
+        status: 503,
+      };
+    }
+
     if (error.status === 401 || error.status === 403) {
       return {
         code: "GEMINI_AUTHENTICATION_FAILED",
@@ -100,6 +109,7 @@ export function toPublicGradingError(error: unknown): PublicGeminiError {
     GEMINI_NOT_CONFIGURED: "Grading is unavailable because Gemini is not configured on the server.",
     GEMINI_INVALID_RESPONSE: "A grading result could not be read. Your answer is saved; try grading it again.",
     GEMINI_AUTHENTICATION_FAILED: "Grading could not connect to Gemini. Check the server configuration.",
+    GEMINI_BILLING_REQUIRED: "Grading is unavailable because the site's AI service has no available credits. Contact the site owner.",
     GEMINI_RATE_LIMITED: "Gemini's request limit was reached. Try grading again later.",
     GEMINI_UNAVAILABLE: "Gemini is temporarily unavailable. Try grading again later.",
     GEMINI_REQUEST_FAILED: "Grading could not be completed. Try again.",
@@ -114,6 +124,7 @@ export function toPublicGuideError(error: unknown): PublicGeminiError {
     GEMINI_NOT_CONFIGURED: "Guide generation is unavailable because Gemini is not configured on the server.",
     GEMINI_INVALID_RESPONSE: "The section guide could not be validated. Try generating it again.",
     GEMINI_AUTHENTICATION_FAILED: "Guide generation could not connect to Gemini. Check the server configuration.",
+    GEMINI_BILLING_REQUIRED: "Guide generation is unavailable because the site's AI service has no available credits. Contact the site owner.",
     GEMINI_RATE_LIMITED: "Gemini's request limit was reached. Try generating the guide again later.",
     GEMINI_UNAVAILABLE: "Gemini is temporarily unavailable. Try generating the guide again later.",
     GEMINI_REQUEST_FAILED: "The guide could not be generated. Try again.",
