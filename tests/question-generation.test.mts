@@ -71,6 +71,19 @@ describe("structured question generation parsing", () => {
     assert.throws(() => parseGeneratedQuestions(JSON.stringify({ questions: [] }), section), InvalidQuestionOutputError);
   });
 
+  it("attaches references to research proposals and drops proposals with invented supporting evidence", () => {
+    const proposal = { question: "Would this comparison generalize to a different publication population?", rationale: "Testing the population boundary would examine generalization.", researchGap: "The comparison concerns linked and unlinked publications.", sourceEvidence: "compares linked publications and unlinked publications" };
+    const result = parseGeneratedQuestions(JSON.stringify({ ...draftSet(), researchQuestions: [proposal] }), section);
+    assert.deepEqual(result.researchQuestions?.[0].sourceSection, result.sourceSection);
+    // An unsupported proposal is removed; the valid comprehension questions and other proposals are kept.
+    const invented = { ...proposal, question: "Would adding a control group change the observed effect?", sourceEvidence: "There was no control group in this trial." };
+    const filtered = parseGeneratedQuestions(JSON.stringify({ ...draftSet(), researchQuestions: [invented, proposal] }), section);
+    assert.equal(filtered.questions.length, 4);
+    assert.deepEqual(filtered.researchQuestions?.map(({ question }) => question), [proposal.question]);
+    assert.deepEqual(parseGeneratedQuestions(JSON.stringify({ ...draftSet(), researchQuestions: [invented] }), section).researchQuestions, []);
+    assert.deepEqual(parseGeneratedQuestions(JSON.stringify({ ...draftSet(), researchQuestions: [] }), section).researchQuestions, []);
+  });
+
   it("rejects missing question types and duplicate questions", () => {
     const missingType = draftSet();
     missingType.questions[3].type = "application";

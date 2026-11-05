@@ -17,6 +17,25 @@ Open the local URL reported by Next.js, normally [http://localhost:3000](http://
 
 ## Commands
 
+### arXiv URL-first workflow (T0025)
+
+The dashboard now starts with an arXiv abstract, PDF, or HTML URL, including explicit versions and legacy IDs. **Analyze paper** retrieves metadata, tries HTML → conservative LaTeX source conversion → PDF.js, saves the normalized paper, and generates questions for an eligible discussion/limitations/conclusion section (otherwise Introduction or another text section). The existing four comprehension questions remain; up to three supported research proposals add a rationale, research gap, exact evidence quote, and section reference. A section without a supported gap returns no research proposals. PDF upload remains available under **Or upload a PDF**.
+
+Before running this branch against your development Supabase project:
+
+1. Configure the existing Supabase server and public Auth settings and `GEMINI_API_KEY` in `.env.local` using `.env.example`. No new secret is required. Keep secrets out of client variables.
+2. Apply the existing prerequisite migrations, including T0024's `20261028194655_saved_paper_workspaces.sql` and `20261028194754_saved_generation_versions.sql`, then `supabase/migrations/20261105023113_arxiv_paper_ingestion.sql`. The new migration adds nullable paper metadata and a private, service-role-only network lease. It has **not** been applied to a hosted project by this task. Deploy it before deploying code that selects `paper_metadata`.
+3. Run `npm ci` and `npm run dev`, sign in at `/login`, and open `/dashboard`. Try `https://arxiv.org/abs/2401.12345`. New imports generate automatically; reopening a duplicate preserves saved reading progress. Use **Generate questions for this section** or explicitly create a new question version when needed.
+4. Run `npm test`, `npm run typecheck`, `npm run lint`, and `npm run build`. See [T0025 verification](docs/verification/T0025.md) for actual results, manual checks, and known blockers.
+
+All app instances must use the same database for arXiv request coordination; separate deployments under your control must not use independent gates. Requests use fixed official hosts, reject redirects, time out after 15 seconds, and retry transient failures at most twice. The global lease permits only one active download, with at least three seconds between downloads; rate limiting stops the fallback chain and honors a bounded cooldown. Per-process caching retains up to 16 entries, with 24-hour version entries, 15-minute latest-version aliases, and one-minute abstract-only results. Restarting an instance clears retrieval cache; saved learning materials still use the existing persistent generation cache. Only private extracted text/metadata is saved; downloaded source archives and original arXiv PDFs are not persisted or re-served.
+
+HTML and source extraction preserve text, equations where practical, headings, captions, tables and reference sections. They do not reproduce original layout or figure pixels; use the link back to arXiv. Source parsing accepts simple raw/gzipped TeX and regular tar files, resolves bounded local includes, rejects archive links/traversal/unsupported extensions, and never executes TeX. Custom macros, ambiguous main files, missing includes/bibliographies and unsupported markup fall back to PDF. Scanned PDFs need OCR, which is not provided. Limits: 2 MiB metadata, 10 MiB HTML, 20 MiB downloads/expanded source, 256 archive entries, 500 PDF pages, one million extracted characters, and 100,000 characters per generated section. Oversized sections are not silently truncated. If every format fails, the preview and questions are explicitly marked **abstract-only**.
+
+The server PDF path targets the Node runtime and includes PDF.js's worker in production traces. Cloudflare-specific runtime compatibility and configured signed-in browser verification remain pending; a successful Next.js build is not a Cloudflare deployment check. Evidence quotes are checked against the supplied section, but a human still needs to assess whether each proposed research gap follows from that evidence.
+
+Retrieval follows the [official arXiv API manual](https://info.arxiv.org/help/api/user-manual.html), [access guidance](https://info.arxiv.org/help/bulk_data.html), and [rate-limit policy](https://info.arxiv.org/help/api/tou.html). This is a user-directed paper-reading workflow, not a general scraper or bulk harvester.
+
 | Command | Purpose |
 | --- | --- |
 | `npm run dev` | Start the development server |

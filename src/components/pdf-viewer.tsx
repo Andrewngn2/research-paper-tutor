@@ -6,10 +6,9 @@ import styles from "./paper-upload.module.css";
 
 type ViewerState = "loading" | "ready" | "error";
 
-export default function PdfViewer({ file }: { file: File }) {
+export default function PdfViewer({ file, pageNumber, onPageChange }: { file: File; pageNumber: number; onPageChange: (page: number) => void }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [document, setDocument] = useState<PDFDocumentProxy | null>(null);
-  const [pageNumber, setPageNumber] = useState(1);
   const [pageCount, setPageCount] = useState(0);
   const [state, setState] = useState<ViewerState>("loading");
 
@@ -51,7 +50,7 @@ export default function PdfViewer({ file }: { file: File }) {
 
     async function renderPage(pdfDocument: PDFDocumentProxy) {
       try {
-        const page = await pdfDocument.getPage(pageNumber);
+        const page = await pdfDocument.getPage(Math.min(pageNumber, pdfDocument.numPages));
         if (cancelled) return;
         const canvas = canvasRef.current;
         const context = canvas?.getContext("2d");
@@ -77,9 +76,9 @@ export default function PdfViewer({ file }: { file: File }) {
   return (
     <div className={styles.pdfViewer}>
       <div className={styles.pdfControls} aria-label="PDF page navigation">
-        <button type="button" disabled={!document || pageNumber === 1} onClick={() => { setState("loading"); setPageNumber((current) => current - 1); }}>Previous page</button>
-        <span role="status">{pageCount ? `Page ${pageNumber} of ${pageCount}` : "Opening PDF…"}</span>
-        <button type="button" disabled={!document || pageNumber === pageCount} onClick={() => { setState("loading"); setPageNumber((current) => current + 1); }}>Next page</button>
+        <button type="button" disabled={!document || pageNumber === 1} onClick={() => { setState("loading"); onPageChange(Math.max(1, Math.min(pageNumber, pageCount) - 1)); }}>Previous page</button>
+        <span role="status">{pageCount ? `Page ${Math.min(pageNumber, pageCount)} of ${pageCount}` : "Opening PDF…"}</span>
+        <button type="button" disabled={!document || pageNumber >= pageCount} onClick={() => { setState("loading"); onPageChange(pageNumber + 1); }}>Next page</button>
       </div>
       {state === "loading" && <p className={styles.pdfStatus} role="status">Rendering original page…</p>}
       {state === "error" && <p className={styles.pdfStatus} role="alert">This PDF could not be displayed here. Try opening the original PDF separately.</p>}

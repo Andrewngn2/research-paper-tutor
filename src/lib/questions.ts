@@ -19,8 +19,16 @@ const QuestionDraftSchema = z.object({
   hint: z.string().trim().min(3).max(240).optional(),
 }).strict();
 
+const ResearchQuestionDraftSchema = z.object({
+  question: z.string().trim().min(12).max(800),
+  rationale: z.string().trim().min(12).max(1000),
+  researchGap: z.string().trim().min(12).max(1000),
+  sourceEvidence: z.string().trim().min(12).max(500),
+}).strict();
+
 export const GeneratedQuestionDraftSetSchema = z.object({
   questions: z.array(QuestionDraftSchema).length(4),
+  researchQuestions: z.array(ResearchQuestionDraftSchema).max(3).optional(),
 }).strict().superRefine(({ questions }, context) => {
   const types = new Set(questions.map(({ type }) => type));
   if (types.size !== 4) {
@@ -41,6 +49,7 @@ export const QuestionSchema = QuestionDraftSchema.extend({
 export const QuestionSetSchema = z.object({
   sourceSection: PaperSectionReferenceSchema,
   questions: z.array(QuestionSchema).length(4),
+  researchQuestions: z.array(ResearchQuestionDraftSchema.extend({ sourceSection: PaperSectionReferenceSchema })).max(3).optional(),
 }).strict();
 
 export const SelectedSectionSchema = PaperSectionReferenceSchema.extend({
@@ -60,6 +69,14 @@ export type SelectedSection = z.infer<typeof SelectedSectionSchema>;
 export const GEMINI_QUESTION_OUTPUT_SCHEMA = {
   type: "OBJECT",
   properties: {
+    researchQuestions: {
+      type: "ARRAY",
+      items: {
+        type: "OBJECT",
+        properties: { question: { type: "STRING" }, rationale: { type: "STRING" }, researchGap: { type: "STRING" }, sourceEvidence: { type: "STRING" } },
+        required: ["question", "rationale", "researchGap", "sourceEvidence"],
+      },
+    },
     questions: {
       type: "ARRAY",
       items: {
@@ -77,6 +94,6 @@ export const GEMINI_QUESTION_OUTPUT_SCHEMA = {
       },
     },
   },
-  required: ["questions"],
-  propertyOrdering: ["questions"],
+  required: ["questions", "researchQuestions"],
+  propertyOrdering: ["researchQuestions", "questions"],
 } as const;

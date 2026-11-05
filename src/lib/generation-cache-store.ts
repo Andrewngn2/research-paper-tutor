@@ -1,0 +1,103 @@
+import "server-only";
+import { z } from "zod";
+import { createSupabaseAdminClient } from "./supabase-admin";
+import { loadOwnedPaperSection } from "./paper-workspaces-store";
+import { generateSectionGuide, generateSectionQuestions, getGeminiModelId } from "./gemini";
+import {
+  GenerationArtifactSchema, GenerationCacheError, persistGeneratedContent, runCachedGeneration,
+  type GeneratedContent, type GenerationArtifact, type GenerationClaim, type GenerationHistory,
+  type GenerationKind, type GenerationRequest,
+} from "./generation-cache";
+import { GENERATION_VERSIONS, generationFingerprint, readGenerationRecovery, signGenerationRecovery } from "./generation-cache-identity";
+
+const artifactRowSchema = z.object({
+  id: z.string().uuid(), section_id: z.string(), kind: z.string(), version: z.number(),
+  created_at: z.string(), model: z.string(), prompt_version: z.string(), schema_version: z.string(), content: z.unknown(),
+});
+const ARTIFACT_COLUMNS = "id,section_id,kind,version,created_at,model,prompt_version,schema_version,content";
+
+function storageError(): GenerationCacheError {
+  return new GenerationCacheError("GENERATION_STORAGE_UNAVAILABLE", "Saved learning materials are temporarily unavailable. Try again; no new generation will start until storage is available.");
+}
+
+function artifactFromRow(value: unknown): GenerationArtifact {
+  const row = artifactRowSchema.parse(value);
+  return GenerationArtifactSchema.parse({
+    id: row.id, sectionId: row.section_id, kind: row.kind, version: row.version,
+    createdAt: row.created_at, model: row.model, promptVersion: row.prompt_version,
+    schemaVersion: row.schema_version, content: row.content,
+  });
+}
+
+async function complete(userId: string, artifactId: string, leaseToken: string, content: GeneratedContent): Promise<GenerationArtifact> {
+  const { data, error } = await createSupabaseAdminClient().rpc("complete_paper_generation", {
+    p_user_id: userId, p_id: artifactId, p_lease_token: leaseToken, p_content: content,
+  });
+  if (error) throw storageError();
+  return artifactFromRow(data);
+}
+
+export async function getSavedGenerationHistory(
+  userId: string, paperId: string, sectionId: string, kind: GenerationKind,
+  options: { beforeVersion?: number; artifactId?: string } = {},
+): Promise<GenerationHistory> {
+  await loadOwnedPaperSection(userId, paperId, sectionId);
+  let query = createSupabaseAdminClient().from("paper_generation_versions")
+    .select(ARTIFACT_COLUMNS).eq("user_id", userId).eq("paper_id", paperId)
+    .eq("section_id", sectionId).eq("kind", kind).eq("status", "ready")
+    .order("version", { ascending: false }).limit(options.artifactId ? 1 : 51);
+  if (options.artifactId) query = query.eq("id", options.artifactId);
+  else if (options.beforeVersion !== undefined) query = query.lt("version", options.beforeVersion);
+  const { data, error } = await query;
+  if (error) throw storageError();
+  const rows = (data ?? []).map(artifactFromRow);
+  const artifacts = rows.slice(0, 50);
+  return { artifacts, nextBeforeVersion: rows.length > 50 ? artifacts[artifacts.length - 1].version : null };
+}
+
+export async function getOrGenerateSavedArtifact(userId: string, kind: GenerationKind, request: GenerationRequest) {
+  const section = await loadOwnedPaperSection(userId, request.paperId, request.sectionId);
+  const recovery = (artifactId: string, leaseToken: string, content: GeneratedContent) => signGenerationRecovery({
+    userId, paperId: request.paperId, sectionId: request.sectionId, requestId: request.requestId,
+    kind, artifactId, leaseToken, content, issuedAt: Date.now(),
+  }, process.env.SUPABASE_SECRET_KEY ?? "");
+  const save = (artifactId: string, leaseToken: string, content: GeneratedContent) => complete(userId, artifactId, leaseToken, content);
+
+  if (request.recoveryToken) {
+    const saved = readGenerationRecovery(request.recoveryToken, process.env.SUPABASE_SECRET_KEY ?? "");
+    if (saved.userId !== userId || saved.paperId !== request.paperId || saved.sectionId !== request.sectionId || saved.requestId !== request.requestId || saved.kind !== kind) {
+      throw new GenerationCacheError("GENERATION_RECOVERY_INVALID", "This recovery belongs to a different saved result or account.", 403);
+    }
+    const artifact = await persistGeneratedContent({ complete: save, recovery }, saved.artifactId, saved.leaseToken, saved.content);
+    return { artifact, reused: true };
+  }
+
+  const model = getGeminiModelId();
+  const versions = GENERATION_VERSIONS[kind];
+  return runCachedGeneration({
+    claim: async (): Promise<GenerationClaim> => {
+      const { data, error } = await createSupabaseAdminClient().rpc("claim_paper_generation", {
+        p_user_id: userId, p_paper_id: request.paperId, p_section_id: request.sectionId,
+        p_kind: kind, p_fingerprint: generationFingerprint(kind, section, model),
+        p_request_id: request.requestId, p_regenerate: request.regenerate,
+        p_model: model, p_prompt_version: versions.promptVersion, p_schema_version: versions.schemaVersion,
+      });
+      if (error) throw storageError();
+      const claimed = z.discriminatedUnion("status", [
+        z.object({ status: z.literal("claimed"), artifactId: z.string().uuid(), leaseToken: z.string().uuid() }),
+        z.object({ status: z.literal("ready"), row: z.unknown() }),
+        z.object({ status: z.enum(["busy", "interrupted", "failed", "mismatch"]) }),
+      ]).safeParse(data);
+      if (!claimed.success) throw storageError();
+      if (claimed.data.status === "ready") return { status: "ready", artifact: artifactFromRow(claimed.data.row) };
+      return claimed.data;
+    },
+    generate: () => kind === "guide" ? generateSectionGuide(section) : generateSectionQuestions(section),
+    complete: save,
+    recovery,
+    fail: async (artifactId, leaseToken) => {
+      const { error } = await createSupabaseAdminClient().rpc("fail_paper_generation", { p_user_id: userId, p_id: artifactId, p_lease_token: leaseToken });
+      if (error) throw storageError();
+    },
+  });
+}

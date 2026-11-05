@@ -12,3 +12,6 @@ npm-debug.log*
 .wrangler/
 .dev.vars
 /dist/
+
+# Supabase CLI local state
+supabase/.temp/
