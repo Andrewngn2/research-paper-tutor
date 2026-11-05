@@ -13,7 +13,7 @@ import { summarizePaperAttempts } from "../lib/paper-results";
 import { createAuthBrowserClient } from "../lib/supabase-auth";
 import { emptySectionProgress, emptyWorkspaceAnswer, MAX_ORIGINAL_PDF_BYTES, PAPER_PDF_BUCKET, type WorkspaceAnswer, type PaperWorkspace } from "../lib/paper-workspaces";
 import { GenerationHistorySchema, GenerationResponseSchema, type GenerationArtifact } from "../lib/generation-cache";
-import { generationRecoveryKey, readPendingGeneration, type PendingGeneration } from "../lib/workspace-recovery";
+import { generationRecoveryKey, readPendingGeneration, shouldRetainPendingGeneration, type PendingGeneration } from "../lib/workspace-recovery";
 import { usePaperWorkspace, readApiResponse, requireSignedInResponse } from "./use-paper-workspace";
 import PdfViewer from "./pdf-viewer";
 import styles from "./paper-upload.module.css";
@@ -420,10 +420,16 @@ export default function PaperUpload() {
       const result: unknown = await response.json();
       if (request !== requests.current) return;
       if (!response.ok) {
-        if (typeof result === "object" && result !== null && "recoveryToken" in result && typeof result.recoveryToken === "string") {
-          operation = { ...operation, recoveryToken: result.recoveryToken };
+        const recoveryToken = typeof result === "object" && result !== null && "recoveryToken" in result && typeof result.recoveryToken === "string" ? result.recoveryToken : undefined;
+        const code = typeof result === "object" && result !== null && "code" in result && typeof result.code === "string" ? result.code : undefined;
+        if (recoveryToken) {
+          operation = { ...operation, recoveryToken };
           pendingOperations.current.set(key, operation);
           try { localStorage.setItem(key, JSON.stringify(operation)); } catch { /* Token is retained in memory for save retry. */ }
+        } else if (!shouldRetainPendingGeneration({ code, hasRecoveryToken: false })) {
+          // The server recorded this request as failed; the next attempt must use a fresh request ID.
+          pendingOperations.current.delete(key);
+          try { localStorage.removeItem(key); } catch { /* Nothing else to clear. */ }
         }
         throw new Error(typeof result === "object" && result !== null && "error" in result && typeof result.error === "string" ? result.error : "Generation could not finish. Retry the same request to recover saved work.");
       }

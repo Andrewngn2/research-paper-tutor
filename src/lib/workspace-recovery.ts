@@ -47,3 +47,11 @@ export function readPendingGeneration(raw: string | null): PendingGeneration | n
     return null;
   }
 }
+
+// The same request ID is retried only while the server may still finish or recover it.
+// Any other failure is recorded server-side as final for that ID, so a retry needs a new one.
+const RETAINED_GENERATION_CODES = new Set(["GENERATION_IN_PROGRESS", "GENERATION_INTERRUPTED"]);
+
+export function shouldRetainPendingGeneration(failure: { code: string | undefined; hasRecoveryToken: boolean }): boolean {
+  return failure.hasRecoveryToken || (failure.code !== undefined && RETAINED_GENERATION_CODES.has(failure.code));
+}
