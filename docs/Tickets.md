@@ -122,7 +122,7 @@ The owner chose Vercel as the deployment target on 2026-10-13. These five ticket
 
 ### T0024 — Save and Resume Paper Work
 
-- **Status:** IN_PROGRESS
+- **Status:** VERIFY — implementation committed (`6851b5f`) with T0025 and integrated with T0019–T0023 on `codex/release-candidate-t0019-t0025`; configured Supabase two-account/browser checks pending. See `docs/verification/T0024.md` and `docs/Preinvite_Release_Verification.md`.
 - **User-authorized handoff:** On 2026-10-28, the owner requested implementation of the complete "save work and stop paying for the same output repeatedly" category, including parallel subagent work. Work on `codex/t0024-saved-paper-workspaces`. The branch includes the account-owned attempt changes from T0020 as a prerequisite; this does not mark T0020 accepted or merged to `main`.
 - **Dependencies:** T0018 accepted; account-owned attempt handling from T0020 must be present for cross-device saved results. Do not assume T0019–T0023 or the release candidate branch are accepted.
 - **Goal:** Let a signed-in user reopen a paper, reuse validated generated guides and question sets without another Gemini call, and resume drafts and reading progress across browsers and devices.

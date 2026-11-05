@@ -22,3 +22,11 @@ Candidate: `codex/preinvite-release-candidate`, integrating T0019 through T0023 
 5. **Final release:** After the above checks pass, review the integrated diff, merge to `main`, deploy the accepted commit, run a production smoke test, and then mark tickets COMPLETE and update `docs/Repo_Current_State.md`. Keep invitation access closed until those checks pass.
 
 Software correctness and AI educational quality are separate gates. Passing a build or structured-output unit test does not establish that the guide, questions, or feedback are useful and grounded in the paper.
+
+## 2026-11-04 update: T0024/T0025 integrated
+
+Integration branch: `codex/release-candidate-t0019-t0025` (release candidate plus T0024 saved workspaces and T0025 arXiv ingestion). T0024's cached-generation routes now pass the verified user ID into every Gemini call, so T0021 usage reservations run before each provider request; usage errors return 429/503 on those routes. The duplicate `202610210001` migration version was renamed to `202610210002_attempt_retention_and_deletion.sql` (neither had been applied to any hosted project). The data notice now covers saved papers, generated materials, drafts, optional private PDF storage, and arXiv retrieval, and says attempt deletion does not remove them (F012).
+
+Checks on this branch: 103/103 tests, typecheck, lint, build, and `git diff --check` passed. On a local PostgreSQL 18 database with stub Supabase roles, auth, storage, and `pg_cron`, all eight migrations applied in order. Browser roles had no table or function privileges, and RLS was enabled on all five public tables. Twenty parallel usage reservations with an account limit of five accepted exactly five; a second account received an independent five; the project counter was ten. Generation claims and the arXiv lease each admitted exactly one of ten parallel callers. The retention job was registered with the 90-day delete. This does not replace the hosted non-production checks in gate 2.
+
+Gate changes: **Gate 1** is partially unblocked. A live Gemini question request succeeded on 2026-11-04 with the local key, but the deployed sample-paper flow has not been repeated. **Gates 2–5** are unchanged and still need the owner: a non-production Supabase project with credentials, Preview environment variables, custom SMTP and DNS, and approval to merge and deploy.
