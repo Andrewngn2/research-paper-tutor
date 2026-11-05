@@ -16,14 +16,9 @@ The MVP focuses on guided reading, question generation, answer evaluation, and l
 
 ## Before implementation
 
-Read this file and:
+Read this file once per task. Locate the selected ticket with `rg` and read its section in `docs/Tickets.md`, not the entire roadmap. Check `git status` and inspect only the code, tests, and documentation related to that ticket. Read `docs/MVP_Technical_Design.md` when an architectural or learning-flow decision needs it; read the shared rules in `docs/Manual_Verification_Guide.md` and only the active ticket's `docs/verification/<ticket>.md` when planning or recording verification. Completed tickets and old evaluations are in `docs/archive/`; do not read them unless the task names an archived ticket. `docs/Repo_Current_State.md` is the accepted baseline, so consult its relevant section when the branch history or existing behavior is unclear. Look up recorded issues by ID or topic as needed.
 
-- `docs/MVP_Technical_Design.md`
-- `docs/Tickets.md`
-- `docs/Repo_Current_State.md`
-- `docs/Manual_Verification_Guide.md`
-
-Read the selected ticket and any relevant recorded issues. The user's explicit instructions take precedence over repository guidance.
+Prefer targeted searches (`rg -n`, `rg --files`), bounded excerpts, and concise tool output. Reuse facts already established in the current chat or handoff instead of rereading the same files. For subagents, give each one a narrow file and decision boundary; avoid sending the entire conversation or assigning overlapping repository audits. The user's explicit instructions take precedence over repository guidance.
 
 ## One ticket only
 
@@ -61,7 +56,7 @@ Prefer small functions, clear naming, simple data flow, explicit dependencies, a
 
 Run applicable type checks, lint, meaningful automated tests, and a production build when those commands exist. Do not invent a passing result for a missing script or unavailable service. State what was not run and why.
 
-Every implementation ticket needs practical manual verification steps. A build alone does not verify user-facing behavior. Record software correctness separately from AI educational quality. Follow `docs/Manual_Verification_Guide.md`.
+Every implementation ticket needs practical manual verification steps. A build alone does not verify user-facing behavior. Record software correctness separately from AI educational quality. Follow `docs/Manual_Verification_Guide.md` and record results in `docs/verification/<ticket>.md`.
 
 ## Documentation and discoveries
 

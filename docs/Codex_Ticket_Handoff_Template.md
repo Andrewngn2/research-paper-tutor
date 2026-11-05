@@ -14,9 +14,9 @@ We are building an AI research-paper learning application.
 Before coding, read:
 - AGENTS.md
 - docs/MVP_Technical_Design.md
-- docs/Tickets.md
+- the selected ticket's section in docs/Tickets.md
 - docs/Repo_Current_State.md
-- docs/Manual_Verification_Guide.md
+- docs/Manual_Verification_Guide.md (shared rules) and docs/verification/<ticket>.md
 Read relevant entries in docs/Known_Issues_And_Followups.md.
 
 Implement exactly one ticket:
@@ -79,9 +79,9 @@ We are building an AI research-paper learning application.
 Before coding, read:
 - AGENTS.md
 - docs/MVP_Technical_Design.md
-- docs/Tickets.md
+- the selected ticket's section in docs/Tickets.md
 - docs/Repo_Current_State.md
-- docs/Manual_Verification_Guide.md
+- docs/Manual_Verification_Guide.md (shared rules) and docs/verification/<ticket>.md
 
 Implement exactly one ticket:
 T0001 — Project Skeleton
@@ -130,7 +130,7 @@ Acceptance criteria:
 State whether meaningful automated tests exist and report unavailable checks.
 
 Manual verification:
-Follow the T0001 checklist in docs/Manual_Verification_Guide.md.
+Follow the T0001 checklist in docs/verification/T0001.md.
 Check the landing page at desktop and narrow viewport sizes, the browser console,
 and the name/description/upload placeholder. Record actual observations and any
 steps still awaiting human verification.

@@ -70,4 +70,4 @@ Run these after the first reviewed deployment, with Access enabled:
 5. In a controlled maintenance window, test missing or invalid service configuration; verify safe error responses contain no key, provider, SQL, or database details. Restore the correct settings immediately.
 6. Exercise the documented rollback and confirm the known-good build serves the landing page and API routes again.
 
-Record actual observations and remaining manual checks in `docs/Manual_Verification_Guide.md`. Do not record API keys, attempt answers, or unpublished paper content.
+Record actual observations and remaining manual checks in the ticket's file under `docs/verification/`. Do not record API keys, attempt answers, or unpublished paper content.

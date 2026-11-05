@@ -29,7 +29,7 @@ Open the local URL reported by Next.js, normally [http://localhost:3000](http://
 | `npm run preview:cloudflare` | Build and preview the Worker locally |
 | `npm run deploy:cloudflare` | Deploy the previously built Worker with Wrangler |
 
-Use the [T0002 manual checklist](docs/Manual_Verification_Guide.md#t0002--research-paper-upload-ui) for selection behavior and the [T0001 manual checklist](docs/Manual_Verification_Guide.md#t0001--project-skeleton) for the landing page. The runtime packages are Next.js, React, React DOM, GSAP with its React integration, and Three.js. GSAP drives page reveals and desktop scroll pinning; Three.js renders a loss landscape, contour lines, and three computed gradient-descent trajectories in a dynamically loaded WebGL scene. Development packages provide TypeScript, matching type definitions, ESLint, and Next.js lint rules. Exact versions and the dependency tree are pinned in `package.json` and `package-lock.json`.
+Use the [T0002 manual checklist](docs/verification/T0002.md) for selection behavior and the [T0001 manual checklist](docs/verification/T0001.md) for the landing page. The runtime packages are Next.js, React, React DOM, GSAP with its React integration, and Three.js. GSAP drives page reveals and desktop scroll pinning; Three.js renders a loss landscape, contour lines, and three computed gradient-descent trajectories in a dynamically loaded WebGL scene. Development packages provide TypeScript, matching type definitions, ESLint, and Next.js lint rules. Exact versions and the dependency tree are pinned in `package.json` and `package-lock.json`.
 
 Selection accepts a nonempty file with a `.pdf` filename (case insensitive) and PDF, unspecified, or generic binary MIME type. Conflicting MIME types and empty files are rejected with a visible error; an invalid replacement preserves the previously selected file. These checks validate file metadata, not PDF contents. Content extraction and malformed-PDF handling belong to T0003. Selection causes no remote upload or AI call.
 
@@ -67,13 +67,13 @@ With the development server running, call the fixed operation:
 curl -i http://localhost:3000/api/internal/database-check
 ```
 
-Under T0018, a signed-out request is denied before this check runs. From a signed-in development browser session, configured access returns HTTP 200 with a success message. Missing either database setting returns HTTP 503 with `SUPABASE_NOT_CONFIGURED`; a bad URL, key, missing migration, or rejected operation returns HTTP 502 with a sanitized `SUPABASE_CHECK_FAILED` response. The route accepts no database statement or caller-supplied data and returns HTTP 404 outside development. The historical T0011 checks are in the [verification guide](docs/Manual_Verification_Guide.md#t0011--supabase-foundation).
+Under T0018, a signed-out request is denied before this check runs. From a signed-in development browser session, configured access returns HTTP 200 with a success message. Missing either database setting returns HTTP 503 with `SUPABASE_NOT_CONFIGURED`; a bad URL, key, missing migration, or rejected operation returns HTTP 502 with a sanitized `SUPABASE_CHECK_FAILED` response. The route accepts no database statement or caller-supplied data and returns HTTP 404 outside development. The historical T0011 checks are in the [verification guide](docs/verification/T0011.md).
 
 ## T0012 — Saved question attempts
 
 T0012 created a random 256-bit browser-profile capability in an `HttpOnly`, `SameSite=Strict` cookie. The server stored only its SHA-256 hash as the owner key. This was the historical browser-scoped access model, before T0020 added account ownership. Existing unclaimed rows and cookies remain intact.
 
-After migrations are applied and the development server is configured, completing a grade saves its question, answer, grading result, paper content digest and filename, section reference, and database timestamp. A visible save failure means the grade is not persisted and can be retried. Follow the historical controlled database failure steps in the [T0012 verification guide](docs/Manual_Verification_Guide.md#t0012--save-question-attempts).
+After migrations are applied and the development server is configured, completing a grade saves its question, answer, grading result, paper content digest and filename, section reference, and database timestamp. A visible save failure means the grade is not persisted and can be retried. Follow the historical controlled database failure steps in the [T0012 verification guide](docs/verification/T0012.md).
 
 ## T0017 — Optional email and password accounts
 
@@ -87,17 +87,17 @@ In the existing Supabase project, enable email/password in **Authentication → 
 
 The app supplies the current origin's `/auth/confirm` as `emailRedirectTo` during sign-up. That callback verifies the one-time token and returns to `/dashboard`; a missing or invalid token returns to `/login` with a safe message. Keep callback URLs narrowly allowlisted in Supabase. Supabase's default test email service is rate limited, so a production rollout needs an appropriate email sender and a real confirmation check.
 
-Copy the project URL and its **publishable** key from the project's Connect/API Keys screen into `.env.local` as `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, then restart the dev server. These values are intentionally browser-visible and are separate from the server-only `SUPABASE_SECRET_KEY`. Never place the secret key in a `NEXT_PUBLIC_` variable. The public variables are embedded in browser assets at build time; set them in the Cloudflare **build** environment before building the Worker. See [Deployment.md](docs/Deployment.md) and the [T0017 verification checklist](docs/Manual_Verification_Guide.md#t0017--email-and-password-login-and-sign-up).
+Copy the project URL and its **publishable** key from the project's Connect/API Keys screen into `.env.local` as `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, then restart the dev server. These values are intentionally browser-visible and are separate from the server-only `SUPABASE_SECRET_KEY`. Never place the secret key in a `NEXT_PUBLIC_` variable. The public variables are embedded in browser assets at build time; set them in the Cloudflare **build** environment before building the Worker. See [Deployment.md](docs/Deployment.md) and the [T0017 verification checklist](docs/verification/T0017.md).
 
 ## T0018 — Required login
 
-The landing page, login/sign-up page, and confirmation callback remain public. Opening `/dashboard` without a valid Supabase session redirects to `/login`; direct calls to learning, attempt, and development-only check endpoints require a server-verified user. Missing Auth configuration denies access, so set both public Auth variables in the local and deployment build environments. Login persists across reloads; signing out returns to login. A Supabase Auth outage produces a safe, retryable error. Follow the [T0018 verification checklist](docs/Manual_Verification_Guide.md#t0018--require-supabase-login-for-the-learning-service).
+The landing page, login/sign-up page, and confirmation callback remain public. Opening `/dashboard` without a valid Supabase session redirects to `/login`; direct calls to learning, attempt, and development-only check endpoints require a server-verified user. Missing Auth configuration denies access, so set both public Auth variables in the local and deployment build environments. Login persists across reloads; signing out returns to login. A Supabase Auth outage produces a safe, retryable error. Follow the [T0018 verification checklist](docs/verification/T0018.md).
 
 ## T0020 — Account-owned saved attempts
 
 New attempts are saved with the server-verified Supabase Auth user ID and are available wherever that account signs in. The server still uses the secret key, so each attempt read, insert, and legacy claim explicitly uses the verified user ID. The table keeps RLS enabled and denies direct Data API table access to `PUBLIC`, `anon`, and `authenticated`. The account owner ID is a foreign key to `auth.users`; a database index supports owner-filtered results.
 
-Older unclaimed attempts stay under their browser-profile hash and are hidden from normal account results. In the original browser profile, the dashboard offers **Claim older attempts for my account** only when its legacy cookie matches unclaimed rows. Claiming is voluntary and moves all matching rows to the signed-in account without changing their question, answer, grade, paper, or timestamp. The old cookie proves possession of that browser profile, not who originally saved each attempt: another person using the profile could claim its unclaimed rows. Once claimed, the cookie cannot retrieve or reclaim them for another account. Losing the cookie before claiming leaves those rows inaccessible through the app. See the [T0020 verification checklist](docs/Manual_Verification_Guide.md#t0020--account-owned-saved-attempts).
+Older unclaimed attempts stay under their browser-profile hash and are hidden from normal account results. In the original browser profile, the dashboard offers **Claim older attempts for my account** only when its legacy cookie matches unclaimed rows. Claiming is voluntary and moves all matching rows to the signed-in account without changing their question, answer, grade, paper, or timestamp. The old cookie proves possession of that browser profile, not who originally saved each attempt: another person using the profile could claim its unclaimed rows. Once claimed, the cookie cannot retrieve or reclaim them for another account. Losing the cookie before claiming leaves those rows inaccessible through the app. See the [T0020 verification checklist](docs/verification/T0020.md).
 
 The login page also offers **Forgot your password?**. The recovery email returns through `/auth/confirm?flow=recovery`, then opens the new-password form. Open the email link once in the same browser and device where the reset was requested so Supabase can verify the PKCE flow. The form sends only the new password to Supabase Auth. The default Supabase email sender is rate limited and its one-time links can be consumed by email security scanners; use a production email setup for a reliable rollout.
 
@@ -107,7 +107,7 @@ The login page also offers **Forgot your password?**. The recovery email returns
 - [MVP technical design](docs/MVP_Technical_Design.md)
 - [Ticket roadmap](docs/Tickets.md)
 - [Current repository state](docs/Repo_Current_State.md)
-- [Manual verification guide](docs/Manual_Verification_Guide.md)
+- [Manual verification guide](docs/Manual_Verification_Guide.md) and [per-ticket verification files](docs/verification/)
 - [Known issues and follow-ups](docs/Known_Issues_And_Followups.md)
 - [Codex ticket handoff template](docs/Codex_Ticket_Handoff_Template.md)
 
