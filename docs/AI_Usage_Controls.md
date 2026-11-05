@@ -17,3 +17,14 @@ The project owner should review Gemini Usage and Vercel Usage at least daily dur
 With a disposable non-production Supabase project and two test accounts, use low temporary values (for example account minute 2, account day 3, project minute 3, project day 4). Send three valid authenticated requests concurrently from separate app instances under one account. Exactly two may reserve slots; the rest must return HTTP 429, `Retry-After`, and `AI_USAGE_LIMIT_REACHED`, with no rejected Gemini request. A second account gets its own account allowance, subject to the shared project limit. Repeat after the minute boundary and the Pacific day boundary. Test a provider 5xx retry and malformed guide response to confirm each outbound call consumes another slot. Test a database outage and `AI_USAGE_PAUSED=true`: each must return safe 503 and invoke no provider call. Check direct `anon` and `authenticated` Data API attempts cannot read or change `ai_usage_windows` or invoke `reserve_ai_usage`.
 
 Restore production values, run a complete sample-paper section, and inspect provider request counts, Vercel function logs, and both dashboards. Verify the visible error messages and retry behavior. The SQL concurrency, Data API, provider dashboard, spending-cap, and live UI checks are pending access to a non-production project and the Gemini/Vercel billing settings. Fixed windows allow a brief boundary burst of up to two adjacent windows; select thresholds with that headroom. Counters require periodic deletion of expired rows as routine database maintenance; none is scheduled by this ticket.
+
+## Observed quota (2026-11-04)
+
+AI Studio → Rate Limit for project **RRPT** (`gen-lang-client-0962769107`, the project behind the configured key) shows the **Free tier**. The billing account's prepay credits are depleted, and no paid tier is active. Over the last 28 days, the limits and peak usage were:
+
+| Model | RPM (peak / limit) | TPM (peak / limit) | RPD (peak / limit) |
+| --- | --- | --- | --- |
+| Gemini 3.5 Flash Lite | 4 / 15 | 3.29K / 250K | 14 / 500 |
+| Gemini 3.1 Flash Lite | 1 / 15 | 5 / 250K | 1 / 500 |
+
+The project-level app limits must stay below the provider's 15 RPM and 500 RPD, with headroom for other clients of the project. The values set on 2026-11-04 (project 30/minute and 1000/day) exceed those limits. The proposed production values are account 6/minute and 100/day, and project 12/minute and 400/day; they need owner approval plus a redeploy. On the Free tier there are no charges, so no spend cap applies. If billing is enabled later, use prepay with auto-reload off, so the prepaid balance is the hard cap, and add a project spend cap. The Vercel project is on the Hobby plan: spend management and usage alerts are Pro features, and Hobby usage pauses at plan limits rather than billing overages. The owner reviews Vercel → Usage periodically.
