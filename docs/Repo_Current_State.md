@@ -1,6 +1,6 @@
 # Repository Current State
 
-- **Last updated:** 2026-10-12 (America/Los_Angeles)
+- **Last updated:** 2026-11-04 (America/Los_Angeles)
 - **Accepted baseline branch:** `main`
 - **Accepted ticket commits:** T0001 merge `cbb474c`; T0002 merge `7269351`; T0003 `7c53a9b`; T0004 `517f852`; T0005 merge `c8cf8b3`; T0006 merge `216982d`; T0007 merge `4f2a070`; T0008 `880cf09`; T0009 `d417710`; T0010 `3a7e224`; T0011 `c92e6ff`; T0012 `e98312d`; T0013 `ccc2d0c`; T0014 `6903aab`; T0015 `fd526cb`; T0016 `cbeb531`; T0017 `bf0e9b3`; T0018 merge `83d6916`
 - **Repository phase:** The guided reading MVP, original-PDF workspace, browser-profile attempt persistence, Cloudflare build, and Supabase email/password access are accepted. T0018 requires a server-verified Supabase user for the dashboard and learning endpoints and adds email password recovery. First live deployment, production smoke checks, and configured learning-flow verification remain follow-ups.
@@ -13,10 +13,10 @@ Build a research-paper learning application centered on guided reading, structur
 
 ## Ticket state
 
-- **Completed tickets:** T0001 — Project Skeleton; T0002 — Research Paper Upload UI; T0003 — PDF Text Extraction; T0004 — Paper Section Model; T0005 — OpenAI Integration Foundation (implemented with Gemini at user direction); T0006 — Structured Question Generation; T0007 — Question Answer Interface; T0008 — Structured Answer Grading; T0009 — Section Guide Generation (accepted with manual-verification follow-ups); T0010 — Guided Reading Flow (accepted with follow-ups); T0011 — Supabase Foundation; T0012 — Save Question Attempts (accepted with manual-verification follow-ups); T0013 — Paper Learning Results (accepted with browser-verification follow-ups); T0014 — MVP deployment (accepted with production-verification follow-ups); T0015 — Separate Landing Page and Learning Dashboard (accepted with manual-verification follow-ups); T0016 — Original-PDF Learning Dashboard (accepted with manual-verification follow-ups); T0017 — Email and Password Login and Sign-Up (accepted with service-backed verification follow-ups); T0018 — Require Supabase Login for the Learning Service (accepted with configured-flow verification follow-ups).
-- **In-progress ticket:** None.
+- **Completed tickets:** T0001 — Project Skeleton; T0002 — Research Paper Upload UI; T0003 — PDF Text Extraction; T0004 — Paper Section Model; T0005 — OpenAI Integration Foundation (implemented with Gemini at user direction); T0006 — Structured Question Generation; T0007 — Question Answer Interface; T0008 — Structured Answer Grading; T0009 — Section Guide Generation (accepted with manual-verification follow-ups); T0010 — Guided Reading Flow (accepted with follow-ups); T0011 — Supabase Foundation; T0012 — Save Question Attempts (accepted with manual-verification follow-ups); T0013 — Paper Learning Results (accepted with browser-verification follow-ups); T0014 — MVP deployment (accepted with production-verification follow-ups); T0015 — Separate Landing Page and Learning Dashboard (accepted with manual-verification follow-ups); T0016 — Original-PDF Learning Dashboard (accepted with manual-verification follow-ups); T0017 — Email and Password Login and Sign-Up (accepted with service-backed verification follow-ups); T0018 — Require Supabase Login for the Learning Service (accepted with configured-flow verification follow-ups); T0019 — Deploy and Verify on Vercel.
+- **In-progress ticket:** None. T0021 production limit adjustment and T0022 SMTP setup are owner-dependent follow-ups.
 - **Next eligible ticket:** None defined.
-- **Implementation reports awaiting acceptance:** None.
+- **Implementation reports awaiting acceptance:** T0020, T0021, T0022 (configuration only), T0023, T0024, and T0025. They are merged to `main` at `49f80e7` and running in Vercel Production, but not yet accepted. Verification evidence is in `docs/Preinvite_Release_Verification.md`.
 
 T0001 through T0018 are accepted and merged to local `main`. Earlier ticket follow-ups remain in the manual verification guide. For T0017/T0018, live password recovery, sign-out, and password login reached the dashboard. The initial confirmation link failed, though the account was confirmed in Supabase. Signed-in saved-attempt and AI checks remain pending because this worktree lacks `SUPABASE_SECRET_KEY` and `GEMINI_API_KEY`; token refresh/revocation, controlled Auth outage, and two-profile isolation are also unverified. T0014's live Cloudflare deployment and production checks remain pending. F008 and F011 dependency findings remain open.
 
@@ -96,6 +96,7 @@ Planned learning flow: PDF → extracted text → ordered sections → guide →
 
 ## Recent changes
 
+- 2026-11-04: Owner accepted T0019. `main` was fast-forwarded to `49f80e7`, which contains T0019–T0025, and deployed to Vercel Production at `research-paper-tutor.vercel.app` (Vercel Authentication on all deployments). The owner approved applying the six pending migrations to the production Supabase project, after a local backup. Signed-out and signed-in production flows, two-account isolation, a secret scan, and an Instant Rollback/restore were verified. The Cloudflare Worker was deleted by the owner; Vercel is the only host.
 - Merged T0001's Next.js/React/TypeScript application shell and authorized landing-page revision.
 - Merged T0002's local PDF selection, validation tests, monochrome styling, and gradient-descent scene.
 - Merged T0003's local PDF text extraction, PDF.js dependency, and attributed sample paper.
@@ -118,4 +119,4 @@ Planned learning flow: PDF → extracted text → ordered sections → guide →
 
 ## Next decision
 
-No implementation ticket is currently READY. T0014's production smoke checks, T0016's remaining browser checks, and T0018's configured learning-flow checks remain follow-ups; create a new ticket only if follow-up work requires code changes.
+Owner review and acceptance of T0020, T0021, T0023, T0024, and T0025. Apply the approved lower AI limits (account 6/minute and 100/day, project 12/minute and 400/day) to stay under the Gemini Free tier's 15 RPM and 500 RPD, and redeploy. Configure a custom SMTP sender for T0022. Open follow-ups are F012–F014 in `docs/Known_Issues_And_Followups.md`.
