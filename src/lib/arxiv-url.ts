@@ -16,3 +16,19 @@ export function parseArxivUrl(input: string): ArxivIdentifier {
   const versionedId = `${id}${version ?? ""}`;
   return { id, ...(version ? { version } : {}), versionedId, sourceUrl: `https://arxiv.org/abs/${versionedId}` };
 }
+
+const NEW_STYLE_ID = /^\d{4}\.\d{4,5}(?:v[1-9]\d{0,4})?$/;
+const OLD_STYLE_ID = /^[a-z][a-z.-]*(?:\.[A-Z]{2})?\/\d{7}(?:v[1-9]\d{0,4})?$/;
+
+/**
+ * Forgiving client-side input: turns an unambiguous arXiv identifier ("2401.12345", "arXiv:2401.12345v2",
+ * "hep-th/9901001") or a scheme-less arXiv link ("arxiv.org/abs/2401.12345") into a full abstract URL.
+ * Anything else is returned trimmed and unchanged so parseArxivUrl() still decides whether it is valid.
+ */
+export function normalizeArxivInput(input: string): string {
+  const trimmed = input.trim();
+  const identifier = trimmed.replace(/^arxiv:\s*/i, "");
+  if (NEW_STYLE_ID.test(identifier) || OLD_STYLE_ID.test(identifier)) return `https://arxiv.org/abs/${identifier}`;
+  if (/^(?:www\.|export\.)?arxiv\.org\//i.test(trimmed)) return `https://${trimmed}`;
+  return trimmed;
+}

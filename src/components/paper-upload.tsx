@@ -7,7 +7,7 @@ import { formatFileSize, validatePaperFile } from "../lib/paper-file";
 import { extractPaper, type PaperExtractionResult } from "../lib/pdf-extraction";
 import { AnswerGradeSchema, type AnswerGrade } from "../lib/grading";
 import type { Question } from "../lib/questions";
-import { transitionLearningStage } from "../lib/learning-flow";
+import { transitionLearningStage, type LearningStage } from "../lib/learning-flow";
 import { SavedAttemptSchema, type SavedAttempt } from "../lib/attempts";
 import { summarizePaperAttempts } from "../lib/paper-results";
 import { createAuthBrowserClient } from "../lib/supabase-auth";
@@ -17,7 +17,7 @@ import { generationRecoveryKey, readPendingGeneration, shouldRetainPendingGenera
 import { usePaperWorkspace, readApiResponse, requireSignedInResponse } from "./use-paper-workspace";
 import PdfViewer from "./pdf-viewer";
 import styles from "./paper-upload.module.css";
-import { parseArxivUrl } from "../lib/arxiv-url";
+import { normalizeArxivInput, parseArxivUrl } from "../lib/arxiv-url";
 import type { ArxivProgress } from "../lib/arxiv-stream";
 
 type AnswerActivity = { isGrading: boolean; gradingError: string | null; persistenceError: string | null; saving: boolean };
@@ -39,12 +39,16 @@ export default function PaperUpload() {
   const [isExtracting, setIsExtracting] = useState(false);
   const [arxivUrl, setArxivUrl] = useState("");
   const [arxivProgress, setArxivProgress] = useState<ArxivProgress | null>(null);
+  const [arxivError, setArxivError] = useState<string | null>(null);
+  const [isImporting, setIsImporting] = useState(false);
+  const arxivInputRef = useRef<HTMLInputElement>(null);
   const arxivController = useRef<AbortController | null>(null);
   useEffect(() => () => arxivController.current?.abort(), []);
   const [paperOpening, setPaperOpening] = useState(false);
   const [answerActivity, setAnswerActivity] = useState<Record<string, AnswerActivity>>({});
   const [isGenerating, setIsGenerating] = useState(false);
   const [guideError, setGuideError] = useState<string | null>(null);
+  const [questionError, setQuestionError] = useState<string | null>(null);
   const [isGeneratingGuide, setIsGeneratingGuide] = useState(false);
   const [savedAttempts, setSavedAttempts] = useState<SavedAttempt[]>([]);
   const [attemptsError, setAttemptsError] = useState<string | null>(null);
@@ -228,6 +232,7 @@ export default function PaperUpload() {
     setIsGenerating(false);
     setIsGeneratingGuide(false);
     setGuideError(null);
+    setQuestionError(null);
   }
 
   async function handleSelection(event: ChangeEvent<HTMLInputElement>) {
@@ -287,14 +292,23 @@ export default function PaperUpload() {
 
   async function handleArxivImport() {
     if (busy || arxivController.current) return;
-    try { parseArxivUrl(arxivUrl); } catch (reason) { setError(reason instanceof Error ? reason.message : "Enter a valid arXiv URL."); return; }
+    const url = normalizeArxivInput(arxivUrl);
+    try { parseArxivUrl(url); } catch {
+      setArxivError(url ? "That doesn’t look like an arXiv paper. Paste a link such as https://arxiv.org/abs/2401.12345, or an ID such as 2401.12345." : "Paste an arXiv link or ID to get started.");
+      arxivInputRef.current?.focus();
+      return;
+    }
+    // Show the exact link being imported so an identifier is never reinterpreted silently.
+    setArxivUrl(url);
     const controller = new AbortController();
     arxivController.current = controller;
+    setIsImporting(true);
     setIsExtracting(true);
     setError(null);
+    setArxivError(null);
     setNotice(null);
     try {
-      const saved = await workspace.importArxiv(arxivUrl, controller.signal, setArxivProgress);
+      const saved = await workspace.importArxiv(url, controller.signal, setArxivProgress);
       controller.signal.throwIfAborted();
       invalidateRequests();
       replaceSelectedFile(null);
@@ -312,9 +326,10 @@ export default function PaperUpload() {
       }
     } catch (reason) {
       if (controller.signal.aborted) setNotice("Import cancelled. A paper already saved by the server remains in your library.");
-      else setError(reason instanceof Error ? reason.message : "The arXiv paper could not be retrieved.");
+      else setArxivError(reason instanceof Error ? reason.message : "The arXiv paper could not be retrieved.");
     } finally {
       arxivController.current = null;
+      setIsImporting(false);
       setArxivProgress(null);
       setIsExtracting(false);
     }
@@ -410,7 +425,7 @@ export default function PaperUpload() {
     try { localStorage.setItem(key, JSON.stringify(operation)); } catch { setNotice("Keep this tab open until generation is saved; this browser could not store its retry information."); }
     setGenerating(true);
     setGuideError(null);
-    setError(null);
+    setQuestionError(null);
     try {
       const response = await fetch(`/api/${kind === "guide" ? "guides" : "questions"}`, {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -444,131 +459,152 @@ export default function PaperUpload() {
     } catch (generationError) {
       if (request !== requests.current) return;
       const message = generationError instanceof Error ? generationError.message : "Generation could not finish. Retry to recover your result.";
-      if (kind === "guide") setGuideError(message); else setError(message);
+      if (kind === "guide") setGuideError(message); else setQuestionError(message);
     } finally { if (request === requests.current) setGenerating(false); }
   }
 
   function handleGuideGeneration() { return generate("guide"); }
   function handleQuestionGeneration() { return generate("questions"); }
+  function startAnotherPaper() {
+    arxivInputRef.current?.scrollIntoView({ block: "center" });
+    arxivInputRef.current?.focus({ preventScroll: true });
+  }
+
+  const importing = isImporting && !isGenerating;
+  const generatingAfterImport = isImporting && isGenerating;
+  const paperTitle = paper?.metadata?.title ?? paper?.filename ?? selectedFile?.name ?? null;
+  const saveProblem = workspace.saveStatus === "failed" || workspace.saveStatus === "conflict";
+  const saveLabel = workspace.saveStatus === "saved" ? "All changes saved to your account" : workspace.saveStatus === "saving" ? "Saving your progress…" : workspace.saveStatus === "conflict" ? "Conflicting saved versions" : workspace.saveStatus === "failed" ? "Save failed" : "";
 
   return (
     <div className={styles.upload}>
       <section className={styles.arxivInput} aria-labelledby={`${id}-arxiv-heading`}>
-        <p className={styles.eyebrow}>Start with a paper link</p>
+        <p className={styles.eyebrow}>{paper ? "Add another paper" : "Start with a paper link"}</p>
         <h2 id={`${id}-arxiv-heading`}>Explore an arXiv paper</h2>
-        <form onSubmit={(event) => { event.preventDefault(); void handleArxivImport(); }}>
-          <label htmlFor={`${id}-arxiv-url`}>arXiv paper URL</label>
+        <form noValidate onSubmit={(event) => { event.preventDefault(); void handleArxivImport(); }}>
+          <label htmlFor={`${id}-arxiv-url`}>arXiv link or ID</label>
           <div className={styles.arxivInputRow}>
-            <input id={`${id}-arxiv-url`} type="url" required maxLength={500} value={arxivUrl} onChange={(event) => setArxivUrl(event.currentTarget.value)} disabled={busy} placeholder="https://arxiv.org/abs/2401.12345" aria-describedby={`${id}-arxiv-help`} />
-            <button className={styles.extractButton} disabled={busy} type="submit">Analyze paper</button>
+            <input
+              ref={arxivInputRef}
+              id={`${id}-arxiv-url`}
+              type="text"
+              inputMode="url"
+              autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              maxLength={500}
+              value={arxivUrl}
+              onChange={(event) => { setArxivUrl(event.currentTarget.value); setArxivError(null); }}
+              disabled={busy}
+              placeholder="https://arxiv.org/abs/2401.12345"
+              aria-describedby={`${id}-arxiv-help${arxivError ? ` ${id}-arxiv-error` : ""}`}
+              aria-invalid={arxivError ? true : undefined}
+            />
+            <button className={styles.extractButton} disabled={busy} type="submit">{importing ? "Importing…" : "Analyze paper"}</button>
           </div>
-          <p id={`${id}-arxiv-help`} className={styles.description}>Paste an abstract, PDF, or HTML link. We retrieve the available paper text and generate questions grounded in a selected section.</p>
+          <p id={`${id}-arxiv-help`} className={styles.description}>Paste an abstract, PDF, or HTML link, or just the ID (for example 2401.12345). We retrieve the paper’s text and prepare questions grounded in one of its sections.</p>
+          {arxivError && <p id={`${id}-arxiv-error`} className={styles.error} role="alert">{arxivError}</p>}
         </form>
-        {(arxivProgress || isGenerating) && <p role="status" aria-live="polite">{isGenerating ? "Generating grounded research and comprehension questions…" : arxivProgress ? ARXIV_PROGRESS[arxivProgress] : ""}</p>}
-        {arxivProgress && arxivProgress !== "saving" && <button type="button" className={styles.retryGrade} onClick={() => arxivController.current?.abort()}>Cancel import</button>}
+        {(importing || generatingAfterImport) && (
+          <div className={styles.importStatus}>
+            <p role="status" aria-live="polite" className={styles.working}>{isGenerating ? "Paper imported. Generating questions grounded in a selected section…" : arxivProgress ? ARXIV_PROGRESS[arxivProgress] : "Retrieving the paper from arXiv…"}</p>
+            {arxivProgress && arxivProgress !== "saving" && <button type="button" className={styles.retryGrade} onClick={() => arxivController.current?.abort()}>Cancel import</button>}
+          </div>
+        )}
+        <details className={styles.pdfFallback} open={selectedFile !== null}>
+          <summary>Or upload a PDF instead</summary>
+          <div className={styles.selectionRow}>
+            <svg className={styles.paperIcon} viewBox="0 0 32 40" aria-hidden="true">
+              <path d="M6 2h13l7 7v29H6zM19 2v7h7M11 17h10M11 23h10M11 29h7" />
+            </svg>
+            <div className={styles.selection}>
+              <div id={selectionId} role="status" aria-live="polite" aria-atomic="true">
+                {selectedFile ? (
+                  <>
+                    <p className={styles.filename}>{selectedFile.name}</p>
+                    <p className={styles.metadata}>{formatFileSize(selectedFile.size)} · Selected in this browser</p>
+                  </>
+                ) : (
+                  <>
+                    <p className={styles.filename}>Have the PDF already?</p>
+                    <p className={styles.metadata}>Select one text-based PDF research paper.</p>
+                  </>
+                )}
+              </div>
+            </div>
+            <div className={styles.control}>
+              <input
+                id={fileInputId}
+                type="file"
+                accept=".pdf,application/pdf"
+                className={styles.fileInput}
+                aria-label={controlLabel}
+                aria-describedby={describedBy}
+                aria-invalid={error ? true : undefined}
+                onChange={(event) => void handleSelection(event)}
+                disabled={busy}
+                tabIndex={0}
+              />
+              <label htmlFor={fileInputId} className={styles.chooseButton} aria-describedby={describedBy}>
+                {controlLabel}
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 5l7 7-7 7" /></svg>
+              </label>
+            </div>
+          </div>
+          {selectedFile && !paper?.hasPdf && <label className={styles.pdfOptIn}><input type="checkbox" checked={storeOriginal} disabled={busy} onChange={(event) => setStoreOriginal(event.currentTarget.checked)} />Save the original PDF privately to my account so I can reopen its pages on another device (up to 20 MB).</label>}
+          {paper && selectedFile && storeOriginal && !paper.hasPdf && <button type="button" className={styles.retryGrade} disabled={busy} onClick={() => void saveOriginalPdf(paper, selectedFile)}>{pdfSaving ? "Saving original PDF…" : "Save original PDF"}</button>}
+          {selectedFile && !paper && (
+            <button type="button" className={styles.extractButton} disabled={busy} onClick={() => void handleExtraction()}>
+              {isExtracting ? "Extracting and saving…" : extraction?.status === "success" ? "Retry saving paper" : "Extract and save paper"}
+            </button>
+          )}
+          {isExtracting && selectedFile && <p role="status" className={`${styles.description} ${styles.working}`}>Reading the PDF text in your browser and saving it to your account…</p>}
+        </details>
+        <p id={descriptionId} className={styles.dataDisclosure}>
+          Use only public, published papers. Paper text, generated guides and questions, and your progress are saved privately to your account; saved attempts are kept for up to 90 days. Creating a guide or questions sends the selected section to Google Gemini, and grading also sends your answer. The original PDF is uploaded only if you choose to save it. <Link href="/data-handling" target="_blank" rel="noopener noreferrer">Read how your data is handled</Link>.
+        </p>
       </section>
       <section className={styles.paperLibrary} aria-labelledby="paper-library-heading">
         <div className={styles.libraryHeading}><div><p className={styles.eyebrow}>Saved to your account</p><h2 id="paper-library-heading">Your paper library</h2></div><button type="button" className={styles.retryGrade} disabled={workspace.libraryLoading || busy} onClick={() => void workspace.refreshLibrary()}>Refresh library</button></div>
-        {workspace.libraryLoading && <p role="status">Loading saved papers…</p>}
-        {workspace.libraryError && <p role="alert">{workspace.libraryError}</p>}
-        {!workspace.libraryLoading && !workspace.libraryError && workspace.papers.length === 0 && <p>Your saved papers will appear here. Add a paper below to begin.</p>}
-        <ul className={styles.libraryList}>{workspace.papers.map((saved) => <li key={saved.id}><button type="button" disabled={busy} aria-current={paper?.id === saved.id ? "true" : undefined} onClick={() => void openSavedPaper(saved.id)}><strong>{saved.filename}</strong><span>{saved.hasPdf ? "PDF and learning work" : "Saved text and learning work"} · Updated {new Date(saved.updatedAt).toLocaleDateString()}</span><span>Continue reading →</span></button></li>)}</ul>
+        {workspace.libraryLoading && <p role="status" className={styles.working}>Loading saved papers…</p>}
+        {workspace.libraryError && <p role="alert" className={styles.error}>{workspace.libraryError}</p>}
+        {!workspace.libraryLoading && !workspace.libraryError && workspace.papers.length === 0 && <p className={styles.libraryEmpty}>No saved papers yet. Papers you add are kept here so you can pick up where you left off.</p>}
+        <ul className={styles.libraryList}>{workspace.papers.map((saved) => <li key={saved.id}><button type="button" disabled={busy} aria-current={paper?.id === saved.id ? "true" : undefined} onClick={() => void openSavedPaper(saved.id)}><strong>{saved.filename}</strong><span>{saved.hasPdf ? "PDF and learning work" : "Saved text and learning work"} · Updated {new Date(saved.updatedAt).toLocaleDateString()}</span><span className={styles.libraryAction}>{paper?.id === saved.id ? "Open now" : "Continue reading →"}</span></button></li>)}</ul>
         {workspace.nextCursor && <button type="button" className={styles.retryGrade} disabled={workspace.libraryLoading} onClick={() => void workspace.refreshLibrary(workspace.nextCursor ?? undefined)}>Load more papers</button>}
       </section>
       <div className={styles.workspaceHeading}>
         <div>
           <p className={styles.eyebrow}>Current paper</p>
-          <h2>{paper?.filename ?? selectedFile?.name ?? "Choose a paper to begin"}</h2>
-          <p>{selectedSection && extraction?.status === "success" ? `${selectedSection.title} · Section ${sectionIndex + 1} of ${sections.length} · ${stage.replaceAll("_", " ").toLowerCase()}` : "Save a paper to keep its guides, questions, drafts, and reading position in your account."}</p>
+          <h2>{paperTitle ?? "No paper open yet"}</h2>
+          {!paper && <p>{selectedFile ? "Extract and save this PDF to start its guide and questions." : "Add a paper above or reopen one from your library. Its guide, questions, drafts, and reading position are saved to your account."}</p>}
         </div>
       </div>
-      <details className={styles.pdfFallback} open={selectedFile !== null}>
-      <summary>Or upload a PDF</summary>
-      <div className={styles.selectionRow}>
-        <svg className={styles.paperIcon} viewBox="0 0 32 40" aria-hidden="true">
-          <path d="M6 2h13l7 7v29H6zM19 2v7h7M11 17h10M11 23h10M11 29h7" />
-        </svg>
-        <div className={styles.selection}>
-          <div id={selectionId} role="status" aria-live="polite" aria-atomic="true">
-            {selectedFile ? (
-              <>
-                <p className={styles.filename}>{selectedFile.name}</p>
-                <p className={styles.metadata}>
-                  {formatFileSize(selectedFile.size)} · Selected in this browser
-                </p>
-              </>
-            ) : (
-              <>
-                <p className={styles.filename}>Make room for your next paper.</p>
-                <p className={styles.metadata}>Select one PDF research paper.</p>
-              </>
-            )}
-          </div>
+      {paper && (
+        <div className={saveProblem ? styles.saveProblem : styles.saveStatus} aria-live="polite">
+          {saveLabel && <strong>{saveLabel}</strong>}
+          {workspace.saveError && <p role="alert">{workspace.saveError}</p>}
+          {workspace.saveStatus === "failed" && <button type="button" className={styles.retryGrade} onClick={() => void workspace.flush()}>Retry saving progress</button>}
+          {workspace.saveStatus === "conflict" && <div className={styles.versionActions}><button type="button" className={styles.retryGrade} onClick={() => { if (window.confirm("Discard this browser’s unsaved draft and load the saved version?")) void workspace.resolveConflict(false).catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "The saved version could not be loaded.")); }}>Load saved version</button><button type="button" className={styles.retryGrade} onClick={() => { if (window.confirm("Replace the other device’s saved progress with this browser’s draft?")) void workspace.resolveConflict(true).catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "Your draft could not be saved.")); }}>Keep this draft</button></div>}
         </div>
-        <div className={styles.control}>
-          <input
-            id={fileInputId}
-            type="file"
-            accept=".pdf,application/pdf"
-            className={styles.fileInput}
-            aria-label={controlLabel}
-            aria-describedby={describedBy}
-            aria-invalid={error ? true : undefined}
-            onChange={(event) => void handleSelection(event)}
-            disabled={busy}
-            tabIndex={0}
-          />
-          <label
-            htmlFor={fileInputId}
-            className={styles.chooseButton}
-            aria-describedby={describedBy}
-          >
-            {controlLabel}
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M4 12h15M13 5l7 7-7 7" />
-            </svg>
-          </label>
-        </div>
-      </div>
-      </details>
-      {paper?.metadata && <section className={styles.paperPreview} aria-label="Paper preview">
-        <h3>{paper.metadata.title}</h3>
-        {paper.metadata.authors.length > 0 && <p>{paper.metadata.authors.join(", ")}</p>}
+      )}
+      {paper?.metadata && <section className={styles.paperPreview} aria-label="Paper details">
+        {paper.metadata.authors.length > 0 && <p className={styles.paperAuthors}>{paper.metadata.authors.join(", ")}</p>}
         <p><strong>{paper.metadata.fullTextAvailable ? `Full text · ${paper.metadata.extractionMethod.replaceAll("_", " ")}` : "Abstract-only analysis — full text unavailable"}</strong>{paper.metadata.arxivId ? ` · arXiv:${paper.metadata.arxivId}${paper.metadata.version ?? ""}` : ""}</p>
         {paper.metadata.abstract && <details open><summary>Abstract</summary><p>{paper.metadata.abstract}</p></details>}
         {paper.metadata.warnings.map((warning) => <p key={warning} role="status">{warning}</p>)}
         {paper.metadata.sourceUrl && <a href={paper.metadata.sourceUrl} target="_blank" rel="noopener noreferrer">Read the original on arXiv ↗</a>}
       </section>}
-      <p id={descriptionId} className={styles.description}>
-        Saving a paper stores its extracted text and learning work privately in your account. Generating guides or questions sends the selected section to Gemini; grading also sends your answer. The original PDF is uploaded only when you choose to save it below.
-      </p>
-      <p className={styles.dataDisclosure}>
-        Use only public, published papers. Before Gemini creates a guide or questions, the selected section text is sent to Google; grading also sends your answer. Imported paper text, generated materials, and your progress are saved to your account; saved attempts are kept for up to 90 days. <Link href="/data-handling" target="_blank" rel="noopener noreferrer">Read how your data is handled</Link>.
-      </p>
       {notice && <p className={styles.saveNotice} role="status">{notice}</p>}
-      {paper && <div className={styles.saveNotice} aria-live="polite"><strong>{workspace.saveStatus === "saved" ? "Saved to your account" : workspace.saveStatus === "saving" ? "Saving your progress…" : workspace.saveStatus === "conflict" ? "Conflicting saved versions" : workspace.saveStatus === "failed" ? "Save failed" : ""}</strong>{workspace.saveError && <p role="alert">{workspace.saveError}</p>}{workspace.saveStatus === "failed" && <button type="button" className={styles.retryGrade} onClick={() => void workspace.flush()}>Retry saving progress</button>}{workspace.saveStatus === "conflict" && <div className={styles.versionActions}><button type="button" className={styles.retryGrade} onClick={() => { if (window.confirm("Discard this browser’s unsaved draft and load the saved version?")) void workspace.resolveConflict(false).catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "The saved version could not be loaded.")); }}>Load saved version</button><button type="button" className={styles.retryGrade} onClick={() => { if (window.confirm("Replace the other device’s saved progress with this browser’s draft?")) void workspace.resolveConflict(true).catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "Your draft could not be saved.")); }}>Keep this draft</button></div>}</div>}
       {workspace.recoveryWarning && <p role="alert" className={styles.error}>{workspace.recoveryWarning}</p>}
-      {selectedFile && !paper?.hasPdf && <label className={styles.pdfOptIn}><input type="checkbox" checked={storeOriginal} disabled={busy} onChange={(event) => setStoreOriginal(event.currentTarget.checked)} />Save the original PDF privately to my account so I can reopen its pages on another device (up to 20 MB).</label>}
-      {paper && selectedFile && storeOriginal && !paper.hasPdf && <button type="button" className={styles.retryGrade} disabled={busy} onClick={() => void saveOriginalPdf(paper, selectedFile)}>{pdfSaving ? "Saving original PDF…" : "Save original PDF"}</button>}
       {pdfError && <p className={styles.error} role="alert">{pdfError}</p>}
       {error && <p id={errorId} className={styles.error} role="alert">{error}</p>}
-      {selectedFile && !paper && (
-        <button
-          type="button"
-          className={styles.extractButton}
-          disabled={busy}
-          onClick={() => void handleExtraction()}
-        >
-          {isExtracting ? "Extracting and saving…" : extraction?.status === "success" ? "Retry saving paper" : "Extract and save paper"}
-        </button>
-      )}
-      <div className={styles.progressStrip} aria-label="Paper and session progress">
+      {paper && <div className={styles.progressStrip} aria-label="Paper and session progress">
         <div><span>Reading</span><strong>{selectedSection ? `${selectedSection.title} · ${sectionIndex + 1}/${sections.length}` : "No section selected"}</strong></div>
-        <div><span>Saved learning stage</span><strong>{selectedSection ? stage.replaceAll("_", " ").toLowerCase() : "Choose a paper"}</strong></div>
+        <div><span>Learning stage</span><strong>{selectedSection ? STAGE_LABELS[stage] : "—"}</strong></div>
         <div><span>Current question</span><strong>{currentQuestion && questionSet ? `${questionIndex + 1} of ${questionSet.questions.length}` : "Not started"}</strong></div>
-        <div><span>Saved answers for this paper</span><strong>{!selectedPaperId ? "Select and extract" : attemptsLoading ? "Loading…" : attemptsError ? "Unavailable" : paperResults?.questionsAnswered ?? 0}</strong></div>
-        <div><span>Average saved score</span><strong>{!selectedPaperId ? "—" : attemptsLoading ? "Loading…" : attemptsError ? "Unavailable" : paperResults?.questionsAnswered ? `${paperResults.averageScorePercent}%` : "—"}</strong></div>
-      </div>
+        <div><span>Saved answers for this paper</span><strong>{attemptsLoading ? "Loading…" : attemptsError ? "Unavailable" : paperResults?.questionsAnswered ?? 0}</strong></div>
+        <div><span>Average saved score</span><strong>{attemptsLoading ? "Loading…" : attemptsError ? "Unavailable" : paperResults?.questionsAnswered ? `${paperResults.averageScorePercent}%` : "—"}</strong></div>
+      </div>}
       {selectedPaperId && !attemptsLoading && !attemptsError && paperResults && <div className={styles.conceptOverview} aria-label="Saved concept progress">
         <p><strong>Answered well</strong><span>{paperResults.conceptsAnsweredWell.length ? paperResults.conceptsAnsweredWell.join(", ") : "No concepts identified yet"}</span></p>
         <p><strong>Needs review</strong><span>{paperResults.conceptsNeedingReview.length ? paperResults.conceptsNeedingReview.join(", ") : "No concepts identified yet"}</span></p>
@@ -579,57 +615,36 @@ export default function PaperUpload() {
             <div><p className={styles.eyebrow}>Source material</p><h2 id="original-paper-heading">Original paper</h2></div>
             {pdfUrl && <a className={styles.openPdf} href={pdfUrl} target="_blank" rel="noopener noreferrer">Open original PDF ↗</a>}
           </div>
-          {pdfUrl && selectedFile ? <PdfViewer key={pdfUrl} file={selectedFile} pageNumber={progress.pdfPage} onPageChange={(pdfPage) => updateProgress((current) => ({ ...current, pdfPage }))} /> : selectedSection ? <div className={styles.sourceText}><h3>{selectedSection.title}</h3><pre className={styles.extractedText}>{selectedSection.content}</pre></div> : <p className={styles.emptyViewer}>Paste an arXiv link or upload a PDF to start reading.</p>}
-          <p className={styles.viewerNote}>{paper?.metadata?.arxivId ? "Extracted text is shown here. Use the arXiv link above to view the original figures and formatted paper." : paper?.hasPdf ? "The original PDF is saved privately in your account." : "The original PDF is not saved. You can opt in to saving uploaded PDF pages."}</p>
+          {pdfUrl && selectedFile ? <PdfViewer key={pdfUrl} file={selectedFile} pageNumber={progress.pdfPage} onPageChange={(pdfPage) => updateProgress((current) => ({ ...current, pdfPage }))} /> : selectedSection ? <div className={styles.sourceText}><h3>{selectedSection.title}</h3><pre className={styles.extractedText}>{selectedSection.content}</pre></div> : <p className={styles.emptyViewer}>The paper’s text or PDF pages will appear here once you add a paper.</p>}
+          {(paper || selectedFile) && <p className={styles.viewerNote}>{paper?.metadata?.arxivId ? "Extracted text is shown here. Use the arXiv link above to view the original figures and formatted paper." : paper?.hasPdf ? "The original PDF is saved privately in your account." : "The original PDF is not saved. You can opt in to saving uploaded PDF pages."}</p>}
         </section>
       {extraction && (
         <section className={styles.extraction} aria-label="Paper analysis">
           {extraction.status === "success" ? (
             <>
-              <p className={styles.extractionStatus} role="status">
-                Text extracted from {extraction.filename}.
-              </p>
-              {questionSet?.researchQuestions && <section className={styles.researchQuestions} aria-label="Proposed research questions">
-                <h3>Proposed research questions</h3>
-                <p>Based on {questionSet.sourceSection.title}{paper?.metadata?.fullTextAvailable === false ? " · Abstract-only analysis" : ""}. These are proposals for investigation.</p>
-                {questionSet.researchQuestions.length === 0 && <p>No explicit research gap was supported by this section. Try the discussion, limitations, or conclusion section.</p>}
-                {questionSet.researchQuestions.map((question) => <article key={question.question}>
-                  <h4>{question.question}</h4><p>{question.rationale}</p><p><strong>Research gap:</strong> {question.researchGap}</p>
-                  <blockquote>{question.sourceEvidence}</blockquote><p>Source: {question.sourceSection.title}</p>
-                </article>)}
-              </section>}
               <div className={styles.viewButtons} role="group" aria-label="Learning views">
                 <button type="button" aria-pressed={activeView === "guide"} onClick={() => setActiveView("guide")}>Guide</button>
                 <button type="button" aria-pressed={activeView === "questions"} onClick={() => setActiveView("questions")}>Questions</button>
               </div>
               {paper?.metadata?.arxivId && !questionSet && <button type="button" className={styles.generateButton} disabled={busy || historyLoading || !selectedSection} onClick={() => void handleQuestionGeneration()}>Generate questions for this section</button>}
-              {activeView === "guide" && <details className={styles.textFallback}>
-                <summary>Read extracted section text</summary>
-                <div className={styles.sectionList} aria-label="Detected paper sections">
-                {sections.map((section) => (
-                  <details className={styles.paperSection} key={section.id} open={stage === "READING" && section.id === selectedSection?.id}>
-                    <summary>
-                      <span>{section.title}</span>
-                      <span className={styles.sectionOrder}>Section {section.order}</span>
-                    </summary>
-                    <pre className={styles.extractedText}>{section.content}</pre>
-                  </details>
-                ))}
-                </div>
-              </details>}
               {paper && sections.length > 0 && (
                 <div className={styles.questionGenerator}>
-                  <p className={styles.flowProgress} role="status">Section {Math.max(sectionIndex + 1, 1)} of {sections.length} · {stage.replaceAll("_", " ")}</p>
-                  {activeView === "guide" && stage === "PREVIEW" && <p className={styles.flowInstruction}>Preview this section with a source-grounded guide before reading the original paper.</p>}
-                  {activeView === "guide" && stage === "READING" && <p className={styles.flowInstruction}>Read the original PDF alongside the guide, then start the checkpoint.</p>}
-                  {activeView === "questions" && stage === "CHECKPOINT" && <p className={styles.flowInstruction}>Answer each question and submit it for feedback. Your draft saves automatically to your account.</p>}
-                  {activeView === "questions" && stage === "FEEDBACK" && <p className={styles.flowInstruction}>You have received feedback for every question in this section.</p>}
-                  {activeView === "questions" && stage === "REVIEW" && <p className={styles.flowInstruction}>Review your answers and feedback before moving on.</p>}
-                  {stage === "NEXT_SECTION" && <p className={styles.flowInstruction}>You finished the final section. This paper has no more sections to review.</p>}
-                  {activeView === "questions" && !hasQuestions && stage !== "NEXT_SECTION" && <p className={styles.flowInstruction}>Questions open after the guide and reading step. Use the Guide view to continue.</p>}
-                  {<label className={styles.sectionSelectLabel} htmlFor={`${id}-question-section`}>Selected paper section</label>}
+                  <StageSteps stage={stage} sectionNumber={Math.max(sectionIndex + 1, 1)} sectionCount={sections.length} />
+                  {activeView === "guide" && stage === "PREVIEW" && <p className={styles.flowInstruction}>Start with a short, source-grounded guide to this section before reading the original paper.</p>}
+                  {activeView === "guide" && stage === "READING" && <p className={styles.flowInstruction}>Read the section alongside the guide, then start the checkpoint to test your understanding.</p>}
+                  {activeView === "questions" && stage === "CHECKPOINT" && <p className={styles.flowInstruction}>Answer each question in your own words and submit it for feedback. Drafts save automatically.</p>}
+                  {activeView === "questions" && stage === "FEEDBACK" && <p className={styles.flowInstruction}>You have feedback for every question in this section.</p>}
+                  {activeView === "questions" && stage === "REVIEW" && <p className={styles.flowInstruction}>Look back over your answers and feedback before moving on.</p>}
+                  {activeView === "questions" && !hasQuestions && stage !== "NEXT_SECTION" && <p className={styles.flowInstruction}>Questions open after the guide and reading step. Switch to Guide to continue.</p>}
+                  {activeView === "guide" && stage !== "PREVIEW" && !guide && !historyLoading && !historyError && (
+                    <div className={styles.flowInstruction}>
+                      <p>This section has no reading guide yet. A guide previews its objective, key ideas, and terms.</p>
+                      <button type="button" className={styles.retryGrade} disabled={!selectedSection || busy} onClick={() => void handleGuideGeneration()}>{isGeneratingGuide ? "Preparing guide…" : "Prepare reading guide"}</button>
+                    </div>
+                  )}
+                  <label className={styles.sectionSelectLabel} htmlFor={`${id}-question-section`}>Section</label>
                   <div className={styles.questionControls}>
-                    {<select
+                    <select
                       id={`${id}-question-section`}
                       className={styles.sectionSelect}
                       value={selectedSection?.id ?? ""}
@@ -637,7 +652,7 @@ export default function PaperUpload() {
                       onChange={(event) => selectSection(event.currentTarget.value)}
                     >
                       {sections.map((section) => <option key={section.id} value={section.id}>{section.title}</option>)}
-                    </select>}
+                    </select>
                     {activeView === "guide" && stage === "PREVIEW" && <button
                       type="button"
                       className={styles.generateButton}
@@ -655,17 +670,16 @@ export default function PaperUpload() {
                       {isGenerating ? "Opening checkpoint…" : "Start comprehension checkpoint"}
                     </button>}
                   </div>
-                  {historyLoading && <p role="status">Loading saved guide and question versions…</p>}
+                  {isGeneratingGuide && <p role="status" className={`${styles.flowInstruction} ${styles.working}`}>Preparing a reading guide from this section…</p>}
+                  {isGenerating && !generatingAfterImport && <p role="status" className={`${styles.flowInstruction} ${styles.working}`}>Generating questions grounded in this section…</p>}
+                  {historyLoading && <p role="status" className={`${styles.flowInstruction} ${styles.working}`}>Loading saved guide and question versions…</p>}
                   {historyError && <p className={styles.error} role="alert">{historyError} Reopen this paper to retry loading saved versions.</p>}
-                  <div className={styles.versionActions}>
-                    {artifacts.some((item) => item.kind === "guide") && <label>Guide version<select aria-label="Saved guide version" value={sectionProgress.guideId ?? ""} disabled={busy || historyLoading} onChange={(event) => { const guideId = event.currentTarget.value; updateSection(selectedSectionId, (current) => ({ ...current, guideId: guideId || null, activeView: "guide", stage: current.stage === "PREVIEW" ? "READING" : current.stage })); }}><option value="" disabled>Choose a saved guide</option>{artifacts.filter((item) => item.kind === "guide").sort((a,b) => b.version - a.version).map((item) => <option key={item.id} value={item.id}>Version {item.version} · {new Date(item.createdAt).toLocaleString()}</option>)}</select></label>}
-                    {artifacts.some((item) => item.kind === "questions") && <label>Question version<select aria-label="Saved question version" value={sectionProgress.questionSetId ?? ""} disabled={busy || historyLoading} onChange={(event) => { const questionSetId = event.currentTarget.value; updateSection(selectedSectionId, (current) => ({ ...current, questionSetId: questionSetId || null, activeView: "questions", questionIndex: 0, stage: "CHECKPOINT" })); }}><option value="" disabled>Choose saved questions</option>{artifacts.filter((item) => item.kind === "questions").sort((a,b) => b.version - a.version).map((item) => <option key={item.id} value={item.id}>Version {item.version} · {new Date(item.createdAt).toLocaleString()}</option>)}</select></label>}
-                    {olderGuides && <button type="button" className={styles.retryGrade} disabled={busy} onClick={() => void loadOlderVersions("guide")}>Load older guide versions</button>}
-                    {olderQuestions && <button type="button" className={styles.retryGrade} disabled={busy} onClick={() => void loadOlderVersions("questions")}>Load older question versions</button>}
-                    <button type="button" className={styles.retryGrade} disabled={busy || historyLoading} onClick={() => void generate("guide", true)}>Generate a new guide version</button>
-                    {(guide || questionSet || paper?.metadata?.arxivId) && <button type="button" className={styles.retryGrade} disabled={busy || historyLoading} onClick={() => void generate("questions", true)}>Generate a new question version</button>}
-                  </div>
-                  {error && <button type="button" className={styles.retryGrade} disabled={busy || historyLoading} onClick={() => void handleQuestionGeneration()}>Retry question request</button>}
+                  {questionError && (
+                    <div className={styles.guideError} role="alert">
+                      <p>{questionError}</p>
+                      <button type="button" className={styles.retryGrade} disabled={busy || historyLoading} onClick={() => void handleQuestionGeneration()}>Retry question request</button>
+                    </div>
+                  )}
                   {activeView === "guide" && guideError && (
                     <div className={styles.guideError} role="alert">
                       <p>{guideError}</p>
@@ -700,6 +714,7 @@ export default function PaperUpload() {
                         return (
                           <article className={styles.generatedQuestion} aria-live="polite" aria-atomic="true">
                             <div className={styles.questionMeta}>
+                              <span>Question {questionIndex + 1} of {questionSet.questions.length}</span>
                               <span>{question.type}</span>
                               <span>{question.difficulty}</span>
                             </div>
@@ -728,7 +743,7 @@ export default function PaperUpload() {
                               />
                               <div className={styles.answerActions}>
                                 <button type="submit" className={styles.submitAnswer} disabled={answer.isGrading || isCurrentGrade}>{answer.isGrading ? "Grading answer…" : isCurrentGrade ? "Feedback saved for this answer" : answer.submitted === null ? "Submit and grade" : "Grade revised answer"}</button>
-                                <span role="status" aria-live="polite">
+                                <span role="status" aria-live="polite" className={answer.isGrading ? styles.working : undefined}>
                                   {answer.isGrading ? "Checking your answer against the rubric and paper section…" : isCurrentGrade ? answer.persistence === "saving" ? "Feedback is ready; saving this attempt…" : answer.persistence === "saved" ? "Feedback and attempt saved." : answer.persistence === "failed" ? "Feedback is ready, but this attempt was not saved." : "Feedback is ready." : isSaved ? "Response submitted for this question." : answer.submitted !== null ? "You have changes that are not submitted yet." : ""}
                                 </span>
                               </div>
@@ -760,9 +775,9 @@ export default function PaperUpload() {
                               )}
                             </form>
                             <nav className={styles.questionNavigation} aria-label="Question navigation">
-                              <button type="button" disabled={questionIndex === 0} onClick={() => setQuestionIndex((current) => current - 1)}>Previous question</button>
+                              <button type="button" disabled={questionIndex === 0} onClick={() => setQuestionIndex((current) => current - 1)}>← Previous</button>
                               <span>Question {questionIndex + 1} of {questionSet.questions.length}</span>
-                              <button type="button" disabled={questionIndex === questionSet.questions.length - 1} onClick={() => setQuestionIndex((current) => current + 1)}>Next question</button>
+                              <button type="button" disabled={questionIndex === questionSet.questions.length - 1} onClick={() => setQuestionIndex((current) => current + 1)}>Next →</button>
                             </nav>
                           </article>
                         );
@@ -780,6 +795,53 @@ export default function PaperUpload() {
                     if (hasNextSection) selectSection(sections[sectionIndex + 1].id);
                     else transition({ type: "ADVANCE_SECTION", hasNextSection: false });
                   }}>{hasNextSection ? "Continue to next section" : "Finish paper"}</button>}
+                  {stage === "NEXT_SECTION" && (
+                    <section className={styles.completion} aria-labelledby={`${id}-complete-heading`}>
+                      <p className={styles.eyebrow}>Paper complete</p>
+                      <h3 id={`${id}-complete-heading`}>You worked through every section of this paper.</h3>
+                      <p>{paperResults?.questionsAnswered ? `${paperResults.questionsAnswered} saved answer${paperResults.questionsAnswered === 1 ? "" : "s"} · average score ${paperResults.averageScorePercent}%.` : "Your answers and feedback are saved with this paper."}</p>
+                      {paperResults && paperResults.conceptsNeedingReview.length > 0 && <p><strong>Worth revisiting:</strong> {paperResults.conceptsNeedingReview.join(", ")}</p>}
+                      <div className={styles.completionActions}>
+                        <a className={styles.generateButton} href="#paper-results">See your learning results</a>
+                        <button type="button" className={styles.retryGrade} onClick={startAnotherPaper}>Start another paper</button>
+                      </div>
+                    </section>
+                  )}
+                  {activeView === "questions" && questionSet?.researchQuestions && <section className={styles.researchQuestions} aria-label="Proposed research questions">
+                    <h3>Proposed research questions</h3>
+                    <p>Based on {questionSet.sourceSection.title}{paper?.metadata?.fullTextAvailable === false ? " · Abstract-only analysis" : ""}. These are proposals for investigation.</p>
+                    {questionSet.researchQuestions.length === 0 && <p>No explicit research gap was supported by this section. Try the discussion, limitations, or conclusion section.</p>}
+                    {questionSet.researchQuestions.map((question) => <article key={question.question}>
+                      <h4>{question.question}</h4><p>{question.rationale}</p><p><strong>Research gap:</strong> {question.researchGap}</p>
+                      <blockquote>{question.sourceEvidence}</blockquote><p>Source: {question.sourceSection.title}</p>
+                    </article>)}
+                  </section>}
+                  {activeView === "guide" && <details className={styles.textFallback}>
+                    <summary>Read extracted section text</summary>
+                    <div className={styles.sectionList} aria-label="Detected paper sections">
+                    {sections.map((section) => (
+                      <details className={styles.paperSection} key={section.id} open={stage === "READING" && section.id === selectedSection?.id}>
+                        <summary>
+                          <span>{section.title}</span>
+                          <span className={styles.sectionOrder}>Section {section.order}</span>
+                        </summary>
+                        <pre className={styles.extractedText}>{section.content}</pre>
+                      </details>
+                    ))}
+                    </div>
+                  </details>}
+                  <details className={styles.advanced}>
+                    <summary>Saved versions and regeneration</summary>
+                    <div className={styles.versionActions}>
+                      {artifacts.some((item) => item.kind === "guide") && <label>Guide version<select aria-label="Saved guide version" value={sectionProgress.guideId ?? ""} disabled={busy || historyLoading} onChange={(event) => { const guideId = event.currentTarget.value; updateSection(selectedSectionId, (current) => ({ ...current, guideId: guideId || null, activeView: "guide", stage: current.stage === "PREVIEW" ? "READING" : current.stage })); }}><option value="" disabled>Choose a saved guide</option>{artifacts.filter((item) => item.kind === "guide").sort((a,b) => b.version - a.version).map((item) => <option key={item.id} value={item.id}>Version {item.version} · {new Date(item.createdAt).toLocaleString()}</option>)}</select></label>}
+                      {artifacts.some((item) => item.kind === "questions") && <label>Question version<select aria-label="Saved question version" value={sectionProgress.questionSetId ?? ""} disabled={busy || historyLoading} onChange={(event) => { const questionSetId = event.currentTarget.value; updateSection(selectedSectionId, (current) => ({ ...current, questionSetId: questionSetId || null, activeView: "questions", questionIndex: 0, stage: "CHECKPOINT" })); }}><option value="" disabled>Choose saved questions</option>{artifacts.filter((item) => item.kind === "questions").sort((a,b) => b.version - a.version).map((item) => <option key={item.id} value={item.id}>Version {item.version} · {new Date(item.createdAt).toLocaleString()}</option>)}</select></label>}
+                      {olderGuides && <button type="button" className={styles.retryGrade} disabled={busy} onClick={() => void loadOlderVersions("guide")}>Load older guide versions</button>}
+                      {olderQuestions && <button type="button" className={styles.retryGrade} disabled={busy} onClick={() => void loadOlderVersions("questions")}>Load older question versions</button>}
+                      <button type="button" className={styles.retryGrade} disabled={busy || historyLoading} onClick={() => void generate("guide", true)}>Generate a new guide version</button>
+                      {(guide || questionSet || paper?.metadata?.arxivId) && <button type="button" className={styles.retryGrade} disabled={busy || historyLoading} onClick={() => void generate("questions", true)}>Generate a new question version</button>}
+                    </div>
+                    <p className={styles.description}>Regenerating uses AI allowance. Earlier versions and your answers stay saved.</p>
+                  </details>
                 </div>
               )}
             </>
@@ -790,19 +852,13 @@ export default function PaperUpload() {
           )}
         </section>
       )}
-      {!extraction && <section className={styles.emptyLearning} aria-label="Learning workspace"><p className={styles.eyebrow}>Guide and questions</p><h2>{selectedFile ? "Extract the paper to continue" : "Start with a paper"}</h2><p>{selectedFile ? "Extract its text to see sections and prepare a reading guide." : "Paste an arXiv URL above. The guide and questions will appear here beside the paper text."}</p></section>}
+      {!extraction && <section className={styles.emptyLearning} aria-label="Learning workspace"><p className={styles.eyebrow}>Guide and questions</p><h2>{selectedFile ? "Extract the paper to continue" : "How it works"}</h2>{selectedFile ? <p>Extract its text to see sections and prepare a reading guide.</p> : <ol className={styles.howItWorks}><li><strong>Add a paper.</strong> Paste an arXiv link or ID above.</li><li><strong>Get your bearings.</strong> A short guide previews each section’s key ideas and terms.</li><li><strong>Check your understanding.</strong> Answer questions drawn from the paper and get feedback on each answer.</li></ol>}</section>}
       </div>
-      <section className={styles.savedAttempts} aria-labelledby="paper-results-heading">
+      <section id="paper-results" tabIndex={-1} className={styles.savedAttempts} aria-labelledby="paper-results-heading">
         <h2 id="paper-results-heading">Paper learning results</h2>
-        <p>New saved attempts belong to your account and appear when you sign in on another device.</p>
-        <p><Link href="/data-handling">Paper data and retention notice</Link></p>
-        {savedAttempts.length > 0 && !attemptsLoading && !attemptsError && (
-          <button type="button" className={styles.deleteButton} disabled={deletingAllAttempts || deletingAttemptId !== null} onClick={() => void deleteSavedAttempts()}>
-            {deletingAllAttempts ? "Deleting all attempts…" : "Delete all saved attempts in my account"}
-          </button>
-        )}
-        {deleteFeedback && <p role="status">{deleteFeedback}</p>}
-        {deleteError && <p role="alert">{deleteError}</p>}
+        <p className={styles.resultsIntro}>Saved attempts belong to your account and appear when you sign in on another device. <Link href="/data-handling">Data and retention notice</Link></p>
+        {deleteFeedback && <p role="status" className={styles.saveNotice}>{deleteFeedback}</p>}
+        {deleteError && <p role="alert" className={styles.error}>{deleteError}</p>}
         {legacyCount > 0 && !attemptsLoading && !attemptsError && (
           <div className={styles.legacyClaim}>
             <p>{legacyCount} older attempt{legacyCount === 1 ? "" : "s"} are still tied to this browser profile. Its cookie proves access to those attempts, but does not prove who originally saved them. Another person using this browser profile could claim them. Claim only attempts that belong to you.</p>
@@ -812,7 +868,7 @@ export default function PaperUpload() {
           </div>
         )}
         {claimFeedback && <p role="status">{claimFeedback}</p>}
-        {!selectedPaperId ? <p>Select and extract a paper to view its learning results.</p> : attemptsLoading ? <p role="status">Loading saved results…</p> : attemptsError ? <div role="alert"><p>{attemptsError}</p><button type="button" className={styles.retryGrade} onClick={() => void refreshAttempts()}>Retry loading</button></div> : paperResults && paperResults.questionsAnswered === 0 ? <p>No saved attempts for this paper yet.</p> : paperResults && (
+        {!selectedPaperId ? <p className={styles.libraryEmpty}>Open a paper to see its scores, concepts, and saved answers here.</p> : attemptsLoading ? <p role="status" className={styles.working}>Loading saved results…</p> : attemptsError ? <div role="alert" className={styles.gradingError}><p>{attemptsError}</p><button type="button" className={styles.retryGrade} onClick={() => void refreshAttempts()}>Retry loading</button></div> : paperResults && paperResults.questionsAnswered === 0 ? <p className={styles.libraryEmpty}>No saved attempts for this paper yet. Answers you submit for feedback are saved here.</p> : paperResults && (
           <>
             <dl className={styles.resultsSummary}>
               <div><dt>Saved questions answered</dt><dd>{paperResults.questionsAnswered}</dd></div>
@@ -834,7 +890,46 @@ export default function PaperUpload() {
             ))}
           </>
         )}
+        {savedAttempts.length > 0 && !attemptsLoading && !attemptsError && (
+          <div className={styles.dangerZone}>
+            <p>Remove every saved attempt in your account, including attempts for other papers.</p>
+            <button type="button" className={styles.deleteButton} disabled={deletingAllAttempts || deletingAttemptId !== null} onClick={() => void deleteSavedAttempts()}>
+              {deletingAllAttempts ? "Deleting all attempts…" : "Delete all saved attempts in my account"}
+            </button>
+          </div>
+        )}
       </section>
+    </div>
+  );
+}
+
+const STAGE_LABELS: Record<LearningStage, string> = {
+  PREVIEW: "Preview",
+  READING: "Reading",
+  CHECKPOINT: "Answering questions",
+  FEEDBACK: "Feedback ready",
+  REVIEW: "Reviewing",
+  NEXT_SECTION: "Paper complete",
+};
+
+const STAGE_STEPS: { label: string; stages: LearningStage[] }[] = [
+  { label: "Guide", stages: ["PREVIEW"] },
+  { label: "Read", stages: ["READING"] },
+  { label: "Answer", stages: ["CHECKPOINT"] },
+  { label: "Review", stages: ["FEEDBACK", "REVIEW"] },
+];
+
+/** Shows where the student is in the application-controlled section flow; it never changes the stage itself. */
+function StageSteps({ stage, sectionNumber, sectionCount }: { stage: LearningStage; sectionNumber: number; sectionCount: number }) {
+  const currentStep = stage === "NEXT_SECTION" ? STAGE_STEPS.length : STAGE_STEPS.findIndex(({ stages }) => stages.includes(stage));
+  return (
+    <div className={styles.stageProgress}>
+      <p className={styles.flowProgress}>Section {sectionNumber} of {sectionCount} · {STAGE_LABELS[stage]}</p>
+      <ol className={styles.stageSteps} aria-label="Steps for this section">
+        {STAGE_STEPS.map(({ label }, index) => (
+          <li key={label} data-state={index < currentStep ? "past" : index === currentStep ? "current" : "upcoming"} aria-current={index === currentStep ? "step" : undefined}>{label}</li>
+        ))}
+      </ol>
     </div>
   );
 }

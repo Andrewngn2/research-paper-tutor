@@ -84,9 +84,9 @@ export default function AuthForm({ confirmationFailed, authUnavailable, returnTo
       <h1>{mode === "login" ? "Welcome back." : "Begin here."}</h1>
       <p className="auth-intro">{mode === "login" ? "Log in with your email and password." : "Create an account with your email and password."}</p>
 
-      <div className="auth-mode" aria-label="Account action">
-        <button type="button" aria-current={mode === "login" ? "page" : undefined} onClick={() => changeMode("login")}>Log in</button>
-        <button type="button" aria-current={mode === "signup" ? "page" : undefined} onClick={() => changeMode("signup")}>Sign up with email</button>
+      <div className="auth-mode" role="group" aria-label="Account action">
+        <button type="button" aria-pressed={mode === "login"} onClick={() => changeMode("login")}>Log in</button>
+        <button type="button" aria-pressed={mode === "signup"} onClick={() => changeMode("signup")}>Create an account</button>
       </div>
 
       {!configured && <p className="auth-message auth-message--error" role="alert">{AUTH_CONFIG_MESSAGE}</p>}

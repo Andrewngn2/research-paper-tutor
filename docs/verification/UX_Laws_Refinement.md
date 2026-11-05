@@ -1,0 +1,51 @@
+# Laws of UX refinement — audit and verification
+
+Not a roadmap ticket. The owner asked for it directly (frontend UX and presentation only), on branch `codex/ux-laws-refinement`, which starts from `codex/release-candidate-t0019-t0025` @ `e7a590e`. No API, schema, auth, or learning-flow logic changed. The one non-presentation change is a client-side arXiv input normalizer. The server still validates every URL with the same `parseArxivUrl()`.
+
+## Phase 1 — Audit (prioritized)
+
+| # | Area | Law(s) | Friction | Change | Benefit | Risk |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | Dashboard arXiv input | Postel | `type="url"` + `required` let the browser reject `2401.12345`, `arXiv:2401.12345`, and `arxiv.org/abs/…` with a generic native message | Text input with `inputMode="url"`. `normalizeArxivInput()` expands an unambiguous ID or a link without `https://` into a full URL and writes it back into the field, so the change is visible | Students can paste what they have | Low: the server is unchanged and still validates |
+| 2 | arXiv errors | Proximity, Peak-End | Errors appeared several sections below the input, in grey body text | Inline error under the input, with `aria-invalid` / `aria-describedby` and focus returned to the field | The student sees the error where they typed | Low |
+| 3 | All errors | Similarity, Von Restorff | `.error` looked like ordinary muted text | The error palette from the auth pages (red left rule, tinted background) is reused for errors, grading/guide failures, and save conflicts | Errors are noticeable and consistent | Low |
+| 4 | Version and regeneration controls | Hick, Tesler | Up to 6 secondary buttons and selects sat beside the primary step action at all times | Moved into a collapsed **Saved versions and regeneration** disclosure with an AI-allowance note | One clear next action | Low: every control is still there |
+| 5 | "Retry question request" | Hick, correctness of feedback | It appeared for any `error` (for example a bad URL or a file error) | Question-generation errors now have their own `questionError`, shown in the learning panel next to the retry button | The retry button only appears when it applies | Low |
+| 6 | Add-paper area | Proximity, Hick | The "Or upload a PDF" option sat below the library and the heading, away from the link input. Two paragraphs repeated the data notice | The PDF option, opt-in, and extract button moved into the add-paper section. The notices were merged into one without losing any facts | One place to add a paper | Low |
+| 7 | Stage display | Miller, Jakob | Raw enums ("checkpoint", "NEXT SECTION") appeared in three places | Human labels (`STAGE_LABELS`). A 4-step indicator (Guide → Read → Answer → Review) with `aria-current="step"`. The duplicate stage line was removed from the heading | The student doesn't have to remember where they are | Low: display only; the app still controls the stages |
+| 8 | Empty states | Cognitive load, first use | The progress strip showed "Select and extract / — / Not started" before any paper. The empty learning panel was vague | The strip appears only with a paper. The empty panel shows a 3-step "How it works". Smaller empty viewer | A calmer first screen that explains itself | Low |
+| 9 | Save status | Doherty, noise | A tinted bar was always shown, even when it had nothing to say ("idle") | A compact "All changes saved" line. Failures and conflicts use the error box | Feedback without noise | Low |
+| 10 | Loading | Doherty | Guide generation and question generation from the panel showed only a button label change. The question status appeared at the top of the page | Inline spinner status lines (`.working`, with a reduced-motion fallback) next to the control that started them. The button reads "Importing…" during an import | Visible progress where the student is looking | Low |
+| 11 | Completion | Peak-End | Finishing a paper showed one plain sentence | A completion panel: answer count, average score, concepts to revisit, **See your learning results**, **Start another paper** | A clear end and a next step | Low |
+| 12 | Reading density | Aesthetic-usability, accessibility | The guide was 12px, source evidence 10px, questions 13px, the textarea 12px | Guide 14px, evidence 12px, question 15px, answer 14px. Small labels now at least 11–12px | Easier reading of dense academic text | Low, but visible: type is slightly larger |
+| 13 | Targets | Fitts | Secondary buttons were about 30px tall. Question navigation and submit were 38px. PDF page buttons were 34px | Min 40–44px. Question navigation reads "← Previous / Next →" | Easier to click and tap | Low |
+| 14 | Focus | Accessibility | Light pages inherited the landing's light-grey focus ring (#c1c1c1, low contrast). `summary` had no style | A dark ring (#252720) on the dashboard and auth pages for links, buttons, summaries, and fields | Visible keyboard focus | Low |
+| 15 | Research questions | Hick, proximity | Shown above the Guide/Questions toggle in both views | Shown in the Questions view, after the checkpoint | The guide view stays focused | Low |
+| 16 | Results | Hick, safety | **Delete all saved attempts** was the first control in results | Moved to the end of the results section, with an explanation | A destructive action is no longer the focal point | Low |
+| 17 | Current paper | Peak-End | The heading showed the filename for arXiv papers, and the preview repeated the title | The heading shows the arXiv title. The preview shows authors, source, and abstract | An approachable introduction to the paper | Low |
+| 18 | Login mode switch | Jakob, accessibility | Buttons used `aria-current="page"`, under 44px | `aria-pressed` in a labelled group, 44px tall, "Create an account" | A standard toggle pattern | Low |
+| 19 | Landing hero / begin section | Jakob, first use | The hero didn't say what the app does. The begin widget said "Select one PDF" (arXiv is now the main path) | One concrete sentence about the workflow. CTA "Start with an arXiv paper". Begin widget copy updated | Students understand the app in one read | Low: headline and visuals unchanged |
+
+Not changed, recorded as follow-ups: F015 (library cards need the arXiv title, which requires an API field), F016 (FEEDBACK → REVIEW extra click, a flow change), F017 (`/data-handling` has no header).
+
+## Phase 3 — Verification
+
+| Check | Result |
+| --- | --- |
+| `npm run lint` | Pass (exit 0, 0 warnings) |
+| `npm run typecheck` | Pass |
+| `npm test` | Pass, 106/106 (rerun after the fixes) (adds the `normalizeArxivInput` test: accepted forms, untouched inputs, look-alike hosts still rejected) |
+| `npm run build` | Pass. Existing F014 pdfjs warning only |
+| Landing, 1280px | Pass: new hero sentence and CTA render; headline and visuals unchanged |
+| Landing, 375px | Pass: no horizontal overflow (`scrollWidth` 375) |
+| Login, 1280px and 375px | Pass: "Log in / Create an account" toggle, 44px tall; keyboard Tab gives a dark solid focus ring (`rgb(37, 39, 32)`, `:focus-visible` true); no overflow |
+| Dashboard first use, 1280px (signed in as the owner) | Pass: add-paper area first; collapsed "Or upload a PDF instead"; one merged data notice; "How it works" empty panel; no progress strip before a paper is open |
+| Invalid input `arxiv.org/abs/2413.99999` + Enter | Pass: the browser doesn't block the form; an inline red error appears under the field; `aria-invalid="true"`; `aria-describedby` includes the error; focus stays in the field. The first wording came from the shared validator and didn't mention IDs, so the browser now shows its own message (the server message is unchanged) |
+| Bare ID `1706.03762v7` + Enter | Pass: the field is rewritten to `https://arxiv.org/abs/1706.03762v7`, and the existing library paper is restored (duplicate, so no AI generation). The heading shows "Attention Is All You Need"; then "All changes saved to your account", the author list, and the stage label "Answering questions" |
+| Learning panel | Pass: 4-step indicator with Answer current; question card "Question 1 of 4"; larger question and answer text; research questions after the checkpoint in the Questions view |
+| Versions disclosure | Pass after a fix: `display:flex` had hidden the disclosure marker in Chrome, so a ▸ marker was added that rotates when open. Opens with Enter, with a dark solid focus ring |
+| Guide view for an arXiv section with no guide | **Fixed a dead end:** the Guide view was empty because arXiv imports skip the Preview stage. It now explains this and offers **Prepare reading guide**. The button itself wasn't clicked (it spends AI allowance) |
+| Dashboard, 375px | Pass: `scrollWidth` 375 and no element wider than the screen; full-width submit; stepper and versions controls fit |
+| Not exercised | The completion panel (needs every section finished), live import progress for a new paper (needs a new import and spends AI allowance), and PDF upload |
+
+AI educational quality: not affected; no prompts, schemas, or grading changed.

@@ -248,10 +248,10 @@ export default function LandingExperience() {
             <h1 id="hero-title" data-entrance>Knowledge,<br /><span>unbound.</span></h1>
             <p className="hero-description" data-entrance>
               Big ideas don’t have to feel out of reach.{" "}<br className="desktop-break" />
-              Find a clearer way through research, one paper at a time.
+              Paste an arXiv paper and work through it section by section, with a guide, questions drawn from the paper, and feedback on your answers.
             </p>
             <div className="hero-actions" data-entrance>
-              <Link className="button button--light" href="/dashboard">Find your starting point <Arrow /></Link>
+              <Link className="button button--light" href="/dashboard">Start with an arXiv paper <Arrow /></Link>
               <a onClick={navigateToSection} className="button button--outline" href="#approach">Discover the approach <Arrow /></a>
             </div>
           </div>
@@ -341,16 +341,16 @@ export default function LandingExperience() {
                 </svg>
                 <div className={uploadStyles.selection}>
                   <p className={uploadStyles.filename}>Make room for your next paper.</p>
-                  <p className={uploadStyles.metadata}>Select one PDF research paper.</p>
+                  <p className={uploadStyles.metadata}>Paste an arXiv link or ID, or upload a PDF.</p>
                 </div>
                 <div className={uploadStyles.control}>
                   <Link className={uploadStyles.chooseButton} href="/dashboard">
-                    Choose a paper
+                    Open your workspace
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 5l7 7-7 7" /></svg>
                   </Link>
                 </div>
               </div>
-              <p className={uploadStyles.description}>Choose and read your paper in the learning dashboard.</p>
+              <p className={uploadStyles.description}>Log in or create an account, then add your paper in the reading workspace.</p>
             </div>
           </div>
         </section>

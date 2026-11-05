@@ -346,7 +346,8 @@ html:has(.landing[data-motion='off']) { scroll-behavior: auto; }
 .auth-intro { margin-top: 17px; color: #5a5c54; font-size: 14px; line-height: 1.6; }
 .auth-mode { display: flex; gap: 28px; border-bottom: 1px solid #898b83; margin: 40px 0 26px; }
 .auth-mode button { background: none; border: none; border-bottom: 2px solid transparent; padding: 0 0 13px; margin-bottom: -1px; color: #777970; font-size: 13px; }
-.auth-mode button[aria-current] { border-color: #1d1e1b; color: #1d1e1b; }
+.auth-mode button { min-height: 44px; }
+.auth-mode button[aria-pressed="true"] { border-color: #1d1e1b; color: #1d1e1b; font-weight: 600; }
 .auth-card form { display: flex; flex-direction: column; }
 .auth-card label { font-size: 12px; font-weight: 600; margin-bottom: 8px; }
 .auth-card input { width: 100%; min-height: 51px; border: 1px solid #9c9e96; border-radius: 2px; background: #f6f5f0; color: #1d1e1b; padding: 12px 14px; margin-bottom: 24px; font: inherit; font-size: 15px; }
@@ -391,3 +392,9 @@ html:has(.landing[data-motion='off']) { scroll-behavior: auto; }
 .data-notice h2 { font-size: 20px; margin: 32px 0 8px; }
 .data-notice p { margin: 12px 0; color: var(--muted); }
 .data-notice a { text-decoration: underline; }
+
+/* UX refinement: visible focus on light pages (the default ring is light grey for the dark landing). */
+.dashboard :is(a, button, summary, select, input, textarea):focus-visible,
+.auth-page :is(a, button, input):focus-visible { outline: 2px solid #252720; outline-offset: 3px; }
+.dashboard summary { cursor: pointer; }
+.auth-nav-account button { min-height: 36px; }

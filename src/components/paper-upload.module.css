@@ -794,3 +794,120 @@
   .emptyViewer { min-height: 360px; }
   .pdfControls { flex-wrap: wrap; }
 }
+
+/* UX refinement: readable sizes, clear errors, comfortable targets, and progress feedback (same palette). */
+.arxivInput label { font-weight: 600; }
+.arxivInputRow input { min-height: 48px; font-size: 15px; }
+.arxivInputRow input[aria-invalid="true"] { border-color: #a03535; }
+.arxivInputRow .extractButton { min-height: 48px; padding-inline: 20px; font-size: 13px; }
+.pdfFallback { margin: 18px 0 0; }
+.pdfFallback > summary { width: fit-content; min-height: 44px; display: flex; align-items: center; padding: 0; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.pdfFallback[open] > summary { margin-bottom: 10px; }
+.arxivInput > .dataDisclosure { margin-top: 18px; }
+.importStatus { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 16px; margin-top: 14px; font-size: 13px; }
+.importStatus .retryGrade { margin-top: 0; }
+
+.description { font-size: 12px; }
+.metadata { font-size: 12px; }
+.error, .extractionError {
+  margin-top: 12px;
+  padding: 11px 14px;
+  border: 0;
+  border-left: 3px solid #a03535;
+  background: #f5e7e3;
+  color: #7b2828;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.gradingError, .guideError { border-color: #e2c6bf; border-left: 3px solid #a03535; background: #f5e7e3; color: #7b2828; }
+.gradingError, .gradingFeedback, .guideError { font-size: 13px; }
+
+.working::before {
+  content: "";
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  margin-right: 9px;
+  border: 1.5px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  vertical-align: -1px;
+  animation: working-spin 800ms linear infinite;
+}
+@keyframes working-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .working::before { animation: none; border-right-color: currentColor; opacity: .5; } }
+
+.retryGrade { min-height: 40px; padding: 8px 13px; font-size: 12px; }
+.retryGrade:hover:not(:disabled) { background: #f2f2ed; }
+.submitAnswer { min-height: 44px; padding: 10px 16px; font-size: 12px; }
+.questionNavigation { font-size: 12px; }
+.questionNavigation button { min-height: 44px; padding: 8px 14px; }
+.pdfControls button { min-height: 40px; padding: 6px 12px; font-size: 12px; }
+.deleteButton { min-height: 40px; }
+
+.libraryEmpty { color: #62645c; font-size: 13px; line-height: 1.6; }
+.libraryList .libraryAction { margin-top: 10px; color: #262820; font-weight: 650; }
+
+.workspaceHeading p:last-child { max-width: 640px; font-size: 13px; }
+.saveStatus { margin: -6px 0 12px; color: #4f5a3e; font-size: 12px; }
+.saveStatus strong { font-weight: 600; }
+.saveStatus strong::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 8px; border-radius: 50%; background: #77815e; vertical-align: 1px; }
+.saveProblem { margin: 0 0 12px; padding: 12px 14px; border-left: 3px solid #a03535; background: #f5e7e3; color: #7b2828; font-size: 13px; line-height: 1.6; }
+.saveProblem p { margin-top: 4px; }
+.paperPreview { padding-top: 4px; }
+.paperAuthors { color: #4a4c45; }
+
+.stageProgress { display: grid; gap: 10px; margin-bottom: 4px; }
+.stageSteps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; counter-reset: stage; }
+.stageSteps li { counter-increment: stage; padding: 8px 0 0; border-top: 3px solid #dedfd8; color: #73756c; font-size: 12px; font-weight: 600; }
+.stageSteps li::before { content: counter(stage) ". "; }
+.stageSteps li[data-state="past"] { border-color: #9a9e8c; color: #4a4c45; }
+.stageSteps li[data-state="current"] { border-color: #252720; color: #252720; }
+.flowInstruction { font-size: 13px; }
+.sectionSelectLabel { margin-top: 16px; }
+.sectionSelect { font-size: 13px; }
+.generateButton { font-size: 13px; }
+
+.sectionGuide { font-size: 14px; line-height: 1.7; }
+.sectionGuide h3 { margin: 22px 0 8px; font-size: 14px; font-weight: 650; }
+.guideEvidence { font-size: 12px; }
+.questionMeta span { font-size: 11px; }
+.questionMeta span:first-child { border-color: #252720; color: #252720; text-transform: none; }
+.questionText { font-size: 15px; line-height: 1.65; }
+.questionHint { font-size: 13px; }
+.answerForm label { font-size: 13px; }
+.answerForm textarea { font-size: 14px; }
+.answerActions > span { font-size: 12px; }
+.feedbackColumns h4 { font-size: 12px; }
+
+.completion { margin-top: 18px; padding: 20px; border: 1px solid #c9cdb9; border-radius: 8px; background: #f0f2e9; color: #2c3022; font-size: 13px; line-height: 1.6; }
+.completion h3 { margin: 6px 0 8px; font-size: 20px; line-height: 1.25; letter-spacing: -.03em; }
+.completion p + p { margin-top: 6px; }
+.completionActions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 16px; }
+.completionActions .retryGrade { margin-top: 0; }
+.completionActions a { display: inline-flex; align-items: center; }
+
+.advanced { margin-top: 18px; padding-top: 12px; border-top: 1px solid #58585824; font-size: 12px; }
+.advanced > summary { width: fit-content; min-height: 40px; display: flex; align-items: center; color: #4a4c45; cursor: pointer; font-weight: 600; }
+.advanced .versionActions { margin-bottom: 4px; }
+.textFallback > summary { min-height: 32px; display: flex; align-items: center; }
+
+.emptyViewer { min-height: 320px; }
+.emptyLearning { min-height: 0; }
+.howItWorks { display: grid; gap: 12px; margin: 16px 0 0; padding-left: 20px; color: #4a4c45; font-size: 13px; line-height: 1.6; }
+.howItWorks strong { color: #262820; }
+
+.resultsIntro { color: #62645c; font-size: 13px; line-height: 1.6; }
+.resultsIntro a { text-decoration: underline; }
+.resultsSummary dt { font-size: 11px; }
+.savedAttempt { font-size: 13px; }
+.dangerZone { margin-top: 28px; padding-top: 16px; border-top: 1px solid #58585824; color: #62645c; font-size: 12px; line-height: 1.6; }
+
+@media (max-width: 600px) {
+  .stageSteps li { font-size: 11px; }
+  .arxivInputRow .extractButton { width: 100%; }
+}
+.pdfFallback > summary, .advanced > summary, .textFallback > summary { list-style: none; gap: 8px; }
+.pdfFallback > summary::-webkit-details-marker, .advanced > summary::-webkit-details-marker, .textFallback > summary::-webkit-details-marker { display: none; }
+.pdfFallback > summary::before, .advanced > summary::before, .textFallback > summary::before { content: "▸"; display: inline-block; font-size: 11px; text-decoration: none; transition: transform 150ms ease; }
+.pdfFallback[open] > summary::before, .advanced[open] > summary::before, .textFallback[open] > summary::before { transform: rotate(90deg); }

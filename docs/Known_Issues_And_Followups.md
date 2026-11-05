@@ -23,6 +23,9 @@ No application defect remains from T0001 verification. Development-tooling audit
 | F012 | Let account owners delete saved papers, generated guide/question versions, drafts, and stored original PDFs (T0023 deletion covers attempts only) | Future ticket after T0024 | Open; the data notice states the gap and routes requests to pilot support. Resolve before inviting users who need self-service deletion |
 | F013 | PDF fallback sectioning finds few headings in some older arXiv PDFs (hep-th/9711200: 2 sections for 54k characters, most text labelled "Abstract") | Future extraction ticket | Open; existing `splitIntoSections` behavior, observed live during T0025 verification |
 | F014 | Build warning "Package pdfjs-dist can't be external" from browser-only worker URLs once `serverExternalPackages` includes pdfjs-dist | T0025 / hosting check | Open, believed harmless: the server bundle never runs those browser branches; confirm by viewing a PDF in a deployed preview |
+| F015 | Library cards show the stored filename, not the arXiv title; the library summary API has no title field | Future UX/API ticket | Open; found in the Laws of UX refinement (current-paper heading now uses the title) |
+| F016 | The FEEDBACK → REVIEW step needs an extra click with little new content; consider merging stages in `learning-flow.ts` | Future learning-flow ticket | Open; flow logic left unchanged by the UX refinement |
+| F017 | `/data-handling` has no site header or navigation, unlike other pages | Future UX ticket | Open; found in the Laws of UX refinement |
 
 These entries are reminders for existing ticket decisions, not authorization to implement them early.
 

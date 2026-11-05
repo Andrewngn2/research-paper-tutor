@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { gzipSync } from "node:zlib";
 import { readFile } from "node:fs/promises";
-import { parseArxivUrl } from "../src/lib/arxiv-url.ts";
+import { normalizeArxivInput, parseArxivUrl } from "../src/lib/arxiv-url.ts";
 import { parseArxivHtml, parseArxivMetadata } from "../src/lib/arxiv-parsers.ts";
 import { readArxivSourceFiles, parseArxivSource } from "../src/lib/arxiv-source.ts";
 import { ArxivError, createArxivIngestor, type ArxivStage } from "../src/lib/arxiv-ingestion.ts";
@@ -42,6 +42,21 @@ test("normalizes abstract, PDF, HTML, versions and legacy URLs without fetching 
   assert.equal(parseArxivUrl("https://arxiv.org/abs/2401.12345").version, undefined);
   for (const url of ["https://arxiv.org.evil.test/abs/2401.12345", "https://arxiv.org@localhost/abs/2401.12345", "http://127.0.0.1/abs/2401.12345", "file:///etc/passwd", "https://arxiv.org:8000/abs/2401.12345", "https://arxiv.org/abs/2413.12345", "https://arxiv.org/abs/2401.12345v0", "https://arxiv.org/abs/%2e%2e/2401.12345", "https://arxiv.org/abs/2401.12345/other", "https://arxiv.org\\@evil.test/abs/2401.12345", "2401.12345"]) assert.throws(() => parseArxivUrl(url), Error, url);
 });
+test("normalizes forgiving arXiv input into a full URL without reinterpreting other input", () => {
+  assert.equal(normalizeArxivInput(" 2401.12345 "), "https://arxiv.org/abs/2401.12345");
+  assert.equal(normalizeArxivInput("arXiv:2401.12345v2"), "https://arxiv.org/abs/2401.12345v2");
+  assert.equal(normalizeArxivInput("arxiv: 2401.1234"), "https://arxiv.org/abs/2401.1234");
+  assert.equal(normalizeArxivInput("hep-th/9901001v3"), "https://arxiv.org/abs/hep-th/9901001v3");
+  assert.equal(normalizeArxivInput("arxiv.org/pdf/2401.12345v2"), "https://arxiv.org/pdf/2401.12345v2");
+  assert.equal(normalizeArxivInput("www.arxiv.org/abs/2401.12345"), "https://www.arxiv.org/abs/2401.12345");
+  assert.equal(parseArxivUrl(normalizeArxivInput("2401.12345v2")).versionedId, "2401.12345v2");
+  for (const input of ["https://arxiv.org/abs/2401.12345", "arxiv.org.evil.test/abs/2401.12345", "2401.12345v0", "12345", "doi:10.1000/1", ""]) {
+    assert.equal(normalizeArxivInput(input), input.trim(), input);
+  }
+  assert.throws(() => parseArxivUrl(normalizeArxivInput("arxiv.org.evil.test/abs/2401.12345")));
+  assert.throws(() => parseArxivUrl(normalizeArxivInput("2413.12345")));
+});
+
 test("validates complete matching metadata and rejects XML entities, missing records and version mismatch", () => {
   const metadata = ResearchPaperMetadataSchema.parse(parseArxivMetadata(atom(), parseArxivUrl(`https://arxiv.org/abs/${identifier}`)));
   assert.equal(metadata.title, "A test & paper"); assert.deepEqual(metadata.authors, ["A. Scientist"]); assert.deepEqual(metadata.categories, ["cs.AI"]);
