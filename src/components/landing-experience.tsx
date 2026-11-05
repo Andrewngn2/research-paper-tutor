@@ -4,7 +4,6 @@ import { useEffect, useRef, useState, useSyncExternalStore, type MouseEvent } fr
 import Link from "next/link";
 import AuthNav from "./auth-nav";
 import ResearchScene from "./research-scene";
-import uploadStyles from "./paper-upload.module.css";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
@@ -334,23 +333,9 @@ export default function LandingExperience() {
             <p>Every great idea starts with curiosity.</p>
             <h2 id="begin-title">Your next <span className="inline-equation" aria-hidden="true"><svg viewBox="0 0 80 40"><ellipse cx="40" cy="20" rx="32" ry="14" /><ellipse cx="40" cy="20" rx="23" ry="10" /><ellipse cx="40" cy="20" rx="13" ry="6" /><path d="M13 9 22 15 31 18 40 20" /><circle cx="22" cy="15" r="2" fill="currentColor" /></svg></span> idea<br />is waiting.</h2>
             <p className="begin-description">Bring a paper. Follow a thought. See where it takes you.</p>
-            <div className={uploadStyles.upload}>
-              <div className={uploadStyles.selectionRow}>
-                <svg className={uploadStyles.paperIcon} viewBox="0 0 32 40" aria-hidden="true">
-                  <path d="M6 2h13l7 7v29H6zM19 2v7h7M11 17h10M11 23h10M11 29h7" />
-                </svg>
-                <div className={uploadStyles.selection}>
-                  <p className={uploadStyles.filename}>Make room for your next paper.</p>
-                  <p className={uploadStyles.metadata}>Paste an arXiv link or ID, or upload a PDF.</p>
-                </div>
-                <div className={uploadStyles.control}>
-                  <Link className={uploadStyles.chooseButton} href="/dashboard">
-                    Open your workspace
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 5l7 7-7 7" /></svg>
-                  </Link>
-                </div>
-              </div>
-              <p className={uploadStyles.description}>Log in or create an account, then add your paper in the reading workspace.</p>
+            <div className="begin-actions">
+              <Link className="button button--dark" href="/dashboard">Start with an arXiv paper <Arrow /></Link>
+              <p>You’ll log in first, then paste an arXiv link or ID in your workspace.</p>
             </div>
           </div>
         </section>

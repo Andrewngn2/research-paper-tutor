@@ -26,6 +26,8 @@ No application defect remains from T0001 verification. Development-tooling audit
 | F015 | Library cards show the stored filename, not the arXiv title; the library summary API has no title field | Future UX/API ticket | Open; found in the Laws of UX refinement (current-paper heading now uses the title) |
 | F016 | The FEEDBACK → REVIEW step needs an extra click with little new content; consider merging stages in `learning-flow.ts` | Future learning-flow ticket | Open; flow logic left unchanged by the UX refinement |
 | F017 | `/data-handling` has no site header or navigation, unlike other pages | Future UX ticket | Open; found in the Laws of UX refinement |
+| F018 | "Recent papers" sorts only the loaded library pages by `updatedAt`; `/api/papers` pages are ordered by ID, so a recently used paper beyond the first 20 appears only after **Load more** | Future API ticket (order pages by `updated_at`) | Open; dashboard redesign |
+| F019 | The library summary has no title or arXiv metadata, so the sidebar splits titles out of stored "Title — arXiv-ID" filenames (`paperDisplayName`), and abstract/authors appear only for the open paper | Future API ticket | Open; supersedes the display part of F015 |
 
 These entries are reminders for existing ticket decisions, not authorization to implement them early.
 

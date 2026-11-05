@@ -49,3 +49,32 @@ Not changed, recorded as follow-ups: F015 (library cards need the arXiv title, w
 | Not exercised | The completion panel (needs every section finished), live import progress for a new paper (needs a new import and spends AI allowance), and PDF upload |
 
 AI educational quality: not affected; no prompts, schemas, or grading changed.
+
+## Follow-up — GitHub-inspired three-column dashboard
+
+The owner asked for this directly, on the same branch. It restructures `/dashboard` into a top bar, a library sidebar on the left, the workspace in the center, and paper details on the right. Colors, type, and component styles are unchanged. No API, schema, auth, or ingestion change.
+
+| Area | What it shows / does | Data source |
+| --- | --- | --- |
+| Top bar | Wordmark, "/ Workspace", and an avatar button (the email's initial) that opens a menu: signed-in email, Change password (existing reset flow), Data and privacy, Home, Sign out. Escape and outside clicks close it; focus returns to the avatar | Supabase session (existing `AuthNav`, new `variant="menu"`) |
+| Left sidebar | "Your papers", a **New** button (focuses the explore input), a "Find a paper…" filter, "Recent papers" (8, then "Show all"), title plus arXiv ID or "Uploaded PDF" plus a relative "Updated" time, current paper highlighted, Load more, workspace jump links, Refresh | `/api/papers` summaries, sorted on the client by `updatedAt` |
+| Center | "Your research workspace", **Explore a new paper** (same ingestion and validation), **Continue learning** (3 most recent: saved-answer count and the last answered section, from real attempts; Resume or "Open below"), then the open paper's workspace and learning results | Existing hooks; `/api/attempts` |
+| Right sidebar | About this paper (title, 5-line abstract with "Read full abstract", authors with "+N more", published date, arXiv ID, text source, categories, View on arXiv); Learning context (last updated, current section, stage, saved answers, average score, what's saved, concepts answered well / needing review); Quick actions (Resume learning, View on arXiv, Open original PDF) | `PaperWorkspace.metadata`, progress, attempts |
+| Landing | The fake "Choose a paper / Select one PDF" picker in the closing section is replaced by one "Start with an arXiv paper" button with a log-in note | — |
+
+Intentionally left out, because the app doesn't have them: global search (no cross-app search exists; the sidebar filter covers the library), theme/appearance settings (the dashboard is light only), save/unsave (every opened paper is saved; deletion is F012), and invented progress metrics.
+
+Layout: 272px | flexible | 300px at 1280px and wider. Below 1280px the details panel moves under the workspace. Below 860px everything stacks (library first, without the jump links). The source pane and the learning panel sit side by side when the center column is at least 940px wide (a container query), and stack otherwise. At 1440px they stack; at 1920px they sit side by side.
+
+| Check | Result |
+| --- | --- |
+| `npm run lint` / `npm run typecheck` | Pass |
+| `npm test` | Pass, 108/108 (adds `paper-display.test.mts`: title/ID split, `.pdf` cleanup, relative time) |
+| `npm run build` | Pass. Existing F014 warning only |
+| 1440px, signed in | Pass: three columns; avatar menu opens (mouse and Enter), closes with Escape, and focus returns to the avatar; sidebar filter "attention" → 1 result, "diffusion" → "No loaded papers match"; Resume and sidebar clicks open the paper and scroll to it, the sidebar marks it current, and the right panel fills with real metadata (8 authors as 4 + "+4 more", June 12 2017, 1706.03762v7, cs.CL / cs.LG) |
+| Fixed during verification | Left sidebar background now fills the viewport height; "Read full abstract" and "View on arXiv" are on separate lines; opening a paper scrolls only after it renders (it was scrolling before the heading existed) |
+| 1920px | Pass: source and learning panels side by side (697px / 570px) |
+| 1100px | Pass: two columns, details below, no overflow |
+| 375px | Pass: `scrollWidth` 375; jump links hidden; **New** focuses the explore input |
+| Landing | Pass: no file input or PDF wording in the closing section; CTA links to `/dashboard` |
+| Not exercised | Empty-library state for a brand-new account, Load more with more than 20 papers, sign out from the menu (not clicked so you stay signed in) |
