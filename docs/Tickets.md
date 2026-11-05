@@ -79,7 +79,7 @@ The owner chose Vercel as the deployment target on 2026-10-13. These five ticket
 
 ### T0021 — Bound AI Usage and Spending
 
-- **Status:** IN_PROGRESS (branch implementation; live quota, spending, and shared-store verification pending)
+- **Status:** VERIFY — production limits set below the Gemini Free-tier quota (account 6/minute and 100/day, project 12/minute and 400/day) and verified on `main` @ `90b1557` with a concurrent 429 test; Free tier, so no spend cap applies; Vercel Hobby has no spend alerts. See `docs/AI_Usage_Controls.md`. Awaiting owner acceptance.
 - **Dependencies:** T0019; T0018 already accepted and merged.
 - **Branch:** `codex/t0021-ai-usage-controls`
 - **Goal:** Prevent one account or a burst of requests from exhausting the shared Gemini quota or creating uncontrolled cost.
