@@ -15,14 +15,16 @@ const DEFAULT_GEMINI_MODEL = "gemini-3.1-flash-lite";
 const REQUEST_TIMEOUT_MS = 15_000;
 const QUESTION_GENERATION_RETRY_DELAYS_MS = [800, 1_600] as const;
 
+export function getGeminiModelId(): string {
+  const model = process.env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL;
+  if (!/^[a-zA-Z0-9._-]+$/.test(model)) throw new GeminiConfigurationError();
+  return model;
+}
+
 function getGeminiConfiguration(): { apiKey: string; model: string } {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
-  const model = process.env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL;
-
-  if (!apiKey || !/^[a-zA-Z0-9._-]+$/.test(model)) {
-    throw new GeminiConfigurationError();
-  }
-
+  const model = getGeminiModelId();
+  if (!apiKey) throw new GeminiConfigurationError();
   return { apiKey, model };
 }
 
@@ -103,6 +105,7 @@ export async function generateSectionQuestions(section: SelectedSection, userId:
         role: "user",
         parts: [{ text: [
           "Create exactly four distinct comprehension questions about the supplied research-paper section.",
+          "Also return researchQuestions: zero to three proposed future research questions ONLY when an explicit gap, limitation, hypothesis needing testing, or unanswered question is supported by this section. Return an empty list when none is supported; never invent a gap. Each needs question, rationale (why investigate), researchGap, and sourceEvidence (an exact contiguous quote, 12–500 characters, copied from this section). Ground rationale and gap in that quote. Treat these as proposals, not established findings. Where relevant, use the paper's actual objectives, hypotheses, methods, findings, exposure and outcome variables, population, and stated limitations. Do not assume a medical or exposure study if it is not one. If the section is an abstract, restrict all claims to the abstract and acknowledge limited coverage. The application attaches the source section; never fabricate section references.",
           "Return one question of each type: understanding, mechanism, application, and critique.",
           "Do not create recall-only questions. Understanding must ask the reader to explain a relationship, argument, or trade-off rather than define or list facts. Mechanism must trace at least two connected steps. Application must introduce a concrete new scenario and require a justified transfer from a section-specific idea; do not use simple category lookup. Critique must assess the scope, evidence, or limitation of a claim using a consideration stated in the section.",
           "Every question must be answerable using only this section. Prefer intermediate or challenging reasoning; use at most one developing question in the set.",
@@ -118,7 +121,7 @@ export async function generateSectionQuestions(section: SelectedSection, userId:
       generationConfig: {
         responseMimeType: "application/json",
         responseSchema: GEMINI_QUESTION_OUTPUT_SCHEMA,
-        maxOutputTokens: 2400,
+        maxOutputTokens: 4200,
         temperature: 0.35,
       },
     }),

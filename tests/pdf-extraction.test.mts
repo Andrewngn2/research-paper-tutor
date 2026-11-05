@@ -62,3 +62,14 @@ describe("PDF text extraction", () => {
     assert.match(result.error.message, /OCR is not available/);
   });
 });
+
+it("enforces text limits and reports cancellation explicitly", async () => {
+  const bytes = new Uint8Array(await readFile(new URL("../fixtures/papers/sample-paper.pdf", import.meta.url)));
+  const limited = await extractPaperBytes("paper.pdf", bytes.slice(), { maxCharacters: 10 });
+  assert.equal(limited.status, "error");
+  if (limited.status === "error") assert.equal(limited.error.code, "LIMIT_EXCEEDED");
+  const controller = new AbortController(); controller.abort();
+  const cancelled = await extractPaperBytes("paper.pdf", bytes.slice(), { signal: controller.signal });
+  assert.equal(cancelled.status, "error");
+  if (cancelled.status === "error") assert.equal(cancelled.error.code, "CANCELLED");
+});

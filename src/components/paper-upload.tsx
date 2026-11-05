@@ -2,55 +2,51 @@
 
 import { useEffect, useId, useRef, useState, type ChangeEvent } from "react";
 import Link from "next/link";
+import { z } from "zod";
 import { formatFileSize, validatePaperFile } from "../lib/paper-file";
 import { extractPaper, type PaperExtractionResult } from "../lib/pdf-extraction";
-import { splitIntoSections } from "../lib/paper-sections";
 import { AnswerGradeSchema, type AnswerGrade } from "../lib/grading";
 import type { Question } from "../lib/questions";
-import { QuestionSetSchema, type QuestionSet } from "../lib/questions";
-import { SectionGuideSchema, type SectionGuide } from "../lib/guides";
-import { transitionLearningStage, type LearningStage } from "../lib/learning-flow";
+import { transitionLearningStage } from "../lib/learning-flow";
 import { SavedAttemptSchema, type SavedAttempt } from "../lib/attempts";
 import { summarizePaperAttempts } from "../lib/paper-results";
+import { createAuthBrowserClient } from "../lib/supabase-auth";
+import { emptySectionProgress, emptyWorkspaceAnswer, MAX_ORIGINAL_PDF_BYTES, PAPER_PDF_BUCKET, type WorkspaceAnswer, type PaperWorkspace } from "../lib/paper-workspaces";
+import { GenerationHistorySchema, GenerationResponseSchema, type GenerationArtifact } from "../lib/generation-cache";
+import { generationRecoveryKey, readPendingGeneration, type PendingGeneration } from "../lib/workspace-recovery";
+import { usePaperWorkspace, readApiResponse, requireSignedInResponse } from "./use-paper-workspace";
 import PdfViewer from "./pdf-viewer";
 import styles from "./paper-upload.module.css";
+import { parseArxivUrl } from "../lib/arxiv-url";
+import type { ArxivProgress } from "../lib/arxiv-stream";
 
-type LocalAnswer = {
-  draft: string;
-  submitted: string | null;
-  grade: AnswerGrade | null;
-  gradedAnswer: string | null;
-  gradingError: string | null;
-  isGrading: boolean;
-  persistence: "idle" | "saving" | "saved" | "failed";
-  persistenceError: string | null;
+type AnswerActivity = { isGrading: boolean; gradingError: string | null; persistenceError: string | null; saving: boolean };
+type LocalAnswer = Omit<WorkspaceAnswer, "persistence"> & Omit<AnswerActivity, "saving"> & { persistence: "idle" | "saving" | "saved" | "failed" };
+const NO_ARTIFACTS: GenerationArtifact[] = [];
+const EMPTY_ACTIVITY: AnswerActivity = { isGrading: false, gradingError: null, persistenceError: null, saving: false };
+const EMPTY_ANSWER: LocalAnswer = { ...emptyWorkspaceAnswer(), isGrading: false, gradingError: null, persistenceError: null };
+const PdfUploadSchema = z.object({ path: z.string(), token: z.string() });
+const ARXIV_PROGRESS: Record<ArxivProgress, string> = {
+  metadata: "Retrieving paper metadata…", html: "Extracting arXiv HTML…", latex: "Checking LaTeX source…", pdf: "Extracting the PDF fallback…", saving: "Saving your paper…",
 };
 
-const EMPTY_ANSWER: LocalAnswer = { draft: "", submitted: null, grade: null, gradedAnswer: null, gradingError: null, isGrading: false, persistence: "idle", persistenceError: null };
-
-function requireSignedInResponse(response: Response): void {
-  if (response.status === 401) {
-    window.location.replace("/login?next=%2Fdashboard");
-    throw new Error("Log in to continue.");
-  }
-}
-
 export default function PaperUpload() {
+  const workspace = usePaperWorkspace();
+  const { paper, progress, updateProgress, updateSection } = workspace;
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [extraction, setExtraction] = useState<PaperExtractionResult | null>(null);
   const [isExtracting, setIsExtracting] = useState(false);
-  const [selectedSectionId, setSelectedSectionId] = useState("");
-  const [questionSet, setQuestionSet] = useState<QuestionSet | null>(null);
-  const [questionIndex, setQuestionIndex] = useState(0);
-  const [answers, setAnswers] = useState<Record<string, LocalAnswer>>({});
+  const [arxivUrl, setArxivUrl] = useState("");
+  const [arxivProgress, setArxivProgress] = useState<ArxivProgress | null>(null);
+  const arxivController = useRef<AbortController | null>(null);
+  useEffect(() => () => arxivController.current?.abort(), []);
+  const [paperOpening, setPaperOpening] = useState(false);
+  const [answerActivity, setAnswerActivity] = useState<Record<string, AnswerActivity>>({});
   const [isGenerating, setIsGenerating] = useState(false);
-  const [guide, setGuide] = useState<SectionGuide | null>(null);
   const [guideError, setGuideError] = useState<string | null>(null);
   const [isGeneratingGuide, setIsGeneratingGuide] = useState(false);
-  const [stage, setStage] = useState<LearningStage>("PREVIEW");
   const [savedAttempts, setSavedAttempts] = useState<SavedAttempt[]>([]);
-  const [selectedPaperId, setSelectedPaperId] = useState<string | null>(null);
   const [attemptsError, setAttemptsError] = useState<string | null>(null);
   const [attemptsLoading, setAttemptsLoading] = useState(true);
   const [legacyCount, setLegacyCount] = useState(0);
@@ -60,85 +56,98 @@ export default function PaperUpload() {
   const [deletingAllAttempts, setDeletingAllAttempts] = useState(false);
   const [deleteFeedback, setDeleteFeedback] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
-  const [activeView, setActiveView] = useState<"guide" | "questions">("guide");
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
+  const [storeOriginal, setStoreOriginal] = useState(false);
+  const [pdfSaving, setPdfSaving] = useState(false);
+  const [pdfError, setPdfError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [loadedArtifacts, setArtifacts] = useState<GenerationArtifact[]>([]);
+  // Loading state is derived from which section's saved history has finished loading.
+  const [historyStatus, setHistoryStatus] = useState<{ key: string | null; error: string | null }>({ key: null, error: null });
+  const pdfUrlRef = useRef<string | null>(null);
+  const [olderGuides, setOlderGuides] = useState<number | null>(null);
+  const [olderQuestions, setOlderQuestions] = useState<number | null>(null);
   const extractionRequest = useRef(0);
   const questionGenerationRequest = useRef(0);
   const guideGenerationRequest = useRef(0);
   const gradingSession = useRef(0);
+  const pendingOperations = useRef(new Map<string, PendingGeneration>());
   const id = useId();
   const fileInputId = `${id}-paper`;
   const descriptionId = `${id}-description`;
   const selectionId = `${id}-selection`;
   const errorId = `${id}-error`;
-  const controlLabel = selectedFile ? "Replace paper" : "Choose a paper";
+  const controlLabel = selectedFile || paper ? "Choose another paper" : "Choose a paper";
   const describedBy = `${descriptionId} ${selectionId}${error ? ` ${errorId}` : ""}`;
-  const sections = extraction?.status === "success" ? splitIntoSections(extraction.text) : [];
+  const sections = paper?.sections ?? [];
+  const selectedSectionId = progress.sectionId ?? sections[0]?.id ?? "";
   const selectedSection = sections.find(({ id }) => id === selectedSectionId) ?? sections[0];
+  const sectionProgress = progress.sections[selectedSectionId] ?? emptySectionProgress();
+  const { stage, questionIndex, activeView } = sectionProgress;
+  const historyKey = paper?.id && selectedSectionId ? JSON.stringify([paper.id, selectedSectionId, sectionProgress.guideId ?? null, sectionProgress.questionSetId ?? null]) : null;
+  const historyLoading = historyKey !== null && historyStatus.key !== historyKey;
+  const historyError = historyKey !== null && historyStatus.key === historyKey ? historyStatus.error : null;
+  const artifacts = historyKey ? loadedArtifacts : NO_ARTIFACTS;
+  const guideArtifact = artifacts.find((item) => item.id === sectionProgress.guideId && item.kind === "guide");
+  const questionArtifact = artifacts.find((item) => item.id === sectionProgress.questionSetId && item.kind === "questions");
+  const guide = guideArtifact?.kind === "guide" ? guideArtifact.content : null;
+  const questionSet = questionArtifact?.kind === "questions" ? questionArtifact.content : null;
   const sectionIndex = selectedSection ? sections.findIndex(({ id }) => id === selectedSection.id) : -1;
   const hasNextSection = sectionIndex >= 0 && sectionIndex < sections.length - 1;
+  const selectedPaperId = paper?.id ?? null;
   const paperResults = selectedPaperId ? summarizePaperAttempts(savedAttempts, selectedPaperId) : null;
   const hasQuestions = questionSet !== null && ["CHECKPOINT", "FEEDBACK", "REVIEW"].includes(stage);
   const currentQuestion = hasQuestions ? questionSet.questions[questionIndex] : null;
+  const answers: Record<string, LocalAnswer> = Object.fromEntries(Object.entries(sectionProgress.answers).map(([key, answer]) => {
+    const activity = answerActivity[key] ?? EMPTY_ACTIVITY;
+    return [key, { ...answer, isGrading: activity.isGrading, gradingError: activity.gradingError, persistenceError: activity.persistenceError, persistence: activity.saving ? "saving" : answer.persistence }];
+  }));
+  const busy = paperOpening || isExtracting || pdfSaving || isGenerating || isGeneratingGuide || Object.values(answerActivity).some((item) => item.isGrading || item.saving);
 
-  useEffect(() => {
-    if (!selectedFile) return;
-    const url = URL.createObjectURL(selectedFile);
-    setPdfUrl(url);
-    return () => {
-      URL.revokeObjectURL(url);
-    };
-  }, [selectedFile]);
+  /** Owns the object URL for the selected PDF; the previous URL is revoked on every change. */
+  function replaceSelectedFile(file: File | null) {
+    if (pdfUrlRef.current) URL.revokeObjectURL(pdfUrlRef.current);
+    pdfUrlRef.current = file ? URL.createObjectURL(file) : null;
+    setSelectedFile(file);
+    setPdfUrl(pdfUrlRef.current);
+  }
+  useEffect(() => () => { if (pdfUrlRef.current) URL.revokeObjectURL(pdfUrlRef.current); pdfUrlRef.current = null; }, []);
 
-  async function getPaperId(text: string): Promise<string> {
-    const paperDigest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
-    return Array.from(new Uint8Array(paperDigest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  function setActiveView(view: "guide" | "questions") { updateSection(selectedSectionId, (current) => ({ ...current, activeView: view })); }
+  function setQuestionIndex(update: (current: number) => number) { updateSection(selectedSectionId, (current) => ({ ...current, questionIndex: update(current.questionIndex) })); }
+  function transition(action: Parameters<typeof transitionLearningStage>[1]) { updateSection(selectedSectionId, (current) => ({ ...current, stage: transitionLearningStage(current.stage, action) })); }
+  function updateAnswer(questionId: string, changes: Partial<WorkspaceAnswer> & Partial<AnswerActivity>) {
+    const { isGrading, gradingError, persistenceError, saving, ...savedChanges } = changes;
+    updateSection(selectedSectionId, (current) => ({ ...current, answers: { ...current.answers, [questionId]: { ...(current.answers[questionId] ?? emptyWorkspaceAnswer()), ...savedChanges } } }));
+    setAnswerActivity((current) => ({ ...current, [questionId]: { ...(current[questionId] ?? EMPTY_ACTIVITY), ...(isGrading === undefined ? {} : { isGrading }), ...(gradingError === undefined ? {} : { gradingError }), ...(persistenceError === undefined ? {} : { persistenceError }), ...(saving === undefined ? {} : { saving }) } }));
   }
 
   async function refreshAttempts() {
     setAttemptsLoading(true);
-    try {
-      const response = await fetch("/api/attempts", { cache: "no-store" });
-      requireSignedInResponse(response);
-      const result: unknown = await response.json();
-      if (!response.ok || typeof result !== "object" || result === null || !("attempts" in result) || !Array.isArray(result.attempts)
-        || !("legacyCount" in result) || typeof result.legacyCount !== "number" || !Number.isSafeInteger(result.legacyCount) || result.legacyCount < 0) {
-        throw new Error(typeof result === "object" && result !== null && "error" in result && typeof result.error === "string" ? result.error : "Saved attempts could not be loaded.");
-      }
-      const parsedAttempts = SavedAttemptSchema.array().safeParse(result.attempts);
-      if (!parsedAttempts.success) throw new Error("Saved attempts could not be validated. Try loading them again.");
-      setSavedAttempts(parsedAttempts.data);
-      setLegacyCount(result.legacyCount);
-      setAttemptsError(null);
-    } catch (loadError: unknown) {
-      setAttemptsError(loadError instanceof Error ? loadError.message : "Saved attempts could not be loaded.");
-    } finally {
-      setAttemptsLoading(false);
-    }
+    await loadAttempts();
   }
-
-  useEffect(() => { void refreshAttempts(); }, []);
+  // Initial load relies on attemptsLoading starting as true, so it sets state only after the request.
+  async function loadAttempts() {
+    try {
+      const result: unknown = await readApiResponse(await fetch("/api/attempts", { cache: "no-store" }));
+      const parsed = z.object({ attempts: SavedAttemptSchema.array(), legacyCount: z.number().int().nonnegative() }).parse(result);
+      setSavedAttempts(parsed.attempts);
+      setLegacyCount(parsed.legacyCount);
+      setAttemptsError(null);
+    } catch (loadError) { setAttemptsError(loadError instanceof Error ? loadError.message : "Saved attempts could not be loaded."); }
+    finally { setAttemptsLoading(false); }
+  }
+  useEffect(() => { void loadAttempts(); }, []);
 
   async function claimLegacyAttempts() {
     setIsClaimingLegacy(true);
     setClaimFeedback(null);
     try {
-      const response = await fetch("/api/attempts/claim", { method: "POST" });
-      requireSignedInResponse(response);
-      const result: unknown = await response.json();
-      if (!response.ok || typeof result !== "object" || result === null || !("claimedCount" in result)
-        || typeof result.claimedCount !== "number" || !Number.isSafeInteger(result.claimedCount) || result.claimedCount < 0) {
-        throw new Error(typeof result === "object" && result !== null && "error" in result && typeof result.error === "string" ? result.error : "Older attempts could not be claimed.");
-      }
-      setClaimFeedback(result.claimedCount > 0
-        ? `${result.claimedCount} older attempt${result.claimedCount === 1 ? "" : "s"} moved to this account.`
-        : "No unclaimed attempts remain in this browser profile.");
+      const result = z.object({ claimedCount: z.number().int().nonnegative() }).parse(await readApiResponse(await fetch("/api/attempts/claim", { method: "POST" })));
+      setClaimFeedback(result.claimedCount ? `${result.claimedCount} older attempts moved to this account.` : "No unclaimed attempts remain in this browser profile.");
       await refreshAttempts();
-    } catch (claimError: unknown) {
-      setClaimFeedback(claimError instanceof Error ? claimError.message : "Older attempts could not be claimed.");
-    } finally {
-      setIsClaimingLegacy(false);
-    }
+    } catch (claimError) { setClaimFeedback(claimError instanceof Error ? claimError.message : "Older attempts could not be claimed."); }
+    finally { setIsClaimingLegacy(false); }
   }
 
   async function deleteSavedAttempts(attemptId?: string) {
@@ -168,251 +177,307 @@ export default function PaperUpload() {
   }
 
   async function saveCompletedAttempt(question: Question, answerText: string, grade: AnswerGrade) {
-    if (!selectedSection || !extraction || extraction.status !== "success") return;
-    setAnswers((current) => ({ ...current, [question.id]: { ...(current[question.id] ?? EMPTY_ANSWER), persistence: "saving", persistenceError: null } }));
+    if (!selectedSection || !paper) return;
+    const session = gradingSession.current;
+    updateAnswer(question.id, { saving: true, persistenceError: null });
     try {
-      const paperId = await getPaperId(extraction.text);
-      const response = await fetch("/api/attempts", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          paper: { id: paperId, filename: extraction.filename },
-          section: { id: selectedSection.id, title: selectedSection.title, order: selectedSection.order },
-          question: question.question,
-          answer: answerText,
-          grade,
-        }),
-      });
-      requireSignedInResponse(response);
-      const result: unknown = await response.json();
-      if (!response.ok) throw new Error(typeof result === "object" && result !== null && "error" in result && typeof result.error === "string" ? result.error : "Your answer was graded, but the attempt was not saved.");
-      setAnswers((current) => ({ ...current, [question.id]: { ...(current[question.id] ?? EMPTY_ANSWER), persistence: "saved", persistenceError: null } }));
+      await readApiResponse(await fetch("/api/attempts", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ paper: { id: paper.id, filename: paper.filename }, section: { id: selectedSection.id, title: selectedSection.title, order: selectedSection.order }, question: question.question, answer: answerText, grade }),
+      }));
+      if (session !== gradingSession.current) return;
+      updateAnswer(question.id, { persistence: "saved", saving: false, persistenceError: null });
       await refreshAttempts();
-    } catch (saveError: unknown) {
-      setAnswers((current) => ({ ...current, [question.id]: { ...(current[question.id] ?? EMPTY_ANSWER), persistence: "failed", persistenceError: saveError instanceof Error ? saveError.message : "Your answer was graded, but the attempt was not saved." } }));
+    } catch (saveError) {
+      if (session !== gradingSession.current) return;
+      updateAnswer(question.id, { persistence: "failed", saving: false, persistenceError: saveError instanceof Error ? saveError.message : "The attempt could not be saved. Retry saving without grading again." });
     }
-  }
-
-  function transition(action: Parameters<typeof transitionLearningStage>[1]) {
-    setStage((current) => transitionLearningStage(current, action));
   }
 
   async function gradeAnswer(question: Question, answerText: string) {
-    if (!selectedSection) return;
+    if (!selectedSection || !paper) return;
     const session = gradingSession.current;
-    setAnswers((current) => ({
-      ...current,
-      [question.id]: { ...(current[question.id] ?? EMPTY_ANSWER), draft: answerText, submitted: answerText, grade: null, gradedAnswer: null, gradingError: null, isGrading: true },
-    }));
+    const existing = answers[question.id];
+    if (existing?.grade && existing.gradedAnswer === answerText) {
+      if (existing.persistence !== "saved") await saveCompletedAttempt(question, answerText, existing.grade);
+      return;
+    }
+    updateAnswer(question.id, { draft: answerText, submitted: answerText, grade: null, gradedAnswer: null, gradingError: null, isGrading: true, persistence: "idle" });
     try {
-      const response = await fetch("/api/grade", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          question: question.question,
-          gradingRubric: question.gradingRubric,
-          sourceSection: selectedSection,
-          answer: answerText,
-        }),
-      });
-      requireSignedInResponse(response);
-      const result: unknown = await response.json();
+      const result = await readApiResponse(await fetch("/api/grade", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question: question.question, gradingRubric: question.gradingRubric, sourceSection: selectedSection, answer: answerText }),
+      }));
       if (session !== gradingSession.current) return;
-      if (!response.ok) {
-        const message = typeof result === "object" && result !== null && "error" in result && typeof result.error === "string"
-          ? result.error
-          : "Grading could not be completed. Try again.";
-        throw new Error(message);
-      }
       const parsed = AnswerGradeSchema.safeParse(result);
-      if (!parsed.success || parsed.data.maxScore !== question.gradingRubric.length) {
-        throw new Error("The grading result could not be read. The attempt was not saved; try grading it again.");
-      }
-      setAnswers((current) => ({
-        ...current,
-        [question.id]: { ...(current[question.id] ?? EMPTY_ANSWER), grade: parsed.data, gradedAnswer: answerText, gradingError: null, isGrading: false },
-      }));
+      if (!parsed.success || parsed.data.maxScore !== question.gradingRubric.length) throw new Error("The grading result could not be read. Try grading again.");
+      updateAnswer(question.id, { grade: parsed.data, gradedAnswer: answerText, gradingError: null, isGrading: false });
       await saveCompletedAttempt(question, answerText, parsed.data);
-      const allOtherAnswersGraded = questionSet?.questions
-        .filter(({ id }) => id !== question.id)
-        .every(({ id }) => {
-          const otherAnswer = answers[id];
-          return otherAnswer?.grade !== null && otherAnswer?.grade !== undefined && otherAnswer.gradedAnswer === otherAnswer.draft;
-        }) ?? false;
-      if (allOtherAnswersGraded && answerText === (answers[question.id]?.draft ?? answerText)) {
-        transition({ type: "CHECKPOINT_COMPLETE" });
-      }
-    } catch (gradingError: unknown) {
+    } catch (gradingError) {
       if (session !== gradingSession.current) return;
-      transition({ type: "AI_REQUEST_FAILED" });
-      setAnswers((current) => ({
-        ...current,
-        [question.id]: {
-          ...(current[question.id] ?? EMPTY_ANSWER),
-          gradingError: gradingError instanceof Error ? gradingError.message : "Grading could not be completed. Try again.",
-          isGrading: false,
-        },
-      }));
+      updateAnswer(question.id, { gradingError: gradingError instanceof Error ? gradingError.message : "Grading could not be completed.", isGrading: false });
     }
   }
 
-  function handleSelection(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.currentTarget.files?.[0];
-    // Keep the File in React state; clearing the input permits selecting it again.
-    event.currentTarget.value = "";
-    if (!file) return;
-
-    const validationError = validatePaperFile(file);
-    if (validationError) {
-      setError(
-        selectedFile
-          ? `${validationError} Your previously selected paper is still selected.`
-          : validationError,
-      );
-      return;
-    }
-
-    setSelectedFile(file);
-    setPdfUrl(null);
-    setActiveView("guide");
-    setError(null);
-    setExtraction(null);
-    setSelectedPaperId(null);
-    setQuestionSet(null);
-    setGuide(null);
-    setGuideError(null);
-    transition({ type: "RESET" });
-    guideGenerationRequest.current += 1;
-    setIsGeneratingGuide(false);
-    setQuestionIndex(0);
-    setAnswers({});
-    gradingSession.current += 1;
-    questionGenerationRequest.current += 1;
-    setIsGenerating(false);
-    setIsExtracting(false);
+  function invalidateRequests() {
     extractionRequest.current += 1;
+    questionGenerationRequest.current += 1;
+    guideGenerationRequest.current += 1;
+    gradingSession.current += 1;
+    setAnswerActivity({});
+    setIsGenerating(false);
+    setIsGeneratingGuide(false);
+    setGuideError(null);
+  }
+
+  async function handleSelection(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = "";
+    if (!file || busy) return;
+    const validationError = validatePaperFile(file);
+    if (validationError) { setError(validationError); return; }
+    if (!await workspace.clearPaper()) { setError("Resolve the save problem before changing papers."); return; }
+    invalidateRequests();
+    replaceSelectedFile(file);
+    setExtraction(null);
+    setError(null);
+    setPdfError(null);
+    setNotice(null);
+    setArtifacts([]);
+  }
+
+  async function saveOriginalPdf(loaded: PaperWorkspace, file: File) {
+    if (loaded.hasPdf) return;
+    setPdfSaving(true);
+    setPdfError(null);
+    try {
+      if (file.size > MAX_ORIGINAL_PDF_BYTES) throw new Error("Original PDF storage supports files up to 20 MB. Your extracted text and learning work can still be saved.");
+      const client = createAuthBrowserClient();
+      if (!client) throw new Error("PDF storage is unavailable. Your extracted text and learning work are still saved.");
+      const upload = PdfUploadSchema.parse(await readApiResponse(await fetch(`/api/papers/${loaded.id}/pdf/upload`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ filename: file.name, size: file.size }),
+      })));
+      // Finalization also recovers an upload whose previous success response was lost.
+      await client.storage.from(PAPER_PDF_BUCKET).uploadToSignedUrl(upload.path, upload.token, file, { contentType: "application/pdf" });
+      await readApiResponse(await fetch(`/api/papers/${loaded.id}/pdf/complete`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path: upload.path }),
+      }));
+      workspace.markPdfSaved();
+    } catch (uploadError) { setPdfError(uploadError instanceof Error ? uploadError.message : "Your original PDF could not be saved. Retry without generating any learning materials."); }
+    finally { setPdfSaving(false); }
   }
 
   async function handleExtraction() {
-    if (!selectedFile || isExtracting || isGenerating) return;
+    if (!selectedFile || busy) return;
     const request = ++extractionRequest.current;
     setIsExtracting(true);
     setError(null);
-
     try {
-      const result = await extractPaper(selectedFile);
-      const paperId = result.status === "success" ? await getPaperId(result.text) : null;
-      if (request === extractionRequest.current) {
-        setExtraction(result);
-        setSelectedPaperId(paperId);
-        setQuestionSet(null);
-        setGuide(null);
-        setGuideError(null);
-        guideGenerationRequest.current += 1;
-        setQuestionIndex(0);
-        setAnswers({});
-        gradingSession.current += 1;
-        setSelectedSectionId("");
-        setActiveView("guide");
-        transition({ type: "RESET" });
-      }
-    } finally {
-      if (request === extractionRequest.current) setIsExtracting(false);
-    }
+      const result = extraction?.status === "success" ? extraction : await extractPaper(selectedFile);
+      if (request !== extractionRequest.current) return;
+      setExtraction(result);
+      if (result.status !== "success") return;
+      const saved = await workspace.savePaper(result.filename, result.text);
+      if (request !== extractionRequest.current) return;
+      setNotice(saved.duplicate ? "This paper was already in your library. Its saved guides, questions, and progress have been restored." : "Paper saved to your private library. Guides and questions will be reused when you return.");
+      if (storeOriginal && !saved.paper.hasPdf) await saveOriginalPdf(saved.paper, selectedFile);
+    } catch (saveError) { setError(saveError instanceof Error ? saveError.message : "The paper could not be saved. Retry saving before generating a guide."); }
+    finally { if (request === extractionRequest.current) setIsExtracting(false); }
   }
 
-  async function handleGuideGeneration() {
-    if (!selectedSection || isGeneratingGuide) return;
-    const request = ++guideGenerationRequest.current;
-    setIsGeneratingGuide(true);
-    setGuideError(null);
-    try {
-      const response = await fetch("/api/guides", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(selectedSection),
-      });
-      requireSignedInResponse(response);
-      const result: unknown = await response.json();
-      if (request !== guideGenerationRequest.current) return;
-      if (!response.ok) {
-        const message = typeof result === "object" && result !== null && "error" in result && typeof result.error === "string"
-          ? result.error
-          : "The section guide could not be generated. Try again.";
-        throw new Error(message);
-      }
-      const parsed = SectionGuideSchema.safeParse(result);
-      if (!parsed.success) throw new Error("The returned guide could not be validated. Try generating it again.");
-      setGuide(parsed.data);
-      setActiveView("guide");
-      transition({ type: "GUIDE_READY" });
-    } catch (generationError: unknown) {
-      if (request === guideGenerationRequest.current) {
-        transition({ type: "AI_REQUEST_FAILED" });
-        setGuide(null);
-        setGuideError(generationError instanceof Error ? generationError.message : "The section guide could not be generated. Try again.");
-      }
-    } finally {
-      if (request === guideGenerationRequest.current) setIsGeneratingGuide(false);
-    }
-  }
-
-  async function handleQuestionGeneration() {
-    if (!selectedSection || isGenerating) return;
-    const request = ++questionGenerationRequest.current;
-    setIsGenerating(true);
+  async function handleArxivImport() {
+    if (busy || arxivController.current) return;
+    try { parseArxivUrl(arxivUrl); } catch (reason) { setError(reason instanceof Error ? reason.message : "Enter a valid arXiv URL."); return; }
+    const controller = new AbortController();
+    arxivController.current = controller;
+    setIsExtracting(true);
     setError(null);
-
+    setNotice(null);
     try {
-      const response = await fetch("/api/questions", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          id: selectedSection.id,
-          title: selectedSection.title,
-          order: selectedSection.order,
-          content: selectedSection.content,
-        }),
+      const saved = await workspace.importArxiv(arxivUrl, controller.signal, setArxivProgress);
+      controller.signal.throwIfAborted();
+      invalidateRequests();
+      replaceSelectedFile(null);
+      setArtifacts([]);
+      setPdfError(null);
+      setExtraction({ filename: saved.paper.filename, text: saved.paper.text, status: "success" });
+      setArxivProgress(null);
+      setNotice(saved.paper.metadata?.fullTextAvailable ? "Paper imported. Questions are grounded in the selected section." : "Abstract-only analysis: full text was unavailable. Upload a readable PDF for fuller coverage.");
+      if (!saved.duplicate) {
+        const section = researchSection(saved.paper);
+        if (section) {
+          updateProgress((current) => ({ ...current, sectionId: section.id }));
+          await generate("questions", false, saved.paper);
+        } else setError("No section is short enough for question generation. The extracted text is available for reading.");
+      }
+    } catch (reason) {
+      if (controller.signal.aborted) setNotice("Import cancelled. A paper already saved by the server remains in your library.");
+      else setError(reason instanceof Error ? reason.message : "The arXiv paper could not be retrieved.");
+    } finally {
+      arxivController.current = null;
+      setArxivProgress(null);
+      setIsExtracting(false);
+    }
+  }
+
+  async function openSavedPaper(paperId: string) {
+    if (busy) return;
+    setPaperOpening(true);
+    setError(null);
+    try {
+      const loaded = await workspace.openPaper(paperId);
+      invalidateRequests();
+      replaceSelectedFile(null);
+      setExtraction({ filename: loaded.filename, text: loaded.text, status: "success" });
+      setNotice("Saved paper opened. Reading saved guides and questions does not use AI tokens.");
+      setPdfError(null);
+      if (loaded.hasPdf) {
+        try {
+          const response = await fetch(`/api/papers/${loaded.id}/pdf`, { cache: "no-store" });
+          requireSignedInResponse(response);
+          if (!response.ok) throw new Error("Your saved PDF could not be opened. Retry opening this paper; your learning work is available below.");
+          replaceSelectedFile(new File([await response.blob()], loaded.filename, { type: "application/pdf" }));
+        } catch (pdfLoadError) { setPdfError(pdfLoadError instanceof Error ? pdfLoadError.message : "Your PDF could not be opened."); }
+      }
+    } catch (openError) { setError(openError instanceof Error ? openError.message : "This paper could not be opened."); }
+    finally { setPaperOpening(false); }
+  }
+
+  function selectSection(sectionId: string) {
+    if (busy) return;
+    invalidateRequests();
+    setArtifacts([]);
+    updateProgress((current) => ({ ...current, sectionId }));
+    setError(null);
+  }
+
+  useEffect(() => {
+    if (!historyKey || !selectedPaperId || !selectedSectionId) return;
+    let cancelled = false;
+    const query = new URLSearchParams({ paperId: selectedPaperId, sectionId: selectedSectionId });
+    async function load() {
+      try {
+        const [guides, questions] = await Promise.all([
+          fetch(`/api/guides?${query}`, { cache: "no-store" }).then(readApiResponse).then((result) => GenerationHistorySchema.parse(result)),
+          fetch(`/api/questions?${query}`, { cache: "no-store" }).then(readApiResponse).then((result) => GenerationHistorySchema.parse(result)),
+        ]);
+        let all = [...guides.artifacts, ...questions.artifacts];
+        const missing = [sectionProgress.guideId, sectionProgress.questionSetId].filter((value): value is string => Boolean(value && !all.some(({ id }) => id === value)));
+        for (const artifactId of missing) {
+          const path = artifactId === sectionProgress.guideId ? "guides" : "questions";
+          const history = GenerationHistorySchema.parse(await readApiResponse(await fetch(`/api/${path}?${query}&artifactId=${artifactId}`, { cache: "no-store" })));
+          all = [...all, ...history.artifacts];
+        }
+        if (cancelled) return;
+        setArtifacts(all);
+        setOlderGuides(guides.nextBeforeVersion);
+        setOlderQuestions(questions.nextBeforeVersion);
+        setHistoryStatus({ key: historyKey, error: null });
+      } catch (loadError) {
+        if (!cancelled) setHistoryStatus({ key: historyKey, error: loadError instanceof Error ? loadError.message : "Saved guides and questions could not be loaded." });
+      }
+    }
+    void load();
+    return () => { cancelled = true; };
+  }, [historyKey, selectedPaperId, selectedSectionId, sectionProgress.guideId, sectionProgress.questionSetId]);
+
+  async function loadOlderVersions(kind: "guide" | "questions") {
+    const beforeVersion = kind === "guide" ? olderGuides : olderQuestions;
+    if (!paper || !selectedSection || !beforeVersion) return;
+    const session = gradingSession.current;
+    try {
+      const query = new URLSearchParams({ paperId: paper.id, sectionId: selectedSection.id, beforeVersion: String(beforeVersion) });
+      const history = GenerationHistorySchema.parse(await readApiResponse(await fetch(`/api/${kind === "guide" ? "guides" : "questions"}?${query}`, { cache: "no-store" })));
+      if (session !== gradingSession.current) return;
+      setArtifacts((current) => [...current, ...history.artifacts.filter((item) => !current.some(({ id }) => id === item.id))]);
+      if (kind === "guide") setOlderGuides(history.nextBeforeVersion); else setOlderQuestions(history.nextBeforeVersion);
+    } catch (loadError) { setHistoryStatus((current) => ({ ...current, error: loadError instanceof Error ? loadError.message : "Older versions could not be loaded." })); }
+  }
+
+  async function generate(kind: "guide" | "questions", regenerate = false, imported?: PaperWorkspace) {
+    const targetPaper = imported ?? paper;
+    const targetSection = imported ? researchSection(imported) : selectedSection;
+    if (!targetPaper || !targetSection || !workspace.userId || (!imported && (busy || historyLoading))) return;
+    if (regenerate && !window.confirm(`Generate a new ${kind === "guide" ? "guide" : "question set"}? This uses AI allowance. Existing versions and answers will remain saved.`)) return;
+    const requests = kind === "guide" ? guideGenerationRequest : questionGenerationRequest;
+    const request = ++requests.current;
+    const setGenerating = kind === "guide" ? setIsGeneratingGuide : setIsGenerating;
+    const key = generationRecoveryKey(workspace.userId, targetPaper.id, targetSection.id, kind);
+    let operation = pendingOperations.current.get(key) ?? null;
+    if (!operation) { try { operation = readPendingGeneration(localStorage.getItem(key)); } catch { /* In-memory recovery is still available. */ } }
+    if (!operation || regenerate) operation = { requestId: crypto.randomUUID(), regenerate };
+    pendingOperations.current.set(key, operation);
+    try { localStorage.setItem(key, JSON.stringify(operation)); } catch { setNotice("Keep this tab open until generation is saved; this browser could not store its retry information."); }
+    setGenerating(true);
+    setGuideError(null);
+    setError(null);
+    try {
+      const response = await fetch(`/api/${kind === "guide" ? "guides" : "questions"}`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ paperId: targetPaper.id, sectionId: targetSection.id, ...operation }),
       });
       requireSignedInResponse(response);
       const result: unknown = await response.json();
-      if (request !== questionGenerationRequest.current) return;
+      if (request !== requests.current) return;
       if (!response.ok) {
-        const message = typeof result === "object" && result !== null && "error" in result && typeof result.error === "string"
-          ? result.error
-          : "Questions could not be generated. Try again.";
-        throw new Error(message);
+        if (typeof result === "object" && result !== null && "recoveryToken" in result && typeof result.recoveryToken === "string") {
+          operation = { ...operation, recoveryToken: result.recoveryToken };
+          pendingOperations.current.set(key, operation);
+          try { localStorage.setItem(key, JSON.stringify(operation)); } catch { /* Token is retained in memory for save retry. */ }
+        }
+        throw new Error(typeof result === "object" && result !== null && "error" in result && typeof result.error === "string" ? result.error : "Generation could not finish. Retry the same request to recover saved work.");
       }
-
-      const parsed = QuestionSetSchema.safeParse(result);
-      if (!parsed.success) throw new Error("The returned questions could not be read. Try generating them again.");
-      if (request === questionGenerationRequest.current) {
-        setQuestionSet(parsed.data);
-        setActiveView("questions");
-        setQuestionIndex(0);
-        setAnswers({});
-        gradingSession.current += 1;
-        transition({ type: "QUESTIONS_READY" });
-      }
-    } catch (generationError: unknown) {
-      if (request === questionGenerationRequest.current) {
-        transition({ type: "AI_REQUEST_FAILED" });
-        setError(generationError instanceof Error ? generationError.message : "Questions could not be generated. Try again.");
-      }
-    } finally {
-      if (request === questionGenerationRequest.current) setIsGenerating(false);
-    }
+      const saved = GenerationResponseSchema.parse(result);
+      pendingOperations.current.delete(key);
+      try { localStorage.removeItem(key); } catch { /* The server also recognizes the completed request. */ }
+      setArtifacts((current) => [saved.artifact, ...current.filter(({ id }) => id !== saved.artifact.id)]);
+      updateSection(targetSection.id, (current) => kind === "guide"
+        ? { ...current, guideId: saved.artifact.id, activeView: "guide", stage: current.stage === "PREVIEW" ? "READING" : current.stage }
+        : { ...current, questionSetId: saved.artifact.id, activeView: "questions", questionIndex: 0, stage: "CHECKPOINT" });
+      setNotice(saved.reused ? "Loaded the saved version. No new AI generation was needed." : "New version generated and saved. Reopening it will not generate it again.");
+    } catch (generationError) {
+      if (request !== requests.current) return;
+      const message = generationError instanceof Error ? generationError.message : "Generation could not finish. Retry to recover your result.";
+      if (kind === "guide") setGuideError(message); else setError(message);
+    } finally { if (request === requests.current) setGenerating(false); }
   }
+
+  function handleGuideGeneration() { return generate("guide"); }
+  function handleQuestionGeneration() { return generate("questions"); }
 
   return (
     <div className={styles.upload}>
+      <section className={styles.arxivInput} aria-labelledby={`${id}-arxiv-heading`}>
+        <p className={styles.eyebrow}>Start with a paper link</p>
+        <h2 id={`${id}-arxiv-heading`}>Explore an arXiv paper</h2>
+        <form onSubmit={(event) => { event.preventDefault(); void handleArxivImport(); }}>
+          <label htmlFor={`${id}-arxiv-url`}>arXiv paper URL</label>
+          <div className={styles.arxivInputRow}>
+            <input id={`${id}-arxiv-url`} type="url" required maxLength={500} value={arxivUrl} onChange={(event) => setArxivUrl(event.currentTarget.value)} disabled={busy} placeholder="https://arxiv.org/abs/2401.12345" aria-describedby={`${id}-arxiv-help`} />
+            <button className={styles.extractButton} disabled={busy} type="submit">Analyze paper</button>
+          </div>
+          <p id={`${id}-arxiv-help`} className={styles.description}>Paste an abstract, PDF, or HTML link. We retrieve the available paper text and generate questions grounded in a selected section.</p>
+        </form>
+        {(arxivProgress || isGenerating) && <p role="status" aria-live="polite">{isGenerating ? "Generating grounded research and comprehension questions…" : arxivProgress ? ARXIV_PROGRESS[arxivProgress] : ""}</p>}
+        {arxivProgress && arxivProgress !== "saving" && <button type="button" className={styles.retryGrade} onClick={() => arxivController.current?.abort()}>Cancel import</button>}
+      </section>
+      <section className={styles.paperLibrary} aria-labelledby="paper-library-heading">
+        <div className={styles.libraryHeading}><div><p className={styles.eyebrow}>Saved to your account</p><h2 id="paper-library-heading">Your paper library</h2></div><button type="button" className={styles.retryGrade} disabled={workspace.libraryLoading || busy} onClick={() => void workspace.refreshLibrary()}>Refresh library</button></div>
+        {workspace.libraryLoading && <p role="status">Loading saved papers…</p>}
+        {workspace.libraryError && <p role="alert">{workspace.libraryError}</p>}
+        {!workspace.libraryLoading && !workspace.libraryError && workspace.papers.length === 0 && <p>Your saved papers will appear here. Add a paper below to begin.</p>}
+        <ul className={styles.libraryList}>{workspace.papers.map((saved) => <li key={saved.id}><button type="button" disabled={busy} aria-current={paper?.id === saved.id ? "true" : undefined} onClick={() => void openSavedPaper(saved.id)}><strong>{saved.filename}</strong><span>{saved.hasPdf ? "PDF and learning work" : "Saved text and learning work"} · Updated {new Date(saved.updatedAt).toLocaleDateString()}</span><span>Continue reading →</span></button></li>)}</ul>
+        {workspace.nextCursor && <button type="button" className={styles.retryGrade} disabled={workspace.libraryLoading} onClick={() => void workspace.refreshLibrary(workspace.nextCursor ?? undefined)}>Load more papers</button>}
+      </section>
       <div className={styles.workspaceHeading}>
         <div>
           <p className={styles.eyebrow}>Current paper</p>
-          <h2>{selectedFile?.name ?? "Choose a paper to begin"}</h2>
-          <p>{selectedSection && extraction?.status === "success" ? `${selectedSection.title} · Section ${sectionIndex + 1} of ${sections.length} · ${stage.replaceAll("_", " ").toLowerCase()}` : "Your paper and unfinished work stay in this browser tab."}</p>
+          <h2>{paper?.filename ?? selectedFile?.name ?? "Choose a paper to begin"}</h2>
+          <p>{selectedSection && extraction?.status === "success" ? `${selectedSection.title} · Section ${sectionIndex + 1} of ${sections.length} · ${stage.replaceAll("_", " ").toLowerCase()}` : "Save a paper to keep its guides, questions, drafts, and reading position in your account."}</p>
         </div>
       </div>
+      <details className={styles.pdfFallback} open={selectedFile !== null}>
+      <summary>Or upload a PDF</summary>
       <div className={styles.selectionRow}>
         <svg className={styles.paperIcon} viewBox="0 0 32 40" aria-hidden="true">
           <path d="M6 2h13l7 7v29H6zM19 2v7h7M11 17h10M11 23h10M11 29h7" />
@@ -443,7 +508,8 @@ export default function PaperUpload() {
             aria-label={controlLabel}
             aria-describedby={describedBy}
             aria-invalid={error ? true : undefined}
-            onChange={handleSelection}
+            onChange={(event) => void handleSelection(event)}
+            disabled={busy}
             tabIndex={0}
           />
           <label
@@ -458,27 +524,42 @@ export default function PaperUpload() {
           </label>
         </div>
       </div>
+      </details>
+      {paper?.metadata && <section className={styles.paperPreview} aria-label="Paper preview">
+        <h3>{paper.metadata.title}</h3>
+        {paper.metadata.authors.length > 0 && <p>{paper.metadata.authors.join(", ")}</p>}
+        <p><strong>{paper.metadata.fullTextAvailable ? `Full text · ${paper.metadata.extractionMethod.replaceAll("_", " ")}` : "Abstract-only analysis — full text unavailable"}</strong>{paper.metadata.arxivId ? ` · arXiv:${paper.metadata.arxivId}${paper.metadata.version ?? ""}` : ""}</p>
+        {paper.metadata.abstract && <details open><summary>Abstract</summary><p>{paper.metadata.abstract}</p></details>}
+        {paper.metadata.warnings.map((warning) => <p key={warning} role="status">{warning}</p>)}
+        {paper.metadata.sourceUrl && <a href={paper.metadata.sourceUrl} target="_blank" rel="noopener noreferrer">Read the original on arXiv ↗</a>}
+      </section>}
       <p id={descriptionId} className={styles.description}>
-        Your PDF stays in this browser. Leaving or reloading clears the paper and unfinished work; saved answers return after you reselect and extract the same paper.
+        Saving a paper stores its extracted text and learning work privately in your account. Generating guides or questions sends the selected section to Gemini; grading also sends your answer. The original PDF is uploaded only when you choose to save it below.
       </p>
       <p className={styles.dataDisclosure}>
-        Use only public, published papers. Before Gemini creates a guide or questions, the selected section text is sent to Google; grading also sends your answer. Saved attempts are kept in Supabase for up to 90 days plus daily cleanup. <Link href="/data-handling" target="_blank" rel="noopener noreferrer">Read how your data is handled</Link>.
+        Use only public, published papers. Before Gemini creates a guide or questions, the selected section text is sent to Google; grading also sends your answer. Imported paper text, generated materials, and your progress are saved to your account; saved attempts are kept for up to 90 days. <Link href="/data-handling" target="_blank" rel="noopener noreferrer">Read how your data is handled</Link>.
       </p>
+      {notice && <p className={styles.saveNotice} role="status">{notice}</p>}
+      {paper && <div className={styles.saveNotice} aria-live="polite"><strong>{workspace.saveStatus === "saved" ? "Saved to your account" : workspace.saveStatus === "saving" ? "Saving your progress…" : workspace.saveStatus === "conflict" ? "Conflicting saved versions" : workspace.saveStatus === "failed" ? "Save failed" : ""}</strong>{workspace.saveError && <p role="alert">{workspace.saveError}</p>}{workspace.saveStatus === "failed" && <button type="button" className={styles.retryGrade} onClick={() => void workspace.flush()}>Retry saving progress</button>}{workspace.saveStatus === "conflict" && <div className={styles.versionActions}><button type="button" className={styles.retryGrade} onClick={() => { if (window.confirm("Discard this browser’s unsaved draft and load the saved version?")) void workspace.resolveConflict(false).catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "The saved version could not be loaded.")); }}>Load saved version</button><button type="button" className={styles.retryGrade} onClick={() => { if (window.confirm("Replace the other device’s saved progress with this browser’s draft?")) void workspace.resolveConflict(true).catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "Your draft could not be saved.")); }}>Keep this draft</button></div>}</div>}
+      {workspace.recoveryWarning && <p role="alert" className={styles.error}>{workspace.recoveryWarning}</p>}
+      {selectedFile && !paper?.hasPdf && <label className={styles.pdfOptIn}><input type="checkbox" checked={storeOriginal} disabled={busy} onChange={(event) => setStoreOriginal(event.currentTarget.checked)} />Save the original PDF privately to my account so I can reopen its pages on another device (up to 20 MB).</label>}
+      {paper && selectedFile && storeOriginal && !paper.hasPdf && <button type="button" className={styles.retryGrade} disabled={busy} onClick={() => void saveOriginalPdf(paper, selectedFile)}>{pdfSaving ? "Saving original PDF…" : "Save original PDF"}</button>}
+      {pdfError && <p className={styles.error} role="alert">{pdfError}</p>}
       {error && <p id={errorId} className={styles.error} role="alert">{error}</p>}
-      {selectedFile && (
+      {selectedFile && !paper && (
         <button
           type="button"
           className={styles.extractButton}
-          disabled={isExtracting || isGenerating || isGeneratingGuide}
-          onClick={handleExtraction}
+          disabled={busy}
+          onClick={() => void handleExtraction()}
         >
-          {isExtracting ? "Extracting text…" : extraction ? "Extract text again" : "Extract text"}
+          {isExtracting ? "Extracting and saving…" : extraction?.status === "success" ? "Retry saving paper" : "Extract and save paper"}
         </button>
       )}
       <div className={styles.progressStrip} aria-label="Paper and session progress">
         <div><span>Reading</span><strong>{selectedSection ? `${selectedSection.title} · ${sectionIndex + 1}/${sections.length}` : "No section selected"}</strong></div>
-        <div><span>Stage in this tab</span><strong>{selectedSection ? stage.replaceAll("_", " ").toLowerCase() : "Choose a paper"}</strong></div>
-        <div><span>Question in this tab</span><strong>{currentQuestion && questionSet ? `${questionIndex + 1} of ${questionSet.questions.length}` : "Not started"}</strong></div>
+        <div><span>Saved learning stage</span><strong>{selectedSection ? stage.replaceAll("_", " ").toLowerCase() : "Choose a paper"}</strong></div>
+        <div><span>Current question</span><strong>{currentQuestion && questionSet ? `${questionIndex + 1} of ${questionSet.questions.length}` : "Not started"}</strong></div>
         <div><span>Saved answers for this paper</span><strong>{!selectedPaperId ? "Select and extract" : attemptsLoading ? "Loading…" : attemptsError ? "Unavailable" : paperResults?.questionsAnswered ?? 0}</strong></div>
         <div><span>Average saved score</span><strong>{!selectedPaperId ? "—" : attemptsLoading ? "Loading…" : attemptsError ? "Unavailable" : paperResults?.questionsAnswered ? `${paperResults.averageScorePercent}%` : "—"}</strong></div>
       </div>
@@ -492,20 +573,30 @@ export default function PaperUpload() {
             <div><p className={styles.eyebrow}>Source material</p><h2 id="original-paper-heading">Original paper</h2></div>
             {pdfUrl && <a className={styles.openPdf} href={pdfUrl} target="_blank" rel="noopener noreferrer">Open original PDF ↗</a>}
           </div>
-          {pdfUrl && selectedFile ? <PdfViewer key={pdfUrl} file={selectedFile} /> : <p className={styles.emptyViewer}>Choose a PDF to read its original pages, figures, and tables here.</p>}
-          <p className={styles.viewerNote}>The PDF stays in this browser. Detected text sections are not linked to PDF page numbers.</p>
+          {pdfUrl && selectedFile ? <PdfViewer key={pdfUrl} file={selectedFile} pageNumber={progress.pdfPage} onPageChange={(pdfPage) => updateProgress((current) => ({ ...current, pdfPage }))} /> : selectedSection ? <div className={styles.sourceText}><h3>{selectedSection.title}</h3><pre className={styles.extractedText}>{selectedSection.content}</pre></div> : <p className={styles.emptyViewer}>Paste an arXiv link or upload a PDF to start reading.</p>}
+          <p className={styles.viewerNote}>{paper?.metadata?.arxivId ? "Extracted text is shown here. Use the arXiv link above to view the original figures and formatted paper." : paper?.hasPdf ? "The original PDF is saved privately in your account." : "The original PDF is not saved. You can opt in to saving uploaded PDF pages."}</p>
         </section>
       {extraction && (
-        <section className={styles.extraction} aria-label="PDF text extraction result">
+        <section className={styles.extraction} aria-label="Paper analysis">
           {extraction.status === "success" ? (
             <>
               <p className={styles.extractionStatus} role="status">
                 Text extracted from {extraction.filename}.
               </p>
+              {questionSet?.researchQuestions && <section className={styles.researchQuestions} aria-label="Proposed research questions">
+                <h3>Proposed research questions</h3>
+                <p>Based on {questionSet.sourceSection.title}{paper?.metadata?.fullTextAvailable === false ? " · Abstract-only analysis" : ""}. These are proposals for investigation.</p>
+                {questionSet.researchQuestions.length === 0 && <p>No explicit research gap was supported by this section. Try the discussion, limitations, or conclusion section.</p>}
+                {questionSet.researchQuestions.map((question) => <article key={question.question}>
+                  <h4>{question.question}</h4><p>{question.rationale}</p><p><strong>Research gap:</strong> {question.researchGap}</p>
+                  <blockquote>{question.sourceEvidence}</blockquote><p>Source: {question.sourceSection.title}</p>
+                </article>)}
+              </section>}
               <div className={styles.viewButtons} role="group" aria-label="Learning views">
                 <button type="button" aria-pressed={activeView === "guide"} onClick={() => setActiveView("guide")}>Guide</button>
                 <button type="button" aria-pressed={activeView === "questions"} onClick={() => setActiveView("questions")}>Questions</button>
               </div>
+              {paper?.metadata?.arxivId && !questionSet && <button type="button" className={styles.generateButton} disabled={busy || historyLoading || !selectedSection} onClick={() => void handleQuestionGeneration()}>Generate questions for this section</button>}
               {activeView === "guide" && <details className={styles.textFallback}>
                 <summary>Read extracted section text</summary>
                 <div className={styles.sectionList} aria-label="Detected paper sections">
@@ -520,58 +611,55 @@ export default function PaperUpload() {
                 ))}
                 </div>
               </details>}
-              {sections.length > 0 && (
+              {paper && sections.length > 0 && (
                 <div className={styles.questionGenerator}>
                   <p className={styles.flowProgress} role="status">Section {Math.max(sectionIndex + 1, 1)} of {sections.length} · {stage.replaceAll("_", " ")}</p>
                   {activeView === "guide" && stage === "PREVIEW" && <p className={styles.flowInstruction}>Preview this section with a source-grounded guide before reading the original paper.</p>}
                   {activeView === "guide" && stage === "READING" && <p className={styles.flowInstruction}>Read the original PDF alongside the guide, then start the checkpoint.</p>}
-                  {activeView === "questions" && stage === "CHECKPOINT" && <p className={styles.flowInstruction}>Answer each question and submit it for feedback. Your draft stays in this tab.</p>}
+                  {activeView === "questions" && stage === "CHECKPOINT" && <p className={styles.flowInstruction}>Answer each question and submit it for feedback. Your draft saves automatically to your account.</p>}
                   {activeView === "questions" && stage === "FEEDBACK" && <p className={styles.flowInstruction}>You have received feedback for every question in this section.</p>}
                   {activeView === "questions" && stage === "REVIEW" && <p className={styles.flowInstruction}>Review your answers and feedback before moving on.</p>}
                   {stage === "NEXT_SECTION" && <p className={styles.flowInstruction}>You finished the final section. This paper has no more sections to review.</p>}
                   {activeView === "questions" && !hasQuestions && stage !== "NEXT_SECTION" && <p className={styles.flowInstruction}>Questions open after the guide and reading step. Use the Guide view to continue.</p>}
-                  {activeView === "guide" && stage === "PREVIEW" && <label className={styles.sectionSelectLabel} htmlFor={`${id}-question-section`}>Selected paper section</label>}
+                  {<label className={styles.sectionSelectLabel} htmlFor={`${id}-question-section`}>Selected paper section</label>}
                   <div className={styles.questionControls}>
-                    {activeView === "guide" && stage === "PREVIEW" && <select
+                    {<select
                       id={`${id}-question-section`}
                       className={styles.sectionSelect}
                       value={selectedSection?.id ?? ""}
-                      disabled={isGenerating || isGeneratingGuide}
-                      onChange={(event) => {
-                        questionGenerationRequest.current += 1;
-                        guideGenerationRequest.current += 1;
-                        setSelectedSectionId(event.currentTarget.value);
-                        setActiveView("guide");
-                        setQuestionSet(null);
-                        setGuide(null);
-                        setGuideError(null);
-                        transition({ type: "RESET" });
-                        setQuestionIndex(0);
-                        setAnswers({});
-                        gradingSession.current += 1;
-                        setError(null);
-                        setIsGenerating(false);
-                      }}
+                      disabled={busy || historyLoading}
+                      onChange={(event) => selectSection(event.currentTarget.value)}
                     >
                       {sections.map((section) => <option key={section.id} value={section.id}>{section.title}</option>)}
                     </select>}
                     {activeView === "guide" && stage === "PREVIEW" && <button
                       type="button"
                       className={styles.generateButton}
-                      disabled={!selectedSection || isGeneratingGuide}
-                      onClick={handleGuideGeneration}
+                      disabled={!selectedSection || busy || historyLoading}
+                      onClick={() => void handleGuideGeneration()}
                     >
-                      {isGeneratingGuide ? "Preparing guide…" : guide ? "Regenerate guide" : "Prepare reading guide"}
+                      {isGeneratingGuide ? "Preparing guide…" : guide ? "Open saved guide" : "Prepare reading guide"}
                     </button>}
                     {activeView === "guide" && stage === "READING" && <button
                       type="button"
                       className={styles.generateButton}
-                      disabled={!selectedSection || isGenerating || isGeneratingGuide}
+                      disabled={!selectedSection || busy || historyLoading}
                       onClick={() => void handleQuestionGeneration()}
                     >
-                      {isGenerating ? "Generating questions…" : "Start comprehension checkpoint"}
+                      {isGenerating ? "Opening checkpoint…" : "Start comprehension checkpoint"}
                     </button>}
                   </div>
+                  {historyLoading && <p role="status">Loading saved guide and question versions…</p>}
+                  {historyError && <p className={styles.error} role="alert">{historyError} Reopen this paper to retry loading saved versions.</p>}
+                  <div className={styles.versionActions}>
+                    {artifacts.some((item) => item.kind === "guide") && <label>Guide version<select aria-label="Saved guide version" value={sectionProgress.guideId ?? ""} disabled={busy || historyLoading} onChange={(event) => { const guideId = event.currentTarget.value; updateSection(selectedSectionId, (current) => ({ ...current, guideId: guideId || null, activeView: "guide", stage: current.stage === "PREVIEW" ? "READING" : current.stage })); }}><option value="" disabled>Choose a saved guide</option>{artifacts.filter((item) => item.kind === "guide").sort((a,b) => b.version - a.version).map((item) => <option key={item.id} value={item.id}>Version {item.version} · {new Date(item.createdAt).toLocaleString()}</option>)}</select></label>}
+                    {artifacts.some((item) => item.kind === "questions") && <label>Question version<select aria-label="Saved question version" value={sectionProgress.questionSetId ?? ""} disabled={busy || historyLoading} onChange={(event) => { const questionSetId = event.currentTarget.value; updateSection(selectedSectionId, (current) => ({ ...current, questionSetId: questionSetId || null, activeView: "questions", questionIndex: 0, stage: "CHECKPOINT" })); }}><option value="" disabled>Choose saved questions</option>{artifacts.filter((item) => item.kind === "questions").sort((a,b) => b.version - a.version).map((item) => <option key={item.id} value={item.id}>Version {item.version} · {new Date(item.createdAt).toLocaleString()}</option>)}</select></label>}
+                    {olderGuides && <button type="button" className={styles.retryGrade} disabled={busy} onClick={() => void loadOlderVersions("guide")}>Load older guide versions</button>}
+                    {olderQuestions && <button type="button" className={styles.retryGrade} disabled={busy} onClick={() => void loadOlderVersions("questions")}>Load older question versions</button>}
+                    <button type="button" className={styles.retryGrade} disabled={busy || historyLoading} onClick={() => void generate("guide", true)}>Generate a new guide version</button>
+                    {(guide || questionSet || paper?.metadata?.arxivId) && <button type="button" className={styles.retryGrade} disabled={busy || historyLoading} onClick={() => void generate("questions", true)}>Generate a new question version</button>}
+                  </div>
+                  {error && <button type="button" className={styles.retryGrade} disabled={busy || historyLoading} onClick={() => void handleQuestionGeneration()}>Retry question request</button>}
                   {activeView === "guide" && guideError && (
                     <div className={styles.guideError} role="alert">
                       <p>{guideError}</p>
@@ -581,7 +669,7 @@ export default function PaperUpload() {
                   {activeView === "guide" && guide && stage !== "PREVIEW" && (
                     <section className={styles.sectionGuide} aria-label={`Reading guide for ${guide.sourceSection.title}`}>
                       <p className={styles.questionSetSource}>Before reading · {guide.sourceSection.title}</p>
-                      <p className={styles.guideInstruction}>Use these prompts as you read the original PDF beside this guide. The guide is a companion to the paper.</p>
+                      <p className={styles.guideInstruction}>Use these prompts as you read the paper beside this guide. The guide is a companion to the paper.</p>
                       <h3>Objective</h3>
                       <GuideItem item={guide.objective} />
                       <h3>Prerequisite concepts</h3>
@@ -623,26 +711,19 @@ export default function PaperUpload() {
                                 id={`${id}-answer-${question.id}`}
                                 value={answer.draft}
                                 required
+                                maxLength={20_000}
                                 onChange={(event) => {
                                   const draft = event.currentTarget.value;
                                   transition({ type: "ANSWER_EDITED" });
-                                  setAnswers((current) => ({
-                                    ...current,
-                                    [question.id]: {
-                                      ...(current[question.id] ?? EMPTY_ANSWER),
-                                      draft,
-                                      grade: (current[question.id] ?? EMPTY_ANSWER).gradedAnswer === draft ? (current[question.id] ?? EMPTY_ANSWER).grade : null,
-                                      gradingError: null,
-                                    },
-                                  }));
+                                  updateAnswer(question.id, { draft, grade: answer.gradedAnswer === draft ? answer.grade : null, gradingError: null });
                                 }}
                                 rows={5}
                                 placeholder="Write your response in your own words…"
                               />
                               <div className={styles.answerActions}>
-                                <button type="submit" className={styles.submitAnswer} disabled={answer.isGrading}>{answer.isGrading ? "Grading answer…" : answer.submitted === null ? "Submit and grade" : "Submit and grade again"}</button>
+                                <button type="submit" className={styles.submitAnswer} disabled={answer.isGrading || isCurrentGrade}>{answer.isGrading ? "Grading answer…" : isCurrentGrade ? "Feedback saved for this answer" : answer.submitted === null ? "Submit and grade" : "Grade revised answer"}</button>
                                 <span role="status" aria-live="polite">
-                                  {answer.isGrading ? "Checking your answer against the rubric and paper section…" : isCurrentGrade ? answer.persistence === "saving" ? "Feedback is ready; saving this attempt…" : answer.persistence === "saved" ? "Feedback and attempt saved." : answer.persistence === "failed" ? "Feedback is ready, but this attempt was not saved." : "Feedback is ready." : isSaved ? "Response submitted for this question in this tab." : answer.submitted !== null ? "You have changes that are not submitted yet." : ""}
+                                  {answer.isGrading ? "Checking your answer against the rubric and paper section…" : isCurrentGrade ? answer.persistence === "saving" ? "Feedback is ready; saving this attempt…" : answer.persistence === "saved" ? "Feedback and attempt saved." : answer.persistence === "failed" ? "Feedback is ready, but this attempt was not saved." : "Feedback is ready." : isSaved ? "Response submitted for this question." : answer.submitted !== null ? "You have changes that are not submitted yet." : ""}
                                 </span>
                               </div>
                               {answer.gradingError && (
@@ -690,18 +771,8 @@ export default function PaperUpload() {
                   )}
                   {activeView === "questions" && stage === "FEEDBACK" && <button type="button" className={styles.generateButton} onClick={() => transition({ type: "REVIEW_FEEDBACK" })}>Review section</button>}
                   {activeView === "questions" && stage === "REVIEW" && <button type="button" className={styles.generateButton} onClick={() => {
-                    if (hasNextSection) {
-                      const nextSection = sections[sectionIndex + 1];
-                      setSelectedSectionId(nextSection.id);
-                      setGuide(null);
-                      setGuideError(null);
-                      setQuestionSet(null);
-                      setQuestionIndex(0);
-                      setAnswers({});
-                      gradingSession.current += 1;
-                      setActiveView("guide");
-                    }
-                    transition({ type: "ADVANCE_SECTION", hasNextSection });
+                    if (hasNextSection) selectSection(sections[sectionIndex + 1].id);
+                    else transition({ type: "ADVANCE_SECTION", hasNextSection: false });
                   }}>{hasNextSection ? "Continue to next section" : "Finish paper"}</button>}
                 </div>
               )}
@@ -713,7 +784,7 @@ export default function PaperUpload() {
           )}
         </section>
       )}
-      {!extraction && <section className={styles.emptyLearning} aria-label="Learning workspace"><p className={styles.eyebrow}>Guide and questions</p><h2>{selectedFile ? "Extract the paper to continue" : "Start with a paper"}</h2><p>{selectedFile ? "Extract its text to see sections and prepare a reading guide." : "Choose a PDF above. The guide and questions will appear here beside the original paper."}</p></section>}
+      {!extraction && <section className={styles.emptyLearning} aria-label="Learning workspace"><p className={styles.eyebrow}>Guide and questions</p><h2>{selectedFile ? "Extract the paper to continue" : "Start with a paper"}</h2><p>{selectedFile ? "Extract its text to see sections and prepare a reading guide." : "Paste an arXiv URL above. The guide and questions will appear here beside the paper text."}</p></section>}
       </div>
       <section className={styles.savedAttempts} aria-labelledby="paper-results-heading">
         <h2 id="paper-results-heading">Paper learning results</h2>
@@ -760,6 +831,13 @@ export default function PaperUpload() {
       </section>
     </div>
   );
+}
+
+function researchSection(paper: PaperWorkspace) {
+  const eligible = paper.sections.filter((section) => section.content.trim().length > 0 && section.content.length <= 100_000);
+  return eligible.find((section) => /limitation|discussion|conclusion|future/i.test(section.title))
+    ?? eligible.find((section) => /introduction/i.test(section.title))
+    ?? eligible.find((section) => !/front matter|reference|bibliography/i.test(section.title));
 }
 
 function GuideItem({ item }: { item: { text: string; sourceEvidence: string } }) {

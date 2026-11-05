@@ -1,7 +1,7 @@
 import type { PDFDocumentProxy } from "pdfjs-dist";
 
 export type PaperExtractionError = {
-  code: "INVALID_PDF" | "NO_TEXT" | "EXTRACTION_FAILED";
+  code: "INVALID_PDF" | "NO_TEXT" | "EXTRACTION_FAILED" | "LIMIT_EXCEEDED" | "CANCELLED";
   message: string;
 };
 
@@ -21,10 +21,16 @@ function failure(
   return { filename, text: "", status: code === "NO_TEXT" ? "empty" : "error", error: { code, message } };
 }
 
-async function readDocumentText(document: PDFDocumentProxy): Promise<string> {
+type ExtractionLimits = { signal?: AbortSignal; maxPages?: number; maxCharacters?: number };
+class PdfExtractionLimitError extends Error {}
+
+async function readDocumentText(document: PDFDocumentProxy, limits: ExtractionLimits): Promise<string> {
   const pages: string[] = [];
+  let characters = 0;
+  if (document.numPages > (limits.maxPages ?? 5000)) throw new PdfExtractionLimitError("PDF page limit exceeded.");
 
   for (let pageNumber = 1; pageNumber <= document.numPages; pageNumber += 1) {
+    limits.signal?.throwIfAborted();
     const page = await document.getPage(pageNumber);
     const content = await page.getTextContent();
     let pageText = "";
@@ -35,7 +41,10 @@ async function readDocumentText(document: PDFDocumentProxy): Promise<string> {
       pageText += item.hasEOL ? "\n" : " ";
     }
 
+    characters += pageText.length;
+    if (characters > (limits.maxCharacters ?? 1_000_000)) throw new PdfExtractionLimitError("PDF text limit exceeded.");
     pages.push(pageText.trim());
+    page.cleanup();
   }
 
   return pages.filter(Boolean).join("\n\n").trim();
@@ -45,8 +54,10 @@ async function readDocumentText(document: PDFDocumentProxy): Promise<string> {
 export async function extractPaperBytes(
   filename: string,
   bytes: Uint8Array,
+  limits: ExtractionLimits = {},
 ): Promise<PaperExtractionResult> {
   let loadingTask: ReturnType<typeof import("pdfjs-dist").getDocument> | undefined;
+  const abort = () => { void loadingTask?.destroy().catch(() => undefined); };
 
   try {
     const pdfjs = typeof window === "undefined"
@@ -60,18 +71,23 @@ export async function extractPaperBytes(
     }
 
     loadingTask = pdfjs.getDocument({ data: bytes, verbosity: 0 });
+    limits.signal?.addEventListener("abort", abort, { once: true });
+    limits.signal?.throwIfAborted();
     const document = await loadingTask.promise;
-    const text = await readDocumentText(document);
+    const text = await readDocumentText(document, limits);
 
     if (!text) return failure(filename, "NO_TEXT", noTextMessage);
     return { filename, text, status: "success" };
-  } catch {
+  } catch (error) {
+    if (limits.signal?.aborted) return failure(filename, "CANCELLED", "PDF extraction was cancelled.");
+    if (error instanceof PdfExtractionLimitError) return failure(filename, "LIMIT_EXCEEDED", "This PDF exceeds the supported page or extracted-text limit. Choose a shorter paper.");
     return failure(
       filename,
       "INVALID_PDF",
       "This file could not be read as a PDF. Choose a valid, unprotected PDF and try again.",
     );
   } finally {
+    limits.signal?.removeEventListener("abort", abort);
     await loadingTask?.destroy().catch(() => undefined);
   }
 }

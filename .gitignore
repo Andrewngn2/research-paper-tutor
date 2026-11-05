@@ -13,3 +13,6 @@ npm-debug.log*
 .vercel/
 .dev.vars
 /dist/
+
+# Supabase CLI local state
+supabase/.temp/
