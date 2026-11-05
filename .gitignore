@@ -16,3 +16,6 @@ npm-debug.log*
 
 # Supabase CLI local state
 supabase/.temp/
+
+# Local database backups (contain user data; never commit)
+backups/
