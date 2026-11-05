@@ -36,3 +36,17 @@ export function summarizePaperAttempts(attempts: SavedAttempt[], paperId: string
     conceptsNeedingReview: [...conceptStatus.values()].filter(({ answeredWell }) => !answeredWell).map(({ label }) => label),
   };
 }
+
+export type PaperAttemptGroup = { paperId: string; filename: string; attempts: SavedAttempt[]; latestAt: string };
+
+/** Groups saved attempts by paper: newest attempt first within a paper, most recently studied paper first. */
+export function groupAttemptsByPaper(attempts: SavedAttempt[]): PaperAttemptGroup[] {
+  const groups = new Map<string, PaperAttemptGroup>();
+  const newestFirst = attempts.toSorted((left, right) => Date.parse(right.createdAt) - Date.parse(left.createdAt) || right.id.localeCompare(left.id));
+  for (const attempt of newestFirst) {
+    const group = groups.get(attempt.paper.id);
+    if (group) group.attempts.push(attempt);
+    else groups.set(attempt.paper.id, { paperId: attempt.paper.id, filename: attempt.paper.filename, attempts: [attempt], latestAt: attempt.createdAt });
+  }
+  return [...groups.values()];
+}

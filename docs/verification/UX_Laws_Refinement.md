@@ -100,3 +100,31 @@ The owner asked for a dark mode, fewer cards and nested cards, more abstract det
 | Login, dark | Pass: themed panel, inputs, and primary button; story panel unchanged |
 | Dark, 375px | Pass: `scrollWidth` 375 |
 | Fixed during verification | The save status line crowded the "Original paper" label |
+
+## Follow-up — separate pages, motion, thinking orbs
+
+The owner asked for each feature on its own page, more motion on buttons, and "thinking orbs" while AI responses are pending.
+
+**Pages.** `/dashboard` (home: explore a new paper and continue learning), `/dashboard/papers` (library with search), `/dashboard/papers/[paperId]` (reader, guide and questions, and paper details), `/dashboard/results` (saved answers grouped by paper, with per-attempt delete, delete-all, and the older-attempt claim). Each page sets its own `<title>`.
+- **Shared state across pages.** The workspace (`PaperUpload`) is mounted once in `app/dashboard/layout.tsx`. Next.js keeps a layout mounted across its child pages, so drafts, in-flight guide/question/grading requests, and a selected PDF survive navigation; the page files carry only metadata. The layout now does the sign-in check that `dashboard/page.tsx` used to do, and the existing proxy matcher already covers `/dashboard/:path*`.
+- **Opening a paper from its URL.** The paper URL opens its paper once the workspace is idle (`useEffectEvent`, at most once per visit, so a failed open doesn't loop). An arXiv import or PDF save navigates to the new paper's page before question generation continues there.
+- **Unchanged.** Login still returns to `/dashboard` only (`safeDashboardReturnTo` is deliberately unchanged). The client-side session check in `AuthNav` now covers every `/dashboard/*` path.
+- **Navigation.** The left sidebar is now navigation: **New paper**, Home / Library / Results (current page marked), and the 5 most recent papers as links. Below 860px it becomes a horizontal tab row.
+
+**Motion** (all disabled under `prefers-reduced-motion`): primary buttons lift with a soft shadow and press down on click; secondary buttons lift; arrows nudge forward; the New-paper plus icon rotates; text links draw their underline on hover; the Guide/Questions tab underline slides; the nav's active bar grows in; rows tint and their icon lifts; inputs get a soft focus halo; the avatar scales and its chevron flips; the account menu scales in from its corner and its items shift on hover; the login submit lifts and its arrow nudges. Each page fades up on change and list rows stagger in. The contour mark's descent path drifts slowly and its end point pulses.
+
+**Thinking orbs.** Three softly glowing accent orbs rise in sequence while an AI request is pending: preparing a guide, generating questions (including right after an import), and grading an answer. Non-AI waits (loading the library, fetching from arXiv, extracting a PDF) keep the plain spinner, so the orbs specifically mean "the AI is working".
+
+| Check | Result |
+| --- | --- |
+| `npm run lint` / `npm run typecheck` | Pass |
+| `npm test` | Pass, 110/110 (adds `groupAttemptsByPaper` test) |
+| `npm run build` | Pass. Routes `/dashboard`, `/dashboard/papers`, `/dashboard/papers/[paperId]`, `/dashboard/results`. Existing F014 warning only |
+| Home, 1440px | Pass: explore and Continue learning only; Home marked current |
+| Library | Pass: title "Library | Research Paper Tutor"; 1 row; row hover tint |
+| Paper (direct load of its URL) | Pass: opens "Attention Is All You Need", learning panel and details panel present, Library marked active |
+| Results | Pass: grouped under the paper (1 answered, 100%); delete-all at the end |
+| Back / Forward | Pass: paper → results → back restores the open paper without refetching; forward returns to Results |
+| 550px | Pass: tab-row navigation, `scrollWidth` 550 |
+| Thinking orbs | Checked by temporarily inserting the orb markup in the browser: `orb-float` animation, 7px orbs, glow renders. A live AI request wasn't triggered, to avoid spending allowance |
+| Not exercised | A live import that navigates to the new paper; PDF upload → paper page; empty account; the owner was also clicking in the pane during these checks |

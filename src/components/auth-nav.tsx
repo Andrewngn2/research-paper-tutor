@@ -22,12 +22,12 @@ export default function AuthNav({ variant = "link" }: { variant?: "link" | "menu
         const { data, error: authError } = await supabase.auth.getUser();
         if (active) {
           setEmail(authError ? null : (data.user?.email ?? null));
-          if ((authError || !data.user) && window.location.pathname === "/dashboard") router.replace("/login?next=%2Fdashboard");
+          if ((authError || !data.user) && window.location.pathname.startsWith("/dashboard")) router.replace("/login?next=%2Fdashboard");
         }
       } catch {
         if (active) {
           setEmail(null);
-          if (window.location.pathname === "/dashboard") router.replace("/login?next=%2Fdashboard");
+          if (window.location.pathname.startsWith("/dashboard")) router.replace("/login?next=%2Fdashboard");
         }
       }
     };
