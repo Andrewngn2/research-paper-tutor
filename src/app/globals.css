@@ -14,7 +14,7 @@ body {
   margin: 0;
   background: var(--background);
   color: var(--text);
-  font-family: var(--font-outfit), Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans), system-ui, -apple-system, "Segoe UI", sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 button, a { -webkit-tap-highlight-color: transparent; }
@@ -555,7 +555,7 @@ html:has(.landing[data-motion='off']) { scroll-behavior: auto; }
 .descent-scene { position: absolute; z-index: 1; inset: 0; pointer-events: none; opacity: clamp(0, calc(1 - var(--helix-progress, 0) * 2.4), 1); }
 .descent-scene canvas { display: block; width: 100%; height: 100%; }
 .landing[data-motion='off'] .descent-scene { opacity: .75; }
-.hero--helix .hero-description { max-width: 440px; color: #a9a9a9; }
+.hero--helix .hero-description { max-width: 560px; color: #a9a9a9; }
 
 .reveal-line, .reveal-line > span { display: block; color: inherit; }
 .reveal-line { overflow: hidden; margin-bottom: -.18em; padding-bottom: .18em; }
@@ -630,4 +630,78 @@ html:has(.landing), html:has(.landing) body { background: #0f0f0f; }
 .landing::after {
   content: ""; position: fixed; z-index: 20; inset: 0; pointer-events: none; opacity: .05;
   background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.95' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' opacity='.5' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* Type system: Pixelify Sans (pixel) carries the brand in the wordmark and large titles; Geist sets everything else.
+   Pixel letterforms need neutral tracking and a little more line height than the old tight display settings. */
+:root { --font-display: var(--font-pixel), var(--font-sans), system-ui, sans-serif; }
+.wordmark > span { font-family: var(--font-display); font-weight: 400; letter-spacing: .02em; line-height: 1.15; }
+.wordmark strong { font-weight: 600; }
+.landing h1,
+.story-title, .question-line, .finale-title, .story-step h3, .concept-track span,
+.auth-card h1, .auth-story h2, .data-notice h1 {
+  font-family: var(--font-display); font-weight: 500; letter-spacing: -.01em;
+}
+.landing h1 { line-height: 1; }
+.story-title, .finale-title, .question-line { line-height: 1.04; }
+.story-step h3 { font-weight: 500; letter-spacing: 0; }
+.concept-track span { letter-spacing: 0; }
+.auth-card h1, .auth-story h2 { line-height: 1.06; }
+/* Sections take focus only so skip and section links land screen readers in the right place; no visible ring. */
+.landing section[tabindex="-1"]:focus, .landing main:focus { outline: none; }
+.wordmark > span { white-space: nowrap; }
+@media (max-width: 480px) { .wordmark > span { font-size: 11px; } }
+
+/* The door: a tall track with a sticky stage. --door-progress (0 → 1) comes from the ASCII renderer. */
+.door { position: relative; height: 340svh; }
+.door-stage { position: sticky; top: 0; height: 100svh; min-height: 560px; overflow: hidden; }
+.dot-door { position: absolute; inset: 0; width: 100%; height: 100%; opacity: var(--door-fade, 1); }
+.door-hint {
+  position: absolute; bottom: 7svh; left: 50%; display: inline-flex; align-items: center; gap: 12px; transform: translateX(-50%);
+  color: #bdbdbd; font-family: var(--font-display); font-size: 13px; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap;
+  opacity: clamp(0, calc(1 - var(--door-progress, 0) * 12), 1);
+}
+.door-hint .arrow { width: 16px; height: 16px; animation: door-nudge 1.6s ease-in-out infinite; }
+@keyframes door-nudge { 50% { transform: rotate(90deg) translateX(4px); } }
+.landing[data-motion='off'] .door { height: auto; }
+.landing[data-motion='off'] .dot-door { opacity: 1; }
+.landing[data-motion='off'] .door-hint { display: none; }
+
+/* Catalog: mirrors the hero — a centered two-tone pixel headline, one quiet line, the same buttons — over a dotted
+   perspective floor that echoes the hero's descent valley. */
+.catalog { position: relative; display: grid; align-items: center; min-height: 100svh; padding-block: 120px 140px; overflow: clip; text-align: center; }
+.catalog-inner { position: relative; z-index: 1; }
+.catalog-title { max-width: none; margin: 0 auto; color: #f5f5f5; font-family: var(--font-display); font-size: clamp(64px, 7.6vw, 124px); font-weight: 500; line-height: 1; letter-spacing: -.01em; }
+.catalog-title .reveal-line--soft { color: #a7a7a7; }
+.catalog-lede { margin: 26px auto 0; color: #a9a9a9; font-size: 15px; line-height: 1.6; }
+.catalog-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 44px 40px; max-width: 1040px; margin: 72px auto 0; padding: 0; list-style: none; }
+.catalog-item { display: grid; justify-items: center; gap: 10px; padding: 6px 8px; transition: transform 420ms cubic-bezier(.22, 1, .36, 1); }
+.catalog-item:hover { transform: translateY(-4px); }
+.catalog-orb {
+  position: relative; width: 18px; height: 18px; margin-bottom: 6px; border-radius: 50%;
+  background: radial-gradient(circle, #0f0f14 54%, transparent 57%), conic-gradient(from 0deg, #ff5fa8, #7a6cff, #3fd1ff, #ffb36b, #ff5fa8);
+  box-shadow: 0 0 14px 1px #7a6cff40; animation: orb-spin 8s linear infinite;
+  transition: box-shadow 400ms ease, transform 400ms cubic-bezier(.22, 1, .36, 1);
+}
+.catalog-item:hover .catalog-orb { transform: scale(1.25); box-shadow: 0 0 22px 4px #7a6cff70; animation-duration: 2.4s; }
+.catalog-item h3 { color: #f0f0f0; font-family: var(--font-display); font-size: clamp(20px, 1.8vw, 26px); font-weight: 500; line-height: 1.15; letter-spacing: 0; }
+.catalog-index { display: block; margin-bottom: 8px; color: #5f5f5f; font-family: var(--font-display); font-size: 12px; letter-spacing: .1em; }
+.catalog-item p { max-width: 30ch; color: #8d8d8d; font-size: 14px; line-height: 1.55; }
+.catalog-actions { margin-top: 64px; }
+.catalog-floor {
+  position: absolute; z-index: 0; right: -30%; bottom: -12%; left: -30%; height: 62%;
+  background-image: radial-gradient(circle, #ffffff3a 1px, transparent 1.6px); background-size: 26px 26px;
+  transform: perspective(520px) rotateX(64deg); transform-origin: 50% 100%;
+  -webkit-mask-image: radial-gradient(ellipse 55% 70% at 50% 100%, #000 15%, transparent 70%); mask-image: radial-gradient(ellipse 55% 70% at 50% 100%, #000 15%, transparent 70%);
+  animation: floor-drift 14s linear infinite; pointer-events: none;
+}
+.catalog-floor::after { content: ""; position: absolute; inset: 30% 30% 0; border-radius: 50%; background: radial-gradient(ellipse, #7a6cff30, #ff5fa814 45%, transparent 70%); filter: blur(30px); }
+@keyframes floor-drift { to { background-position: 0 26px; } }
+@media (max-width: 900px) {
+  .catalog { padding-block: 100px 120px; }
+  .catalog-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 36px 20px; margin-top: 56px; }
+}
+@media (max-width: 560px) {
+  .catalog-grid { grid-template-columns: 1fr; gap: 32px; }
+  .catalog-title { font-size: clamp(48px, 15vw, 72px); }
 }

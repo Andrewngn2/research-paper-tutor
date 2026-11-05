@@ -1,0 +1,236 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent } from "react";
+import { buildFolderTree, wouldCreateCycle, type FolderNode, type PaperFolder } from "../lib/paper-folders";
+import { paperDisplayName } from "../lib/paper-display";
+import type { PaperSummary } from "../lib/paper-workspaces";
+import { usePaperFolders } from "./use-paper-folders";
+import { DocumentIcon, paperHref } from "./paper-library-sidebar";
+import styles from "./paper-upload.module.css";
+
+const OPEN_KEY = "rpt-open-folders";
+const DRAG_TYPE = "application/x-rpt-item";
+
+type DragItem = { kind: "paper" | "folder"; id: string };
+type Editing = { mode: "create"; parentId: string | null } | { mode: "rename"; folderId: string } | null;
+type Menu = { kind: "paper" | "folder"; id: string } | null;
+
+type Props = { papers: PaperSummary[]; activePaperId: string | null; onViewPaper: boolean };
+
+function readOpen(): Set<string> {
+  try { return new Set(JSON.parse(localStorage.getItem(OPEN_KEY) ?? "[]") as string[]); } catch { return new Set(); }
+}
+
+function FolderIcon({ open }: { open: boolean }) {
+  return (
+    <svg className={styles.folderIcon} viewBox="0 0 16 16" aria-hidden="true">
+      {open ? <path d="M1.8 4.2h4l1.4 1.5h6.9v1.2H5.3L3.4 12.8H1.8zM3.4 12.8l1.9-5.9h9.2l-1.9 5.9z" /> : <path d="M1.8 3.5h4.3l1.4 1.6h6.7v7.4H1.8z" />}
+    </svg>
+  );
+}
+
+/** The sidebar's file system: nested folders and the papers filed in them, with drag-and-drop and a menu fallback. */
+export default function FolderTree({ papers, activePaperId, onViewPaper }: Props) {
+  const tree = usePaperFolders();
+  // Folders arrive after hydration, so reading the saved open state up front cannot change the first render.
+  const [open, setOpen] = useState<Set<string>>(() => (typeof window === "undefined" ? new Set() : readOpen()));
+  const [editing, setEditing] = useState<Editing>(null);
+  const [draft, setDraft] = useState("");
+  const [menu, setMenu] = useState<Menu>(null);
+  const [dropTarget, setDropTarget] = useState<string | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!menu) return;
+    const close = (event: PointerEvent) => { if (!(event.target instanceof Node && menuRef.current?.contains(event.target))) setMenu(null); };
+    const escape = (event: globalThis.KeyboardEvent) => { if (event.key === "Escape") setMenu(null); };
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("keydown", escape);
+    return () => { document.removeEventListener("pointerdown", close); document.removeEventListener("keydown", escape); };
+  }, [menu]);
+
+  const byId = new Map(papers.map((paper) => [paper.id, paper]));
+  const { roots, unfiledPaperIds } = buildFolderTree(tree.folders, tree.placements, papers.map(({ id }) => id));
+  const folderName = (id: string) => tree.folders.find((folder) => folder.id === id)?.name ?? "";
+
+  function toggle(folderId: string, force?: boolean) {
+    setOpen((current) => {
+      const next = new Set(current);
+      if (force ?? !next.has(folderId)) next.add(folderId); else next.delete(folderId);
+      try { localStorage.setItem(OPEN_KEY, JSON.stringify([...next])); } catch { /* Open state is a convenience only. */ }
+      return next;
+    });
+  }
+
+  function startCreate(parentId: string | null) {
+    setMenu(null);
+    if (parentId) toggle(parentId, true);
+    setDraft("");
+    setEditing({ mode: "create", parentId });
+  }
+
+  function startRename(folder: PaperFolder) {
+    setMenu(null);
+    setDraft(folder.name);
+    setEditing({ mode: "rename", folderId: folder.id });
+  }
+
+  async function commit() {
+    const current = editing;
+    const name = draft.trim();
+    setEditing(null);
+    if (!current || !name) return;
+    if (current.mode === "create") await tree.create(name, current.parentId);
+    else if (name !== folderName(current.folderId)) await tree.rename(current.folderId, name);
+  }
+
+  function onEditKey(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key === "Enter") { event.preventDefault(); void commit(); }
+    if (event.key === "Escape") { event.preventDefault(); setEditing(null); }
+  }
+
+  function remove(folder: PaperFolder) {
+    setMenu(null);
+    if (window.confirm(`Delete “${folder.name}” and any folders inside it? Papers inside move to Unfiled; no paper is deleted.`)) void tree.remove(folder.id);
+  }
+
+  function moveItem(item: DragItem, folderId: string | null) {
+    if (item.kind === "paper") {
+      const current = tree.placements.find(({ paperId }) => paperId === item.id)?.folderId ?? null;
+      if (current !== folderId) void tree.place(item.id, folderId);
+    } else if (item.id !== folderId) {
+      const folder = tree.folders.find(({ id }) => id === item.id);
+      if (!folder || folder.parentId === folderId) return;
+      if (folderId && wouldCreateCycle(tree.folders, item.id, folderId)) return;
+      void tree.move(item.id, folderId);
+    }
+    if (folderId) toggle(folderId, true);
+  }
+
+  function dragStart(event: DragEvent, item: DragItem) {
+    event.dataTransfer.setData(DRAG_TYPE, JSON.stringify(item));
+    event.dataTransfer.effectAllowed = "move";
+    setDragging(true);
+  }
+  function dragOver(event: DragEvent, target: string) {
+    if (!event.dataTransfer.types.includes(DRAG_TYPE)) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "move";
+    if (dropTarget !== target) setDropTarget(target);
+  }
+  function drop(event: DragEvent, folderId: string | null) {
+    event.preventDefault();
+    setDropTarget(null);
+    setDragging(false);
+    try { moveItem(JSON.parse(event.dataTransfer.getData(DRAG_TYPE)) as DragItem, folderId); } catch { /* Not one of ours. */ }
+  }
+  const dragEnd = () => { setDragging(false); setDropTarget(null); };
+
+  function editRow(depth: number) {
+    return (
+      <li className={styles.treeEdit} style={{ "--depth": depth } as CSSProperties}>
+        <FolderIcon open={false} />
+        <input
+          autoFocus
+          aria-label={editing?.mode === "create" ? "New folder name" : "Folder name"}
+          value={draft}
+          maxLength={80}
+          placeholder="Folder name"
+          onChange={(event) => setDraft(event.currentTarget.value)}
+          onKeyDown={onEditKey}
+          onBlur={() => void commit()}
+        />
+      </li>
+    );
+  }
+
+  function paperRow(paperId: string, depth: number) {
+    const paper = byId.get(paperId);
+    if (!paper) return null;
+    const name = paperDisplayName(paper.filename);
+    const current = paperId === activePaperId && onViewPaper;
+    return (
+      <li key={paperId} className={styles.treeItem} style={{ "--depth": depth } as CSSProperties}>
+        <div className={styles.treeRow} data-current={current || undefined}>
+          <Link href={paperHref(paperId)} className={styles.treeLabel} aria-current={current ? "page" : undefined} title={paper.filename}
+            draggable onDragStart={(event) => dragStart(event, { kind: "paper", id: paperId })} onDragEnd={dragEnd}>
+            <DocumentIcon />
+            <span className={styles.treeName}>{name.title}</span>
+          </Link>
+          <button type="button" className={styles.treeMore} aria-label={`Actions for ${name.title}`} aria-expanded={menu?.kind === "paper" && menu.id === paperId} onClick={() => setMenu(menu?.id === paperId ? null : { kind: "paper", id: paperId })}>⋯</button>
+        </div>
+        {menu?.kind === "paper" && menu.id === paperId && (
+          <div ref={menuRef} className={styles.treeMenu} role="group" aria-label={`Move ${name.title}`}>
+            <p>Move to</p>
+            <button type="button" onClick={() => { setMenu(null); moveItem({ kind: "paper", id: paperId }, null); }}>Unfiled</button>
+            {tree.folders.slice().sort((a, b) => a.name.localeCompare(b.name)).map((folder) => (
+              <button key={folder.id} type="button" onClick={() => { setMenu(null); moveItem({ kind: "paper", id: paperId }, folder.id); }}>{folder.name}</button>
+            ))}
+          </div>
+        )}
+      </li>
+    );
+  }
+
+  function folderRow(node: FolderNode, depth: number) {
+    const { folder } = node;
+    const expanded = open.has(folder.id);
+    const count = node.paperIds.length + node.children.length;
+    if (editing?.mode === "rename" && editing.folderId === folder.id) return <li key={folder.id}><ul className={styles.treeList}>{editRow(depth)}</ul></li>;
+    return (
+      <li key={folder.id} className={styles.treeItem} style={{ "--depth": depth } as CSSProperties}>
+        <div className={styles.treeRow} data-drop={dropTarget === folder.id || undefined}
+          onDragOver={(event) => dragOver(event, folder.id)} onDragLeave={() => setDropTarget(null)} onDrop={(event) => drop(event, folder.id)}>
+          <button type="button" className={styles.treeLabel} aria-expanded={expanded} onClick={() => toggle(folder.id)}
+            draggable onDragStart={(event) => dragStart(event, { kind: "folder", id: folder.id })} onDragEnd={dragEnd}>
+            <span className={styles.treeChevron} data-open={expanded || undefined} aria-hidden="true">▸</span>
+            <FolderIcon open={expanded} />
+            <span className={styles.treeName}>{folder.name}</span>
+            {count > 0 && <span className={styles.treeCount}>{count}</span>}
+          </button>
+          <button type="button" className={styles.treeMore} aria-label={`Actions for folder ${folder.name}`} aria-expanded={menu?.kind === "folder" && menu.id === folder.id} onClick={() => setMenu(menu?.id === folder.id ? null : { kind: "folder", id: folder.id })}>⋯</button>
+        </div>
+        {menu?.kind === "folder" && menu.id === folder.id && (
+          <div ref={menuRef} className={styles.treeMenu} role="group" aria-label={`Folder ${folder.name}`}>
+            <button type="button" onClick={() => startCreate(folder.id)}>New folder inside</button>
+            <button type="button" onClick={() => startRename(folder)}>Rename</button>
+            {folder.parentId && <button type="button" onClick={() => { setMenu(null); moveItem({ kind: "folder", id: folder.id }, null); }}>Move to top level</button>}
+            <button type="button" className={styles.treeDanger} onClick={() => remove(folder)}>Delete folder</button>
+          </div>
+        )}
+        {expanded && (
+          <ul className={styles.treeList}>
+            {editing?.mode === "create" && editing.parentId === folder.id && editRow(depth + 1)}
+            {node.children.map((child) => folderRow(child, depth + 1))}
+            {node.paperIds.map((paperId) => paperRow(paperId, depth + 1))}
+            {count === 0 && !(editing?.mode === "create" && editing.parentId === folder.id) && <li className={styles.treeEmpty} style={{ "--depth": depth + 1 } as CSSProperties}>Empty — drag papers here</li>}
+          </ul>
+        )}
+      </li>
+    );
+  }
+
+  return (
+    <section className={styles.tree} aria-labelledby="files-heading">
+      <div className={styles.treeHeader} data-drop={dropTarget === "root" || undefined}
+        onDragOver={(event) => dragOver(event, "root")} onDragLeave={() => setDropTarget(null)} onDrop={(event) => drop(event, null)}>
+        <p className={styles.sidebarLabel} id="files-heading">Files</p>
+        <button type="button" className={styles.treeAdd} aria-label="New folder" title="New folder" disabled={tree.status !== "ready"} onClick={() => startCreate(null)}>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.8 3.5h4.3l1.4 1.6h6.7v7.4H1.8zM8 7v4M6 9h4" /></svg>
+        </button>
+      </div>
+      {tree.error && <p className={styles.treeError} role="alert">{tree.error}{tree.status === "unavailable" && <> <button type="button" className={styles.textButton} onClick={() => void tree.reload()}>Retry</button></>}</p>}
+      {tree.status === "loading" && <p className={`${styles.sidebarNote} ${styles.working}`} role="status">Loading folders…</p>}
+      <ul className={styles.treeList} role="list">
+        {editing?.mode === "create" && editing.parentId === null && editRow(0)}
+        {roots.map((node) => folderRow(node, 0))}
+        {unfiledPaperIds.map((paperId) => paperRow(paperId, 0))}
+      </ul>
+      {dragging && <div className={styles.treeRootDrop} data-drop={dropTarget === "root-bottom" || undefined}
+        onDragOver={(event) => dragOver(event, "root-bottom")} onDragLeave={() => setDropTarget(null)} onDrop={(event) => drop(event, null)}>Drop here to unfile</div>}
+      {papers.length === 0 && tree.folders.length === 0 && tree.status === "ready" && <p className={styles.sidebarNote}>Create a folder, then drag papers into it.</p>}
+    </section>
+  );
+}

@@ -5,7 +5,7 @@ import type { BufferGeometry, Material } from "three";
 import { lossAt, lossGradient } from "../lib/gradient-descent";
 
 const VALLEY_OFFSET = -0.9;
-const BALL_RADIUS = 0.5;
+const BALL_RADIUS = 0.36;
 const BOUND_X = 4.8;
 const BOUND_Z = 3.3;
 const GRAVITY = 9;
@@ -128,7 +128,7 @@ export default function DescentOrbScene({ paused }: { paused: boolean }) {
       }
 
       // The orb: a Fibonacci sphere of points, bright and iridescent at the rim, dark at the center.
-      const orbCount = 2600;
+      const orbCount = 1900;
       const sphere = new Float32Array(orbCount * 3);
       const golden = Math.PI * (3 - Math.sqrt(5));
       for (let i = 0; i < orbCount; i += 1) {

@@ -113,6 +113,7 @@ function AccountMenu({ email, busy, error, onSignOut }: { email: string; busy: b
           </div>
         </div>
         <ul>
+          <li><Link href="/dashboard/profile" onClick={() => setOpen(false)}>Your profile</Link></li>
           <li><Link href="/login?mode=reset" onClick={() => setOpen(false)}>Change password</Link></li>
           <li><Link href="/data-handling" onClick={() => setOpen(false)}>Data and privacy</Link></li>
           <li><Link href="/" onClick={() => setOpen(false)}>Research Paper Tutor home</Link></li>

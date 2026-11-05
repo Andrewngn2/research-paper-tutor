@@ -184,3 +184,106 @@ At the owner's request, all decorative math symbols are gone: the landing steps'
 ## Follow-up — seamless landing background
 
 The owner pointed out a visible step between two shades of black where the sticky hero stage ended. The cause was the hero's own glow (positioned at the stage's bottom edge) and grain layer, both of which stopped with the stage. Fix: the landing uses one base color (`#0f0f0f`) on `html`, `body`, and `.landing`; every section, including the hero stage, is transparent; the stage-only glow and grain (and the glow's GSAP loop) are removed; a single fixed grain layer covers the whole page; and the helix fog matches the base color. Computed backgrounds: `html`/`body`/`.landing` `rgb(15,15,15)`, hero/stage/`#approach` transparent; no `.hero-glow`/`.hero-grain` left in the DOM. Also fixed: the headline line masks clipped descenders ("rereadina") and showed glyph tops before reveal, so masks gained 0.18em of bottom room and words start at 135%. Lint, typecheck, 110/110 tests, and the build pass.
+
+## Follow-up — pixel display type with a calm body face
+
+The owner asked for a pixel font on larger titles to carry the brand, with a tamer face for smaller text, applied across the app. The owner chose **Pixelify Sans** (OFL), loaded with `next/font/google`: it is fetched once at build time and self-hosted from `/_next/static/media` (about 25 KB of `.woff2` subsets), so visitors make no requests to Google. **Geist** (OFL, already in `public/fonts`) replaces Outfit as the body and interface font; Outfit is no longer referenced.
+
+- **Pixel (`--font-display`).** The wordmark, the landing headline, story title, step titles, marquee, the large question line, and the finale; dashboard page titles (workspace, Library, Results), paper titles, the completion heading, and the headline result numbers; the login heading and story line; the data-handling page title. Pixel letterforms get neutral tracking (-0.01em) and slightly looser line height instead of the old tight -0.06em display settings.
+- **Geist (`--font-sans`).** Everything else: body copy, labels, buttons, inputs, navigation, and the reader's extracted text.
+- **Fixed during verification.** The hero tagline widened to avoid a one-word second line; the wordmark is held to its two designed lines (11px on phones) because the wider pixel face wrapped it to three; landing section containers no longer show a focus ring after hash or section-link navigation.
+
+| Check | Result |
+| --- | --- |
+| `npm run lint` / `npm run typecheck` / `npm test` / `npm run build` | Pass / Pass / 110/110 / Pass (font fetched and bundled; existing F014 warning only) |
+| Computed fonts | `h1`: "Pixelify Sans", Geist fallback; `body`: Geist; `document.fonts.check('500 64px "Pixelify Sans"')` true |
+| Landing 1440px | Pixel headline, story, marquee, question line, finale; Geist tagline and buttons |
+| Dashboard / Results / Login | Pixel page titles and result numbers; Geist UI text |
+| 375px | `scrollWidth` 375 on landing and dashboard; wordmark on two lines |
+
+## Follow-up — an ASCII door you scroll open, then a catalog of the app
+
+The owner asked that, before "Less rereading. More realizing.", the page show nothing but an ASCII door that opens as you scroll (style reference: a dim field of repeating text with a figure picked out in brighter characters), followed by a catalog of what the app does, framed as getting your foot in the door.
+
+- **Door** (`ascii-door.tsx`, 2D canvas, no new dependency). A 340svh track with a sticky stage. Every cell of a monospace grid shows the next letter of a repeating phrase stream ("READ WITH A GUIDE · ASK BETTER QUESTIONS · ARXIV IN · FEEDBACK OUT · …"); each cell's brightness comes from a scene function: a bright frame, a dark panel with two bright inset mouldings and a knob, a lit doorway, a floor-light spill, and a halo. Bright cells sometimes flicker to `#@%&0$+*`, the way the reference does.
+  - Progress 0–0.1: closed. 0.1–0.62: the door swings on its left hinge with perspective, past 90°. 0.6–0.94: the view pushes through the doorway (zoom up to 10×) until light fills the frame. The canvas fades over the last tenth, so the catalog arrives on the plain page color.
+  - It redraws only when progress changes, plus a light 7 fps shimmer; it idles off-screen. A "Scroll to open" hint (pixel face) fades as the door starts moving.
+- **Catalog** (`#catalog`). "Your foot / in the door." in pixel type, one lede line, and six real features as hairline rows: 01 Bring any paper · 02 Get your bearings · 03 Read beside the source · 04 Answer, in your own words · 05 Feedback that teaches · 06 Pick up where you left off. Each has a one-line description. Rows stagger in on entry; on hover a row slides right, gains a gradient top rule, and its index takes the gradient. The intro stays pinned beside the list on desktop.
+- **Navigation.** Section dots add "The door" and "Inside"; the hero's "How it works" now goes to the catalog, and "Scroll" to the door.
+- **Motion off.** The door holds a half-open still frame in one screen, with no hint and no zoom.
+
+| Check | Result |
+| --- | --- |
+| `npm run lint` / `npm run typecheck` / `npm test` / `npm run build` | Pass / Pass / 110/110 / Pass |
+| Door at progress 0.002 / 0.36 / 0.82 | Closed door with frame, insets, and knob / door swung with lit doorway and floor spill / light-filled zoom through the doorway |
+| Catalog at 1440px | Six rows visible beside the pinned intro; all rows reach opacity 1 after the stagger |
+| 375px | `scrollWidth` 375; door scaled to the screen height |
+| Motion off | Track 812px (one screen), `--door-progress` 0.42 |
+| Console | No errors |
+| Note | Preview screenshots lagged one capture behind scroll changes, so progress was read alongside each capture |
+
+## Follow-up — solid door background, smoother swing, hero-matched catalog
+
+At the owner's request:
+- **Solid background.** The door section no longer draws the text field. Cells below 0.14 brightness are skipped, so only the frame, panel, doorway light, floor spill, and a short threshold line appear (still built from the phrase stream) on the page's solid `#0f0f0f`. The halo falloff was tightened so no cloud of dim letters surrounds the opening.
+- **Smoother, with a tilt and wiggle.** The drawn door follows the scroll through a slightly underdamped spring (stiffness 70, damping 12) and renders every frame while it settles, so steps from a scroll wheel become continuous motion with a small overshoot. Its velocity rocks the whole door about its base (up to about ±4°), plus a small wobble while it swings. The glyph shimmer slowed to about 5.5 fps.
+- **Catalog matches the hero.** A full-height, centered composition: a two-tone pixel headline at hero scale ("Your foot / in the door."), one quiet line, six features in a 3×2 grid (each with a small spinning iridescent orb, a pixel index and title, and a one-line description), and the hero's two buttons. Behind it is a dotted perspective floor with a faint palette glow that drifts slowly, echoing the hero's descent valley. Two columns at 900px and below, one column at 560px and below.
+
+| Check | Result |
+| --- | --- |
+| `npm run lint` / `npm run typecheck` / `npm test` / `npm run build` | Pass / Pass / 110/110 / Pass |
+| Closed door at 1440px | Door, insets, knob, and threshold only, on a solid background |
+| Catalog at 1440px | Centered pixel headline, lede, 3×2 features with orbs; all items reach opacity 1 |
+| Console | No errors |
+| Not re-captured | The mid-swing frame after the halo tightening, and the velocity tilt (it only shows while scrolling); the owner was scrolling and resizing the pane during these checks |
+
+## Follow-up — the door, rebuilt from dots
+
+At the owner's request the door is now drawn as a halftone of dots instead of characters (`dot-door.tsx`, which replaces `ascii-door.tsx`; `.ascii-door` styles were renamed `.dot-door`). The scene function, spring smoothing, velocity tilt and wobble, open and walk-through timing, `--door-progress`, and the motion-off pose are unchanged. Drawing: a staggered dot grid (9px spacing, 7px under 700px wide); each dot's radius scales with the square root of brightness, in 12 brightness levels filled as one `Path2D` per level; dots below 0.1 brightness aren't drawn, so the ground stays the solid page color; bright dots briefly flare instead of swapping glyphs. The knob moved to sit between the two panels, clear of their mouldings.
+
+The owner also dropped the "Night Garden" color mockup; the app's colors are unchanged. The mockup artifact was not deleted.
+
+| Check | Result |
+| --- | --- |
+| `npm run lint` / `npm run typecheck` / `npm test` / `npm run build` | Pass / Pass / 110/110 / Pass |
+| 1440px, progress 0.002 / 0.36 / 0.80 | Closed dotted door with frame, two inset panels, knob, and threshold / door swung on its hinge with a dense lit doorway and fanned floor light / light-filled dot wall while pushing through |
+| Console | No errors |
+| Not re-captured | The knob's new position and the 375px door; the owner was resizing the pane during the final pass |
+
+## Follow-up — activity tracker, profile page, smaller orb
+
+- **Activity tracker** (`activity-tracker.tsx`, `src/lib/activity.ts`). A GitHub-style grid on dashboard Home and on the new Profile page: 13 Sunday-first weeks (answers are kept 90 days and `/api/attempts` returns the newest 500, so this covers everything stored). Each square counts saved answers on that local calendar day; shading uses fixed steps (1, 2–3, 4–6, 7+) of the theme accent via `color-mix`, so it follows light and dark themes. It has month and weekday labels, a Less→More legend, a today outline, hover tooltips ("3 answers on Nov 4"), a staggered pop-in (off under reduced motion), and an `aria-label` summary for screen readers.
+- **Profile** (`/dashboard/profile`, `profile-panel.tsx`). Avatar initial and signed-in email; stats from real data: answers and active days in the window, current and longest streak (a streak survives an empty today), average score across saved answers, and papers saved. Then the large tracker, a 90-day retention note, and Change password and Data and privacy links. It is reachable from the sidebar ("Profile") and the avatar menu ("Your profile").
+- **Orb.** Hero orb radius 0.5 → 0.36 (1,900 points).
+- **Door fade fix.** The exit fade now follows the real scroll position (`--door-fade`) instead of the spring-eased one, so a large jump (for example, scroll restoration) can't leave the light wall showing as the section scrolls away.
+
+| Check | Result |
+| --- | --- |
+| `npm run lint` / `npm run typecheck` / `npm test` / `npm run build` | Pass / Pass / 113/113 (adds `activity.test.mts`: steps, Sunday-first 13 weeks, local-day counts, window cut-off, streaks, average) / Pass, `/dashboard/profile` built |
+| Dashboard Home | 91 cells; the owner's one real answer shows on Nov 4 ("1 answer on Nov 4"); summary "1 answer in the last 13 weeks"; today outlined |
+| Profile | Title "Profile \| Research Paper Tutor"; real email; stats Answers 1 · Active days 1 · Current streak 1 day · Longest 1 day · Average 100% · Papers 1; Profile marked current in the sidebar |
+| Console | No errors |
+| Not re-captured | The smaller orb and the door fade fix; the owner was navigating the pane during the final pass |
+
+## Follow-up — streak counter and paper folders
+
+- **Streak counter** (`streak-counter.tsx`, at the top of the sidebar on every dashboard page, linking to Profile). It shows the current run of consecutive local days with at least one saved answer. Lit: an amber flame that flickers (static under reduced motion), "Today counts". Waiting: a dim flame with "Answer today". Cold: "Start one today". `buildActivityCalendar` gained `answeredToday` (tested).
+- **Folders (account-backed, chosen by the owner).**
+  - Migration `supabase/migrations/20261105160000_paper_folders.sql`, **applied to the configured (production) project on 2026-11-05 with the owner's approval**, in one transaction after a pre-check that neither table existed. It adds `paper_folders` (nested via `(user_id, parent_id)`, so a parent must belong to the same account; cascade delete of subfolders; no self-parent) and `paper_folder_items` (at most one folder per paper; deleting a folder or paper removes only the placement). Both tables have RLS enabled, all grants revoked from `public`/`anon`/`authenticated`, and `service_role` only, matching `paper_workspaces`.
+  - Server: `paper-folders-store.ts` (server-only; every query filtered by `user_id`; caps of 200 folders and 8 levels; cycle and ownership checks before moves and filing). Routes `GET/POST /api/folders`, `PATCH/DELETE /api/folders/[folderId]`, and `PUT /api/folders/placements` (4 KB body cap) use `requireApiUser`; the proxy matcher gained `/api/folders/:path*`. Unknown failures, including the missing migration, return a sanitized `503 FOLDERS_UNAVAILABLE`.
+  - Client: `use-paper-folders.ts` (optimistic rename, move, delete, and filing with rollback and a message; create waits for the server's id) and `folder-tree.tsx`, which replaces the sidebar's Recent list with a "Files" tree. Folders first (numeric-aware A–Z), then unfiled papers. Chevrons expand and collapse (open state remembered in `localStorage`). Drag papers or folders onto a folder to move them, or onto the Files header or the "Drop here to unfile" zone to unfile. A ⋯ menu gives the same actions without dragging: new folder inside, rename, move to top level, delete (with a confirmation that says papers are kept), and Move to… for papers. Rename and create edit inline (Enter saves, Escape cancels).
+  - `src/lib/paper-folders.ts` holds the shared Zod schemas and pure tree helpers (`buildFolderTree`, `wouldCreateCycle`, `folderDepth`, `subtreeHeight`), tested in `paper-folders.test.mts`.
+
+| Check | Result |
+| --- | --- |
+| `npm run lint` / `npm run typecheck` / `npm test` / `npm run build` | Pass / Pass / 117/117 / Pass (routes `/api/folders`, `/api/folders/[folderId]`, `/api/folders/placements` built) |
+| Without the migration | `GET /api/folders` → 503 `FOLDERS_UNAVAILABLE`; the sidebar shows "Folders are temporarily unavailable. Your papers are unaffected." with Retry; the saved paper is still listed as unfiled; the only console errors are those 503s |
+| Streak | "1-day streak, answer a question today to keep it" (the last answer was yesterday) |
+| Migration applied | `psql --single-transaction -v ON_ERROR_STOP=1`: CREATE TABLE ×2, CREATE INDEX ×2, ALTER TABLE ×2, REVOKE ×2, GRANT ×2, COMMENT ×2 |
+| Database after apply | RLS on for both tables, 0 policies; no grants to `anon`, `authenticated`, or `PUBLIC`; `service_role` only; 4 foreign keys, all `on delete cascade` |
+| API, signed in (folders named `zz-verify…`) | Create → 201 (name trimmed); nested create → 201; blank name → 400 `INVALID_FOLDER`; move into its own child → 400; move into itself → 400; rename → 200; move to top and back → 200; unknown id → 404; malformed id → 404; file a paper → 200 and listed; file an unknown paper → 404 |
+| UI | After a reload the tree shows A › B (renamed) › the filed paper. The paper's ⋯ → Move to → Unfiled saves (0 placements). Drag events: dragging shows "Drop here to unfile", the target folder highlights, dropping files the paper, and dropping on the zone unfiles it, both saved. Delete on the parent asks "Delete “zz-verify A” and any folders inside it? Papers inside move to Unfiled; no paper is deleted." Accepting removes both folders and the placement, and the paper remains. The tree stays in place moving between Home and Profile |
+| Bug found and fixed | The sidebar scrolled sideways by 29px (content 268px in a 239px column), which clipped "Files" to "iles". `.treeList` is a grid with an `auto` column, so a long non-wrapping title set the row's minimum width and the ellipsis never applied. Fixed with `grid-template-columns: minmax(0, 1fr)`; now the scroll width equals the client width and long names truncate |
+| Cleanup | All `zz-verify` folders deleted; the account is back to 0 folders and 0 placements |
+| Not verified | A real mouse drag (only dispatched drag events); keyboard-only use of the ⋯ menus; a second account cannot see the first account's folders (the routes filter by `user_id` and the tables have no browser grants, but no second account was used) |
+| Known limits | The tree lists only library pages already loaded (20 at a time); the tree is hidden below 860px wide |

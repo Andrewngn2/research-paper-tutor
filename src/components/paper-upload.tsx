@@ -20,6 +20,9 @@ import { usePaperWorkspace, readApiResponse, requireSignedInResponse } from "./u
 import PdfViewer from "./pdf-viewer";
 import WorkspaceNav, { paperHref, workspaceView } from "./paper-library-sidebar";
 import PaperLibrary from "./paper-library";
+import ActivityTracker from "./activity-tracker";
+import ProfilePanel from "./profile-panel";
+import { buildActivityCalendar } from "../lib/activity";
 import ContinueLearning from "./continue-learning";
 import PaperDetailsPanel from "./paper-details-panel";
 import styles from "./paper-upload.module.css";
@@ -514,6 +517,7 @@ export default function PaperUpload() {
     arxivInputRef.current?.focus();
   }, [view.name]);
 
+  const activityCalendar = buildActivityCalendar(savedAttempts);
   const importing = isImporting && !isGenerating;
   const generatingAfterImport = isImporting && isGenerating;
   const paperTitle = paper?.metadata?.title ?? paper?.filename ?? selectedFile?.name ?? null;
@@ -608,6 +612,7 @@ export default function PaperUpload() {
           </p>
         </section>
         <ContinueLearning papers={workspace.papers} attempts={savedAttempts} attemptsReady={!attemptsLoading && !attemptsError} />
+        <ActivityTracker calendar={activityCalendar} loading={attemptsLoading} error={attemptsError} headingId="home-activity-heading" />
         {!paper && !selectedFile && !extraction && !workspace.libraryLoading && workspace.papers.length === 0 && (
           <section className={styles.emptyLearning} aria-labelledby={`${id}-how-heading`}>
             <h2 id={`${id}-how-heading`}>How it works</h2>
@@ -961,6 +966,7 @@ export default function PaperUpload() {
         activePaperId={paper?.id ?? null}
         onNewPaper={startAnotherPaper}
         onRetry={() => void workspace.refreshLibrary()}
+        streak={{ count: activityCalendar.currentStreak, answeredToday: activityCalendar.answeredToday, loading: attemptsLoading }}
       />
       <main id="main-content" tabIndex={-1} className={styles.dashboardMain}>
         <div key={view.name === "paper" ? `paper-${view.paperId}` : view.name} className={styles.viewEnter}>
@@ -972,6 +978,7 @@ export default function PaperUpload() {
           {view.name === "library" && <PaperLibrary papers={workspace.papers} attempts={savedAttempts} attemptsReady={!attemptsLoading && !attemptsError} loading={workspace.libraryLoading} error={workspace.libraryError} hasMore={workspace.nextCursor !== null} onLoadMore={() => void workspace.refreshLibrary(workspace.nextCursor ?? undefined)} onRetry={() => void workspace.refreshLibrary()} />}
           {view.name === "paper" && renderPaper(view.paperId)}
           {view.name === "results" && renderResults()}
+          {view.name === "profile" && <ProfilePanel calendar={activityCalendar} papersSaved={workspace.papers.length} attemptsLoading={attemptsLoading} attemptsError={attemptsError} />}
         </div>
       </main>
     </div>

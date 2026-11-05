@@ -1,19 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import type { CSSProperties } from "react";
 import type { PaperSummary } from "../lib/paper-workspaces";
-import { formatRelativeTime, paperDisplayName } from "../lib/paper-display";
+import StreakCounter from "./streak-counter";
+import FolderTree from "./folder-tree";
 import styles from "./paper-upload.module.css";
 
-const RECENT_COUNT = 5;
-
-export type WorkspaceView = { name: "home" } | { name: "library" } | { name: "results" } | { name: "paper"; paperId: string };
+export type WorkspaceView = { name: "home" } | { name: "library" } | { name: "results" } | { name: "profile" } | { name: "paper"; paperId: string };
 
 /** Maps a /dashboard pathname to the workspace page it shows. Unknown paths fall back to home. */
 export function workspaceView(pathname: string): WorkspaceView {
   if (pathname === "/dashboard/papers") return { name: "library" };
   if (pathname === "/dashboard/results") return { name: "results" };
+  if (pathname === "/dashboard/profile") return { name: "profile" };
   const paper = pathname.match(/^\/dashboard\/papers\/([^/]+)$/);
   if (paper) return { name: "paper", paperId: decodeURIComponent(paper[1]) };
   return { name: "home" };
@@ -35,6 +34,7 @@ const NAV_ITEMS: { name: WorkspaceView["name"]; href: string; label: string; ico
   { name: "home", href: "/dashboard", label: "Home", icon: "M2.5 7.5 8 3l5.5 4.5V13a.5.5 0 0 1-.5.5H9.5V10h-3v3.5H3a.5.5 0 0 1-.5-.5z" },
   { name: "library", href: "/dashboard/papers", label: "Library", icon: "M3 2.5h3v11H3zM7 2.5h3v11H7zM11 3.2l2.6-.7 2 10.4-2.6.6z" },
   { name: "results", href: "/dashboard/results", label: "Results", icon: "M2.5 13.5h11M4 11V8M7 11V5M10 11V7M13 11V3.5" },
+  { name: "profile", href: "/dashboard/profile", label: "Profile", icon: "M8 8.2a2.7 2.7 0 1 0 0-5.4 2.7 2.7 0 0 0 0 5.4ZM2.8 13.5c.6-2.4 2.7-3.8 5.2-3.8s4.6 1.4 5.2 3.8" },
 ];
 
 type Props = {
@@ -45,13 +45,14 @@ type Props = {
   activePaperId: string | null;
   onNewPaper: () => void;
   onRetry: () => void;
+  streak: { count: number; answeredToday: boolean; loading: boolean };
 };
 
 /** Left sidebar: workspace navigation plus the few most recently updated papers. */
-export default function WorkspaceNav({ view, papers, loading, error, activePaperId, onNewPaper, onRetry }: Props) {
-  const recent = byRecentActivity(papers).slice(0, RECENT_COUNT);
+export default function WorkspaceNav({ view, papers, loading, error, activePaperId, onNewPaper, onRetry, streak }: Props) {
   return (
     <aside className={styles.librarySidebar} aria-label="Workspace">
+      <StreakCounter streak={streak.count} answeredToday={streak.answeredToday} loading={streak.loading} />
       <button type="button" className={`${styles.newPaperButton} ${styles.sidebarNew}`} onClick={onNewPaper}>
         <svg className={styles.plusIcon} viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>
         New paper
@@ -72,30 +73,9 @@ export default function WorkspaceNav({ view, papers, loading, error, activePaper
         </ul>
       </nav>
 
-      <p className={styles.sidebarLabel} id="recent-papers-label">Recent</p>
       {loading && papers.length === 0 && <p role="status" className={`${styles.sidebarNote} ${styles.working}`}>Loading…</p>}
       {error && <div role="alert" className={styles.error}><p>{error}</p><button type="button" className={styles.retryGrade} onClick={onRetry}>Try again</button></div>}
-      {!loading && !error && papers.length === 0 && <p className={styles.sidebarNote}>No papers yet.</p>}
-      {recent.length > 0 && (
-        <ul className={styles.sidebarList} aria-labelledby="recent-papers-label">
-          {recent.map((saved, index) => {
-            const name = paperDisplayName(saved.filename);
-            const current = saved.id === activePaperId && view.name === "paper";
-            return (
-              <li key={saved.id} style={{ "--i": index } as CSSProperties}>
-                <Link href={paperHref(saved.id)} aria-current={current ? "page" : undefined} title={saved.filename}>
-                  <DocumentIcon />
-                  <span className={styles.sidebarItemText}>
-                    <span className={styles.sidebarItemTitle}>{name.title}</span>
-                    <span className={styles.sidebarItemMeta}>{formatRelativeTime(saved.updatedAt)}</span>
-                  </span>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      {papers.length > RECENT_COUNT && <Link className={styles.sidebarMore} href="/dashboard/papers">All papers</Link>}
+      <FolderTree papers={byRecentActivity(papers)} activePaperId={activePaperId} onViewPaper={view.name === "paper"} />
     </aside>
   );
 }

@@ -5,6 +5,7 @@ import Link from "next/link";
 import AuthNav from "./auth-nav";
 import PaperHelixScene from "./paper-helix-scene";
 import DescentOrbScene from "./descent-orb-scene";
+import DotDoor from "./dot-door";
 import { PAPER_HELIX_ATTRIBUTION } from "../lib/paper-helix-images";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
@@ -20,6 +21,16 @@ const steps = [
   { title: "Make it yours" },
 ];
 
+/** What the app actually does, in the order a student meets it. */
+const catalog = [
+  { title: "Bring any paper", detail: "Paste an arXiv link or ID, or upload a PDF." },
+  { title: "Get your bearings", detail: "A short guide to each section: its goal, key ideas, and terms." },
+  { title: "Read beside the source", detail: "The original pages or text stay next to your guide and questions." },
+  { title: "Answer, in your own words", detail: "Questions drawn from the section, with a hint when you need one." },
+  { title: "Feedback that teaches", detail: "Graded against a rubric, with what you got and what you missed." },
+  { title: "Pick up where you left off", detail: "Papers, drafts, and results saved to your account." },
+];
+
 const questions = [
   { category: "The mechanism", question: "What makes this idea work?" },
   { category: "The boundaries", question: "Where might it fall apart?" },
@@ -28,6 +39,8 @@ const questions = [
 
 const sections = [
   { id: "home", label: "Introduction" },
+  { id: "door", label: "The door" },
+  { id: "catalog", label: "Inside" },
   { id: "approach", label: "The approach" },
   { id: "perspective", label: "Better questions" },
   { id: "begin", label: "Begin" },
@@ -72,6 +85,7 @@ function Words({ text }: { text: string }) {
 export default function LandingExperience() {
   const root = useRef<HTMLDivElement>(null);
   const heroTrack = useRef<HTMLElement>(null);
+  const doorTrack = useRef<HTMLElement>(null);
   const entrancePlayed = useRef(false);
   const [paused, setPaused] = useState(false);
   const [questionIndex, setQuestionIndex] = useState(0);
@@ -143,6 +157,12 @@ export default function LandingExperience() {
         });
       });
 
+      // Catalog rows rise in one after another as the catalog enters.
+      gsap.from(".catalog-item", {
+        y: 26, opacity: 0, duration: 0.9, stagger: 0.08, ease: "power3.out",
+        scrollTrigger: { trigger: ".catalog-grid", start: "top 85%", once: true },
+      });
+
       // The descent curve draws as the reader scrolls; each step lights when the curve reaches it.
       gsap.fromTo(".story-curve path", { strokeDashoffset: 1 }, {
         strokeDashoffset: 0, ease: "none",
@@ -190,7 +210,7 @@ export default function LandingExperience() {
               <p className="hero-description" data-entrance>Read any arXiv paper section by section, with questions and feedback.</p>
               <div className="hero-actions" data-entrance>
                 <Link className="button button--light" href="/dashboard">Start with an arXiv paper <Arrow /></Link>
-                <a onClick={navigateToSection} className="button button--outline" href="#approach">How it works <Arrow /></a>
+                <a onClick={navigateToSection} className="button button--outline" href="#catalog">How it works <Arrow /></a>
               </div>
             </div>
             <div className="hero-bottom">
@@ -198,7 +218,38 @@ export default function LandingExperience() {
                 Figures from <a href={PAPER_HELIX_ATTRIBUTION.url} target="_blank" rel="noopener noreferrer">{PAPER_HELIX_ATTRIBUTION.authors.split(",")[0]} et al., {PAPER_HELIX_ATTRIBUTION.venue}</a>
                 {" · "}<a href={PAPER_HELIX_ATTRIBUTION.licenseUrl} target="_blank" rel="noopener noreferrer">{PAPER_HELIX_ATTRIBUTION.license}</a>
               </span>
-              <a onClick={navigateToSection} href="#approach" className="scroll-link">Scroll <Arrow direction="down" /></a>
+              <a onClick={navigateToSection} href="#door" className="scroll-link">Scroll <Arrow direction="down" /></a>
+            </div>
+          </div>
+        </section>
+
+        <section ref={doorTrack} tabIndex={-1} id="door" className="door" aria-label="Scroll to open the door">
+          <div className="door-stage">
+            <DotDoor track={doorTrack} paused={motionOff} />
+            <p className="door-hint" aria-hidden="true">Scroll to open <Arrow direction="down" /></p>
+          </div>
+        </section>
+
+        <section tabIndex={-1} id="catalog" className="catalog" aria-labelledby="catalog-title">
+          <div className="catalog-floor" aria-hidden="true" />
+          <div className="catalog-inner section-shell">
+            <h2 id="catalog-title" className="catalog-title reveal-lines">
+              <span className="reveal-line"><span>Your foot</span></span>
+              <span className="reveal-line reveal-line--soft"><span>in the door.</span></span>
+            </h2>
+            <p className="catalog-lede">Research papers stop being locked rooms.</p>
+            <ol className="catalog-grid">
+              {catalog.map((item, index) => (
+                <li key={item.title} className="catalog-item">
+                  <span className="catalog-orb" aria-hidden="true" />
+                  <h3><span className="catalog-index" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>{item.title}</h3>
+                  <p>{item.detail}</p>
+                </li>
+              ))}
+            </ol>
+            <div className="hero-actions catalog-actions">
+              <Link className="button button--light" href="/dashboard">Start with an arXiv paper <Arrow /></Link>
+              <a onClick={navigateToSection} className="button button--outline" href="#approach">See the approach <Arrow /></a>
             </div>
           </div>
         </section>
