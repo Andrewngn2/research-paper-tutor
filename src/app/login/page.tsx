@@ -30,7 +30,6 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         <section className="auth-story" aria-label="About the reading workspace">
           <p className="auth-story-index">01 / Make sense of the paper</p>
           <div className="auth-story-copy">
-            <p className="auth-story-symbol" aria-hidden="true">∑</p>
             <h2>Ideas are better<br />when they connect.</h2>
             <p>Read the original paper. Follow each section. Put your understanding into words.</p>
           </div>

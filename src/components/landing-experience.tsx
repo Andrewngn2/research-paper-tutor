@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore, type MouseEvent } from "react";
+import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent } from "react";
 import Link from "next/link";
 import AuthNav from "./auth-nav";
-import ResearchScene from "./research-scene";
+import PaperHelixScene from "./paper-helix-scene";
+import DescentOrbScene from "./descent-orb-scene";
+import { PAPER_HELIX_ATTRIBUTION } from "../lib/paper-helix-images";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
@@ -12,51 +14,28 @@ if (typeof window !== "undefined") {
   gsap.registerPlugin(ScrollTrigger, useGSAP);
 }
 
-const features = [
-  {
-    title: "Find your footing.",
-    detail: "Meet the ideas behind the paper before you dive into the details. A little context can open a whole new world.",
-    caption: "A little perspective",
-    visual: "context",
-  },
-  {
-    title: "Follow the idea.",
-    detail: "Take it one section at a time. Trace the argument, connect the concepts, and give the difficult parts room to make sense.",
-    caption: "A clearer path",
-    visual: "reading",
-  },
-  {
-    title: "Make it yours.",
-    detail: "Put your understanding into words. Thoughtful questions and useful feedback will help turn reading into lasting insight.",
-    caption: "A deeper understanding",
-    visual: "insight",
-  },
+const steps = [
+  { title: "Find your footing" },
+  { title: "Follow the idea" },
+  { title: "Make it yours" },
 ];
 
 const questions = [
-  {
-    category: "Explore the mechanism",
-    question: "What makes this idea work?",
-    description: "Look past what happened. Trace the reasoning that connects the method to the result.",
-  },
-  {
-    category: "Examine the boundaries",
-    question: "Where might it fall apart?",
-    description: "Every idea has its limits. Notice the assumptions, and consider what changes when they no longer hold.",
-  },
-  {
-    category: "Make the connection",
-    question: "How would you explain it?",
-    description: "Find your own words. Connect the new idea to something you already understand.",
-  },
+  { category: "The mechanism", question: "What makes this idea work?" },
+  { category: "The boundaries", question: "Where might it fall apart?" },
+  { category: "The connection", question: "How would you explain it?" },
 ];
 
 const sections = [
   { id: "home", label: "Introduction" },
   { id: "approach", label: "The approach" },
-  { id: "perspective", label: "A different perspective" },
-  { id: "begin", label: "Your starting point" },
+  { id: "perspective", label: "Better questions" },
+  { id: "begin", label: "Begin" },
 ];
+
+const QUESTION_INTERVAL_MS = 4200;
+/** Where the descent curve passes under each step (px from the top of the path), so the nodes sit on the line. */
+const STEP_DEPTH = [125, 165, 222];
 
 function subscribeReducedMotion(onChange: () => void) {
   const media = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -85,12 +64,18 @@ function Arrow({ direction = "right" }: { direction?: "right" | "left" | "down" 
   );
 }
 
+/** Splits a line into word spans so CSS can stagger them in. */
+function Words({ text }: { text: string }) {
+  return <>{text.split(" ").map((word, index) => <Fragment key={`${word}-${index}`}>{index > 0 && " "}<span className="word" style={{ "--w": index } as CSSProperties}>{word}</span></Fragment>)}</>;
+}
+
 export default function LandingExperience() {
   const root = useRef<HTMLDivElement>(null);
+  const heroTrack = useRef<HTMLElement>(null);
   const entrancePlayed = useRef(false);
   const [paused, setPaused] = useState(false);
-  const [activeFeature, setActiveFeature] = useState(0);
   const [questionIndex, setQuestionIndex] = useState(0);
+  const [questionsHeld, setQuestionsHeld] = useState(false);
   const [activeSection, setActiveSection] = useState("home");
   const reducedMotion = useSyncExternalStore(subscribeReducedMotion, getReducedMotion, () => true);
   const motionOff = paused || reducedMotion;
@@ -124,92 +109,50 @@ export default function LandingExperience() {
     return () => observer.disconnect();
   }, []);
 
+  // Example questions advance on their own unless motion is off or the reader is hovering or focused on them.
+  useEffect(() => {
+    if (motionOff || questionsHeld) return;
+    const timer = window.setInterval(() => setQuestionIndex((current) => (current + 1) % questions.length), QUESTION_INTERVAL_MS);
+    return () => window.clearInterval(timer);
+  }, [motionOff, questionsHeld]);
+
   useGSAP(
     () => {
       if (motionOff || !root.current) return;
 
-      const glow = gsap.to(".hero-glow", {
-        scale: 1.15,
-        xPercent: 5,
-        duration: 9,
-        repeat: -1,
-        yoyo: true,
-        ease: "sine.inOut",
-      });
-      let heroVisible = true;
+      const marquee = gsap.to(".concept-track", { xPercent: -50, duration: 40, repeat: -1, ease: "none" });
       let marqueeVisible = false;
-      const marquee = gsap.to(".concept-track", { xPercent: -50, duration: 36, repeat: -1, ease: "none" });
       const syncAmbient = () => {
-        glow.paused(document.hidden || !heroVisible);
         marquee.paused(document.hidden || !marqueeVisible);
       };
-      const heroTrigger = ScrollTrigger.create({
-        trigger: "#home",
-        start: "top bottom",
-        end: "bottom top",
-        onToggle: (self) => {
-          heroVisible = self.isActive;
-          syncAmbient();
-        },
-      });
-      heroVisible = heroTrigger.isActive;
-      const marqueeTrigger = ScrollTrigger.create({
-        trigger: ".concept-marquee",
-        start: "top bottom",
-        end: "bottom top",
-        onToggle: (self) => { marqueeVisible = self.isActive; syncAmbient(); },
-      });
+      const marqueeTrigger = ScrollTrigger.create({ trigger: ".concept-marquee", start: "top bottom", end: "bottom top", onToggle: (self) => { marqueeVisible = self.isActive; syncAmbient(); } });
       marqueeVisible = marqueeTrigger.isActive;
       document.addEventListener("visibilitychange", syncAmbient);
       syncAmbient();
 
       if (!entrancePlayed.current) {
-        gsap.from("[data-entrance]", {
-          y: 22,
-          opacity: 0,
-          duration: 1.1,
-          stagger: 0.12,
-          ease: "power2.out",
-        });
-
-        gsap.utils.toArray<HTMLElement>("[data-reveal]", root.current).forEach((element) => {
-          gsap.from(element, {
-            y: 32,
-            opacity: 0,
-            duration: 0.85,
-            ease: "power2.out",
-            scrollTrigger: { trigger: element, start: "top 90%", once: true },
-          });
-        });
+        gsap.from("[data-entrance]", { y: 22, opacity: 0, duration: 1.1, stagger: 0.12, ease: "power2.out" });
         entrancePlayed.current = true;
       }
 
-      gsap.timeline({
-        scrollTrigger: { trigger: "#perspective", start: "top bottom", end: "bottom top", scrub: 1 },
-      })
-        .fromTo(".perspective-symbol", { scale: 0.8, rotation: -8, opacity: 0.3 }, { scale: 1, rotation: 0, opacity: 1, duration: 0.5, ease: "none" })
-        .to(".perspective-symbol", { scale: 1.08, rotation: 5, opacity: 0.2, duration: 0.5, ease: "none" });
-
-      gsap.fromTo(".thought-word", { opacity: 0.2 }, {
-        opacity: 1, stagger: 0.12, ease: "none",
-        scrollTrigger: { trigger: ".perspective-intro", start: "top 85%", end: "top 40%", scrub: 1 },
-      });
-
-      const media = gsap.matchMedia();
-      media.add("(min-width: 1000px)", () => {
-        ScrollTrigger.create({
-          trigger: ".perspective",
-          start: "top 24%",
-          end: "bottom 76%",
-          pin: ".perspective-intro",
-          pinSpacing: false,
+      // Headlines rise out of a mask, line by line.
+      gsap.utils.toArray<HTMLElement>(".reveal-lines", root.current).forEach((heading) => {
+        gsap.from(heading.querySelectorAll(".reveal-line > span"), {
+          yPercent: 135, duration: 1.1, stagger: 0.12, ease: "power4.out",
+          scrollTrigger: { trigger: heading, start: "top 85%", once: true },
         });
       });
 
-      return () => {
-        media.revert();
-        document.removeEventListener("visibilitychange", syncAmbient);
-      };
+      // The descent curve draws as the reader scrolls; each step lights when the curve reaches it.
+      gsap.fromTo(".story-curve path", { strokeDashoffset: 1 }, {
+        strokeDashoffset: 0, ease: "none",
+        scrollTrigger: { trigger: ".story-path", start: "top 80%", end: "bottom 60%", scrub: 0.8 },
+      });
+      gsap.utils.toArray<HTMLElement>(".story-step", root.current).forEach((step, index) => {
+        ScrollTrigger.create({ trigger: ".story-path", start: `top+=${index * 22}% 72%`, toggleClass: { targets: step, className: "is-lit" } });
+      });
+
+      return () => document.removeEventListener("visibilitychange", syncAmbient);
     },
     { scope: root, dependencies: [motionOff], revertOnUpdate: true },
   );
@@ -227,124 +170,105 @@ export default function LandingExperience() {
       </nav>
 
       <main id="main-content" tabIndex={-1}>
-        <section tabIndex={-1} id="home" className="hero" aria-labelledby="hero-title">
-          <div className="hero-glow" aria-hidden="true" />
-          <div className="hero-grain" aria-hidden="true" />
-          <header className="site-header">
-            <Link className="wordmark" href="/" aria-label="Research Paper Tutor home">
-              <BookMark />
-              <span>research<br /><strong>paper tutor</strong></span>
-            </Link>
-            <nav className="header-nav" aria-label="Main navigation">
-              <a onClick={navigateToSection} href="#approach">The approach</a>
-              <AuthNav />
-              <Link className="nav-link" href="/dashboard">Begin your journey <Arrow /></Link>
-            </nav>
-          </header>
-
-          <div className="hero-copy">
-            <p className="hero-preface" data-entrance>A little guidance. A world of understanding.</p>
-            <h1 id="hero-title" data-entrance>Knowledge,<br /><span>unbound.</span></h1>
-            <p className="hero-description" data-entrance>
-              Big ideas don’t have to feel out of reach.{" "}<br className="desktop-break" />
-              Paste an arXiv paper and work through it section by section, with a guide, questions drawn from the paper, and feedback on your answers.
-            </p>
-            <div className="hero-actions" data-entrance>
-              <Link className="button button--light" href="/dashboard">Start with an arXiv paper <Arrow /></Link>
-              <a onClick={navigateToSection} className="button button--outline" href="#approach">Discover the approach <Arrow /></a>
-            </div>
-          </div>
-
-          <div className="hero-art" aria-hidden="true">
-            <ResearchScene paused={motionOff} />
-          </div>
-
-          <div className="hero-bottom">
-            <span>Gradient descent, in motion.<em>θₜ₊₁ = θₜ − η∇L(θₜ)</em></span>
-            <a onClick={navigateToSection} href="#approach" className="scroll-link">There’s more to the story <Arrow direction="down" /></a>
-          </div>
-
-        </section>
-
-        <section tabIndex={-1} id="approach" className="approach section-shell" aria-labelledby="approach-title">
-          <div className="section-heading" data-reveal>
-            <h2 id="approach-title">Less rereading.<br /><span>More realizing.</span></h2>
-            <p>A reading experience in the making.<br />Designed to help ideas click, not just pages turn.</p>
-          </div>
-          <div className="feature-grid" data-active={activeFeature}>
-            {features.map((feature, index) => (
-              <article key={feature.visual} className={`feature-panel feature-panel--${feature.visual}`} data-active={activeFeature === index}>
-                <div className="feature-art" aria-hidden="true">
-                  <span className="feature-symbol">{["∑", "∫", "∞"][index]}</span>
-                  <div className="feature-orbit" />
-                </div>
-                <div className="feature-copy">
-                  <p className="feature-caption">{feature.caption}</p>
-                  <h3>
-                    <button
-                      onClick={() => setActiveFeature(index)}
-                      aria-expanded={activeFeature === index}
-                      aria-controls={`feature-detail-${index}`}
-                    >
-                      {feature.title}<span aria-hidden="true">{activeFeature === index ? "−" : "+"}</span>
-                    </button>
-                  </h3>
-                  <p id={`feature-detail-${index}`} className="feature-detail" hidden={activeFeature !== index}>{feature.detail}</p>
-                </div>
-              </article>
-            ))}
-          </div>
-          <div className="concept-marquee" aria-label="Read. Question. Connect. Understand.">
-            <div className="concept-track" aria-hidden="true">
-              {[0, 1].map((copy) => <div key={copy}>{["Read with curiosity", "Question the assumption", "Connect the ideas", "Make it yours"].map((text) => <span key={text}>{text}</span>)}</div>)}
-            </div>
-          </div>
-        </section>
-
-        <section tabIndex={-1} id="perspective" className="perspective section-shell" aria-labelledby="perspective-title">
-          <div className="perspective-intro">
-            <p className="small-intro">Understanding starts with a better question.</p>
-            <h2 id="perspective-title">Go beyond<br /><span>“got it.”</span></h2>
-            <p>{"The best part of a paper isn’t finishing it. It’s finding a new way to think.".split(" ").map((word, index) => <span className="thought-word" key={index}>{word} </span>)}</p>
-          </div>
-          <div className="perspective-right">
-            <div className="perspective-symbol" aria-hidden="true">∂</div>
-            <div className="question-card">
-              <span className="question-caption">A glimpse of the questions ahead</span>
-              <div className="question-content" aria-live="polite" aria-atomic="true">
-                <p className="question-category">{question.category}</p>
-                <h3>{question.question}</h3>
-                <p className="question-description">{question.description}</p>
-              </div>
-              <div className="question-controls">
-                <span className="question-counter">{questionIndex + 1}<span> / {questions.length}</span></span>
-                <div>
-                  <button aria-label="Previous example question" onClick={() => setQuestionIndex((questionIndex + questions.length - 1) % questions.length)}><Arrow direction="left" /></button>
-                  <button aria-label="Next example question" onClick={() => setQuestionIndex((questionIndex + 1) % questions.length)}><Arrow /></button>
-                </div>
+        <section ref={heroTrack} tabIndex={-1} id="home" className="hero hero--helix" aria-labelledby="hero-title">
+          <div className="hero-stage">
+            <DescentOrbScene paused={motionOff} />
+            <PaperHelixScene track={heroTrack} paused={motionOff} />
+            <header className="site-header">
+              <Link className="wordmark" href="/" aria-label="Research Paper Tutor home">
+                <BookMark />
+                <span>research<br /><strong>paper tutor</strong></span>
+              </Link>
+              <nav className="header-nav" aria-label="Main navigation">
+                <a onClick={navigateToSection} href="#approach">The approach</a>
+                <AuthNav />
+                <Link className="nav-link" href="/dashboard">Begin your journey <Arrow /></Link>
+              </nav>
+            </header>
+            <div className="hero-copy">
+              <h1 id="hero-title" data-entrance>Knowledge,<br /><span>unbound.</span></h1>
+              <p className="hero-description" data-entrance>Read any arXiv paper section by section, with questions and feedback.</p>
+              <div className="hero-actions" data-entrance>
+                <Link className="button button--light" href="/dashboard">Start with an arXiv paper <Arrow /></Link>
+                <a onClick={navigateToSection} className="button button--outline" href="#approach">How it works <Arrow /></a>
               </div>
             </div>
+            <div className="hero-bottom">
+              <span>
+                Figures from <a href={PAPER_HELIX_ATTRIBUTION.url} target="_blank" rel="noopener noreferrer">{PAPER_HELIX_ATTRIBUTION.authors.split(",")[0]} et al., {PAPER_HELIX_ATTRIBUTION.venue}</a>
+                {" · "}<a href={PAPER_HELIX_ATTRIBUTION.licenseUrl} target="_blank" rel="noopener noreferrer">{PAPER_HELIX_ATTRIBUTION.license}</a>
+              </span>
+              <a onClick={navigateToSection} href="#approach" className="scroll-link">Scroll <Arrow direction="down" /></a>
+            </div>
           </div>
         </section>
 
-        <section tabIndex={-1} id="begin" className="begin" aria-labelledby="begin-title">
-          <div className="begin-glow" aria-hidden="true" />
-          <div className="begin-content" data-reveal>
-            <p>Every great idea starts with curiosity.</p>
-            <h2 id="begin-title">Your next <span className="inline-equation" aria-hidden="true"><svg viewBox="0 0 80 40"><ellipse cx="40" cy="20" rx="32" ry="14" /><ellipse cx="40" cy="20" rx="23" ry="10" /><ellipse cx="40" cy="20" rx="13" ry="6" /><path d="M13 9 22 15 31 18 40 20" /><circle cx="22" cy="15" r="2" fill="currentColor" /></svg></span> idea<br />is waiting.</h2>
-            <p className="begin-description">Bring a paper. Follow a thought. See where it takes you.</p>
-            <div className="begin-actions">
-              <Link className="button button--dark" href="/dashboard">Start with an arXiv paper <Arrow /></Link>
-              <p>You’ll log in first, then paste an arXiv link or ID in your workspace.</p>
+        <section tabIndex={-1} id="approach" className="story section-shell" aria-labelledby="approach-title">
+          <h2 id="approach-title" className="story-title reveal-lines">
+            <span className="reveal-line"><span>Less rereading.</span></span>
+            <span className="reveal-line reveal-line--soft"><span>More realizing.</span></span>
+          </h2>
+          <div className="story-path">
+            <svg className="story-curve" viewBox="0 0 1200 220" preserveAspectRatio="none" aria-hidden="true">
+              <defs>
+                <linearGradient id="story-gradient" x1="0" x2="1" y1="0" y2="0">
+                  <stop offset="0" stopColor="#ff5fa8" /><stop offset="0.45" stopColor="#7a6cff" /><stop offset="0.75" stopColor="#3fd1ff" /><stop offset="1" stopColor="#ffb36b" />
+                </linearGradient>
+              </defs>
+              <path pathLength={1} d="M10 30 C 180 30, 260 150, 420 160 S 700 70, 820 120 S 1040 210, 1190 196" />
+            </svg>
+            <ol className="story-steps">
+              {steps.map((step, index) => (
+                <li key={step.title} className="story-step" style={{ "--y": `${STEP_DEPTH[index]}px` } as CSSProperties}>
+                  <span className="story-node" aria-hidden="true" />
+                  <h3><span className="story-index" aria-hidden="true">0{index + 1}</span>{step.title}</h3>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </section>
+
+        <div className="concept-marquee" aria-label="Read. Question. Connect. Understand.">
+          <div className="concept-track" aria-hidden="true">
+            {[0, 1].map((copy) => <div key={copy}>{["Read with curiosity", "Question the assumption", "Connect the ideas", "Make it yours"].map((text) => <span key={text}>{text}</span>)}</div>)}
+          </div>
+        </div>
+
+        <section tabIndex={-1} id="perspective" className="questions section-shell" aria-labelledby="perspective-title">
+          <h2 id="perspective-title" className="questions-kicker">Go beyond “got it.”</h2>
+          <div
+            className="question-stage"
+            onMouseEnter={() => setQuestionsHeld(true)}
+            onMouseLeave={() => setQuestionsHeld(false)}
+            onFocus={() => setQuestionsHeld(true)}
+            onBlur={() => setQuestionsHeld(false)}
+          >
+            <div aria-live="polite" aria-atomic="true">
+              <p className="question-category" key={`c-${questionIndex}`}>{question.category}</p>
+              <p className="question-line" key={`q-${questionIndex}`}><Words text={question.question} /></p>
+            </div>
+            <div className="question-dots" role="group" aria-label="Example questions">
+              {questions.map((item, index) => (
+                <button key={item.question} type="button" aria-label={`Example question ${index + 1}: ${item.question}`} aria-pressed={index === questionIndex} onClick={() => setQuestionIndex(index)}>
+                  <span />
+                </button>
+              ))}
             </div>
           </div>
+        </section>
+
+        <section tabIndex={-1} id="begin" className="finale section-shell" aria-labelledby="begin-title">
+          <h2 id="begin-title" className="finale-title reveal-lines">
+            <span className="reveal-line"><span>Your next <span className="mini-orb" aria-hidden="true" /> idea</span></span>
+            <span className="reveal-line reveal-line--soft"><span>is waiting.</span></span>
+          </h2>
+          <Link className="button button--light" href="/dashboard">Start with an arXiv paper <Arrow /></Link>
         </section>
       </main>
 
       <footer className="site-footer section-shell">
         <Link className="wordmark" href="/"><BookMark /><span>research<br /><strong>paper tutor</strong></span></Link>
-        <p>One paper. A whole new perspective.</p>
-        <a onClick={navigateToSection} href="#home" className="text-link">Back to the beginning <span>↑</span></a>
+        <a onClick={navigateToSection} href="#home" className="text-link">Back to top <span>↑</span></a>
       </footer>
 
       <button

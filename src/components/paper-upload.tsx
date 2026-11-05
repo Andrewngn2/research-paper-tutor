@@ -528,7 +528,7 @@ export default function PaperUpload() {
           <h1>Your research workspace</h1>
         </header>
         <section id="explore-paper" tabIndex={-1} className={styles.arxivInput} aria-labelledby={`${id}-arxiv-heading`}>
-          <h2 id={`${id}-arxiv-heading`} className={styles.sectionTitle}><span className={styles.sectionGlyph} aria-hidden="true">∂</span>Explore a new paper</h2>
+          <h2 id={`${id}-arxiv-heading`} className={styles.sectionTitle}>Explore a new paper</h2>
           <form noValidate onSubmit={(event) => { event.preventDefault(); void handleArxivImport(); }}>
             <label className={styles.visuallyHidden} htmlFor={`${id}-arxiv-url`}>arXiv link or ID</label>
             <div className={styles.arxivInputRow}>

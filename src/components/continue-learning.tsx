@@ -19,7 +19,7 @@ export default function ContinueLearning({ papers, attempts, attemptsReady }: Pr
   return (
     <section className={styles.continueLearning} aria-labelledby="continue-learning-heading">
       <div className={styles.sectionHeaderRow}>
-        <h2 id="continue-learning-heading" className={styles.sectionTitle}><span className={styles.sectionGlyph} aria-hidden="true">∫</span>Continue learning</h2>
+        <h2 id="continue-learning-heading" className={styles.sectionTitle}>Continue learning</h2>
         {papers.length > SESSION_COUNT && <Link className={styles.textButton} href="/dashboard/papers">All papers</Link>}
       </div>
       <ul>

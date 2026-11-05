@@ -128,3 +128,59 @@ The owner asked for each feature on its own page, more motion on buttons, and "t
 | 550px | Pass: tab-row navigation, `scrollWidth` 550 |
 | Thinking orbs | Checked by temporarily inserting the orb markup in the browser: `orb-float` animation, 7px orbs, glow renders. A live AI request wasn't triggered, to avoid spending allowance |
 | Not exercised | A live import that navigates to the new paper; PDF upload → paper page; empty account; the owner was also clicking in the pane during these checks |
+
+## Follow-up — landing hero: rising paper helix and pointer orbs
+
+The owner asked for the landing page to follow the layout of a reference site (grilledpixels.com/ecommerce: a large headline over a dark stage, with a scroll-driven 3D helix of curved panels rising through the frame). The site screenshots were to be replaced with research-paper imagery, plus floaty orbs that respond to the mouse on the dark background. The headline, copy, buttons, and the rest of the landing page are unchanged.
+
+- **Images.** Only the repository's CC BY 4.0 sample paper is used (Colavizza et al., *PLOS ONE* 2020; see `fixtures/papers/README.md`). Nothing was downloaded. A scratchpad Swift/PDFKit script rendered 5 full pages and cropped Figure 1 and the eight Figure 2 panels into `public/papers/colavizza-2020/` (14 JPEGs, 920 KB). `ATTRIBUTION.md` there records the source, license, and changes, and the hero shows a visible credit line with DOI and license links.
+- **Helix** (`paper-helix-scene.tsx`, existing `three` dependency). There are 28 curved panels, each image used twice and each texture loaded once. Scroll progress through a 330svh track raises the helix and turns it about 2.1 revolutions; the pointer tilts it slightly. The scene writes `--helix-progress` so CSS fades and lifts the headline as panels pass over it. Fog dims the far side, and an edge mask softens the top and bottom. Rendering pauses off-screen or in a hidden tab, and the device pixel ratio is capped at 1.75.
+- **Orbs** (`orb-field.tsx`, 2D canvas, additive blending). Nine soft orbs drift on slow paths and lean toward the pointer with depth-dependent lag; a light trails the cursor; 70 dust motes part around it and settle back. Touch input doesn't activate the cursor effects.
+- **Motion off** (the existing Pause motion toggle, or `prefers-reduced-motion`). The helix holds one composed pose (`STILL_PROGRESS` 0.34), dimmed behind a fully visible headline, the track shrinks to one screen, and the orbs draw one still frame.
+- `research-scene.tsx` (the previous gradient-descent hero) is no longer used. It and its tested `gradient-descent` lib are left in place; remove them in a cleanup if wanted.
+
+| Check | Result |
+| --- | --- |
+| `npm run lint` / `npm run typecheck` / `npm test` / `npm run build` | Pass / Pass / 110/110 / Pass (existing F014 warning only) |
+| 1440px, top | Pass: headline and buttons over drifting orbs and dust; attribution line visible |
+| Scroll 30% → 60% | Pass: panels rise from below the fold, headline fades out by about 0.25 progress, dense column of figure and page panels; front panels read correctly |
+| Pointer | Pass: orbs and cursor light shift between two pointer positions |
+| Motion off | Pass: `data-motion="off"`, track 900px (one screen), headline opacity 1, still dimmed helix behind |
+| 375px | Pass: `scrollWidth` 375; helix framed by the farther camera |
+| Console | No errors |
+| Fixed during verification | Front panels were mirrored (UV flip removed); the column was too sparse (radius, spacing, and repetition tightened); orbs brightened slightly |
+| Note | Animation checks need the Browser pane visible; it was hidden for one run, so the scene was correctly paused |
+
+## Follow-up — hover-lit panels, a descent orb, and a dark story below the hero
+
+The owner asked for: panels that dim or brighten with hover; the 2D orbs replaced by one particle orb (from a reference image) that bounces around a gradient-descent valley tilting with the cursor, while keeping the rotating papers; the light lower sections folded into the dark background; much less text; and a smaller, more mobile orb.
+
+- **Panels** (`paper-helix-scene.tsx`). Each frame a raycast from the pointer finds the panel under it. That panel eases to full brightness and 1.07× scale, the others dim to 0.38, and with nothing hovered every panel rests at 0.86. Fog was lightened (11→19), so panels read brighter overall.
+- **Descent orb** (`descent-orb-scene.tsx`). The valley is the original `lossAt` surface drawn as a 120×84 dot field with four solved level sets; dots near the orb take on its colors. The orb is a 2,600-point Fibonacci sphere with a view-angle rim and an iridescent palette, plus a camera-facing ring and halo shaded in the same palette. Physics: the pointer tilts the valley (±0.30 / ±0.36 rad); gravity is applied in the valley's frame (`a = g_xz + g_y·∇loss`, using `lossGradient`); it rebounds off an elliptical rim and hops on hard hits; it leaves a 90-point descent trail. When the pointer rests, the valley sways on its own. The orb is smaller (radius 0.5) with lighter damping so it travels further. The scene fades as the helix rises. `orb-field.tsx` was removed.
+- **Lower sections.** One `#080808` surface to the footer.
+  - The approach section is a two-line headline that rises from a mask, then a gradient "descent curve" that draws as you scroll through ∑ ∫ ∞, lighting each step's glyph, node, and title (titles only; no paragraphs).
+  - The marquee fades at its edges.
+  - Questions are a single large line that builds word by word (blur to sharp), auto-advancing every 4.2s, pausing on hover or focus, with dot controls and a filling progress pill.
+  - The finale is "Your next ◯ idea is waiting." with a small spinning iridescent orb and one button.
+  - Removed: the hero preface, the feature cards and their paragraphs, the question card and descriptions, the begin-section sentence, and the footer tagline. The hero description is one line.
+- **Motion off.** Steps are lit and the curve is drawn, the question doesn't rotate, the orb and valley hold still, and the helix keeps its still pose.
+
+| Check | Result |
+| --- | --- |
+| `npm run lint` / `npm run typecheck` / `npm test` / `npm run build` | Pass / Pass / 110/110 / Pass (existing F014 warning only) |
+| Orb | Renders as a dotted sphere with an iridescent rim; with the pointer held left vs right (scripted pointer events) the valley tilts and the orb rolls across it |
+| Panel hover | A scripted pointer sweep at helix progress 0.45 registered a hovered panel (`data-paper-hover="true"`); non-hovered panels dim |
+| Story | All three steps light on scroll; curve drawn; glyphs in gradient |
+| Questions | Words keep their spaces (fixed during verification); category and progress pill animate |
+| Finale | Mini orb glow no longer clipped by the line mask (fixed during verification) |
+| 375px | `scrollWidth` 375; steps stack with glyphs on the left |
+| Console | No errors |
+| Note | The owner was resizing and clicking in the pane during checks, so pointer checks used dispatched events |
+
+## Follow-up — math symbols removed
+
+At the owner's request, all decorative math symbols are gone: the landing steps' ∑ ∫ ∞ (the steps now show only the descent curve, glowing nodes, indices, and titles; on phones a left rule lights instead), the dashboard's ∂ and ∫ section markers, and the login story panel's large ∑. A scripted text check finds none of ∑ ∫ ∞ ∂ on the landing, dashboard, or login pages. Lint, typecheck, 110/110 tests, and the build pass.
+
+## Follow-up — seamless landing background
+
+The owner pointed out a visible step between two shades of black where the sticky hero stage ended. The cause was the hero's own glow (positioned at the stage's bottom edge) and grain layer, both of which stopped with the stage. Fix: the landing uses one base color (`#0f0f0f`) on `html`, `body`, and `.landing`; every section, including the hero stage, is transparent; the stage-only glow and grain (and the glow's GSAP loop) are removed; a single fixed grain layer covers the whole page; and the helix fog matches the base color. Computed backgrounds: `html`/`body`/`.landing` `rgb(15,15,15)`, hero/stage/`#approach` transparent; no `.hero-glow`/`.hero-grain` left in the DOM. Also fixed: the headline line masks clipped descenders ("rereadina") and showed glyph tops before reveal, so masks gained 0.18em of bottom room and words start at 135%. Lint, typecheck, 110/110 tests, and the build pass.
