@@ -57,14 +57,13 @@ export default function PaperLibrarySidebar({ papers, loading, error, hasMore, a
         disabled={papers.length === 0}
         autoComplete="off"
       />
-      <p className={styles.sidebarLabel}>Recent papers</p>
+      <p className={styles.sidebarLabel}>Recent</p>
       {loading && papers.length === 0 && <p role="status" className={`${styles.sidebarNote} ${styles.working}`}>Loading your papers…</p>}
       {error && <div role="alert" className={styles.error}><p>{error}</p><button type="button" className={styles.retryGrade} onClick={onRefresh}>Try again</button></div>}
       {!loading && !error && papers.length === 0 && (
         <div className={styles.sidebarEmpty}>
           <p>No papers yet.</p>
-          <p>Explore your first arXiv paper and it will be saved here so you can pick up where you left off.</p>
-          <button type="button" className={styles.retryGrade} onClick={onNewPaper}>Explore a paper</button>
+          <button type="button" className={styles.textButton} onClick={onNewPaper}>Explore your first paper</button>
         </div>
       )}
       {normalized && matches.length === 0 && <p className={styles.sidebarNote} role="status">No loaded papers match “{query.trim()}”.</p>}
@@ -79,7 +78,7 @@ export default function PaperLibrarySidebar({ papers, loading, error, hasMore, a
                   <DocumentIcon />
                   <span className={styles.sidebarItemText}>
                     <span className={styles.sidebarItemTitle}>{name.title}</span>
-                    <span className={styles.sidebarItemMeta}>{[name.detail, `Updated ${formatRelativeTime(saved.updatedAt)}`].filter(Boolean).join(" · ")}</span>
+                    <span className={styles.sidebarItemMeta}>{formatRelativeTime(saved.updatedAt)}</span>
                   </span>
                 </button>
               </li>
@@ -93,17 +92,7 @@ export default function PaperLibrarySidebar({ papers, loading, error, hasMore, a
         </button>
       )}
       {hasMore && <button type="button" className={styles.sidebarMore} disabled={loading} onClick={onLoadMore}>{loading ? "Loading…" : "Load more papers"}</button>}
-      {hasMore && normalized && <p className={styles.sidebarNote}>Search covers loaded papers. Load more to search further.</p>}
 
-      <nav className={styles.sidebarNav} aria-label="Workspace">
-        <p className={styles.sidebarLabel}>Workspace</p>
-        <ul>
-          <li><a href="#explore-paper">Explore a new paper</a></li>
-          <li><a href="#continue-learning">Continue learning</a></li>
-          <li><a href="#paper-results">Learning results</a></li>
-        </ul>
-        <button type="button" className={styles.sidebarMore} disabled={loading || busy} onClick={onRefresh}>Refresh library</button>
-      </nav>
     </aside>
   );
 }

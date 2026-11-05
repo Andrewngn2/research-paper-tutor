@@ -34,7 +34,7 @@ export default function PaperDetailsPanel({ paper, sectionLabel, stageLabel, res
     return (
       <aside className={styles.detailsSidebar} aria-labelledby="paper-details-heading">
         <h2 id="paper-details-heading" className={styles.detailsLabel}>About this paper</h2>
-        <p className={styles.sidebarNote}>Open a paper from your library or explore a new one to see its abstract, authors, arXiv details, and your learning progress here.</p>
+        <p className={styles.sidebarNote}>Open a paper to see its details.</p>
       </aside>
     );
   }
@@ -57,13 +57,12 @@ export default function PaperDetailsPanel({ paper, sectionLabel, stageLabel, res
             <button type="button" className={styles.textButton} aria-expanded={abstractOpen} onClick={() => setAbstractOpen((current) => !current)}>{abstractOpen ? "Show less" : "Read full abstract"}</button>
           </>
         )}
-        {metadata?.sourceUrl && <a className={styles.detailsLink} href={metadata.sourceUrl} target="_blank" rel="noopener noreferrer">View on arXiv ↗</a>}
         <dl className={styles.detailsList}>
           {authors.length > 0 && <div><dt>Authors</dt><dd>{shownAuthors.join(", ")}{authors.length > AUTHOR_PREVIEW && <> {" "}<button type="button" className={styles.textButton} onClick={() => setAllAuthors((current) => !current)}>{allAuthors ? "Show fewer" : `+${authors.length - AUTHOR_PREVIEW} more`}</button></>}</dd></div>}
           {published && <div><dt>Published</dt><dd>{published}</dd></div>}
           {metadata?.arxivId && <div><dt>arXiv ID</dt><dd>{metadata.arxivId}{metadata.version ?? ""}</dd></div>}
           {!metadata?.arxivId && name.detail && <div><dt>Source</dt><dd>{name.detail}</dd></div>}
-          {metadata && <div><dt>Text</dt><dd>{EXTRACTION_LABELS[metadata.extractionMethod]}</dd></div>}
+          {metadata && !metadata.fullTextAvailable && <div><dt>Text</dt><dd>{EXTRACTION_LABELS[metadata.extractionMethod]}</dd></div>}
         </dl>
         {metadata && metadata.categories.length > 0 && (
           <ul className={styles.topicList} aria-label="arXiv categories">
@@ -73,14 +72,13 @@ export default function PaperDetailsPanel({ paper, sectionLabel, stageLabel, res
       </section>
 
       <section className={styles.detailsSection} aria-labelledby="learning-context-heading">
-        <h2 id="learning-context-heading" className={styles.detailsLabel}>Learning context</h2>
+        <h2 id="learning-context-heading" className={styles.detailsLabel}>Your progress</h2>
         <dl className={styles.detailsList}>
           <div><dt>Last updated</dt><dd>{formatRelativeTime(paper.updatedAt)}</dd></div>
           {sectionLabel && <div><dt>Current section</dt><dd>{sectionLabel}</dd></div>}
           {stageLabel && <div><dt>Stage</dt><dd>{stageLabel}</dd></div>}
           <div><dt>Saved answers</dt><dd>{attemptsLoading ? "Loading…" : attemptsError ? "Unavailable" : results?.questionsAnswered ?? 0}</dd></div>
           {results && results.questionsAnswered > 0 && <div><dt>Average score</dt><dd>{results.averageScorePercent}%</dd></div>}
-          <div><dt>Saved</dt><dd>{paper.hasPdf ? "Text, learning work, and original PDF" : "Text and learning work"}</dd></div>
         </dl>
         {results && results.conceptsAnsweredWell.length > 0 && (
           <>
@@ -96,11 +94,10 @@ export default function PaperDetailsPanel({ paper, sectionLabel, stageLabel, res
         )}
       </section>
 
-      <section className={styles.detailsSection} aria-labelledby="quick-actions-heading">
-        <h2 id="quick-actions-heading" className={styles.detailsLabel}>Quick actions</h2>
+      <section className={styles.detailsSection} aria-label="Quick actions">
         <div className={styles.quickActions}>
           <button type="button" className={styles.generateButton} onClick={onResume}>Resume learning</button>
-          {metadata?.sourceUrl && <a className={styles.retryGrade} href={metadata.sourceUrl} target="_blank" rel="noopener noreferrer">View original on arXiv ↗</a>}
+          {metadata?.sourceUrl && <a className={styles.retryGrade} href={metadata.sourceUrl} target="_blank" rel="noopener noreferrer">View on arXiv ↗</a>}
           {pdfUrl && <a className={styles.retryGrade} href={pdfUrl} target="_blank" rel="noopener noreferrer">Open original PDF ↗</a>}
         </div>
       </section>

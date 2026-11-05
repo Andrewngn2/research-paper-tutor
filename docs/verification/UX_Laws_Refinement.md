@@ -78,3 +78,25 @@ Layout: 272px | flexible | 300px at 1280px and wider. Below 1280px the details p
 | 375px | Pass: `scrollWidth` 375; jump links hidden; **New** focuses the explore input |
 | Landing | Pass: no file input or PDF wording in the closing section; CTA links to `/dashboard` |
 | Not exercised | Empty-library state for a brand-new account, Load more with more than 20 papers, sign out from the menu (not clicked so you stay signed in) |
+
+## Follow-up — dark mode, flatter surfaces, less subtext
+
+The owner asked for a dark mode, fewer cards and nested cards, more abstract details used with restraint, and only essential subtext. The requested "frontend design" skill isn't installed in this environment, so the work follows general design principles directly.
+
+- **Dark mode.** Every workspace and account color is now a `--ws-*` token (`globals.css`), with a warm near-black palette that matches the landing page. "Auto" follows `prefers-color-scheme`. **Light** and **Dark** in the avatar menu override it and are stored in `localStorage` (`rpt-theme`). An inline `<head>` script (`THEME_BOOTSTRAP_SCRIPT`) applies the stored choice before first paint. Native controls follow through `color-scheme`. The landing page stays dark by design.
+- **No nested cards.** `paper-upload.module.css` was rewritten from about 1,000 lines of layered overrides to a single token-based sheet. Sections are separated by spacing and hairlines. Messages use a left rule instead of a tinted box. The Guide/Questions toggle is now underline tabs, feedback is an accent rule, and results are bare stat figures. Borders remain only on real objects: inputs, the PDF page, and the account menu.
+- **Abstract details.** A faint level-set contour with a dashed descent path beside the heading (it echoes the landing page's gradient-descent motif and is hidden below 700px). Italic glyph markers on section titles (∂ explore, ∫ continue, ∑ results), and lowercase-roman numerals in the first-use steps.
+- **Subtext removed.** Greeting subtitle, explore help paragraph, PDF "Have the PDF already?" copy, five stage instructions (the stepper shows the stage), guide preamble, "Questions from…", viewer notes, results intro, danger-zone sentence, regeneration note, the login page's explanatory paragraph, the sidebar workspace links, and the success notices for opening, importing, and regenerating. The data notice is now one sentence and a link. Status messages are shortened ("Saved", "Grading against the paper…"). Errors, the abstract-only warning, the legacy-claim warning, and every confirmation dialog are unchanged.
+
+| Check | Result |
+| --- | --- |
+| `npm run lint` / `npm run typecheck` | Pass |
+| `npm test` | Pass, 109/109 (adds `theme.test.mts`) |
+| `npm run build` | Pass. Existing F014 warning only |
+| Class coverage | Every `styles.*` class used by the five components exists in the new sheet (scripted check, 0 missing) |
+| Light, 1440px | Pass: flat layout; question view reads as one surface. Contrast on the page background: text 13.8, secondary 7.7, muted 4.64, danger 8.5, warning 8.1, accent 5.2 (all at least 4.5:1) |
+| Dark, 1440px | Pass: background `#121311`; paper, results, and menu render correctly. Contrast: text 15.5, secondary 10.0, muted 5.83, danger 10.3, accent 8.6 |
+| Theme override | Pass: system dark + **Light** → `data-theme="light"`, light background, persists after reload. Reset to Auto afterwards |
+| Login, dark | Pass: themed panel, inputs, and primary button; story panel unchanged |
+| Dark, 375px | Pass: `scrollWidth` 375 |
+| Fixed during verification | The save status line crowded the "Original paper" label |

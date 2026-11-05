@@ -24,7 +24,7 @@ export default function ContinueLearning({ papers, attempts, attemptsReady, acti
   if (sessions.length === 0) return null;
   return (
     <section id="continue-learning" tabIndex={-1} className={styles.continueLearning} aria-labelledby="continue-learning-heading">
-      <h2 id="continue-learning-heading">Continue learning</h2>
+      <h2 id="continue-learning-heading" className={styles.sectionTitle}><span className={styles.sectionGlyph} aria-hidden="true">∫</span>Continue learning</h2>
       <ul>
         {sessions.map((saved) => {
           const name = paperDisplayName(saved.filename);
@@ -37,17 +37,12 @@ export default function ContinueLearning({ papers, attempts, attemptsReady, acti
               <div className={styles.continueText}>
                 <p className={styles.continueTitle} title={saved.filename}>{name.title}</p>
                 <p className={styles.continueMeta}>
-                  {[name.detail, `Updated ${formatRelativeTime(saved.updatedAt)}`].filter(Boolean).join(" · ")}
+                  {[formatRelativeTime(saved.updatedAt), attemptsReady && latest ? `${paperAttempts.length} answer${paperAttempts.length === 1 ? "" : "s"} · ${latest.section.title}` : null].filter(Boolean).join(" · ")}
                 </p>
-                {attemptsReady && (
-                  <p className={styles.continueMeta}>
-                    {latest ? `${paperAttempts.length} saved answer${paperAttempts.length === 1 ? "" : "s"} · last answered in ${latest.section.title}` : "No saved answers yet"}
-                  </p>
-                )}
               </div>
               {current
-                ? <button type="button" className={styles.retryGrade} onClick={onContinueCurrent}>Open below</button>
-                : <button type="button" className={styles.retryGrade} disabled={busy} onClick={() => onResume(saved.id)} aria-label={`Resume ${name.title}`}>Resume</button>}
+                ? <button type="button" className={styles.textButton} onClick={onContinueCurrent}>Open</button>
+                : <button type="button" className={styles.textButton} disabled={busy} onClick={() => onResume(saved.id)} aria-label={`Resume ${name.title}`}>Resume</button>}
             </li>
           );
         })}

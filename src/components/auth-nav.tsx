@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { authErrorMessage } from "../lib/auth-feedback";
 import { createAuthBrowserClient } from "../lib/supabase-auth";
+import { parseThemePreference, THEME_PREFERENCES, THEME_STORAGE_KEY, type ThemePreference } from "../lib/theme";
 
 export default function AuthNav({ variant = "link" }: { variant?: "link" | "menu" }) {
   const router = useRouter();
@@ -75,6 +76,7 @@ export default function AuthNav({ variant = "link" }: { variant?: "link" | "menu
 /** GitHub-style avatar menu: a disclosure button with links to existing account destinations only. */
 function AccountMenu({ email, busy, error, onSignOut }: { email: string; busy: boolean; error: string | null; onSignOut: () => void }) {
   const [open, setOpen] = useState(false);
+  const [theme, setTheme] = useState<ThemePreference>(readThemePreference);
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const menuId = useId();
@@ -100,6 +102,16 @@ function AccountMenu({ email, busy, error, onSignOut }: { email: string; busy: b
       </button>
       <div id={menuId} className="account-menu-panel" hidden={!open}>
         <p className="account-menu-identity">Signed in as<strong title={email}>{email}</strong></p>
+        <div className="account-menu-theme" role="group" aria-label="Appearance">
+          <span>Theme</span>
+          <div>
+            {THEME_PREFERENCES.map((option) => (
+              <button key={option} type="button" aria-pressed={theme === option} onClick={() => { setTheme(option); applyThemePreference(option); }}>
+                {option === "system" ? "Auto" : option === "light" ? "Light" : "Dark"}
+              </button>
+            ))}
+          </div>
+        </div>
         <ul>
           <li><Link href="/login?mode=reset" onClick={() => setOpen(false)}>Change password</Link></li>
           <li><Link href="/data-handling" onClick={() => setOpen(false)}>Data and privacy</Link></li>
@@ -110,4 +122,17 @@ function AccountMenu({ email, busy, error, onSignOut }: { email: string; busy: b
       {error && <span className="auth-nav-error" role="alert">{error}</span>}
     </div>
   );
+}
+
+function readThemePreference(): ThemePreference {
+  try { return parseThemePreference(localStorage.getItem(THEME_STORAGE_KEY)); } catch { return "system"; }
+}
+
+function applyThemePreference(preference: ThemePreference) {
+  if (preference === "system") delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = preference;
+  try {
+    if (preference === "system") localStorage.removeItem(THEME_STORAGE_KEY);
+    else localStorage.setItem(THEME_STORAGE_KEY, preference);
+  } catch { /* The choice still applies for this page view. */ }
 }

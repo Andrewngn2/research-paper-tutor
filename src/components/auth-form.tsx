@@ -102,7 +102,6 @@ export default function AuthForm({ confirmationFailed, authUnavailable, returnTo
 
       <Link className="auth-continue" href="/login?mode=reset">Forgot your password? <span aria-hidden="true">↗</span></Link>
 
-      <p className="auth-scope">Log in to use the learning workspace. New saved attempts sync with your account across devices. Older browser-profile attempts can be claimed from the dashboard.</p>
     </div>
   );
 }
