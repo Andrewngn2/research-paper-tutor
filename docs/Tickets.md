@@ -48,7 +48,7 @@ The owner chose Vercel as the deployment target on 2026-10-13. These five ticket
 
 ### T0019 — Deploy and Verify on Vercel
 
-- **Status:** VERIFY — `main` @ `49f80e7` deployed to Vercel Production on 2026-11-04 with owner approval; signed-out, signed-in learning-flow, isolation, secret-scan, and rollback/restore checks recorded in `docs/Preinvite_Release_Verification.md`. Awaiting owner acceptance; build-log warnings unexamined.
+- **Status:** VERIFY — `main` @ `49f80e7` deployed to Vercel Production on 2026-11-04 with owner approval; signed-out, signed-in learning-flow, isolation, secret-scan, and rollback/restore checks recorded in `docs/Preinvite_Release_Verification.md`. Build log reviewed (only the known F014 pdfjs warning and npm install notices). Awaiting owner acceptance.
 - **Dependencies:** T0018, accepted and merged to local `main`.
 - **Branch:** `codex/t0019-vercel-deployment`
 - **Goal:** Deploy the accepted Next.js learning service to Vercel and verify the actual production build and rollback path before it is shared.
