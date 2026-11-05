@@ -64,7 +64,7 @@ The owner chose Vercel as the deployment target on 2026-10-13. These five ticket
 
 ### T0020 — Make Saved Attempts Account-Owned
 
-- **Status:** VERIFY
+- **Status:** COMPLETE — accepted by the owner on 2026-11-04; merged to `main` and running in Vercel Production. Verification and remaining follow-ups are in `docs/Preinvite_Release_Verification.md`; a legacy claim from a browser profile holding a real legacy cookie remains a follow-up.
 - **Dependencies:** T0018, accepted and merged to local `main`.
 - **Branch:** `codex/t0020-account-owned-attempts`
 - **Goal:** Make saved attempts private to the verified Supabase user and retrievable across that user's browser profiles and devices.
@@ -79,7 +79,7 @@ The owner chose Vercel as the deployment target on 2026-10-13. These five ticket
 
 ### T0021 — Bound AI Usage and Spending
 
-- **Status:** VERIFY — production limits set below the Gemini Free-tier quota (account 6/minute and 100/day, project 12/minute and 400/day) and verified on `main` @ `90b1557` with a concurrent 429 test; Free tier, so no spend cap applies; Vercel Hobby has no spend alerts. See `docs/AI_Usage_Controls.md`. Awaiting owner acceptance.
+- **Status:** COMPLETE — accepted by the owner on 2026-11-04; merged to `main` and running in Vercel Production. Verification and remaining follow-ups are in `docs/Preinvite_Release_Verification.md`; production limits account 6/minute and 100/day, project 12/minute and 400/day (Gemini Free tier, see `docs/AI_Usage_Controls.md`).
 - **Dependencies:** T0019; T0018 already accepted and merged.
 - **Branch:** `codex/t0021-ai-usage-controls`
 - **Goal:** Prevent one account or a burst of requests from exhausting the shared Gemini quota or creating uncontrolled cost.
@@ -105,7 +105,7 @@ The owner chose Vercel as the deployment target on 2026-10-13. These five ticket
 
 ### T0023 — Paper Data Disclosure and Deletion
 
-- **Status:** VERIFY — implementation and local checks complete; live Supabase, two-account, and network checks pending.
+- **Status:** COMPLETE — accepted by the owner on 2026-11-04; merged to `main` and running in Vercel Production. Verification and remaining follow-ups are in `docs/Preinvite_Release_Verification.md`; saved papers and materials are not covered by attempt deletion (F012), and "delete all" plus a network-trace comparison remain follow-ups.
 - **Dependencies:** T0019 and T0020.
 - **Branch:** `codex/t0023-paper-data-controls`
 - **Goal:** Tell users where paper text and answers go and let an account owner remove saved learning attempts before inviting them to submit papers.
@@ -122,7 +122,7 @@ The owner chose Vercel as the deployment target on 2026-10-13. These five ticket
 
 ### T0024 — Save and Resume Paper Work
 
-- **Status:** VERIFY — implementation committed (`6851b5f`) with T0025 and integrated with T0019–T0023 on `codex/release-candidate-t0019-t0025`; configured Supabase two-account/browser checks pending. See `docs/verification/T0024.md` and `docs/Preinvite_Release_Verification.md`.
+- **Status:** COMPLETE — accepted by the owner on 2026-11-04; merged to `main` and running in Vercel Production. Verification and remaining follow-ups are in `docs/Preinvite_Release_Verification.md`; optional original-PDF upload/download, simultaneous-tab edits, and a controlled save failure remain follow-ups.
 - **User-authorized handoff:** On 2026-10-28, the owner requested implementation of the complete "save work and stop paying for the same output repeatedly" category, including parallel subagent work. Work on `codex/t0024-saved-paper-workspaces`. The branch includes the account-owned attempt changes from T0020 as a prerequisite; this does not mark T0020 accepted or merged to `main`.
 - **Dependencies:** T0018 accepted; account-owned attempt handling from T0020 must be present for cross-device saved results. Do not assume T0019–T0023 or the release candidate branch are accepted.
 - **Goal:** Let a signed-in user reopen a paper, reuse validated generated guides and question sets without another Gemini call, and resume drafts and reading progress across browsers and devices.
@@ -139,7 +139,7 @@ The owner chose Vercel as the deployment target on 2026-10-13. These five ticket
 
 ### T0025 — arXiv URL-First Paper Ingestion
 
-- **Status:** VERIFY
+- **Status:** COMPLETE — accepted by the owner on 2026-11-04; merged to `main` and running in Vercel Production. Verification and remaining follow-ups are in `docs/Preinvite_Release_Verification.md`; follow-ups F013 (weak PDF-fallback sectioning) and F014 (pdfjs build warning).
 - **Branch:** `codex/t0025-arxiv-url-ingestion`
 - **User-authorized handoff:** On 2026-11-04, the owner explicitly requested the attached arXiv URL-first refactor and direct implementation. This ticket carries the existing uncommitted T0024 workspace changes as prerequisites without accepting, completing, or expanding T0024.
 - **Allowed areas:** arXiv URL validation, official metadata/content retrieval, safe HTML/source conversion and PDF fallback, unified paper provenance, saved-work integration, grounded research-question additions compatible with existing comprehension questions, URL-first dashboard, focused dependencies, tests and documentation.
