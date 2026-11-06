@@ -151,7 +151,7 @@ The owner chose Vercel as the deployment target on 2026-10-13. These five ticket
 
 ### T0026 — Vocabulary-first beginner lessons
 
-- **Status:** VERIFY — implemented and verified 2026-11-05 (Codex start, Claude Code finish); pending owner review. See `docs/verification/T0026.md`.
+- **Status:** VERIFY — implemented and verified 2026-11-05 (Codex start, Claude Code finish); pending owner review. Committed as `060a575` together with the owner-directed learning-page redesign and moss highlight (`docs/verification/Learning_UI_Redesign.md`). Not merged. See `docs/verification/T0026.md`.
 - **Branch:** `codex/t0026-beginner-lessons`
 - **User-authorized handoff:** 2026-11-05: establish and implement this one ticket from the owner's beginner-experience request. Preserve the accepted UX branch baseline and unrelated `output/` files; no merge or deployment.
 - **Allowed areas:** Versioned guide generation and validation, bounded beginner teaching UI, deterministic MCQs, optional writing feedback, existing workspace progress JSON, compatibility tests and this ticket's verification. Existing provider, usage reservations, authentication, ownership and recovery patterns remain authoritative.
@@ -162,7 +162,7 @@ The owner chose Vercel as the deployment target on 2026-10-13. These five ticket
 
 ### T0027 — Reader questions, side-by-side reading, and a daily usage meter
 
-- **Status:** VERIFY — implemented and verified 2026-11-05; pending owner review. See `docs/verification/T0027.md`.
+- **Status:** VERIFY — implemented and verified 2026-11-05; pending owner review. Commits `a875f99..7517324` on `codex/t0027-reader-questions`, including the final whole-branch review fixes; typecheck, lint, 151 tests and build pass. Not merged or deployed. Owner steps: the browser checks listed as not run, a phone touch test, and the Vercel AI limit values. See `docs/verification/T0027.md`.
 - **Branch:** `codex/t0027-reader-questions`, started from the committed T0026 work.
 - **Design:** `docs/superpowers/specs/2026-11-05-reader-questions-design.md`.
 - **User-authorized handoff:** On 2026-11-05 the owner requested a resizable passage, questions about highlighted text, follow-up questions after wrong answers, and a daily AI usage indicator within free-tier limits. No merge or deployment.
