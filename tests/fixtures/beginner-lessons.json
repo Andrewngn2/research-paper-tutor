@@ -1,0 +1,229 @@
+[
+  {
+    "name": "Abstract",
+    "source": "The dominant sequence transduction models are based on complex recurrent or convolutional neural networks that include an encoder and a decoder. The best performing models also connect the encoder and decoder through an attention mechanism. We propose a new simple network architecture, the Transformer, based solely on attention mechanisms, dispensing with recurrence and convolutions entirely. Experiments on two machine translation tasks show these models to be superior in quality while being more parallelizable and requiring significantly less time to train.",
+    "lesson": {
+      "version": 1,
+      "suitable": true,
+      "reason": "",
+      "mainIdea": "The researchers propose the Transformer and report better translation quality with less training time.",
+      "sourceEvidence": "Experiments on two machine translation tasks show these models to be superior in quality while being more parallelizable and requiring significantly less time to train.",
+      "essentialTerms": [
+        {
+          "term": "machine translation",
+          "definition": "Using a computer to turn text in one language into text in another.",
+          "example": "A computer changes \u201chello\u201d into \u201cbonjour.\u201d",
+          "sourceEvidence": "Experiments on two machine translation tasks show these models to be superior in quality while being more parallelizable and requiring significantly less time to train."
+        },
+        {
+          "term": "attention",
+          "definition": "A way for a computer model to give some parts of its input more weight when working on a task.",
+          "example": "When reading \u201cit is ripe,\u201d the surrounding words help you work out what \u201cit\u201d refers to.",
+          "sourceEvidence": "We propose a new simple network architecture, the Transformer, based solely on attention mechanisms"
+        },
+        {
+          "term": "train",
+          "definition": "Adjust a computer model by showing it examples so it can perform a task.",
+          "example": "Showing many paired English and French sentences can help a model learn translation.",
+          "sourceEvidence": "Experiments on two machine translation tasks show these models to be superior in quality while being more parallelizable and requiring significantly less time to train."
+        }
+      ],
+      "moreTerms": [
+        {
+          "term": "parallelizable",
+          "definition": "Able to have several pieces of work done at the same time.",
+          "example": "Several people sort separate piles of cards at once.",
+          "sourceEvidence": "Experiments on two machine translation tasks show these models to be superior in quality while being more parallelizable and requiring significantly less time to train."
+        }
+      ],
+      "help": {
+        "background": "A model is a computer system that learns patterns from examples. Its design determines how its parts work together. The Transformer is one such design.",
+        "example": "Think of a recipe as a design: different recipes tell you to combine ingredients in different ways.",
+        "limits": "A computer model does not cook or understand a recipe. This comparison is background, not evidence about translation quality.",
+        "check": {
+          "question": "In this paper, what is the Transformer?",
+          "sourceEvidence": "We propose a new simple network architecture, the Transformer",
+          "options": [
+            {
+              "text": "A design for a computer model",
+              "explanation": "The paper calls it a network architecture, meaning a model design."
+            },
+            {
+              "text": "A language spoken by people",
+              "explanation": "It is a computer model design, not a human language."
+            },
+            {
+              "text": "A human translator",
+              "explanation": "It is a computer model, not a person."
+            }
+          ],
+          "correctIndex": 0
+        }
+      },
+      "questions": [
+        {
+          "question": "What new design does this abstract introduce?",
+          "sourceEvidence": "We propose a new simple network architecture, the Transformer, based solely on attention mechanisms",
+          "options": [
+            {
+              "text": "The Transformer",
+              "explanation": "The abstract names the Transformer as the proposed design."
+            },
+            {
+              "text": "A new human language",
+              "explanation": "The abstract discusses a computer model, not creating a language."
+            },
+            {
+              "text": "A new type of computer chip",
+              "explanation": "The abstract proposes a model design, not a new chip."
+            }
+          ],
+          "correctIndex": 0
+        },
+        {
+          "question": "What did the translation experiments report?",
+          "sourceEvidence": "Experiments on two machine translation tasks show these models to be superior in quality while being more parallelizable and requiring significantly less time to train.",
+          "options": [
+            {
+              "text": "Better translation quality with less training time",
+              "explanation": "This is the result reported in the last sentence; it does not explain why it happened."
+            },
+            {
+              "text": "Worse translation quality",
+              "explanation": "The abstract reports superior quality, not worse quality."
+            },
+            {
+              "text": "No change in training time",
+              "explanation": "The abstract says significantly less time to train, not unchanged time."
+            }
+          ],
+          "correctIndex": 0
+        }
+      ],
+      "writing": {
+        "question": "What do the researchers propose and report?",
+        "starter": "The researchers propose\u2026",
+        "rubric": [
+          "Names or describes the new model.",
+          "Mentions the reported improvement without inventing a causal explanation."
+        ],
+        "sourceEvidence": "Experiments on two machine translation tasks show these models to be superior in quality while being more parallelizable and requiring significantly less time to train."
+      }
+    }
+  },
+  {
+    "name": "Introduction excerpt",
+    "source": "Recurrent models typically factor computation along the symbol positions of the input and output sequences. Aligning the positions to steps in computation time, they generate a sequence of hidden states h_{t}, as a function of the previous hidden state h_{t-1} and the input for position t. This inherently sequential nature precludes parallelization within training examples, which becomes critical at longer sequence lengths, as memory constraints limit batching across examples.",
+    "lesson": {
+      "version": 1,
+      "suitable": true,
+      "reason": "",
+      "mainIdea": "In the models described here, each new step uses information from the previous step, limiting work done at the same time.",
+      "sourceEvidence": "This inherently sequential nature precludes parallelization within training examples",
+      "essentialTerms": [
+        {
+          "term": "hidden state",
+          "definition": "Information a model keeps inside while it works through an input.",
+          "example": "Like a running note that gets updated as you read each word.",
+          "sourceEvidence": "as a function of the previous hidden state h_{t-1} and the input for position t"
+        },
+        {
+          "term": "parallelization",
+          "definition": "Doing several pieces of work at the same time.",
+          "example": "Several people work on separate tasks at once.",
+          "sourceEvidence": "This inherently sequential nature precludes parallelization within training examples"
+        }
+      ],
+      "moreTerms": [],
+      "help": {
+        "background": "If the next step needs the last step\u2019s result, it must wait for that result.",
+        "example": "In a relay race, the next runner waits to receive the baton.",
+        "limits": "Computer models are not runners; the example only shows waiting for an earlier step.",
+        "check": {
+          "question": "What restriction does this passage describe?",
+          "sourceEvidence": "This inherently sequential nature precludes parallelization within training examples",
+          "options": [
+            {
+              "text": "Steps depend on earlier steps",
+              "explanation": "The passage says the computation is sequential, so steps depend on earlier steps."
+            },
+            {
+              "text": "All steps can run independently",
+              "explanation": "The passage says this prevents parallel work within an example."
+            },
+            {
+              "text": "No calculation is needed",
+              "explanation": "The passage explicitly describes computation."
+            }
+          ],
+          "correctIndex": 0
+        }
+      },
+      "questions": [
+        {
+          "question": "What restriction does this passage describe?",
+          "sourceEvidence": "This inherently sequential nature precludes parallelization within training examples",
+          "options": [
+            {
+              "text": "Steps depend on earlier steps",
+              "explanation": "The passage says the computation is sequential, so steps depend on earlier steps."
+            },
+            {
+              "text": "All steps can run independently",
+              "explanation": "The passage says this prevents parallel work within an example."
+            },
+            {
+              "text": "No calculation is needed",
+              "explanation": "The passage explicitly describes computation."
+            }
+          ],
+          "correctIndex": 0
+        },
+        {
+          "question": "What does each new hidden state use?",
+          "sourceEvidence": "as a function of the previous hidden state h_{t-1} and the input for position t",
+          "options": [
+            {
+              "text": "Only a final score",
+              "explanation": "The passage names the previous state and current input, not just a score."
+            },
+            {
+              "text": "The previous state and current input",
+              "explanation": "Both inputs are explicitly named in the passage."
+            },
+            {
+              "text": "An unrelated document",
+              "explanation": "No unrelated document is mentioned."
+            }
+          ],
+          "correctIndex": 1
+        }
+      ],
+      "writing": {
+        "question": "Why can these steps not all happen at once?",
+        "starter": "Each new step needs\u2026",
+        "rubric": [
+          "Mentions a need for the previous step\u2019s information.",
+          "Connects that dependency to waiting rather than all steps happening at once."
+        ],
+        "sourceEvidence": "This inherently sequential nature precludes parallelization within training examples"
+      }
+    }
+  },
+  {
+    "name": "Short heading",
+    "source": "Acknowledgements",
+    "lesson": {
+      "version": 1,
+      "suitable": false,
+      "reason": "This short heading does not contain a meaningful idea to practice.",
+      "mainIdea": "This passage only identifies an acknowledgements section.",
+      "sourceEvidence": "Acknowledgements",
+      "essentialTerms": [],
+      "moreTerms": [],
+      "help": null,
+      "questions": [],
+      "writing": null
+    }
+  }
+]

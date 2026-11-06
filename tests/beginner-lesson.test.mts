@@ -1,0 +1,128 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { BeginnerLessonSchema, emptyBeginnerProgress, parseBeginnerLesson, recordChoice, requestLessonHelp, finishLesson, choiceOutcome, explainedIndependently, isHelpRequest, shuffleLessonChoices } from "../src/lib/beginner-lesson.ts";
+import { SectionProgressSchema, emptySectionProgress } from "../src/lib/paper-workspaces.ts";
+import { SectionGuideSchema } from "../src/lib/guides.ts";
+import { GenerationArtifactSchema } from "../src/lib/generation-cache.ts";
+import { generationFingerprint } from "../src/lib/generation-cache-identity.ts";
+
+const source = "The researchers tested water filters. The filter removed sand from water. The study did not test whether the water was safe to drink.";
+const quote = "The filter removed sand from water.";
+const question = { question: "What did the filter remove?", correctIndex: 1, sourceEvidence: quote, options: [
+  { text: "Salt", explanation: "The passage reports sand removal, not salt removal." },
+  { text: "Sand", explanation: "The passage says the filter removed sand from water." },
+  { text: "All harmful things", explanation: "Removing sand does not show that every harmful thing was removed." },
+] };
+const lesson = BeginnerLessonSchema.parse({ version: 1, suitable: true, reason: "", mainIdea: "The tested filter removed sand, but drinking safety was not tested.", sourceEvidence: quote,
+  essentialTerms: [{ term: "filter", definition: "Something that lets water through while holding back some material.", example: "A strainer holds back pasta while water flows through.", sourceEvidence: quote }], moreTerms: [],
+  help: { background: "Removing visible dirt and making water safe to drink are different things.", example: "A strainer catches pasta but does not catch everything dissolved in water.", limits: "A kitchen strainer is only an example, not the filter used in the study.", check: question },
+  questions: [{ ...question, question: "What did the researchers test?", correctIndex: 0, sourceEvidence: "The researchers tested water filters.", options: [{ text: "Water filters", explanation: "The first sentence says that the researchers tested water filters." }, { text: "Water temperature", explanation: "The passage does not report a temperature test." }, { text: "Drinking safety", explanation: "The passage explicitly says drinking safety was not tested." }] }, question],
+  writing: { question: "What does this section tell us about the filter?", starter: "The researchers found that…", rubric: ["States that the filter removed sand.", "Does not claim the study proved drinking safety."], sourceEvidence: quote },
+});
+
+test("validates grounded lessons and rejects fabricated evidence, filler terms, duplicate choices and missing practice", () => {
+  assert.deepEqual(parseBeginnerLesson(JSON.stringify(lesson), source), lesson);
+  assert.throws(() => parseBeginnerLesson(JSON.stringify({ ...lesson, sourceEvidence: "It removed all bacteria." }), source));
+  assert.throws(() => parseBeginnerLesson(JSON.stringify({ ...lesson, essentialTerms: [{ ...lesson.essentialTerms[0], term: "bacteria" }] }), source));
+  assert.equal(BeginnerLessonSchema.safeParse({ ...lesson, questions: [question] }).success, false);
+  assert.equal(BeginnerLessonSchema.safeParse({ ...lesson, questions: [question, question] }).success, false);
+  assert.equal(BeginnerLessonSchema.safeParse({ ...lesson, help: null }).success, false);
+  assert.equal(BeginnerLessonSchema.safeParse({ ...lesson, essentialTerms: Array(4).fill(lesson.essentialTerms[0]) }).success, false);
+  assert.equal(BeginnerLessonSchema.safeParse({ ...lesson, questions: [{ ...question, options: Array(3).fill(question.options[0]) }, question] }).success, false);
+});
+
+test("unsuitable content has a reason and no forced quiz; zero vocabulary is valid", () => {
+  assert.equal(BeginnerLessonSchema.safeParse({ ...lesson, essentialTerms: [] }).success, true);
+  const unavailable = { ...lesson, suitable: false, reason: "There is not enough content for two useful questions.", questions: [], writing: null, help: null };
+  assert.equal(BeginnerLessonSchema.safeParse(unavailable).success, true);
+  assert.equal(BeginnerLessonSchema.safeParse({ ...unavailable, questions: [question] }).success, false);
+});
+
+test("help is not a failed attempt; later help never rewrites earlier independent answers", () => {
+  let progress = recordChoice(emptyBeginnerProgress(), lesson, 0, 0);
+  assert.equal(choiceOutcome(lesson.questions[0], progress.attempts[0]), "Answered correctly without help");
+  progress = requestLessonHelp(progress);
+  assert.equal(progress.attempts[1].selection, null);
+  assert.equal(progress.attempts[0].assisted, false);
+  progress = recordChoice(progress, lesson, 1, 1);
+  assert.equal(choiceOutcome(lesson.questions[1], progress.attempts[1]), "Practiced with help");
+  assert.deepEqual(recordChoice(progress, lesson, 0, 2), progress, "Submitted choices are immutable; no retry loop");
+});
+
+test("incorrect selections and skips allow completion without writing and remain reviewable", () => {
+  const start = emptyBeginnerProgress();
+  assert.equal(finishLesson(start).step, "vocabulary");
+  let progress = recordChoice(start, lesson, 0, 1);
+  progress = recordChoice(progress, lesson, 1, null);
+  progress = finishLesson(progress);
+  assert.equal(progress.step, "recap");
+  assert.ok(progress.attempts.every((a) => a.review));
+  assert.equal(progress.submittedWriting, null);
+  const later = recordChoice(progress, lesson, 1, 1);
+  assert.equal(later.attempts[1].assisted, true, "Recap reveals the idea, so a later answer is assisted");
+});
+
+test("help phrases bypass grading; ordinary answers still receive feedback", () => {
+  for (const value of ["I don't know", "I don’t understand.", "idk", "I'm confused", "help me!"]) assert.equal(isHelpRequest(value), true, value);
+  assert.equal(isHelpRequest("I don't know whether the water is safe, because it was not tested."), false);
+});
+
+test("only a supported, unassisted written explanation can be called independent", () => {
+  const progress = emptyBeginnerProgress();
+  assert.equal(explainedIndependently(progress), false);
+  progress.submittedWriting = "The filter removed sand, but safety was not tested.";
+  progress.writingGrade = { score: 2, maxScore: 2, correctConcepts: ["Sand removed"], missingConcepts: [], misconceptions: [], feedback: "Your sentence captures the finding without claiming the water is safe." };
+  assert.equal(explainedIndependently(progress), true);
+  assert.equal(explainedIndependently({ ...progress, writingAssisted: true }), false);
+  assert.equal(explainedIndependently({ ...progress, writingGrade: { ...progress.writingGrade, score: 1 } }), false);
+});
+
+test("progress round trips by artifact version without inventing history for older attempts", () => {
+  const old = emptySectionProgress();
+  assert.equal(SectionProgressSchema.parse(old).beginner, undefined);
+  const first = "00000000-0000-4000-8000-000000000001";
+  const second = "00000000-0000-4000-8000-000000000002";
+  const assisted = recordChoice(requestLessonHelp(emptyBeginnerProgress()), lesson, 0, 0);
+  const independent = recordChoice(emptyBeginnerProgress(), lesson, 0, 0);
+  const saved = { ...old, beginner: { [first]: assisted, [second]: independent } };
+  const loaded = SectionProgressSchema.parse(JSON.parse(JSON.stringify(saved)));
+  assert.equal(loaded.beginner?.[first].attempts[0].assisted, true);
+  assert.equal(loaded.beginner?.[second].attempts[0].assisted, false);
+  assert.deepEqual(loaded.answers, old.answers);
+});
+
+test("new and legacy guide artifacts remain readable; new fingerprint is stable and versioned", () => {
+  const item = { text: "Notice what the experiment tests.", sourceEvidence: quote };
+  const legacy = { objective: item, prerequisiteConcepts: [], keyIdeas: [item, item], terminology: [], readingPrompts: [item, item], sourceSection: { id: "s1", title: "Findings", order: 1 } };
+  assert.equal(SectionGuideSchema.parse(legacy).beginner, undefined);
+  const modern = { ...legacy, beginner: lesson, keyIdeas: [], readingPrompts: [] };
+  assert.equal(SectionGuideSchema.safeParse(modern).success, true);
+  assert.equal(SectionGuideSchema.safeParse({ ...legacy, keyIdeas: [] }).success, false);
+  const artifact = { id: "00000000-0000-4000-8000-000000000001", kind: "guide", sectionId: "s1", version: 1, createdAt: "2026-11-05T00:00:00Z", model: "test", promptVersion: "guide-1", schemaVersion: "guide-1", content: legacy };
+  assert.equal(GenerationArtifactSchema.safeParse(artifact).success, true);
+  assert.equal(GenerationArtifactSchema.safeParse({ ...artifact, content: modern, version: 2 }).success, true);
+  const section = { ...legacy.sourceSection, content: source };
+  assert.equal(generationFingerprint("guide", section, "test"), generationFingerprint("guide", section, "test"));
+});
+
+test("choice order is shuffled deterministically without changing which option is supported", () => {
+  const firstCorrect = { ...lesson, questions: lesson.questions.map((q) => ({ ...q, options: [q.options[q.correctIndex], ...q.options.filter((_, i) => i !== q.correctIndex)], correctIndex: 0 })) };
+  const shuffled = shuffleLessonChoices(firstCorrect);
+  assert.deepEqual(shuffleLessonChoices(firstCorrect), shuffled, "Same lesson, same order");
+  const checks = [...shuffled.questions, shuffled.help!.check];
+  const originals = [...firstCorrect.questions, firstCorrect.help!.check];
+  checks.forEach((choice, i) => {
+    assert.equal(choice.options[choice.correctIndex].text, originals[i].options[originals[i].correctIndex].text);
+    assert.deepEqual([...choice.options].sort((a, b) => a.text.localeCompare(b.text)), [...originals[i].options].sort((a, b) => a.text.localeCompare(b.text)), "Explanations travel with their options");
+  });
+  assert.notEqual(shuffled.questions[0].correctIndex, shuffled.questions[1].correctIndex, "The two checks never share a correct position");
+  assert.ok(BeginnerLessonSchema.safeParse(shuffled).success);
+  const unsuitable = { ...lesson, suitable: false, reason: "Too short.", questions: [], help: null, writing: null };
+  assert.deepEqual(shuffleLessonChoices(unsuitable), unsuitable);
+});
+
+test("Transformer abstract, substantive excerpt and unsuitable fixtures retain exact evidence", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const cases: Array<{source:string; lesson: unknown}> = JSON.parse(await readFile(new URL("./fixtures/beginner-lessons.json", import.meta.url), "utf8"));
+  for (const fixture of cases) assert.ok(parseBeginnerLesson(JSON.stringify(fixture.lesson), fixture.source));
+});

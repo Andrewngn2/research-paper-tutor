@@ -57,6 +57,9 @@ export async function getSavedGenerationHistory(
 
 export async function getOrGenerateSavedArtifact(userId: string, kind: GenerationKind, request: GenerationRequest) {
   const section = await loadOwnedPaperSection(userId, request.paperId, request.sectionId);
+  if (kind === "guide" && section.content.trim().length < 80) {
+    throw new GenerationCacheError("SECTION_NOT_SUITABLE", "This passage is too short for a useful lesson. Read the original text or choose a more substantive section; no AI allowance was used.", 422);
+  }
   const recovery = (artifactId: string, leaseToken: string, content: GeneratedContent) => signGenerationRecovery({
     userId, paperId: request.paperId, sectionId: request.sectionId, requestId: request.requestId,
     kind, artifactId, leaseToken, content, issuedAt: Date.now(),

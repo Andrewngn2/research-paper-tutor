@@ -28,6 +28,10 @@ No application defect remains from T0001 verification. Development-tooling audit
 | F017 | `/data-handling` has no site header or navigation, unlike other pages | Future UX ticket | Open; found in the Laws of UX refinement |
 | F018 | "Recent papers" sorts only the loaded library pages by `updatedAt`; `/api/papers` pages are ordered by ID, so a recently used paper beyond the first 20 appears only after **Load more** | Future API ticket (order pages by `updated_at`) | Open; dashboard redesign |
 | F019 | The library summary has no title or arXiv metadata, so the sidebar splits titles out of stored "Title — arXiv-ID" filenames (`paperDisplayName`), and abstract/authors appear only for the open paper | Future API ticket | Open; supersedes the display part of F015 |
+| F020 | Generated beginner MCQs put the correct option first in every live sample (12 of 12), so a learner could guess by position | T0026 | Resolved in T0026: `shuffleLessonChoices()` reorders options after validation, seeded by lesson text; the two checks never share a correct position. Lessons saved under `guide-2-beginner` (verification only) keep their original order |
+| F021 | Some generated distractors are implausible (e.g. "Computers completely run out of electricity") and some term examples restate paper results; the validator cannot detect either | Future AI-quality ticket | Open; T0026 prompt-only safeguard |
+| F022 | A previous guide-generation error ("Gemini is temporarily unavailable…") stays visible after switching to another saved guide version | Future UX ticket | Open; observed during T0026 verification |
+| F023 | The guide button still reads "Prepare reading guide" / "Preparing guide…" although it now creates a beginner lesson | Future copy cleanup | Resolved by the learning page redesign ("Prepare lesson"); see `docs/verification/Learning_UI_Redesign.md` |
 
 These entries are reminders for existing ticket decisions, not authorization to implement them early.
 

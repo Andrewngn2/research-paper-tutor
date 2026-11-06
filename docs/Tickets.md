@@ -147,6 +147,19 @@ The owner chose Vercel as the deployment target on 2026-10-13. These five ticket
 - **Acceptance criteria:** Supported modern, legacy and versioned URLs normalize safely; mocked retrieval covers fallback and error paths; the dashboard previews metadata and generates grounded questions from saved normalized sections. Applicable checks pass or blockers are recorded. Attempt one real-paper flow when configuration permits.
 - **Manual verification:** See `docs/verification/T0025.md`. No deployment, acceptance, merge, or unrelated ticket implementation is authorized by this handoff.
 
+## Milestone 13 — Beginner learning
+
+### T0026 — Vocabulary-first beginner lessons
+
+- **Status:** VERIFY — implemented and verified 2026-11-05 (Codex start, Claude Code finish); pending owner review. See `docs/verification/T0026.md`.
+- **Branch:** `codex/t0026-beginner-lessons`
+- **User-authorized handoff:** 2026-11-05: establish and implement this one ticket from the owner's beginner-experience request. Preserve the accepted UX branch baseline and unrelated `output/` files; no merge or deployment.
+- **Allowed areas:** Versioned guide generation and validation, bounded beginner teaching UI, deterministic MCQs, optional writing feedback, existing workspace progress JSON, compatibility tests and this ticket's verification. Existing provider, usage reservations, authentication, ownership and recovery patterns remain authoritative.
+- **Requirements:** Teach up to three essential terms before reading, optional additional terms, explicitly labeled background/example help and one easier check. Two evidence-grounded MCQs with feedback for every option, optional one-sentence explanation, help distinct from failed attempts, one bounded recovery, review/skip paths, truthful recap and next step. Persist version-specific assistance and response history; retain legacy artifacts without automatic replacement. Advanced proposals remain optional.
+- **Non-goals:** Multi-pass curriculum, recall scheduling, spaced repetition, notifications, mastery analytics, autonomous chat, provider or database architecture changes.
+- **Acceptance:** Verify vocabulary-first ordering; exact source evidence and unambiguous supported MCQs; nonpunitive confusion; optional writing completion; assisted/independent distinctions after reload; legacy compatibility; recap; loading/failure/retry states. Test Transformer abstract, substantive and unsuitable sections. Software checks and AI quality are separate; one example is not reliability evidence.
+- **Verification:** `docs/verification/T0026.md`. Leave in VERIFY pending review.
+
 ## Future work — Not MVP
 
 Do not implement without new tickets: paper recommendations, Semantic Scholar search, OpenAlex integration, vector similarity search, cross-paper RAG, user mastery graphs, adaptive curricula, spaced repetition, social features, collaborative annotation, mobile applications, autonomous agents, fine-tuning, or citation graph visualization.

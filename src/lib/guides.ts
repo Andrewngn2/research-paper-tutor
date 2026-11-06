@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { BeginnerLessonSchema } from "./beginner-lesson.ts";
 
 import { SelectedSectionSchema, type SelectedSection } from "./questions.ts";
 
@@ -20,8 +21,11 @@ const GuideDraftSchema = z.object({
 }).strict();
 
 export const SectionGuideSchema = GuideDraftSchema.extend({
+  keyIdeas: z.array(GuideItemSchema).max(6),
+  readingPrompts: z.array(GuideItemSchema).max(5),
+  beginner: BeginnerLessonSchema.optional(),
   sourceSection: z.object({ id: z.string().min(1), title: z.string().min(1), order: z.number().int().positive() }).strict(),
-}).strict();
+}).strict().refine((guide) => Boolean(guide.beginner) || (guide.keyIdeas.length >= 2 && guide.readingPrompts.length >= 2), "Legacy guides require key ideas and reading prompts.");
 
 export const SectionGuideRequestSchema = SelectedSectionSchema;
 export type SectionGuide = z.infer<typeof SectionGuideSchema>;
