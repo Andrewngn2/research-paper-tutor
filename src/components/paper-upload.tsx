@@ -46,6 +46,8 @@ import PaperSynthesis from "./paper-synthesis";
 import PaperRecheck, { RecheckHomePrompt, RecheckResults } from "./paper-recheck";
 import { synthesisUnlock, type SynthesisProgress } from "../lib/synthesis";
 import { recheckStatus, withLiveRecheck } from "../lib/synthesis-recheck";
+import PaperOrientationCard from "./paper-orientation";
+import type { SavedPaperOrientation } from "../lib/paper-orientation";
 
 type AnswerActivity = { isGrading: boolean; gradingError: string | null; persistenceError: string | null; saving: boolean };
 type LocalAnswer = Omit<WorkspaceAnswer, "persistence"> & Omit<AnswerActivity, "saving"> & { persistence: "idle" | "saving" | "saved" | "failed" };
@@ -114,6 +116,8 @@ export default function PaperUpload() {
   const [synthesisPaperId, setSynthesisPaperId] = useState<string | null>(null);
   // The paper whose just-graded re-check comparison stays open until the learner closes it.
   const [recheckResultPaperId, setRecheckResultPaperId] = useState<string | null>(null);
+  // The paper whose "Before you read" orientation the learner opened from the toolbar.
+  const [orientationPaperId, setOrientationPaperId] = useState<string | null>(null);
   // Loading state is derived from which section's saved history has finished loading.
   const [historyStatus, setHistoryStatus] = useState<{ key: string | null; error: string | null }>({ key: null, error: null });
   const pdfUrlRef = useRef<string | null>(null);
@@ -145,6 +149,9 @@ export default function PaperUpload() {
   const recheckPending = recheck.kind === "due" || recheck.kind === "postponed";
   const recheckResultOpen = paper !== null && recheck.kind === "answered" && recheckResultPaperId === paper.id;
   const libraryPapers = withLiveRecheck(workspace.papers, paper?.id ?? null, progress.synthesis, now);
+  const orientationOpen = paper !== null && !outlineOpen && !synthesisOpen && orientationPaperId === paper.id;
+  // The outline, the synthesis and the orientation each replace the toolbar and the lesson area while open.
+  const panelOpen = outlineOpen || synthesisOpen || orientationOpen;
   const selectedSection = sections.find(({ id }) => id === selectedSectionId) ?? sections[0];
   const sectionProgress = progress.sections[selectedSectionId] ?? emptySectionProgress();
   const { stage, questionIndex, activeView } = sectionProgress;
@@ -167,10 +174,10 @@ export default function PaperUpload() {
   }));
   const learningReady = extraction?.status === "success" && sections.length > 0;
   // Older guides are read beside the paper; the beginner lesson shows the passage itself.
-  const originalOpen = !outlineOpen && !synthesisOpen && (!learningReady || (originalChoice ?? (activeView === "guide" && Boolean(guide) && !guide?.beginner && stage !== "PREVIEW")));
+  const originalOpen = !panelOpen && (!learningReady || (originalChoice ?? (activeView === "guide" && Boolean(guide) && !guide?.beginner && stage !== "PREVIEW")));
   const lessonStep = activeView === "guide" && guide?.beginner?.suitable && guideArtifact ? (sectionProgress.beginner?.[guideArtifact.id] ?? emptyBeginnerProgress()).step : null;
   // The passage sits beside the lesson's Read and Check steps, and beside an open checkpoint, when there is room.
-  const splitEligible = wideLayout && !outlineOpen && !synthesisOpen && Boolean(selectedSection) && (lessonStep === "reading" || lessonStep === "practice" || (activeView === "questions" && hasQuestions));
+  const splitEligible = wideLayout && !panelOpen && Boolean(selectedSection) && (lessonStep === "reading" || lessonStep === "practice" || (activeView === "questions" && hasQuestions));
   const splitActive = splitEligible && passagePaneOpen;
   const canStartCheckpoint = Boolean(guide?.beginner) || stage === "READING" || Boolean(paper?.metadata?.arxivId && !questionSet);
   const busy = paperOpening || isExtracting || pdfSaving || isGenerating || isGeneratingGuide || Object.values(answerActivity).some((item) => item.isGrading || item.saving);
@@ -501,6 +508,11 @@ export default function PaperUpload() {
     updateProgress((current) => ({ ...current, outline, sectionId }));
   }
 
+  /** Saves a generated orientation with the paper it was requested for; it is dropped if another paper opened meanwhile. */
+  function saveOrientation(orientation: SavedPaperOrientation, paperId: string) {
+    updateProgress((current) => ({ ...current, orientation }), paperId);
+  }
+
   function closeOutline() {
     if (progress.outline?.reviewed === false) updateProgress((current) => ({ ...current, outline: markOutlineReviewed(current.outline) }));
     setOutlinePaperId(null);
@@ -781,7 +793,7 @@ export default function PaperUpload() {
         )}
         {paper?.metadata?.warnings.map((warning) => <p key={warning} className={styles.paperWarning} role="status">{warning}</p>)}
         <div className={styles.workspace}>
-          {learningReady && !outlineOpen && !synthesisOpen && <LearningToolbar
+          {learningReady && !panelOpen && <LearningToolbar
             sections={sections}
             sectionIndex={sectionIndex}
             onSelectSection={selectSection}
@@ -797,6 +809,7 @@ export default function PaperUpload() {
             onOpenOutline={() => { if (paper) setOutlinePaperId(paper.id); }}
             onOpenSynthesis={() => { if (paper) setSynthesisPaperId(paper.id); }}
             synthesisLabel={synthesisStarted ? "started" : synthesisGate.unlocked ? "unlocked" : `${synthesisGate.completed} of ${synthesisGate.total} checkpoints complete`}
+            onOpenOrientation={() => { if (paper) setOrientationPaperId(paper.id); }}
             menu={<div className={styles.menuActions}>
               {artifacts.some((item) => item.kind === "guide") && <label>Lesson version<select aria-label="Saved lesson version" value={sectionProgress.guideId ?? ""} disabled={busy || historyLoading} onChange={(event) => { const guideId = event.currentTarget.value; updateSection(selectedSectionId, (current) => ({ ...current, guideId: guideId || null, activeView: "guide", stage: current.stage === "PREVIEW" ? "READING" : current.stage })); }}><option value="" disabled>Choose a saved lesson</option>{artifacts.filter((item) => item.kind === "guide").sort((a,b) => b.version - a.version).map((item) => <option key={item.id} value={item.id}>Version {item.version} · {new Date(item.createdAt).toLocaleString()}</option>)}</select></label>}
               {artifacts.some((item) => item.kind === "questions") && <label>Checkpoint version<select aria-label="Saved checkpoint version" value={sectionProgress.questionSetId ?? ""} disabled={busy || historyLoading} onChange={(event) => { const questionSetId = event.currentTarget.value; updateSection(selectedSectionId, (current) => ({ ...current, questionSetId: questionSetId || null, activeView: "questions", questionIndex: 0, stage: "CHECKPOINT" })); }}><option value="" disabled>Choose a saved checkpoint</option>{artifacts.filter((item) => item.kind === "questions").sort((a,b) => b.version - a.version).map((item) => <option key={item.id} value={item.id}>Version {item.version} · {new Date(item.createdAt).toLocaleString()}</option>)}</select></label>}
@@ -819,6 +832,15 @@ export default function PaperUpload() {
             <SplitReader pane={splitActive && selectedSection ? <PassagePane key={selectedSection.id} id={`${id}-passage`} section={selectedSection} passageRef={passageRef}>{readerQuestions(true)}</PassagePane> : null}>
             {extraction.status === "success" ? (
               <>
+                {/* Before the first lesson the orientation sits above the outline; afterwards it opens from the toolbar. */}
+                {paper && (orientationOpen || (outlineOpen && progress.outline?.reviewed === false)) && <PaperOrientationCard
+                  key={paper.id}
+                  paperId={paper.id}
+                  orientation={progress.orientation}
+                  onSave={saveOrientation}
+                  onClose={orientationOpen ? () => setOrientationPaperId(null) : undefined}
+                  disabled={busy}
+                />}
                 {paper && outlineOpen && <SectionOutlinePanel
                   entries={outlineEntries}
                   warning={detectBadSplit(paper.sections)}
@@ -841,8 +863,8 @@ export default function PaperUpload() {
                   ensureSaved={workspace.flush}
                   onClose={() => setSynthesisPaperId(null)}
                 />}
-                {paper && !outlineOpen && !synthesisOpen && (recheck.kind === "due" || recheckResultOpen) && renderRecheck(paper.id)}
-                {paper && sections.length > 0 && !outlineOpen && !synthesisOpen && (
+                {paper && !panelOpen && (recheck.kind === "due" || recheckResultOpen) && renderRecheck(paper.id)}
+                {paper && sections.length > 0 && !panelOpen && (
                   <div className={styles.questionGenerator}>
                     {/* The step bar belongs to older reading guides; beginner lessons have their own. */}
                     {guide && !guide.beginner && <StageSteps stage={stage} />}
