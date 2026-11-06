@@ -1,9 +1,11 @@
 "use client";
 
-import { useId } from "react";
+import { useEffect, useId, useState } from "react";
+import { describeAiCallEstimate, estimateAiCalls } from "../lib/ai-usage-estimate";
 import { approximateLength, badSplitMessage, canMergeIntoPrevious, type BadSplitWarning, type OutlineEntry } from "../lib/section-outline";
 import { MAX_SELECTED_SECTION_LENGTH } from "../lib/questions";
 import styles from "./section-outline.module.css";
+import { fetchDailyUsage } from "./usage-meter";
 
 type Props = {
   entries: OutlineEntry[];
@@ -25,11 +27,26 @@ function formatLength(content: string): string {
   return `~${words.toLocaleString("en-US")} words · ${minutes} min read`;
 }
 
+/** The account's daily AI limit from `GET /api/usage`, or null while loading or when it cannot be read. */
+function useAccountDailyLimit(): number | null {
+  const [dailyLimit, setDailyLimit] = useState<number | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchDailyUsage(controller.signal)
+      .then((result) => { if (!controller.signal.aborted && result.status === "ready") setDailyLimit(result.usage.limit); })
+      .catch(() => { /* The days figure stays hidden; the call estimate still shows. */ });
+    return () => controller.abort();
+  }, []);
+  return dailyLimit;
+}
+
 /** The section outline shown before the first lesson, and again from the toolbar: skip, include, merge and unmerge. */
 export default function SectionOutline({ entries, warning, isPdfUpload, reviewed, disabled, onSkip, onMerge, onUnmerge, onDone, onImportArxiv }: Props) {
   const id = useId();
   const included = entries.filter(({ skipped }) => !skipped);
   const includedWords = included.reduce((sum, { section }) => sum + approximateLength(section.content).words, 0);
+  const dailyLimit = useAccountDailyLimit();
+  const estimate = estimateAiCalls(included.map(({ section }) => section));
 
   return <section className={styles.outline} aria-labelledby={`${id}-heading`}>
     <header className={styles.header}>
@@ -64,6 +81,10 @@ export default function SectionOutline({ entries, warning, isPdfUpload, reviewed
         </li>;
       })}
     </ol>
+
+    {estimate.sections > 0 && <p className={styles.estimate} aria-live="polite">
+      <strong>Estimated AI use (approximate):</strong> {describeAiCallEstimate(estimate, dailyLimit)} Retries, regrading and reader questions can add more; saved lessons cost nothing to reopen.
+    </p>}
 
     <footer className={styles.footer}>
       <p className={styles.summary}>{included.length} of {entries.length} section{entries.length === 1 ? "" : "s"} included · ~{includedWords.toLocaleString("en-US")} words</p>

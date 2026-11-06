@@ -32,3 +32,16 @@ The project-level app limits must stay below the provider's 15 RPM and 500 RPD, 
 ## Production values applied and verified (2026-11-04)
 
 With owner approval, the Vercel Production variables were changed to `AI_ACCOUNT_MINUTE_LIMIT=6`, `AI_ACCOUNT_DAY_LIMIT=100`, `AI_PROJECT_MINUTE_LIMIT=12`, `AI_PROJECT_DAY_LIMIT=400`, and `AI_USAGE_PAUSED=false` (Config type, Production only). The values were confirmed after a reload and applied by Production deployment `main` @ `90b1557`. On production, seven concurrent authenticated guide requests for seven uncached sections from one account returned 2×200, 4×429 `AI_USAGE_LIMIT_REACHED` (`Retry-After` 42–44 s), and 1×503 `GEMINI_UNAVAILABLE` (a provider failure after its reservations). `ai_usage_windows` then showed exactly 6 for that account's minute window and 6 for the project minute window, so the four rejected requests made no provider call. Guides may use two calls (a validation retry), so a burst can admit fewer than six requests. The owner confirmed the Free tier; no spend cap applies until billing is enabled. Vercel is on Hobby, which has no spend alerts; the owner reviews Vercel → Usage.
+
+## Recommended values (T0030, 2026-11-06)
+
+The recommended account daily limit is now **60** (`AI_ACCOUNT_DAY_LIMIT=60`). The other recommended values are unchanged: account 5/minute, project 450/day and 10/minute. Production ran account 40/day and 5/minute and project 450/day and 10/minute from 2026-11-05. A 12-section paper needs roughly 76–113 calls, so at 40/day learners hit the limit mid-paper.
+
+The section outline estimates AI calls for the kept sections, approximately:
+
+- Each kept section uses 6 to 9 calls: 1–2 for the lesson (a validation repair), 1–3 for checkpoint questions (provider-error retries), and 1 grading call for each of the 4 checkpoint answers.
+- The final synthesis (T0032) adds an allowance of 4 to 5 calls: four graded prompts plus one rubric call.
+
+The outline also shows the number of days at the account's configured daily limit, read from `GET /api/usage`. The code (`src/lib/ai-usage-estimate.ts`) never hard-codes the limit. Not counted: the optional lesson writing grade, regrading, reader questions, and lessons already saved.
+
+**Owner action:** set `AI_ACCOUNT_DAY_LIMIT=60` in Vercel Production and redeploy. 60 per account is below the 450 project daily limit and the provider's 500 RPD, but eight accounts at their full allowance would exceed the project limit. The project limit still protects the shared quota.
