@@ -80,3 +80,6 @@
 
 .visuallyHidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; border: 0; clip-path: inset(50%); white-space: nowrap; }
 .entry:focus-visible { outline: 2px solid var(--ws-highlight); outline-offset: 2px; }
+
+/* ---------- Figure questions: the cropped region preview ---------- */
+.figurePreview { display: block; width: auto; max-width: 100%; height: auto; max-height: 220px; justify-self: start; border: 1px solid var(--ws-line); border-radius: 6px; background: #fff; }

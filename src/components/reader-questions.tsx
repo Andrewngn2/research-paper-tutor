@@ -1,7 +1,9 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type Ref, type RefObject } from "react";
 import { z } from "zod";
+import { FigureAnswerSchema, inspectPngBase64, toFigureHistoryEntry, type FigureAnswer, type FigureQuestionRequest } from "../lib/figure-questions";
 import { DailyUsageSchema, type DailyUsage } from "../lib/ai-usage-policy";
 import type { SelectedSection } from "../lib/questions";
 import {
@@ -25,6 +27,9 @@ const HIGHLIGHT_CONTEXT: NonNullable<Context> = { kind: "highlight", label: "Hig
 const FLOAT_WIDTH = 136;
 const FALLBACK_ERROR = "Your question couldn’t be answered. Try again.";
 const AskResponseSchema = z.object({ answer: ReaderAnswerSchema });
+const FigureResponseSchema = z.object({ answer: FigureAnswerSchema });
+/** A PNG region cropped from an original PDF page, as base64 without the data-URL prefix. */
+export type FigureCrop = { page: number; image: string; width: number; height: number };
 
 /** Sends one reader question. Always tells the usage meter to refresh, whether or not the request succeeded. */
 export async function askReaderQuestion(body: ReaderQuestionRequest): Promise<ReaderAnswer> {
@@ -38,6 +43,26 @@ export async function askReaderQuestion(body: ReaderQuestionRequest): Promise<Re
       throw error instanceof SyntaxError ? new Error(FALLBACK_ERROR) : error;
     }
     const parsed = AskResponseSchema.safeParse(value);
+    if (!parsed.success) throw new Error(FALLBACK_ERROR);
+    return parsed.data.answer;
+  } finally {
+    notifyAiUsageChanged();
+  }
+}
+
+/** Sends one figure question. The image is re-checked here before sending; the server checks it again. */
+export async function askFigureQuestion(body: FigureQuestionRequest): Promise<FigureAnswer> {
+  const check = inspectPngBase64(body.image);
+  if (!check.ok) throw new Error(check.message);
+  try {
+    const response = await fetch("/api/ask/figure", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    let value: unknown;
+    try {
+      value = await readApiResponse(response);
+    } catch (error) {
+      throw error instanceof SyntaxError ? new Error(FALLBACK_ERROR) : error;
+    }
+    const parsed = FigureResponseSchema.safeParse(value);
     if (!parsed.success) throw new Error(FALLBACK_ERROR);
     return parsed.data.answer;
   } finally {
@@ -110,10 +135,15 @@ function submitOnShortcut(event: KeyboardEvent<HTMLTextAreaElement>, submit: () 
 }
 
 function AnswerView({ entry }: { entry: ReaderQuestionEntry }) {
-  const { answer } = entry;
+  const { answer, figure } = entry;
+  const notCovered = figure ? "This section's text doesn't discuss that directly." : "This section doesn't cover that directly.";
   return <div className={styles.answer}>
-    {answer.notInSection && <p className={styles.notice}>{answer.paperEvidence.length > 0 ? "This section only partly covers that." : "This section doesn't cover that directly."}</p>}
+    {answer.notInSection && <p className={styles.notice}>{answer.paperEvidence.length > 0 ? "This section only partly covers that." : notCovered}</p>}
     <p>{answer.answer}</p>
+    {figure && <div className={styles.group}>
+      <p className={styles.kicker}>Read from the figure</p>
+      <p>{figure.fromImage}</p>
+    </div>}
     {answer.paperEvidence.length > 0 && <div className={styles.group}>
       <p className={styles.kicker}>From the paper</p>
       {answer.paperEvidence.map((item, index) => <figure key={index} className={styles.evidence}>
@@ -131,6 +161,7 @@ function AnswerView({ entry }: { entry: ReaderQuestionEntry }) {
 function EntryView({ entry, articleRef }: { entry: ReaderQuestionEntry; articleRef?: Ref<HTMLElement> }) {
   return <article ref={articleRef} tabIndex={articleRef ? -1 : undefined} className={styles.entry}>
     <p className={styles.entryQuestion}>{entry.question}</p>
+    {entry.figure && <p className={styles.note}>{`Asked about a region of PDF page ${entry.figure.page}`}</p>}
     {entry.context && <p className={styles.note}>{entry.context.kind === "lesson-choice" ? "Asked after a lesson question" : entry.context.kind === "checkpoint" ? "Asked after checkpoint feedback" : "Asked about highlighted text"}</p>}
     {entry.selection && <blockquote className={styles.selection}>{entry.selection}</blockquote>}
     <AnswerView entry={entry} />
@@ -381,4 +412,72 @@ export function AskFollowUp({ paperId, section, context, onSave }: {
     </div>
     {latest && <div role="status"><EntryView entry={latest} /></div>}
   </div>;
+}
+
+/**
+ * Ask one question about a region cropped from an original PDF page. The answer is saved to the section's
+ * "Your questions" with the page number; the image itself is not saved.
+ */
+export function FigureQuestion({ paperId, section, crop, onSave, onClose }: {
+  paperId: string; section: SelectedSection; crop: FigureCrop; onSave: SaveEntry; onClose: () => void;
+}) {
+  const id = useId();
+  const [question, setQuestion] = useState("");
+  const [latest, setLatest] = useState<ReaderQuestionEntry | null>(null);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const inFlight = useRef(false);
+  const usage = useAiAllowance();
+  const exhausted = allowanceMessage(usage);
+
+  async function submit() {
+    const text = clampReaderQuestion(question);
+    if (exhausted || !text || inFlight.current) return;
+    inFlight.current = true;
+    setPending(true);
+    setError(null);
+    try {
+      const target: ReaderQuestionTarget = { paperId, sectionId: section.id };
+      const answer = await askFigureQuestion({ ...target, question: text, page: crop.page, image: crop.image });
+      const entry = toFigureHistoryEntry({ id: crypto.randomUUID(), askedAt: new Date().toISOString(), question: text, page: crop.page, answer });
+      onSave(entry, target);
+      setQuestion("");
+      setLatest(entry);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : FALLBACK_ERROR);
+    } finally {
+      inFlight.current = false;
+      setPending(false);
+    }
+  }
+
+  return <section className={styles.root} aria-labelledby={`${id}-title`}>
+    <div className={styles.card}>
+      <h4 id={`${id}-title`} className={styles.title}>{`Ask about this region of page ${crop.page}`}</h4>
+      <Image className={styles.figurePreview} src={`data:image/png;base64,${crop.image}`} alt={`Selected region of PDF page ${crop.page}`} width={crop.width} height={crop.height} unoptimized />
+      <p className={styles.note}>{`The answer uses this image and the text of “${section.title}”. Only the page number is saved with your question, not the image.`}</p>
+      <label htmlFor={`${id}-question`} className={styles.fieldLabel}>Your question</label>
+      <textarea
+        id={`${id}-question`}
+        className={styles.textarea}
+        rows={3}
+        maxLength={QUESTION_MAX}
+        placeholder="For example: what does the dashed line show?"
+        value={question}
+        readOnly={pending}
+        onChange={(event) => setQuestion(event.target.value)}
+        onKeyDown={(event) => submitOnShortcut(event, () => void submit())}
+      />
+      {error && <p className={styles.error} role="alert">{error}</p>}
+      {exhausted && <p className={styles.note} role="status">{exhausted}</p>}
+      <div className={styles.actions}>
+        <button type="button" className={styles.quiet} onClick={onClose}>Close</button>
+        <button type="button" className={styles.primary} disabled={pending || !clampReaderQuestion(question) || exhausted !== null} onClick={() => void submit()}>{pending ? "Asking…" : "Ask"}</button>
+      </div>
+    </div>
+    {latest && <div role="status">
+      <p className={styles.note}>{`Saved to Your questions for “${section.title}”.`}</p>
+      <EntryView entry={latest} />
+    </div>}
+  </section>;
 }
