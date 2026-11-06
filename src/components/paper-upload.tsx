@@ -702,6 +702,7 @@ export default function PaperUpload() {
             onToggleOriginal={() => setOriginalChoice(!originalOpen)}
             passageOpen={splitEligible ? passagePaneOpen : undefined}
             onTogglePassage={splitEligible ? () => setPassagePaneOpen((open) => !open) : undefined}
+            passageId={`${id}-passage`}
             menu={<div className={styles.menuActions}>
               {artifacts.some((item) => item.kind === "guide") && <label>Lesson version<select aria-label="Saved lesson version" value={sectionProgress.guideId ?? ""} disabled={busy || historyLoading} onChange={(event) => { const guideId = event.currentTarget.value; updateSection(selectedSectionId, (current) => ({ ...current, guideId: guideId || null, activeView: "guide", stage: current.stage === "PREVIEW" ? "READING" : current.stage })); }}><option value="" disabled>Choose a saved lesson</option>{artifacts.filter((item) => item.kind === "guide").sort((a,b) => b.version - a.version).map((item) => <option key={item.id} value={item.id}>Version {item.version} · {new Date(item.createdAt).toLocaleString()}</option>)}</select></label>}
               {artifacts.some((item) => item.kind === "questions") && <label>Checkpoint version<select aria-label="Saved checkpoint version" value={sectionProgress.questionSetId ?? ""} disabled={busy || historyLoading} onChange={(event) => { const questionSetId = event.currentTarget.value; updateSection(selectedSectionId, (current) => ({ ...current, questionSetId: questionSetId || null, activeView: "questions", questionIndex: 0, stage: "CHECKPOINT" })); }}><option value="" disabled>Choose a saved checkpoint</option>{artifacts.filter((item) => item.kind === "questions").sort((a,b) => b.version - a.version).map((item) => <option key={item.id} value={item.id}>Version {item.version} · {new Date(item.createdAt).toLocaleString()}</option>)}</select></label>}
@@ -720,7 +721,7 @@ export default function PaperUpload() {
           </section>}
         {extraction && (
           <section ref={learningPanelRef} tabIndex={-1} id="learning-panel" className={styles.extraction} aria-label="Learning">
-            <SplitReader pane={splitActive && selectedSection ? <PassagePane key={selectedSection.id} section={selectedSection} passageRef={passageRef}>{readerQuestions(true)}</PassagePane> : null}>
+            <SplitReader pane={splitActive && selectedSection ? <PassagePane key={selectedSection.id} id={`${id}-passage`} section={selectedSection} passageRef={passageRef}>{readerQuestions(true)}</PassagePane> : null}>
             {extraction.status === "success" ? (
               <>
                 {paper && sections.length > 0 && (

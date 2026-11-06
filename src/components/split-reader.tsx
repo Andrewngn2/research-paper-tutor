@@ -124,9 +124,9 @@ export function SplitReader({ pane, children }: { pane: ReactNode; children: Rea
 }
 
 /** The current section's text for the split pane. `passageRef` points at the scrollable passage; `children` render below it. */
-export function PassagePane({ section, passageRef, children }: { section: { title: string; content: string }; passageRef: RefObject<HTMLDivElement | null>; children?: ReactNode }) {
+export function PassagePane({ id, section, passageRef, children }: { id?: string; section: { title: string; content: string }; passageRef: RefObject<HTMLDivElement | null>; children?: ReactNode }) {
   const headingId = useId();
-  return <section className={styles.passagePane} aria-labelledby={headingId}>
+  return <section id={id} className={styles.passagePane} aria-labelledby={headingId}>
     <h3 id={headingId} className={styles.passageTitle}>{section.title}</h3>
     <div ref={passageRef} className={styles.passage} data-passage tabIndex={0} role="region" aria-label={`Passage: ${section.title}`}>{section.content}</div>
     {children}

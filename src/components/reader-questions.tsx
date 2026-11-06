@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type RefObject } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type Ref, type RefObject } from "react";
 import { z } from "zod";
 import { DailyUsageSchema, type DailyUsage } from "../lib/ai-usage-policy";
 import type { SelectedSection } from "../lib/questions";
 import {
-  QUESTION_MAX, ReaderAnswerSchema, askableSelection, clampReaderQuestion,
+  QUESTION_MAX, ReaderAnswerSchema, SELECTION_MAX, askableSelection, clampReaderQuestion,
   type ReaderAnswer, type ReaderQuestionEntry, type ReaderQuestionRequest,
 } from "../lib/reader-questions";
 import { AI_USAGE_EVENT, notifyAiUsageChanged } from "../lib/usage-events";
@@ -20,6 +20,7 @@ export type ReaderQuestionTarget = { paperId: string; sectionId: string };
 type SaveEntry = (entry: ReaderQuestionEntry, target: ReaderQuestionTarget) => void;
 
 const RECENT_COUNT = 3;
+const HIGHLIGHT_CONTEXT: NonNullable<Context> = { kind: "highlight", label: "Highlighted passage" };
 /** Rough width of the floating button, so it never hangs past the passage's right edge. */
 const FLOAT_WIDTH = 136;
 const FALLBACK_ERROR = "Your question couldn’t be answered. Try again.";
@@ -111,8 +112,8 @@ function submitOnShortcut(event: KeyboardEvent<HTMLTextAreaElement>, submit: () 
 function AnswerView({ entry }: { entry: ReaderQuestionEntry }) {
   const { answer } = entry;
   return <div className={styles.answer}>
+    {answer.notInSection && <p className={styles.notice}>{answer.paperEvidence.length > 0 ? "This section only partly covers that." : "This section doesn't cover that directly."}</p>}
     <p>{answer.answer}</p>
-    {answer.notInSection && <p className={styles.notice}>{"This section doesn't cover that directly."}</p>}
     {answer.paperEvidence.length > 0 && <div className={styles.group}>
       <p className={styles.kicker}>From the paper</p>
       {answer.paperEvidence.map((item, index) => <figure key={index} className={styles.evidence}>
@@ -127,8 +128,8 @@ function AnswerView({ entry }: { entry: ReaderQuestionEntry }) {
   </div>;
 }
 
-function EntryView({ entry }: { entry: ReaderQuestionEntry }) {
-  return <article className={styles.entry}>
+function EntryView({ entry, articleRef }: { entry: ReaderQuestionEntry; articleRef?: Ref<HTMLElement> }) {
+  return <article ref={articleRef} tabIndex={articleRef ? -1 : undefined} className={styles.entry}>
     <p className={styles.entryQuestion}>{entry.question}</p>
     {entry.context && <p className={styles.note}>{entry.context.kind === "lesson-choice" ? "Asked after a lesson question" : entry.context.kind === "checkpoint" ? "Asked after checkpoint feedback" : "Asked about highlighted text"}</p>}
     {entry.selection && <blockquote className={styles.selection}>{entry.selection}</blockquote>}
@@ -136,13 +137,13 @@ function EntryView({ entry }: { entry: ReaderQuestionEntry }) {
   </article>;
 }
 
-function History({ entries }: { entries: ReaderQuestionEntry[] }) {
+function History({ entries, firstRef }: { entries: ReaderQuestionEntry[]; firstRef?: Ref<HTMLElement> }) {
   const id = useId();
   const recent = entries.slice(0, RECENT_COUNT);
   const earlier = entries.slice(RECENT_COUNT);
   return <section className={styles.history} aria-labelledby={`${id}-history`}>
     <h4 id={`${id}-history`} className={styles.title}>Your questions</h4>
-    <ol className={styles.entries}>{recent.map((entry) => <li key={entry.id}><EntryView entry={entry} /></li>)}</ol>
+    <ol className={styles.entries}>{recent.map((entry, index) => <li key={entry.id}><EntryView entry={entry} articleRef={index === 0 ? firstRef : undefined} /></li>)}</ol>
     {earlier.length > 0 && <details className={styles.earlier}>
       <summary>Show earlier questions ({earlier.length})</summary>
       <ol className={styles.entries}>{earlier.map((entry) => <li key={entry.id}><EntryView entry={entry} /></li>)}</ol>
@@ -154,6 +155,14 @@ type RememberedSelection = { text: string; range: Range };
 type LiveSelection = { text: string; position: { top: number; left: number } | null };
 /** Marks the controls that use the remembered selection (`data-uses-selection`), so pressing them doesn't dismiss it. */
 const USES_SELECTION = "[data-uses-selection]";
+
+/** True when the passage has a selection inside it that is longer than a question can carry. */
+function isSelectionTooLong(passage: HTMLElement): boolean {
+  const selection = document.getSelection();
+  if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return false;
+  if (!selection.anchorNode || !selection.focusNode || !passage.contains(selection.anchorNode) || !passage.contains(selection.focusNode)) return false;
+  return selection.toString().trim().length > SELECTION_MAX;
+}
 
 /** The current passage selection, when both ends are inside the passage and its length can be asked about. */
 function readPassageSelection(passage: HTMLElement): RememberedSelection | null {
@@ -194,6 +203,11 @@ export function ReaderQuestions({ paperId, section, history, onSave, passageRef,
   const [live, setLive] = useState<LiveSelection | null>(null);
   const [open, setOpen] = useState(!collapsible);
   const [focusRequest, setFocusRequest] = useState(0);
+  const [tooLong, setTooLong] = useState(false);
+  const [added, setAdded] = useState("");
+  // After a successful ask, focus moves to the new first history entry once it has rendered.
+  const focusEntryId = useRef<string | null>(null);
+  const firstEntryRef = useRef<HTMLElement>(null);
   const usage = useAiAllowance();
   const { pending, error, ask } = useAsk(paperId, section, onSave);
   const exhausted = allowanceMessage(usage);
@@ -210,9 +224,10 @@ export function ReaderQuestions({ paperId, section, history, onSave, passageRef,
     const onSelectionChange = () => {
       const next = readPassageSelection(passage);
       if (next) remembered.current = next;
+      setTooLong(isSelectionTooLong(passage));
       show();
     };
-    const dismiss = () => { remembered.current = null; show(); };
+    const dismiss = () => { remembered.current = null; setTooLong(false); show(); };
     const onPointerDown = (event: PointerEvent) => {
       if (!remembered.current) return;
       if (event.target instanceof Element && event.target.closest(USES_SELECTION)) return;
@@ -238,12 +253,26 @@ export function ReaderQuestions({ paperId, section, history, onSave, passageRef,
   // Focus after the box has rendered, since attaching can first expand it.
   useEffect(() => { if (focusRequest) inputRef.current?.focus(); }, [focusRequest]);
 
+  useEffect(() => {
+    if (focusEntryId.current && history[0]?.id === focusEntryId.current) {
+      firstEntryRef.current?.focus();
+      focusEntryId.current = null;
+    }
+    // `added` changes on success, so this re-runs even if the history rendered first.
+  }, [added, history]);
+
   async function submit() {
     if (exhausted) return;
-    const entry = await ask(question, attached, null);
+    setAdded("");
+    const entry = await ask(question, attached, attached ? HIGHLIGHT_CONTEXT : null);
     // Show the new answer, or the error, even if the box was collapsed while waiting.
     setOpen(true);
-    if (entry) { setQuestion(""); setAttached(null); }
+    if (entry) {
+      setQuestion("");
+      setAttached(null);
+      setAdded("Answer added to Your questions.");
+      focusEntryId.current = entry.id;
+    }
   }
 
   /** Attaches the remembered selection, then forgets it so the floating button goes away. */
@@ -262,6 +291,7 @@ export function ReaderQuestions({ paperId, section, history, onSave, passageRef,
     : null;
 
   return <section ref={rootRef} className={`${styles.root} ${collapsible ? styles.inPane : ""}`} data-open={open || undefined} aria-labelledby={`${id}-title`}>
+    {tooLong && <p className={styles.note}>{`Select a shorter passage (up to ${SELECTION_MAX.toLocaleString("en-US")} characters) to ask about it.`}</p>}
     {live?.position && <button
       type="button"
       className={styles.float}
@@ -272,7 +302,7 @@ export function ReaderQuestions({ paperId, section, history, onSave, passageRef,
       onClick={attachRemembered}
     >Ask about this</button>}
     {collapsible && <div className={styles.bar}>
-      <button type="button" className={styles.barToggle} aria-expanded={open} aria-controls={`${id}-body`} onClick={() => setOpen((value) => !value)}>
+      <button type="button" className={styles.barToggle} aria-expanded={open} aria-controls={open ? `${id}-body` : undefined} onClick={() => setOpen((value) => !value)}>
         <span id={`${id}-title`}>Ask a question</span>
         {history.length > 0 && <span className={styles.barCount}> · {history.length} saved</span>}
         <span className={styles.chevron} aria-hidden="true" />
@@ -307,7 +337,8 @@ export function ReaderQuestions({ paperId, section, history, onSave, passageRef,
           <button type="button" className={styles.primary} disabled={pending || !clampReaderQuestion(question) || exhausted !== null} onClick={() => void submit()}>{pending ? "Asking…" : "Ask"}</button>
         </div>
       </div>
-      {history.length > 0 && <History entries={history} />}
+      <p className={styles.visuallyHidden} role="status">{added}</p>
+      {history.length > 0 && <History entries={history} firstRef={firstEntryRef} />}
     </div>}
   </section>;
 }
@@ -329,7 +360,7 @@ export function AskFollowUp({ paperId, section, context, onSave }: {
     if (entry) { setQuestion(""); setLatest(entry); }
   }
 
-  // Not a <form>: the checkpoint renders this inside its answer form.
+  // Not a <form>: it renders after the checkpoint article or lesson step, and a nested form would be invalid there.
   return <div className={`${styles.root} ${styles.followUp}`}>
     <label htmlFor={`${id}-follow-up`} className={styles.fieldLabel}>Still unsure? Ask your own question</label>
     <textarea

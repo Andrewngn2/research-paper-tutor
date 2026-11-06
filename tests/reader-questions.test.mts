@@ -72,3 +72,18 @@ test("provider schema and prompt exist", () => {
   assert.equal(typeof READER_ANSWER_OUTPUT_SCHEMA, "object");
   assert.match(READER_PROMPT, /notInSection/);
 });
+
+test("parseReaderAnswer keeps a quote whose whitespace differs from the section", () => {
+  const spaced = "This inherently\n sequential  nature precludes parallelization within training examples";
+  const parsed = parseReaderAnswer(JSON.stringify({ ...good, paperEvidence: [{ quote: spaced, explanation: "Spacing differs." }] }), section);
+  assert.equal(parsed.paperEvidence.length, 1);
+});
+
+test("parseReaderAnswer drops a verbatim quote shorter than 12 normalized characters", () => {
+  const raw = JSON.stringify({ ...good, notInSection: true, paperEvidence: [{ quote: "Recurrent  m", explanation: "Eleven characters once normalized." }] });
+  assert.equal(parseReaderAnswer(raw, section).paperEvidence.length, 0);
+});
+
+test("the prompt keeps general knowledge out of the answer when notInSection", () => {
+  assert.match(READER_PROMPT, /general knowledge goes in background, never in answer/);
+});

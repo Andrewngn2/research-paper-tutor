@@ -17,12 +17,14 @@ type Props = {
   /** The side-by-side passage pane; the toggle appears only when both are given. */
   passageOpen?: boolean;
   onTogglePassage?: () => void;
+  /** Id of the passage pane, for aria-controls while it is open. */
+  passageId?: string;
   /** Saved versions and regeneration controls, kept out of the way in the ⋯ menu. */
   menu: ReactNode;
 };
 
 /** The single navigation bar for a paper: where you are, what you're doing, and where the extras live. */
-export default function LearningToolbar({ sections, sectionIndex, onSelectSection, disabled, mode, onModeChange, originalOpen, originalId, onToggleOriginal, passageOpen, onTogglePassage, menu }: Props) {
+export default function LearningToolbar({ sections, sectionIndex, onSelectSection, disabled, mode, onModeChange, originalOpen, originalId, onToggleOriginal, passageOpen, onTogglePassage, passageId, menu }: Props) {
   const id = useId();
   const menuRef = useRef<HTMLDetailsElement>(null);
   const current = sections[sectionIndex];
@@ -68,7 +70,7 @@ export default function LearningToolbar({ sections, sectionIndex, onSelectSectio
     </div>
 
     <div className={styles.extras}>
-      {passageOpen !== undefined && onTogglePassage && <button type="button" className={styles.textToggle} aria-expanded={passageOpen} onClick={onTogglePassage}>
+      {passageOpen !== undefined && onTogglePassage && <button type="button" className={styles.textToggle} aria-expanded={passageOpen} aria-controls={passageOpen ? passageId : undefined} onClick={onTogglePassage}>
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12v10H2zM8 3v10M4 6h2.5M4 8.5h2.5" /></svg>
         Passage
       </button>}
