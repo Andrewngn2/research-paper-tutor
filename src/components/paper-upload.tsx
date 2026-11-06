@@ -30,6 +30,8 @@ import styles from "./paper-upload.module.css";
 import BeginnerLesson from "./beginner-lesson";
 import LearningToolbar from "./learning-toolbar";
 import { PassagePane, SplitReader, useWideContainer } from "./split-reader";
+import { AskFollowUp, ReaderQuestions } from "./reader-questions";
+import { appendReaderQuestion, checkpointFollowUpLabel, type ReaderQuestionEntry } from "../lib/reader-questions";
 import { emptyBeginnerProgress, isHelpRequest, requestLessonHelp } from "../lib/beginner-lesson";
 import { normalizeArxivInput, parseArxivUrl } from "../lib/arxiv-url";
 import type { ArxivProgress } from "../lib/arxiv-stream";
@@ -143,6 +145,10 @@ export default function PaperUpload() {
   const splitActive = splitEligible && passagePaneOpen;
   const canStartCheckpoint = Boolean(guide?.beginner) || stage === "READING" || Boolean(paper?.metadata?.arxivId && !questionSet);
   const busy = paperOpening || isExtracting || pdfSaving || isGenerating || isGeneratingGuide || Object.values(answerActivity).some((item) => item.isGrading || item.saving);
+  // Shown under whichever passage is on screen: the side-by-side pane, or the lesson's Read step when stacked.
+  const readerQuestions = paper && selectedSection
+    ? <ReaderQuestions key={`${paper.id}:${selectedSection.id}`} paperId={paper.id} section={selectedSection} history={sectionProgress.readerQuestions ?? []} onSave={saveReaderQuestion} passageRef={passageRef} />
+    : null;
 
   /** Owns the object URL for the selected PDF; the previous URL is revoked on every change. */
   function replaceSelectedFile(file: File | null) {
@@ -153,6 +159,8 @@ export default function PaperUpload() {
   }
   useEffect(() => () => { if (pdfUrlRef.current) URL.revokeObjectURL(pdfUrlRef.current); pdfUrlRef.current = null; }, []);
 
+  /** Saves an answered reader question to this section's history. It never touches lesson or checkpoint outcomes. */
+  function saveReaderQuestion(entry: ReaderQuestionEntry) { updateSection(selectedSectionId, (current) => ({ ...current, readerQuestions: appendReaderQuestion(current.readerQuestions, entry) })); }
   function setActiveView(view: "guide" | "questions") { updateSection(selectedSectionId, (current) => ({ ...current, activeView: view })); }
   function setQuestionIndex(update: (current: number) => number) { updateSection(selectedSectionId, (current) => ({ ...current, questionIndex: update(current.questionIndex) })); }
   function transition(action: Parameters<typeof transitionLearningStage>[1]) { updateSection(selectedSectionId, (current) => ({ ...current, stage: transitionLearningStage(current.stage, action) })); }
@@ -707,7 +715,7 @@ export default function PaperUpload() {
           </section>}
         {extraction && (
           <section ref={learningPanelRef} tabIndex={-1} id="learning-panel" className={styles.extraction} aria-label="Learning">
-            <SplitReader pane={splitActive && selectedSection ? <PassagePane key={selectedSection.id} section={selectedSection} passageRef={passageRef} /> : null}>
+            <SplitReader pane={splitActive && selectedSection ? <PassagePane key={selectedSection.id} section={selectedSection} passageRef={passageRef}>{readerQuestions}</PassagePane> : null}>
             {extraction.status === "success" ? (
               <>
                 {paper && sections.length > 0 && (
@@ -757,6 +765,9 @@ export default function PaperUpload() {
                       onContinue={() => { if (hasNextSection) selectSection(sections[sectionIndex + 1].id); else updateSection(selectedSectionId, (current) => ({ ...current, beginner: { ...current.beginner, [guideArtifact.id]: { ...(current.beginner?.[guideArtifact.id] ?? emptyBeginnerProgress()), step: "reading" } } })); }}
                       onFinish={async () => { if (await workspace.flush()) router.push("/dashboard"); }}
                       passageInPane={splitActive}
+                      passageRef={passageRef}
+                      passageExtras={splitActive ? undefined : readerQuestions}
+                      renderFollowUp={paper ? (context) => <AskFollowUp paperId={paper.id} section={selectedSection} context={context} onSave={saveReaderQuestion} /> : undefined}
                     />}
                     {activeView === "guide" && guide && !guide.beginner && stage !== "PREVIEW" && (
                       <section className={styles.sectionGuide} aria-label={`Reading guide for ${guide.sourceSection.title}`}>
@@ -835,6 +846,9 @@ export default function PaperUpload() {
                                       <div><h4>Misconceptions</h4>{answer.grade.misconceptions.length ? <ul>{answer.grade.misconceptions.map((concept, index) => <li key={`misconception-${index}`}>{concept}</li>)}</ul> : <p>None identified.</p>}</div>
                                     </div>
                                   </section>
+                                )}
+                                {isCurrentGrade && answer.grade && paper && selectedSection && (answer.grade.missingConcepts.length > 0 || answer.grade.misconceptions.length > 0) && (
+                                  <AskFollowUp key={question.id} paperId={paper.id} section={selectedSection} context={{ kind: "checkpoint", label: checkpointFollowUpLabel(question.question, answer.grade.missingConcepts, answer.grade.misconceptions) }} onSave={saveReaderQuestion} />
                                 )}
                                 {isCurrentGrade && answer.persistenceError && answer.grade && (
                                   <div className={styles.gradingError} role="alert">

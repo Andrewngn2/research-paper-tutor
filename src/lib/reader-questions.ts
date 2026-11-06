@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 export const MAX_READER_HISTORY = 20;
-const QUESTION_MAX = 500;
+export const QUESTION_MAX = 500;
 const SELECTION_MAX = 1500;
 
 const QuestionText = z.string().trim().min(1).max(QUESTION_MAX);
@@ -67,6 +67,34 @@ export function parseReaderAnswer(raw: string, sectionText: string): ReaderAnswe
 
 export function appendReaderQuestion(history: ReaderQuestionEntry[] | undefined, entry: ReaderQuestionEntry): ReaderQuestionEntry[] {
   return [entry, ...(history ?? [])].slice(0, MAX_READER_HISTORY);
+}
+
+const LABEL_MAX = 600;
+const SELECTION_MIN = 3;
+
+function truncate(text: string, max: number): string {
+  return text.length <= max ? text : `${text.slice(0, max - 1)}…`;
+}
+
+/** Context label for a question asked after a wrong lesson choice. */
+export function lessonChoiceLabel(question: string, chosen: string): string {
+  return truncate(`Question: ${question} · Chosen: ${chosen}`, LABEL_MAX);
+}
+
+/** Context label for a question asked after imperfect checkpoint feedback; misconceptions stand in when nothing is missing. */
+export function checkpointFollowUpLabel(question: string, missingConcepts: string[], misconceptions: string[]): string {
+  return truncate(`Question: ${question} · Missing: ${(missingConcepts.length ? missingConcepts : misconceptions).join("; ")}`, LABEL_MAX);
+}
+
+/** The trimmed highlighted text when it is long enough to ask about and within the request limit; otherwise null. */
+export function askableSelection(text: string): string | null {
+  const trimmed = text.trim();
+  return trimmed.length >= SELECTION_MIN && trimmed.length <= SELECTION_MAX ? trimmed : null;
+}
+
+/** The question as it is sent: trimmed and capped at the request limit. */
+export function clampReaderQuestion(text: string): string {
+  return text.trim().slice(0, QUESTION_MAX);
 }
 
 export const READER_ANSWER_OUTPUT_SCHEMA = z.toJSONSchema(ReaderAnswerSchema);

@@ -11,7 +11,7 @@ const LOW_REMAINING = 5;
 const RADIUS = 8;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
-function formatResetTime(resetsAt: string): string {
+export function formatResetTime(resetsAt: string): string {
   const date = new Date(resetsAt);
   if (Number.isNaN(date.getTime())) return "";
   return new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(date);

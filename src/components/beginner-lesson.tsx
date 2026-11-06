@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import { AnswerGradeSchema } from "../lib/grading";
 import { finishLesson, recordChoice, requestLessonHelp, choiceOutcome, explainedIndependently, isHelpRequest, type BeginnerChoice, type BeginnerLesson as Lesson, type BeginnerProgress } from "../lib/beginner-lesson";
 import type { SelectedSection } from "../lib/questions";
+import { lessonChoiceLabel } from "../lib/reader-questions";
 import { notifyAiUsageChanged } from "../lib/usage-events";
 import { readApiResponse } from "./use-paper-workspace";
 import styles from "./beginner-lesson.module.css";
@@ -73,8 +74,14 @@ function Check({ question, answer, onSubmit, children }: { question: BeginnerCho
 
 type Props = { lesson: Lesson; section: SelectedSection; progress: BeginnerProgress; onChange: (update: (current: BeginnerProgress) => BeginnerProgress) => void; onContinue: () => void; hasNext: boolean; onFinish: () => Promise<void>;
   /** True when the passage is already shown in the side-by-side pane, so the lesson does not repeat it. */
-  passageInPane: boolean };
-export default function BeginnerLesson({ lesson, section, progress, onChange, onContinue, hasNext, onFinish, passageInPane }: Props) {
+  passageInPane: boolean;
+  /** Attached to the Read step's passage, so highlighted text there can be asked about. */
+  passageRef?: RefObject<HTMLDivElement | null>;
+  /** Rendered directly under the Read step's passage. */
+  passageExtras?: ReactNode;
+  /** Rendered inside a practice question's card after a wrong choice. Never changes the outcome. */
+  renderFollowUp?: (context: { kind: "lesson-choice"; label: string }) => ReactNode };
+export default function BeginnerLesson({ lesson, section, progress, onChange, onContinue, hasNext, onFinish, passageInPane, passageRef, passageExtras, renderFollowUp }: Props) {
   const id = useId();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -123,7 +130,8 @@ export default function BeginnerLesson({ lesson, section, progress, onChange, on
   }
 
   const helpLink = (label = "Need a simpler explanation?") => lesson.help ? <button type="button" className={styles.quiet} aria-expanded={helpOpen} aria-controls={`${id}-help`} onClick={help}>{label}</button> : null;
-  const passage = <div className={styles.passage} tabIndex={0} aria-label={`Passage: ${section.title}`}>{section.content}</div>;
+  const passageElement = (ref?: RefObject<HTMLDivElement | null>) => <div ref={ref} className={styles.passage} tabIndex={0} aria-label={`Passage: ${section.title}`}>{section.content}</div>;
+  const passage = passageElement();
 
   if (!lesson.suitable) {
     return <section className={styles.lesson} aria-labelledby={`${id}-heading`}>
@@ -191,7 +199,7 @@ export default function BeginnerLesson({ lesson, section, progress, onChange, on
     {progress.step === "reading" && <div className={styles.card}>
       <h4 className={styles.stepTitle}>Read the passage</h4>
       <p className={styles.lead}>Take your time. The words you just learned are below if you need them.</p>
-      {passageInPane ? <p className={styles.note}>The passage is open on the left.</p> : passage}
+      {passageInPane ? <p className={styles.note}>The passage is open on the left.</p> : <>{passageElement(passageRef)}{passageExtras}</>}
       {lesson.essentialTerms.length > 0 && <details className={styles.more}><summary>Key words</summary>{termList(lesson.essentialTerms, false)}</details>}
       <div className={styles.actions}><div className={styles.quietActions}>{helpLink()}</div><button type="button" className={styles.primary} onClick={() => setStep("practice")}>Answer two questions</button></div>
     </div>}
@@ -220,6 +228,8 @@ export default function BeginnerLesson({ lesson, section, progress, onChange, on
               {attempt.selection !== null && attempt.selection !== question.correctIndex && helpLink("Try a smaller step with help")}
             </>}
           </Check>
+          {renderFollowUp && attempt.selection !== null && attempt.selection !== question.correctIndex
+            && renderFollowUp({ kind: "lesson-choice", label: lessonChoiceLabel(question.question, question.options[attempt.selection].text) })}
           {resolved(attempt) && <div className={styles.actions}>
             <p className={styles.note}>A single choice doesn’t show full understanding.</p>
             {index === 0
