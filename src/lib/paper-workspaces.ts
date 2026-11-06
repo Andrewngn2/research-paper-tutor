@@ -6,6 +6,7 @@ import { MAX_READER_HISTORY, ReaderQuestionEntrySchema } from "./reader-question
 import { ResearchPaperMetadataSchema } from "./research-paper.ts";
 import { SectionOutlineSchema, defaultSectionOutline, outlineMatchesSections, resolveLearningSection, type OutlineSourceSection } from "./section-outline.ts";
 import { SynthesisProgressSchema } from "./synthesis.ts";
+import { RecheckSummarySchema } from "./synthesis-recheck.ts";
 
 export const MAX_PAPER_TEXT_LENGTH = 1_000_000;
 export const MAX_ORIGINAL_PDF_BYTES = 20 * 1024 * 1024;
@@ -56,6 +57,8 @@ export const PaperSummarySchema = z.object({
   createdAt: z.string().datetime({ offset: true }),
   updatedAt: z.string().datetime({ offset: true }),
   revision: z.number().int().nonnegative(),
+  /** Paper list only: the delayed synthesis re-check is due, or its comparison once answered (T0036). */
+  recheck: RecheckSummarySchema.optional(),
 }).strict();
 
 export const PaperWorkspaceSchema = PaperSummarySchema.extend({

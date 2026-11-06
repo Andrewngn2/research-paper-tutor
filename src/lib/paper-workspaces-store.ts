@@ -12,6 +12,8 @@ import {
 } from "./paper-workspaces";
 import { WorkspaceError } from "./paper-workspaces-http";
 import { resolveLearningSection } from "./section-outline";
+import { SynthesisRecheckSchema } from "./synthesis";
+import { preserveClosedRecheck, summarizeRecheck } from "./synthesis-recheck";
 
 const SUMMARY_COLUMNS = "id,filename,pdf_path,created_at,updated_at,revision";
 const WORKSPACE_COLUMNS = `${SUMMARY_COLUMNS},extracted_text,sections,progress,paper_metadata`;
@@ -19,11 +21,21 @@ const summaryRow = z.object({
   id: PaperIdSchema, filename: z.string(), pdf_path: z.string().nullable(),
   created_at: z.string(), updated_at: z.string(), revision: z.number(),
 });
+/** The list reads only the two synthesis fields the re-check summary needs, not the whole progress JSON. */
+const LIST_COLUMNS = `${SUMMARY_COLUMNS},synthesis_completed_at:progress->synthesis->>completedAt,synthesis_recheck:progress->synthesis->recheck`;
+const listRow = summaryRow.extend({ synthesis_completed_at: z.string().nullable().optional(), synthesis_recheck: z.unknown().optional() });
 const workspaceRow = summaryRow.extend({ extracted_text: z.string(), sections: z.unknown(), progress: z.unknown(), paper_metadata: z.unknown() });
 
 function summaryFromRow(value: unknown) {
   const row = summaryRow.parse(value);
   return PaperSummarySchema.parse({ id: row.id, filename: row.filename, hasPdf: row.pdf_path !== null, createdAt: row.created_at, updatedAt: row.updated_at, revision: row.revision });
+}
+
+function listSummaryFromRow(value: unknown, now: Date) {
+  const row = listRow.parse(value);
+  const recheck = row.synthesis_recheck == null ? undefined : SynthesisRecheckSchema.safeParse(row.synthesis_recheck).data;
+  const summary = summarizeRecheck(row.synthesis_completed_at, recheck, now);
+  return summary ? PaperSummarySchema.parse({ ...summaryFromRow(row), recheck: summary }) : summaryFromRow(row);
 }
 
 function workspaceFromRow(value: unknown): PaperWorkspace {
@@ -39,11 +51,12 @@ export function assertPaperId(value: string): string {
 
 export async function listPaperWorkspaces(userId: string, cursor: string | null) {
   if (cursor !== null && !PaperIdSchema.safeParse(cursor).success) throw new WorkspaceError("INVALID_CURSOR", "Reload the paper library and try again.", 400);
-  let query = createSupabaseAdminClient().from("paper_workspaces").select(SUMMARY_COLUMNS).eq("user_id", userId).order("id").limit(21);
+  let query = createSupabaseAdminClient().from("paper_workspaces").select(LIST_COLUMNS).eq("user_id", userId).order("id").limit(21);
   if (cursor) query = query.gt("id", cursor);
   const { data, error } = await query;
   if (error) throw error;
-  const rows = (data ?? []).map(summaryFromRow);
+  const now = new Date();
+  const rows = (data ?? []).map((row: unknown) => listSummaryFromRow(row, now));
   const papers = rows.slice(0, 20);
   return { userId, papers, nextCursor: rows.length > 20 ? papers[papers.length - 1].id : null };
 }
@@ -89,7 +102,10 @@ export async function saveWorkspaceProgress(userId: string, paperId: string, inp
   const parsed = SaveWorkspaceProgressSchema.safeParse(input);
   if (!parsed.success) throw new WorkspaceError("INVALID_PROGRESS", "The reading progress could not be saved. Keep this tab open and retry.", 400);
   const paper = await loadOwnedPaper(userId, paperId);
-  const { expectedRevision, progress } = parsed.data;
+  const { expectedRevision } = parsed.data;
+  // A finished or dismissed re-check (T0036) survives any save, so each paper gets at most one.
+  const synthesis = preserveClosedRecheck(paper.progress.synthesis, parsed.data.progress.synthesis);
+  const progress = synthesis === parsed.data.progress.synthesis ? parsed.data.progress : { ...parsed.data.progress, synthesis };
   if (!progressMatchesPaper(progress, paper.sections)) throw new WorkspaceError("INVALID_PROGRESS", "The progress references a section outside this paper.", 400);
   const references = Object.entries(progress.sections).flatMap(([sectionId, section]) => [
     ...(section.guideId ? [{ id: section.guideId, sectionId, kind: "guide" }] : []),
