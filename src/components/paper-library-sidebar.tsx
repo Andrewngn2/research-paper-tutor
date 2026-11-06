@@ -6,7 +6,7 @@ import StreakCounter from "./streak-counter";
 import FolderTree from "./folder-tree";
 import styles from "./paper-upload.module.css";
 
-export type WorkspaceView = { name: "home" } | { name: "library" } | { name: "results" } | { name: "profile" } | { name: "paper"; paperId: string };
+export type WorkspaceView = { name: "home" } | { name: "library" } | { name: "results" } | { name: "profile" } | { name: "paper"; paperId: string } | { name: "summary"; paperId: string };
 
 /** Maps a /dashboard pathname to the workspace page it shows. Unknown paths fall back to home. */
 export function workspaceView(pathname: string): WorkspaceView {
@@ -15,11 +15,17 @@ export function workspaceView(pathname: string): WorkspaceView {
   if (pathname === "/dashboard/profile") return { name: "profile" };
   const paper = pathname.match(/^\/dashboard\/papers\/([^/]+)$/);
   if (paper) return { name: "paper", paperId: decodeURIComponent(paper[1]) };
+  const summary = pathname.match(/^\/dashboard\/papers\/([^/]+)\/summary$/);
+  if (summary) return { name: "summary", paperId: decodeURIComponent(summary[1]) };
   return { name: "home" };
 }
 
 export function paperHref(paperId: string) {
   return `/dashboard/papers/${encodeURIComponent(paperId)}`;
+}
+
+export function paperSummaryHref(paperId: string) {
+  return `${paperHref(paperId)}/summary`;
 }
 
 export function byRecentActivity(papers: PaperSummary[]): PaperSummary[] {
@@ -60,7 +66,7 @@ export default function WorkspaceNav({ view, papers, loading, error, activePaper
       <nav aria-label="Workspace pages">
         <ul className={styles.navList}>
           {NAV_ITEMS.map((item) => {
-            const current = view.name === item.name || (item.name === "library" && view.name === "paper");
+            const current = view.name === item.name || (item.name === "library" && (view.name === "paper" || view.name === "summary"));
             return (
               <li key={item.name}>
                 <Link href={item.href} aria-current={view.name === item.name ? "page" : undefined} data-active={current || undefined}>

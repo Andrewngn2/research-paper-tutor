@@ -271,7 +271,7 @@ These tickets come from the owner's product grilling on 2026-11-05/06. Decisions
 
 ### T0035 — Personal paper summary page
 
-- **Status:** PLANNED — depends on T0032.
+- **Status:** VERIFY — implemented on `codex/t0035-paper-summary` pending owner review; not merged
 - **Source decision:** Grilling Q20 (b), with Q10 revised for no mentor.
 - **Branch:** `codex/t0035-paper-summary`, from the T0034 branch.
 - **Allowed areas:** One dashboard page per paper; print styles; a copy-as-Markdown action; read-only use of existing progress, attempts and synthesis data; tests and this ticket's verification.
