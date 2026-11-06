@@ -22,29 +22,37 @@ export default function UsageMeter() {
   const [state, setState] = useState<State>({ status: "loading" });
   const menuRef = useRef<HTMLDetailsElement>(null);
 
-  const load = useCallback(async (signal?: AbortSignal) => {
+  const inFlight = useRef<AbortController | null>(null);
+
+  /** Every load aborts the previous one, so only the latest response can update the meter. */
+  const load = useCallback(async () => {
+    inFlight.current?.abort();
+    const controller = new AbortController();
+    inFlight.current = controller;
+    const { signal } = controller;
     try {
       const response = await fetch("/api/usage", { cache: "no-store", signal });
+      if (signal.aborted) return;
       if (response.status === 401) { setState({ status: "signed-out" }); return; }
       if (!response.ok) throw new Error("Usage unavailable.");
       const parsed = DailyUsageSchema.safeParse(await response.json());
+      if (signal.aborted) return;
       if (!parsed.success) throw new Error("Usage could not be read.");
       setState({ status: "ready", usage: parsed.data });
     } catch {
-      if (signal?.aborted) return;
+      if (signal.aborted) return;
       setState((current) => current.status === "signed-out" ? current : { status: "error" });
     }
   }, []);
 
   useEffect(() => {
-    const controller = new AbortController();
-    const refresh = () => { void load(controller.signal); };
+    const refresh = () => { void load(); };
     const onVisibility = () => { if (document.visibilityState === "visible") refresh(); };
     refresh();
     window.addEventListener(AI_USAGE_EVENT, refresh);
     document.addEventListener("visibilitychange", onVisibility);
     return () => {
-      controller.abort();
+      inFlight.current?.abort();
       window.removeEventListener(AI_USAGE_EVENT, refresh);
       document.removeEventListener("visibilitychange", onVisibility);
     };
@@ -79,7 +87,7 @@ export default function UsageMeter() {
         <circle className={styles.track} cx="10" cy="10" r={RADIUS} />
         {usage && fraction > 0 && <circle className={styles.value} cx="10" cy="10" r={RADIUS} strokeDasharray={`${fraction * CIRCUMFERENCE} ${CIRCUMFERENCE}`} transform="rotate(-90 10 10)" />}
       </svg>
-      <span className={styles.count}>{usage ? usage.remaining : state.status === "error" ? "—" : ""}</span>
+      {state.status !== "loading" && <span className={styles.count}>{usage ? usage.remaining : "—"}</span>}
     </summary>
     <div className={styles.panel}>
       {usage ? <>
