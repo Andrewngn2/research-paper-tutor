@@ -160,6 +160,18 @@ The owner chose Vercel as the deployment target on 2026-10-13. These five ticket
 - **Acceptance:** Verify vocabulary-first ordering; exact source evidence and unambiguous supported MCQs; nonpunitive confusion; optional writing completion; assisted/independent distinctions after reload; legacy compatibility; recap; loading/failure/retry states. Test Transformer abstract, substantive and unsuitable sections. Software checks and AI quality are separate; one example is not reliability evidence.
 - **Verification:** `docs/verification/T0026.md`. Leave in VERIFY pending review.
 
+### T0027 — Reader questions, side-by-side reading, and a daily usage meter
+
+- **Status:** PROPOSED. The design was approved in chat on 2026-11-05; the written spec awaits owner review before planning and implementation.
+- **Branch:** `codex/t0027-reader-questions`, started from the committed T0026 work.
+- **Design:** `docs/superpowers/specs/2026-11-05-reader-questions-design.md`.
+- **User-authorized handoff:** On 2026-11-05 the owner requested a resizable passage, questions about highlighted text, follow-up questions after wrong answers, and a daily AI usage indicator within free-tier limits. No merge or deployment.
+- **Allowed areas:** A focused grounded answer capability and `POST /api/ask`; a read-only `GET /api/usage`; optional per-section question history in the existing workspace progress JSON; the split reading layout, the question UI, and the usage meter; local AI limit values; tests and this ticket's verification.
+- **Requirements:** Answers quote the section verbatim where they rely on it, label general background as not from the paper, and say so when the section doesn't cover a question. The server loads section text and validates highlighted text. Each question is answered on its own, costs one reserved request, and has bounded input. History keeps the last 20 questions per section and is backward compatible. The usage meter shows the account's remaining daily allowance and the Pacific reset time. The divider is accessible by keyboard, and narrow screens stay stacked.
+- **Non-goals:** Multi-turn chat, cross-section or cross-paper questions, highlighting inside PDF pages, per-feature quotas, new providers, new tables, or deployment configuration changes.
+- **Acceptance:** Grounded answers with only verbatim quotes. Labeled background. An honest "not in this section". Wrong-answer follow-ups in both the lesson and the checkpoint. The meter updates and the limit-reached state works. History persists after a reload, and older progress still loads. The split view works by pointer and keyboard, at phone and desktop widths, in light and dark mode. Software checks and AI quality are recorded separately.
+- **Verification:** `docs/verification/T0027.md`.
+
 ## Future work — Not MVP
 
 Do not implement without new tickets: paper recommendations, Semantic Scholar search, OpenAlex integration, vector similarity search, cross-paper RAG, user mastery graphs, adaptive curricula, spaced repetition, social features, collaborative annotation, mobile applications, autonomous agents, fine-tuning, or citation graph visualization.
