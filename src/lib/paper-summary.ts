@@ -1,9 +1,9 @@
-import type { SavedAttempt } from "./attempts.ts";
+import { attemptGradeOfRecord, type SavedAttempt } from "./attempts.ts";
 import type { SectionGuide } from "./guides.ts";
 import type { ReaderQuestionEntry } from "./reader-questions.ts";
 import { buildSectionOutline, navigableSections, resolveLearningSection, type OutlineSourceSection } from "./section-outline.ts";
 import {
-  SYNTHESIS_PARTS, SYNTHESIS_PROMPTS, isCheckpointComplete, synthesisScore,
+  SYNTHESIS_PARTS, SYNTHESIS_PROMPTS, isCheckpointComplete, synthesisGradeOfRecord, synthesisScore,
   type SynthesisGrade, type SynthesisPart, type SynthesisProgress,
 } from "./synthesis.ts";
 import type { WorkspaceProgress } from "./paper-workspaces.ts";
@@ -125,8 +125,10 @@ export function selectWeakSpots(attempts: readonly SavedAttempt[], paperId: stri
   const settled = new Set<string>();
   const weak: WeakSpot[] = [];
   for (const attempt of newestFirst) {
-    for (const concept of attempt.grade.correctConcepts) settled.add(conceptKey(concept));
-    for (const concept of attempt.grade.missingConcepts) {
+    // A challenged attempt counts with its re-grade, the score of record (T0033), as on the Results page.
+    const grade = attemptGradeOfRecord(attempt);
+    for (const concept of grade.correctConcepts) settled.add(conceptKey(concept));
+    for (const concept of grade.missingConcepts) {
       const key = conceptKey(concept);
       if (!key || settled.has(key)) continue;
       settled.add(key);
@@ -157,7 +159,8 @@ export function selectReaderQuestions(
 export function summarizeSynthesis(synthesis: SynthesisProgress | undefined): SynthesisSummary {
   const parts = SYNTHESIS_PARTS.map((part): SynthesisPartSummary => {
     const saved = synthesis?.answers[part];
-    const grade = saved?.grade ?? null;
+    // A completed challenge's re-grade is the score of record (T0033).
+    const grade = synthesisGradeOfRecord(saved);
     const draft = saved?.draft.trim() ? saved.draft : null;
     return {
       part,

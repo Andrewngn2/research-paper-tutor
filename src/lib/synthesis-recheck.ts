@@ -1,7 +1,7 @@
 import { z } from "zod";
 import {
   SYNTHESIS_ANSWER_MAX, SYNTHESIS_PARTS, SynthesisGradeSchema, SynthesisPartSchema, SynthesisRecheckPreviousSchema,
-  type SynthesisAnswer, type SynthesisPart, type SynthesisProgress, type SynthesisRecheck, type SynthesisRubric,
+  synthesisGradeOfRecord, type SynthesisAnswer, type SynthesisPart, type SynthesisProgress, type SynthesisRecheck, type SynthesisRubric,
 } from "./synthesis.ts";
 
 /**
@@ -36,7 +36,8 @@ export function recheckTiming(completedAt: string | null | undefined, recheck: S
  */
 export function chooseRecheckPart(answers: SynthesisProgress["answers"]): SynthesisPart | null {
   const graded = SYNTHESIS_PARTS.flatMap((part) => {
-    const grade = answers[part]?.grade;
+    // A completed challenge's re-grade is the score of record (T0033).
+    const grade = synthesisGradeOfRecord(answers[part]);
     return grade ? [{ part, score: grade.score, max: grade.maxScore }] : [];
   });
   // Cross-multiplying compares score / max without floating point.
@@ -150,7 +151,8 @@ export function recheckGradingTarget(synthesis: SynthesisProgress | undefined, n
   if (!synthesis.rubric || !earlier?.grade || earlier.gradedAnswer === null) {
     return { ok: false, code: "RECHECK_UNAVAILABLE", message: "This paper’s earlier synthesis grade could not be found." };
   }
-  return { ok: true, part: recheck.part, rubric: synthesis.rubric, previous: { answer: earlier.gradedAnswer, grade: earlier.grade, gradedAt: earlier.gradedAt } };
+  // Compared with the score of record: a completed challenge's re-grade (T0033), otherwise the original grade.
+  return { ok: true, part: recheck.part, rubric: synthesis.rubric, previous: { answer: earlier.gradedAnswer, grade: synthesisGradeOfRecord(earlier) ?? earlier.grade, gradedAt: earlier.gradedAt } };
 }
 
 /**
