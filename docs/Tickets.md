@@ -185,6 +185,126 @@ The owner chose Vercel as the deployment target on 2026-10-13. These five ticket
 - **Acceptance:** Every header shows the mark and the landing footer shows the lockup, in light, dark and system themes at 375px and desktop widths, crisp and without seams; the favicon shows in the tab; header links are named "HUGRPT home" or "HUGRPT workspace"; no "Research Paper Tutor" remains in `src/`; lint, typecheck, tests and build pass.
 - **Verification:** `docs/verification/T0028.md`.
 
+## Milestone 15 — Self-directed learning without a mentor
+
+These tickets come from the owner's product grilling on 2026-11-05/06. Decisions behind them:
+
+- **Learner:** a high school or early undergraduate student on a research exposure program who reads a paper they chose themselves, with no mentor in the loop.
+- **Success:** the learner can explain the paper. The four-part synthesis (T0032) and the delayed re-check (T0036) measure it. The owner reads a sample of synthesis answers to check the grader.
+- **Constraints:** Gemini free tier; laptops first; adult users; the owner is currently the only user, so no pilot gate applies. The streak, activity tracker, folders and landing scenes stay.
+- **Build order:** T0029 → T0037, each on its own `codex/` branch stacked on the previous ticket's branch (T0029 starts from `codex/t0028-hugrpt-brand`). The owner merges when they choose. One ticket is implemented at a time.
+- **Not ticketed:** F012 self-service deletion is deferred while the owner is the only user and becomes a blocker before any public signup. T0022 (custom email sender) remains owner configuration.
+
+### T0029 — Section outline: skip, merge and bad-split detection
+
+- **Status:** READY
+- **Source decision:** Grilling Q13 (b + d).
+- **Branch:** `codex/t0029-section-outline`, from `codex/t0028-hugrpt-brand`.
+- **Problem:** Learners bring their own papers. Sectioning can fail (F013: 2 sections for 54k characters), and the arXiv source path adds a "References" section (`src/lib/arxiv-source.ts`), so lessons and daily AI calls can be spent on bibliographies, acknowledgments and appendices.
+- **Allowed areas:** A section outline step in the paper workspace before the first lesson; per-section skip and merge-with-neighbour state in the existing workspace progress JSON; deterministic bad-split detection in `src/lib/paper-sections.ts` or a focused helper; section navigation in the learning toolbar and flow honoring skipped sections; tests and this ticket's verification.
+- **Requirements:** Show every section with its title and approximate length before the first lesson. Sections titled References, Bibliography, Acknowledgments/Acknowledgements or Appendix (case-insensitive, including numbered variants) start skipped; the learner can include them again. The learner can skip any section and merge a section into its previous neighbour; merges are reversible. Merged sections get a stable derived ID so existing generation caches for unmerged sections stay valid. Skipped sections are excluded from navigation, progress totals and the paper's completion state. Detect a likely bad split (for example fewer than 3 sections for a long paper, or one section holding most of the text) and, for PDF uploads, suggest importing the arXiv link instead. Older saved progress without outline state still loads with every section included.
+- **Non-goals:** AI re-sectioning, editing section text, splitting a section, renaming sections, changing extraction.
+- **Acceptance:** A paper with References/Appendix shows them skipped by default; skip, include, merge and unmerge persist after reload; skipped sections never appear in lesson navigation or progress; a deliberately bad split shows the warning; legacy progress loads; lint, typecheck, tests and build pass.
+- **Verification:** `docs/verification/T0029.md`.
+
+### T0030 — AI-call estimate at import and a higher daily allowance
+
+- **Status:** PLANNED — depends on T0029.
+- **Source decision:** Grilling Q15 (b + c).
+- **Branch:** `codex/t0030-usage-estimate`, from the T0029 branch.
+- **Problem:** A 12-section paper needs about 70 AI calls against a 40-call account limit, so learners hit "limit reached" mid-paper with no warning.
+- **Allowed areas:** A pure estimate helper beside `src/lib/ai-usage-policy.ts`; the section outline from T0029 and the usage meter; `.env.example` recommended values; tests and this ticket's verification.
+- **Requirements:** On the section outline, show an estimate for the kept sections only: a range of AI calls (lesson 1–2, questions 1–3 and one grading call per answer per section, plus the synthesis) and the number of days at the account's current daily limit, read from `GET /api/usage`. The estimate updates as sections are skipped or merged and states it is approximate. Change the recommended account daily limit to 60 in `.env.example` and the usage documentation; project limits stay at 450/day and 10/minute.
+- **Owner action:** Set `AI_ACCOUNT_DAY_LIMIT=60` in Vercel Production and redeploy. The code must not hard-code the limit.
+- **Non-goals:** Per-feature quotas, measuring tokens, changing the reservation logic, pre-generating lessons.
+- **Acceptance:** The estimate matches the documented formula in unit tests, updates when sections change, and shows days at the configured limit; missing usage data hides the days figure without breaking the outline; lint, typecheck, tests and build pass.
+- **Verification:** `docs/verification/T0030.md`.
+
+### T0031 — Flag wrong or confusing AI content
+
+- **Status:** READY — no functional dependency; the branch stacks on T0030 to keep the build order.
+- **Source decision:** Grilling Q18 (b).
+- **Branch:** `codex/t0031-content-flags`, from the T0030 branch.
+- **Problem:** Known AI-quality issues (F021 implausible distractors, F024 unlabeled background) have no in-app reporting path, so the owner can't see which items fail.
+- **Allowed areas:** One owner-scoped table and migration (RLS on, service role only, following existing patterns); one authenticated API route; a small 👎 control on lesson items, checkpoint questions, grading feedback and reader answers; tests and this ticket's verification.
+- **Requirements:** Each flag records the user, paper, section, item kind, a stable item reference (generation version and item index, or attempt ID), a reason (`wrong` or `confusing`) and an optional note up to 500 characters. One flag per user per item, editable. No paper text or answers are copied into the flag. The control is keyboard accessible and confirms the flag was saved. The owner reviews flags in the Supabase dashboard; no admin UI.
+- **Non-goals:** Admin or moderation screens, automatic regeneration, notifications, analytics.
+- **Acceptance:** Flags save, edit and survive reload; another account can't read or write them; the migration's RLS and grants are verified; the control works by keyboard in light and dark mode; lint, typecheck, tests and build pass.
+- **Owner action:** Approve applying the migration to production Supabase.
+- **Verification:** `docs/verification/T0031.md`.
+
+### T0032 — Four-part paper synthesis
+
+- **Status:** PLANNED — depends on T0029.
+- **Source decision:** Grilling Q9 (b), Q2 (d) as revised (no mentor) and Q19.
+- **Branch:** `codex/t0032-paper-synthesis`, from the T0031 branch.
+- **Problem:** Each section ends with a checkpoint, but nothing checks whether the learner understands the paper as a whole. With no mentor, the synthesis is the only judge.
+- **Allowed areas:** A focused `generateSynthesisRubric()`/`gradeSynthesis()` capability with Zod-validated output; one authenticated route with existing usage reservations; a synthesis step in the paper workspace; storage in the workspace progress JSON or one owner-scoped table if size requires it; tests and this ticket's verification.
+- **Requirements:** Four prompts: what problem the paper addresses, how the authors approach it, the main result, and one limitation or open question. Each answer is graded separately against a rubric grounded in the paper's abstract, introduction and conclusion/discussion text (bounded size), with supporting quotes verified verbatim against the paper; general knowledge is labeled. The step unlocks when every kept section's checkpoint is complete; a "Start synthesis early" action is always available and is recorded. Answers, grades, feedback, timestamps and the early-start flag persist and survive reload. Each grading call reserves usage like existing routes; learner text is wrapped in delimiters in the prompt (see F028).
+- **Non-goals:** Delayed re-check (T0036), summary page (T0035), grade challenges (T0033), mentor views or sharing.
+- **Acceptance:** Unlocking and early start behave as specified; a correct, a partial and a wrong answer to each prompt are graded distinctly on a test paper; every quoted excerpt matches the paper; loading, failure, limit-reached and retry states work; results persist; software checks and AI quality are recorded separately; lint, typecheck, tests and build pass.
+- **Verification:** `docs/verification/T0032.md`.
+
+### T0033 — Challenge a grade
+
+- **Status:** PLANNED — depends on T0032 for synthesis grades; checkpoint grades have no dependency.
+- **Source decision:** Grilling Q22 (b).
+- **Branch:** `codex/t0033-grade-challenge`, from the T0032 branch.
+- **Problem:** With no mentor, a correct paraphrase marked wrong has no recourse.
+- **Allowed areas:** Grading display for checkpoint and synthesis answers; a focused re-grade capability reusing `src/lib/grading.ts` schemas; the grade route or one new route; attempt storage for the challenge (fields or a linked table with migration); tests and this ticket's verification.
+- **Requirements:** After grading, show the rubric and the supporting paper text. The learner may challenge each graded answer once, with a short reason (up to 500 characters). The re-grade uses the same rubric and paper text, sees the reason inside delimiters, reserves one AI call, and returns a decision with an explanation. The original and re-graded results are both kept; the re-grade is the score of record. Challenges count toward results normally.
+- **Non-goals:** Unlimited challenges, human review queues, changing the original rubric.
+- **Acceptance:** Rubric and evidence display; one challenge per answer is enforced server-side; a justified challenge can raise the score and an unjustified one leaves it; both results persist after reload; lint, typecheck, tests and build pass.
+- **Verification:** `docs/verification/T0033.md`.
+
+### T0034 — "Before you read" paper orientation
+
+- **Status:** PLANNED — depends on T0029.
+- **Source decision:** Grilling Q21 (b).
+- **Branch:** `codex/t0034-before-you-read`, from the T0033 branch.
+- **Problem:** Without a mentor, nothing gives the learner the big picture or warns them about missing background before section 1.
+- **Allowed areas:** A focused `generatePaperOrientation()` capability with Zod-validated output, cached per paper with the existing generation-cache pattern; one route with usage reservation; an orientation card shown before the first lesson and reachable from the toolbar; tests and this ticket's verification.
+- **Requirements:** One AI call per paper produces: the field, the question the paper tries to answer (with a verbatim supporting quote), 3–5 prerequisite concepts each with a short labeled-background explainer, and a difficulty rating (introductory / intermediate / advanced) with a one-sentence reason. Generated from bounded abstract and introduction text. Regenerate only on request.
+- **Non-goals:** Paper recommendations, "try these instead" suggestions, external sources.
+- **Acceptance:** The card appears before the first lesson, persists, and isn't regenerated on reload; the quote matches the paper; failure and retry states work; AI quality is checked on at least three papers of different difficulty and recorded separately; lint, typecheck, tests and build pass.
+- **Verification:** `docs/verification/T0034.md`.
+
+### T0035 — Personal paper summary page
+
+- **Status:** PLANNED — depends on T0032.
+- **Source decision:** Grilling Q20 (b), with Q10 revised for no mentor.
+- **Branch:** `codex/t0035-paper-summary`, from the T0034 branch.
+- **Allowed areas:** One dashboard page per paper; print styles; a copy-as-Markdown action; read-only use of existing progress, attempts and synthesis data; tests and this ticket's verification.
+- **Requirements:** Show the synthesis answers with their grades and feedback, the key terms from every kept section's lesson, weak spots (checkpoint concepts answered incorrectly, using the latest result), and the learner's reader questions with answers. Printing produces a clean page without app chrome. "Copy as Markdown" copies the same content. No AI calls.
+- **Non-goals:** Public share links, PDF generation, time-spent statistics.
+- **Acceptance:** The page renders for a completed paper and a partially completed one; print preview is clean in light and dark themes; copied Markdown contains every section of the page; lint, typecheck, tests and build pass.
+- **Verification:** `docs/verification/T0035.md`.
+
+### T0036 — Delayed synthesis re-check
+
+- **Status:** PLANNED — depends on T0032.
+- **Source decision:** Grilling Q19 (c) and Q25 (a). The owner explicitly authorized this narrow exception to the "spaced repetition" exclusion below.
+- **Branch:** `codex/t0036-delayed-recheck`, from the T0035 branch.
+- **Allowed areas:** Re-check state in the workspace progress JSON or the synthesis storage; a prompt on Home and in the paper workspace; reuse of the T0032 grading capability; tests and this ticket's verification.
+- **Requirements:** On the learner's first visit at least 3 days after completing a paper's synthesis, offer one re-check: one synthesis prompt asked again without showing the earlier answer, graded the same way, then shown beside the earlier answer and grade. The learner can dismiss or postpone it. Each paper gets at most one re-check. The results page shows the comparison.
+- **Open at handoff:** Which prompt to re-ask (proposed: the lowest-scoring part, or the limitation if scores tie) and whether to expire unanswered re-checks after a period.
+- **Non-goals:** Email or push reminders, scheduled jobs, repeated review schedules, mastery tracking.
+- **Acceptance:** The prompt appears only after 3 days (tested with an injectable clock), never twice for one paper, and survives reload; dismiss and postpone work; the comparison displays; lint, typecheck, tests and build pass.
+- **Verification:** `docs/verification/T0036.md`.
+
+### T0037 — Ask about a figure
+
+- **Status:** PLANNED — depends on T0029.
+- **Source decision:** Grilling Q14 (b).
+- **Branch:** `codex/t0037-figure-questions`, from the T0036 branch.
+- **Problem:** Extraction drops figures (`\includegraphics` is stripped in `src/lib/arxiv-source.ts`), yet many papers' main results are figures or tables.
+- **Allowed areas:** A region-selection mode in `src/components/pdf-viewer.tsx`; a client-side crop to PNG; image input to the reader-question capability (`/api/ask` or one sibling route) with usage reservation; tests and this ticket's verification.
+- **Requirements:** On original PDF pages, the learner draws a box, types a question, and gets one grounded answer about the cropped image plus the section text. Images are bounded (dimensions and about 1 MB). The answer distinguishes what it reads from the image, what the section text says (verbatim quotes verified), and labeled background. The question is saved in the section's "Your questions" history with a small thumbnail or page reference.
+- **Open at handoff:** arXiv imports prefer HTML and LaTeX sources, which have no original PDF pages, so this feature reaches only papers with PDF pages. Decide whether to also fetch the arXiv PDF for display.
+- **Non-goals:** Automatic figure detection, figures in lessons, OCR of whole pages.
+- **Acceptance:** Box selection works by pointer and has a keyboard alternative or documented limitation; oversized crops are rejected clearly; answers on at least three real figures are recorded with AI quality separate from software checks; history persists; lint, typecheck, tests and build pass.
+- **Verification:** `docs/verification/T0037.md`.
+
 ## Future work — Not MVP
 
-Do not implement without new tickets: paper recommendations, Semantic Scholar search, OpenAlex integration, vector similarity search, cross-paper RAG, user mastery graphs, adaptive curricula, spaced repetition, social features, collaborative annotation, mobile applications, autonomous agents, fine-tuning, or citation graph visualization.
+Do not implement without new tickets: paper recommendations, Semantic Scholar search, OpenAlex integration, vector similarity search, cross-paper RAG, user mastery graphs, adaptive curricula, spaced repetition (T0036's single delayed re-check is the only authorized exception), social features, collaborative annotation, mobile applications, autonomous agents, fine-tuning, or citation graph visualization.
