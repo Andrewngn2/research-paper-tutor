@@ -39,7 +39,7 @@ No application defect remains from T0001 verification. Development-tooling audit
 | F028 | The reader question and context label are not wrapped in begin/end delimiters in the Gemini prompt (`src/lib/gemini.ts`, the `answerReaderQuestion` prompt build). This is a prompt-injection surface limited to the asker's own answer; quotes are still verified against the real section | Future security hardening | Open; T0027 |
 | F029 | Two 30 s Gemini attempts can reach the route's 60 s maxDuration (`src/app/api/ask/route.ts`, `src/lib/gemini.ts`). Today only invalid-response errors are retried, so a timeout isn't retried | Future reliability | Open; T0027 |
 | F030 | A model quote over 400 characters fails the whole answer instead of being dropped (`src/lib/reader-questions.ts`, the evidence schema) | Future AI-quality ticket | Open; T0027 |
-| F031 | If the divider unmounts mid-drag, the width it reached isn't saved until the next resize; a click with no movement can shift the divider by the grab offset (`src/components/split-reader.tsx`) | Future UX polish | Open; T0027 |
+| F031 | If the divider unmounts mid-drag, the width it reached isn't saved until the next commit (key press, double-click or completed drag); a click with no movement can shift the divider by the grab offset (`src/components/split-reader.tsx`) | Future UX polish | Open; T0027 |
 
 These entries are reminders for existing ticket decisions, not authorization to implement them early.
 
