@@ -235,7 +235,7 @@ These tickets come from the owner's product grilling on 2026-11-05/06. Decisions
 
 ### T0032 — Four-part paper synthesis
 
-- **Status:** PLANNED — depends on T0029.
+- **Status:** VERIFY — implemented on `codex/t0032-paper-synthesis` pending owner review; not merged
 - **Source decision:** Grilling Q9 (b), Q2 (d) as revised (no mentor) and Q19.
 - **Branch:** `codex/t0032-paper-synthesis`, from the T0031 branch.
 - **Problem:** Each section ends with a checkpoint, but nothing checks whether the learner understands the paper as a whole. With no mentor, the synthesis is the only judge.
