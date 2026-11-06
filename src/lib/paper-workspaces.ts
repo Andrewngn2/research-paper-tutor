@@ -19,6 +19,8 @@ export const WorkspaceAnswerSchema = z.object({
   grade: AnswerGradeSchema.nullable(),
   gradedAnswer: z.string().max(20_000).nullable(),
   persistence: z.enum(["idle", "saved", "failed"]),
+  /** T0033: the saved attempt for `grade`, so its grade can be challenged; absent in older progress. */
+  attemptId: z.string().uuid().nullable().optional(),
 }).strict();
 
 export const SectionProgressSchema = z.object({

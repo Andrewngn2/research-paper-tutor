@@ -3,6 +3,7 @@ import { getLegacyAttemptOwnerId } from "../../../lib/attempt-owner";
 import { deleteOwnedAttempts } from "../../../lib/attempt-deletion";
 import { isSameOriginRequest } from "../../../lib/claim-origin";
 import { SaveAttemptRequestSchema } from "../../../lib/attempts";
+import { splitStoredAttemptGrade } from "../../../lib/grade-challenge";
 import { createSupabaseAdminClient } from "../../../lib/supabase-admin";
 import { requireApiUser } from "../../../lib/required-auth";
 
@@ -31,15 +32,20 @@ export async function GET(): Promise<NextResponse> {
       if (countError) throw countError;
       legacyCount = count ?? 0;
     }
-    const attempts = (data ?? []).map((row) => ({
-      id: row.id,
-      paper: { id: row.paper_id, filename: row.paper_filename },
-      section: { id: row.section_id, title: row.section_title, order: row.section_order },
-      question: row.question,
-      answer: row.answer,
-      grade: row.grade,
-      createdAt: row.created_at,
-    }));
+    const attempts = (data ?? []).map((row) => {
+      // T0033 keeps a challenge beside the original grade in the same JSON column; the API returns them separately.
+      const { grade, challenge } = splitStoredAttemptGrade(row.grade);
+      return {
+        id: row.id,
+        paper: { id: row.paper_id, filename: row.paper_filename },
+        section: { id: row.section_id, title: row.section_title, order: row.section_order },
+        question: row.question,
+        answer: row.answer,
+        grade,
+        ...(challenge === undefined ? {} : { challenge }),
+        createdAt: row.created_at,
+      };
+    });
     return NextResponse.json({ attempts, legacyCount }, { headers: { "Cache-Control": "private, no-store" } });
   } catch {
     return NextResponse.json({ code: "ATTEMPTS_UNAVAILABLE", error: "Saved attempts could not be loaded. Check database setup and try again." }, { status: 503, headers: { "Cache-Control": "no-store" } });

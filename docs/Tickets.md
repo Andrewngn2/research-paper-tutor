@@ -247,7 +247,7 @@ These tickets come from the owner's product grilling on 2026-11-05/06. Decisions
 
 ### T0033 — Challenge a grade
 
-- **Status:** PLANNED — depends on T0032 for synthesis grades; checkpoint grades have no dependency.
+- **Status:** VERIFY — implemented on `codex/t0033-grade-challenge` pending owner review; not merged
 - **Source decision:** Grilling Q22 (b).
 - **Branch:** `codex/t0033-grade-challenge`, from the T0032 branch.
 - **Problem:** With no mentor, a correct paraphrase marked wrong has no recourse.

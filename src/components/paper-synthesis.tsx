@@ -3,9 +3,11 @@
 import { useId, useState } from "react";
 import {
   SYNTHESIS_ANSWER_MAX, SYNTHESIS_PARTS, SYNTHESIS_PROMPTS, SynthesisGradeResponseSchema, SynthesisRubricSchema,
-  emptySynthesisProgress, isSynthesisAnswerGraded, recordSynthesisGrade, setSynthesisDraft, startSynthesis, synthesisScore,
+  emptySynthesisProgress, isSynthesisAnswerGraded, recordSynthesisGrade, setSynthesisDraft, startSynthesis, synthesisGradeOfRecord, synthesisScore,
   type SynthesisGrade, type SynthesisPart, type SynthesisProgress, type SynthesisUnlock,
 } from "../lib/synthesis";
+import { SynthesisChallengeResponseSchema, applySynthesisChallenge } from "../lib/synthesis-challenge";
+import { GradeChallenge, SynthesisRubricEvidence, challengeErrorMessage, challengeView } from "./grade-challenge";
 import { notifyAiUsageChanged } from "../lib/usage-events";
 import { requireSignedInResponse } from "./use-paper-workspace";
 import styles from "./paper-synthesis.module.css";
@@ -85,6 +87,30 @@ export default function PaperSynthesis({ paperId, synthesis, unlock, onChange, e
     }
   }
 
+  /** Challenges the saved grade of one part once (T0033). Resolves to an error message, or null on success. */
+  async function challenge(part: SynthesisPart, gradedAt: string, reason: string): Promise<string | null> {
+    try {
+      // The server reads the grade from saved progress, so the latest grade must be saved first.
+      if (!await ensureSaved()) return "Your latest work is not saved yet. Resolve the save problem, then challenge again.";
+      const response = await fetch("/api/challenges", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ kind: "synthesis", paperId, part, gradedAt, reason }),
+      });
+      requireSignedInResponse(response);
+      let body: unknown = null;
+      try { body = await response.json(); } catch { /* A non-JSON gateway error has no message worth showing. */ }
+      if (!response.ok) return challengeErrorMessage(body);
+      const parsed = SynthesisChallengeResponseSchema.safeParse(body);
+      if (!parsed.success) return "The challenge result could not be read. Reload the paper to see whether it was saved.";
+      onChange((current) => applySynthesisChallenge(current, parsed.data) ?? emptySynthesisProgress(), paperId);
+      return null;
+    } catch (error: unknown) {
+      return error instanceof Error && error.message.startsWith("Log in") ? error.message : challengeErrorMessage(null);
+    } finally {
+      notifyAiUsageChanged();
+    }
+  }
+
   if (!started) {
     return <section className={styles.synthesis} aria-labelledby={`${id}-heading`}>
       <header className={styles.header}>
@@ -146,7 +172,14 @@ export default function PaperSynthesis({ paperId, synthesis, unlock, onChange, e
             <p>{status.kind === "limited" ? `You’ve reached the AI limit for now. ${status.message} Your answer is kept.` : status.message}</p>
             <button type="button" className={styles.secondary} disabled={pendingPart !== null} onClick={() => void grade(part)}>Retry grading</button>
           </div>}
-          {answer?.grade && <GradeView grade={answer.grade} gradedAt={answer.gradedAt} stale={!graded} />}
+          {answer?.grade && <GradeView grade={synthesisGradeOfRecord(answer) ?? answer.grade} original={answer.challenge?.status === "complete" ? answer.grade : null} gradedAt={answer.gradedAt} stale={!graded} />}
+          {answer?.grade && synthesis?.rubric && synthesis.rubric.id === answer.rubricId && <SynthesisRubricEvidence criteria={synthesis.rubric.parts[part]} />}
+          {answer?.grade && graded && answer.gradedAt && <GradeChallenge
+            key={`${part}:${answer.gradedAt}`}
+            challenge={challengeView(answer.challenge, answer.grade)}
+            unavailable={null}
+            onSubmit={(reason) => challenge(part, answer.gradedAt ?? "", reason)}
+          />}
         </li>;
       })}
     </ol>
@@ -157,10 +190,21 @@ export default function PaperSynthesis({ paperId, synthesis, unlock, onChange, e
   </section>;
 }
 
-function GradeView({ grade, gradedAt, stale }: { grade: SynthesisGrade; gradedAt: string | null; stale: boolean }) {
+/** A synthesis grade; with `original`, `grade` is the re-grade after a challenge and the original is kept below it. */
+function GradeView({ grade, original, gradedAt, stale }: { grade: SynthesisGrade; original: SynthesisGrade | null; gradedAt: string | null; stale: boolean }) {
   return <div className={styles.grade} data-stale={stale || undefined}>
-    <p className={styles.score}><strong>{grade.score} / {grade.maxScore}</strong>{gradedAt ? ` · graded ${formatTime(gradedAt)}` : ""}</p>
+    <p className={styles.score}><strong>{grade.score} / {grade.maxScore}</strong>{original ? " · re-graded after your challenge" : ""}{gradedAt ? ` · graded ${formatTime(gradedAt)}` : ""}</p>
     {stale && <p className={styles.staleNote}>You’ve edited this answer since it was graded. Grade it again to update the score.</p>}
+    <GradeDetails grade={grade} />
+    {original && <details className={styles.original}>
+      <summary>Original grade · {original.score} / {original.maxScore}</summary>
+      <GradeDetails grade={original} />
+    </details>}
+  </div>;
+}
+
+function GradeDetails({ grade }: { grade: SynthesisGrade }) {
+  return <>
     <p>{grade.feedback}</p>
     {grade.missingPoints.length > 0 && <div><h5>Still missing</h5><ul>{grade.missingPoints.map((item) => <li key={item}>{item}</li>)}</ul></div>}
     {grade.misconceptions.length > 0 && <div><h5>Check this</h5><ul>{grade.misconceptions.map((item) => <li key={item}>{item}</li>)}</ul></div>}
@@ -172,5 +216,5 @@ function GradeView({ grade, gradedAt, stale }: { grade: SynthesisGrade; gradedAt
       </figure>)}
     </div>}
     {grade.generalKnowledge && <p className={styles.background}><strong>General knowledge, not from the paper:</strong> {grade.generalKnowledge}</p>}
-  </div>;
+  </>;
 }

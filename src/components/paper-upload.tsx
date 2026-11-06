@@ -9,7 +9,9 @@ import { extractPaper, type PaperExtractionResult } from "../lib/pdf-extraction"
 import { AnswerGradeSchema, type AnswerGrade } from "../lib/grading";
 import type { Question } from "../lib/questions";
 import { transitionLearningStage, type LearningStage } from "../lib/learning-flow";
-import { SavedAttemptSchema, type SavedAttempt } from "../lib/attempts";
+import { SavedAttemptSchema, attemptGradeOfRecord, findAttemptForAnswer, type SavedAttempt } from "../lib/attempts";
+import { CheckpointChallengeResponseSchema } from "../lib/grade-challenge";
+import { CheckpointRubricEvidence, GradeChallenge, challengeErrorMessage, challengeView } from "./grade-challenge";
 import { groupAttemptsByPaper, summarizePaperAttempts } from "../lib/paper-results";
 import { paperDisplayName } from "../lib/paper-display";
 import { createAuthBrowserClient } from "../lib/supabase-auth";
@@ -252,12 +254,14 @@ export default function PaperUpload() {
     const session = gradingSession.current;
     updateAnswer(question.id, { saving: true, persistenceError: null });
     try {
-      await readApiResponse(await fetch("/api/attempts", {
+      const saved = await readApiResponse(await fetch("/api/attempts", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ paper: { id: paper.id, filename: paper.filename }, section: { id: selectedSection.id, title: selectedSection.title, order: selectedSection.order }, question: question.question, answer: answerText, grade }),
       }));
       if (session !== gradingSession.current) return;
-      updateAnswer(question.id, { persistence: "saved", saving: false, persistenceError: null });
+      // The attempt id lets this grade be challenged later (T0033).
+      const attemptId = z.object({ id: z.string().uuid() }).safeParse(saved);
+      updateAnswer(question.id, { persistence: "saved", saving: false, persistenceError: null, ...(attemptId.success ? { attemptId: attemptId.data.id } : {}) });
       await refreshAttempts();
     } catch (saveError) {
       if (session !== gradingSession.current) return;
@@ -279,7 +283,7 @@ export default function PaperUpload() {
       if (existing.persistence !== "saved") await saveCompletedAttempt(question, answerText, existing.grade);
       return;
     }
-    updateAnswer(question.id, { draft: answerText, submitted: answerText, grade: null, gradedAnswer: null, gradingError: null, isGrading: true, persistence: "idle" });
+    updateAnswer(question.id, { draft: answerText, submitted: answerText, grade: null, gradedAnswer: null, gradingError: null, isGrading: true, persistence: "idle", attemptId: null });
     try {
       const result = await readApiResponse(await fetch("/api/grade", {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -293,6 +297,33 @@ export default function PaperUpload() {
     } catch (gradingError) {
       if (session !== gradingSession.current) return;
       updateAnswer(question.id, { gradingError: gradingError instanceof Error ? gradingError.message : "Grading could not be completed.", isGrading: false });
+    } finally { notifyAiUsageChanged(); }
+  }
+
+  /** Challenges a saved checkpoint grade once (T0033). Resolves to an error message, or null on success. */
+  async function challengeCheckpointGrade(attemptId: string, questionId: string, reason: string): Promise<string | null> {
+    try {
+      const response = await fetch("/api/challenges", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ kind: "checkpoint", attemptId, questionId, reason }),
+      });
+      requireSignedInResponse(response);
+      let body: unknown = null;
+      try { body = await response.json(); } catch { /* A non-JSON gateway error has no message worth showing. */ }
+      if (!response.ok) {
+        // Already challenged (for example in another tab): reload so the stored decision shows.
+        if (response.status === 409) void refreshAttempts();
+        return challengeErrorMessage(body);
+      }
+      const parsed = CheckpointChallengeResponseSchema.safeParse(body);
+      if (!parsed.success) {
+        void refreshAttempts();
+        return "The challenge result could not be read. Reload to see whether it was saved.";
+      }
+      setSavedAttempts((current) => current.map((attempt) => attempt.id === parsed.data.attemptId ? { ...attempt, challenge: parsed.data.challenge } : attempt));
+      return null;
+    } catch (challengeError: unknown) {
+      return challengeError instanceof Error && challengeError.message.startsWith("Log in") ? challengeError.message : challengeErrorMessage(null);
     } finally { notifyAiUsageChanged(); }
   }
 
@@ -859,6 +890,26 @@ export default function PaperUpload() {
                           const followUp = grade && paper && selectedSection && (grade.missingConcepts.length > 0 || grade.misconceptions.length > 0)
                             ? <div className={styles.checkpointFollowUp}><AskFollowUp key={`${question.id}:${answer.gradedAnswer}`} paperId={paper.id} section={selectedSection} context={{ kind: "checkpoint", label: checkpointFollowUpLabel(question.question, grade.missingConcepts, grade.misconceptions) }} onSave={saveReaderQuestion} /></div>
                             : null;
+                          // T0033: the saved attempt holds any challenge; its re-grade is the score of record.
+                          const attempt = grade && paper && selectedSection
+                            ? findAttemptForAnswer(savedAttempts, { attemptId: answer.attemptId, paperId: paper.id, sectionId: selectedSection.id, question: question.question, answer: answer.gradedAnswer ?? "" })
+                            : null;
+                          const challenge = attempt?.challenge?.status === "complete" ? attempt.challenge : null;
+                          const recordGrade = attempt ? attemptGradeOfRecord(attempt) : grade;
+                          const challengePanel = grade && selectedSection
+                            ? <div className={styles.checkpointChallenge}>
+                              <CheckpointRubricEvidence rubric={question.gradingRubric} section={selectedSection} />
+                              <GradeChallenge
+                                key={`${question.id}:${answer.gradedAnswer}`}
+                                challenge={attempt ? challengeView(attempt.challenge, attempt.grade) : null}
+                                unavailable={attempt ? null
+                                  : attemptsLoading ? "Loading your saved answers…"
+                                  : answer.persistence === "failed" ? "Save this answer (Retry saving) to be able to challenge its grade."
+                                  : "The grade can be challenged once this answer is saved."}
+                                onSubmit={(reason) => attempt ? challengeCheckpointGrade(attempt.id, question.id, reason) : Promise.resolve("Save this answer before challenging its grade.")}
+                              />
+                            </div>
+                            : null;
 
                           return (<>
                             <article className={styles.generatedQuestion} aria-live="polite" aria-atomic="true">
@@ -903,15 +954,14 @@ export default function PaperUpload() {
                                     <button type="button" className={styles.retryGrade} disabled={answer.isGrading || answer.submitted === null} onClick={() => void gradeAnswer(question, answer.submitted ?? answer.draft)}>Retry grading</button>
                                   </div>
                                 )}
-                                {isCurrentGrade && answer.grade && (
+                                {isCurrentGrade && answer.grade && recordGrade && (
                                   <section className={styles.gradingFeedback} aria-label="Answer feedback">
-                                    <h3>Feedback · {answer.grade.score} / {answer.grade.maxScore}</h3>
-                                    <p>{answer.grade.feedback}</p>
-                                    <div className={styles.feedbackColumns}>
-                                      <div><h4>Correct concepts</h4>{answer.grade.correctConcepts.length ? <ul>{answer.grade.correctConcepts.map((concept, index) => <li key={`correct-${index}`}>{concept}</li>)}</ul> : <p>None identified yet.</p>}</div>
-                                      <div><h4>Missing concepts</h4>{answer.grade.missingConcepts.length ? <ul>{answer.grade.missingConcepts.map((concept, index) => <li key={`missing-${index}`}>{concept}</li>)}</ul> : <p>None identified.</p>}</div>
-                                      <div><h4>Misconceptions</h4>{answer.grade.misconceptions.length ? <ul>{answer.grade.misconceptions.map((concept, index) => <li key={`misconception-${index}`}>{concept}</li>)}</ul> : <p>None identified.</p>}</div>
-                                    </div>
+                                    <h3>Feedback · {recordGrade.score} / {recordGrade.maxScore}{challenge ? " · re-graded after your challenge" : ""}</h3>
+                                    <AnswerGradeDetails grade={recordGrade} />
+                                    {challenge && <details className={styles.questionHint}>
+                                      <summary>Original grade · {answer.grade.score} / {answer.grade.maxScore}</summary>
+                                      <AnswerGradeDetails grade={answer.grade} />
+                                    </details>}
                                   </section>
                                 )}
                                 {isCurrentGrade && answer.persistenceError && answer.grade && (
@@ -930,6 +980,7 @@ export default function PaperUpload() {
                                 <button type="button" disabled={questionIndex === questionSet.questions.length - 1} onClick={() => setQuestionIndex((current) => current + 1)}>Next →</button>
                               </nav>
                             </article>
+                            {challengePanel}
                             {followUp}
                           </>);
                         })()}
@@ -1043,7 +1094,7 @@ export default function PaperUpload() {
                   <summary>{group.attempts.length} saved answer{group.attempts.length === 1 ? "" : "s"}</summary>
                   {group.attempts.map((attempt) => (
                     <div key={attempt.id} className={styles.savedAttempt}>
-                      <p className={styles.questionSetSource}>{attempt.section.title} · {attempt.grade.score} / {attempt.grade.maxScore} · {new Date(attempt.createdAt).toLocaleDateString()}</p>
+                      <p className={styles.questionSetSource}>{attempt.section.title} · {attemptGradeOfRecord(attempt).score} / {attempt.grade.maxScore}{attempt.challenge?.status === "complete" ? ` (challenged; originally ${attempt.grade.score})` : ""} · {new Date(attempt.createdAt).toLocaleDateString()}</p>
                       <p><strong>{attempt.question}</strong></p>
                       <p>{attempt.answer}</p>
                       <button type="button" className={styles.deleteButton} disabled={deletingAllAttempts || deletingAttemptId !== null} onClick={() => void deleteSavedAttempts(attempt.id)}>
@@ -1130,6 +1181,17 @@ function researchSection(paper: PaperWorkspace) {
   return eligible.find((section) => /limitation|discussion|conclusion|future/i.test(section.title))
     ?? eligible.find((section) => /introduction/i.test(section.title))
     ?? eligible.find((section) => !/front matter|reference|bibliography/i.test(section.title));
+}
+
+function AnswerGradeDetails({ grade }: { grade: AnswerGrade }) {
+  return (<>
+    <p>{grade.feedback}</p>
+    <div className={styles.feedbackColumns}>
+      <div><h4>Correct concepts</h4>{grade.correctConcepts.length ? <ul>{grade.correctConcepts.map((concept, index) => <li key={`correct-${index}`}>{concept}</li>)}</ul> : <p>None identified yet.</p>}</div>
+      <div><h4>Missing concepts</h4>{grade.missingConcepts.length ? <ul>{grade.missingConcepts.map((concept, index) => <li key={`missing-${index}`}>{concept}</li>)}</ul> : <p>None identified.</p>}</div>
+      <div><h4>Misconceptions</h4>{grade.misconceptions.length ? <ul>{grade.misconceptions.map((concept, index) => <li key={`misconception-${index}`}>{concept}</li>)}</ul> : <p>None identified.</p>}</div>
+    </div>
+  </>);
 }
 
 function GuideItem({ item }: { item: { text: string; sourceEvidence: string } }) {
