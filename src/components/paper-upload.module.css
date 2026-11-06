@@ -577,3 +577,11 @@
 .questionNavigation button:not(:disabled) { color: var(--ws-highlight); }
 .stageSteps li[data-state="current"] { border-color: var(--ws-highlight); color: var(--ws-highlight); }
 .extraction .textButton { color: var(--ws-highlight); }
+
+/* Side-by-side reading: the passage pane takes the sidebar's room. */
+.paperLayout[data-reading="split"] { grid-template-columns: minmax(0, 1fr); }
+.paperLayout[data-reading="split"] > :not(.paperMain) { display: none; }
+/* Hiding the sidebar widens .paperMain past the 940px container query; keep the workspace stacked so the split owns the width. */
+.paperLayout[data-reading="split"] .workspace { grid-template-columns: minmax(0, 1fr); }
+.paperLayout[data-reading="split"] .pdfPane { position: static; }
+.paperLayout[data-reading="split"] .extraction { padding: 24px 0 0; }

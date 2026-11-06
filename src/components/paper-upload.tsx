@@ -29,6 +29,7 @@ import PaperDetailsPanel from "./paper-details-panel";
 import styles from "./paper-upload.module.css";
 import BeginnerLesson from "./beginner-lesson";
 import LearningToolbar from "./learning-toolbar";
+import { PassagePane, SplitReader, useWideContainer } from "./split-reader";
 import { emptyBeginnerProgress, isHelpRequest, requestLessonHelp } from "../lib/beginner-lesson";
 import { normalizeArxivInput, parseArxivUrl } from "../lib/arxiv-url";
 import type { ArxivProgress } from "../lib/arxiv-stream";
@@ -63,6 +64,11 @@ export default function PaperUpload() {
   const [isImporting, setIsImporting] = useState(false);
   const arxivInputRef = useRef<HTMLInputElement>(null);
   const learningPanelRef = useRef<HTMLElement>(null);
+  // Measure main and sidebar together: hiding the sidebar widens the main column, which would make the split flicker.
+  const paperLayoutRef = useRef<HTMLDivElement>(null);
+  const passageRef = useRef<HTMLDivElement>(null);
+  const wideLayout = useWideContainer(paperLayoutRef, 1000);
+  const [passagePaneOpen, setPassagePaneOpen] = useState(true);
   const arxivController = useRef<AbortController | null>(null);
   useEffect(() => () => arxivController.current?.abort(), []);
   const [paperOpening, setPaperOpening] = useState(false);
@@ -131,6 +137,10 @@ export default function PaperUpload() {
   const learningReady = extraction?.status === "success" && sections.length > 0;
   // Older guides are read beside the paper; the beginner lesson shows the passage itself.
   const originalOpen = !learningReady || (originalChoice ?? (activeView === "guide" && Boolean(guide) && !guide?.beginner && stage !== "PREVIEW"));
+  const lessonStep = activeView === "guide" && guide?.beginner?.suitable && guideArtifact ? (sectionProgress.beginner?.[guideArtifact.id] ?? emptyBeginnerProgress()).step : null;
+  // The passage sits beside the lesson's Read and Check steps, and beside an open checkpoint, when there is room.
+  const splitEligible = wideLayout && Boolean(selectedSection) && (lessonStep === "reading" || lessonStep === "practice" || (activeView === "questions" && hasQuestions));
+  const splitActive = splitEligible && passagePaneOpen;
   const canStartCheckpoint = Boolean(guide?.beginner) || stage === "READING" || Boolean(paper?.metadata?.arxivId && !questionSet);
   const busy = paperOpening || isExtracting || pdfSaving || isGenerating || isGeneratingGuide || Object.values(answerActivity).some((item) => item.isGrading || item.saving);
 
@@ -649,7 +659,7 @@ export default function PaperUpload() {
       );
     }
     return (
-      <div className={styles.paperLayout}>
+      <div ref={paperLayoutRef} className={styles.paperLayout} data-reading={splitActive ? "split" : undefined}>
         <div className={styles.paperMain}>
         <div className={styles.workspaceHeading}>
           <nav className={styles.breadcrumb} aria-label="Breadcrumb"><Link href="/dashboard/papers">Library</Link><span aria-hidden="true">/</span></nav>
@@ -677,6 +687,8 @@ export default function PaperUpload() {
             originalOpen={originalOpen}
             originalId={`${id}-original`}
             onToggleOriginal={() => setOriginalChoice(!originalOpen)}
+            passageOpen={splitEligible ? passagePaneOpen : undefined}
+            onTogglePassage={splitEligible ? () => setPassagePaneOpen((open) => !open) : undefined}
             menu={<div className={styles.menuActions}>
               {artifacts.some((item) => item.kind === "guide") && <label>Lesson version<select aria-label="Saved lesson version" value={sectionProgress.guideId ?? ""} disabled={busy || historyLoading} onChange={(event) => { const guideId = event.currentTarget.value; updateSection(selectedSectionId, (current) => ({ ...current, guideId: guideId || null, activeView: "guide", stage: current.stage === "PREVIEW" ? "READING" : current.stage })); }}><option value="" disabled>Choose a saved lesson</option>{artifacts.filter((item) => item.kind === "guide").sort((a,b) => b.version - a.version).map((item) => <option key={item.id} value={item.id}>Version {item.version} · {new Date(item.createdAt).toLocaleString()}</option>)}</select></label>}
               {artifacts.some((item) => item.kind === "questions") && <label>Checkpoint version<select aria-label="Saved checkpoint version" value={sectionProgress.questionSetId ?? ""} disabled={busy || historyLoading} onChange={(event) => { const questionSetId = event.currentTarget.value; updateSection(selectedSectionId, (current) => ({ ...current, questionSetId: questionSetId || null, activeView: "questions", questionIndex: 0, stage: "CHECKPOINT" })); }}><option value="" disabled>Choose a saved checkpoint</option>{artifacts.filter((item) => item.kind === "questions").sort((a,b) => b.version - a.version).map((item) => <option key={item.id} value={item.id}>Version {item.version} · {new Date(item.createdAt).toLocaleString()}</option>)}</select></label>}
@@ -695,6 +707,7 @@ export default function PaperUpload() {
           </section>}
         {extraction && (
           <section ref={learningPanelRef} tabIndex={-1} id="learning-panel" className={styles.extraction} aria-label="Learning">
+            <SplitReader pane={splitActive && selectedSection ? <PassagePane key={selectedSection.id} section={selectedSection} passageRef={passageRef} /> : null}>
             {extraction.status === "success" ? (
               <>
                 {paper && sections.length > 0 && (
@@ -743,6 +756,7 @@ export default function PaperUpload() {
                       hasNext={hasNextSection}
                       onContinue={() => { if (hasNextSection) selectSection(sections[sectionIndex + 1].id); else updateSection(selectedSectionId, (current) => ({ ...current, beginner: { ...current.beginner, [guideArtifact.id]: { ...(current.beginner?.[guideArtifact.id] ?? emptyBeginnerProgress()), step: "reading" } } })); }}
                       onFinish={async () => { if (await workspace.flush()) router.push("/dashboard"); }}
+                      passageInPane={splitActive}
                     />}
                     {activeView === "guide" && guide && !guide.beginner && stage !== "PREVIEW" && (
                       <section className={styles.sectionGuide} aria-label={`Reading guide for ${guide.sourceSection.title}`}>
@@ -895,6 +909,7 @@ export default function PaperUpload() {
                 {extraction.error.message}
               </p>
             )}
+            </SplitReader>
           </section>
         )}
         {!extraction && selectedFile && <section className={styles.emptyLearning} aria-label="Learning workspace"><h2>Extract the paper to continue</h2></section>}

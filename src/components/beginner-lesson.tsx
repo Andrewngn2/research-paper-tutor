@@ -71,8 +71,10 @@ function Check({ question, answer, onSubmit, children }: { question: BeginnerCho
   </div>;
 }
 
-type Props = { lesson: Lesson; section: SelectedSection; progress: BeginnerProgress; onChange: (update: (current: BeginnerProgress) => BeginnerProgress) => void; onContinue: () => void; hasNext: boolean; onFinish: () => Promise<void> };
-export default function BeginnerLesson({ lesson, section, progress, onChange, onContinue, hasNext, onFinish }: Props) {
+type Props = { lesson: Lesson; section: SelectedSection; progress: BeginnerProgress; onChange: (update: (current: BeginnerProgress) => BeginnerProgress) => void; onContinue: () => void; hasNext: boolean; onFinish: () => Promise<void>;
+  /** True when the passage is already shown in the side-by-side pane, so the lesson does not repeat it. */
+  passageInPane: boolean };
+export default function BeginnerLesson({ lesson, section, progress, onChange, onContinue, hasNext, onFinish, passageInPane }: Props) {
   const id = useId();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -189,7 +191,7 @@ export default function BeginnerLesson({ lesson, section, progress, onChange, on
     {progress.step === "reading" && <div className={styles.card}>
       <h4 className={styles.stepTitle}>Read the passage</h4>
       <p className={styles.lead}>Take your time. The words you just learned are below if you need them.</p>
-      {passage}
+      {passageInPane ? <p className={styles.note}>The passage is open on the left.</p> : passage}
       {lesson.essentialTerms.length > 0 && <details className={styles.more}><summary>Key words</summary>{termList(lesson.essentialTerms, false)}</details>}
       <div className={styles.actions}><div className={styles.quietActions}>{helpLink()}</div><button type="button" className={styles.primary} onClick={() => setStep("practice")}>Answer two questions</button></div>
     </div>}
@@ -251,7 +253,7 @@ export default function BeginnerLesson({ lesson, section, progress, onChange, on
         </div>
       </div>}
 
-      <details className={styles.more}><summary>Reread the passage</summary>{passage}</details>
+      {!passageInPane && <details className={styles.more}><summary>Reread the passage</summary>{passage}</details>}
     </>}
 
     {progress.step === "recap" && <div className={styles.card}>
