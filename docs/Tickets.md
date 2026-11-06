@@ -209,7 +209,7 @@ These tickets come from the owner's product grilling on 2026-11-05/06. Decisions
 
 ### T0030 — AI-call estimate at import and a higher daily allowance
 
-- **Status:** PLANNED — depends on T0029.
+- **Status:** VERIFY — implemented on `codex/t0030-usage-estimate` pending owner review; not merged
 - **Source decision:** Grilling Q15 (b + c).
 - **Branch:** `codex/t0030-usage-estimate`, from the T0029 branch.
 - **Problem:** A 12-section paper needs about 70 AI calls against a 40-call account limit, so learners hit "limit reached" mid-paper with no warning.

@@ -11,6 +11,18 @@ const LOW_REMAINING = 5;
 const RADIUS = 8;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
+export type DailyUsageResult = { status: "signed-out" } | { status: "ready"; usage: DailyUsage };
+
+/** Reads today's AI allowance from `GET /api/usage`. Throws when the response is missing or malformed. */
+export async function fetchDailyUsage(signal: AbortSignal): Promise<DailyUsageResult> {
+  const response = await fetch("/api/usage", { cache: "no-store", signal });
+  if (response.status === 401) return { status: "signed-out" };
+  if (!response.ok) throw new Error("Usage unavailable.");
+  const parsed = DailyUsageSchema.safeParse(await response.json());
+  if (!parsed.success) throw new Error("Usage could not be read.");
+  return { status: "ready", usage: parsed.data };
+}
+
 export function formatResetTime(resetsAt: string): string {
   const date = new Date(resetsAt);
   if (Number.isNaN(date.getTime())) return "";
@@ -31,14 +43,9 @@ export default function UsageMeter() {
     inFlight.current = controller;
     const { signal } = controller;
     try {
-      const response = await fetch("/api/usage", { cache: "no-store", signal });
+      const result = await fetchDailyUsage(signal);
       if (signal.aborted) return;
-      if (response.status === 401) { setState({ status: "signed-out" }); return; }
-      if (!response.ok) throw new Error("Usage unavailable.");
-      const parsed = DailyUsageSchema.safeParse(await response.json());
-      if (signal.aborted) return;
-      if (!parsed.success) throw new Error("Usage could not be read.");
-      setState({ status: "ready", usage: parsed.data });
+      setState(result);
     } catch {
       if (signal.aborted) return;
       setState((current) => current.status === "signed-out" ? current : { status: "error" });
