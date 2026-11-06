@@ -35,7 +35,11 @@ No application defect remains from T0001 verification. Development-tooling audit
 | F024 | Reader answers sometimes put general knowledge in the unlabeled answer text (2 of 6 live samples), and `notInSection` is sometimes true when the section partly answers | Future AI-quality ticket | Open; T0027 |
 | F025 | `/api/ask` has no automated route or retry tests; the route buffers the body before the 8 KB check when content-length is absent | Future test ticket | Open; T0027 |
 | F026 | The reader-question box and follow-up duplicate their textarea/error/Ask markup, and each instance reads `/api/usage` separately | Future cleanup | Open; T0027 |
-| F027 | Progress for one paper is limited to 2 MB; 20 maximum-size questions per section is about 120 KB, so about 16 fully loaded sections would hit the save limit | Future persistence ticket | Open; T0027 |
+| F027 | Progress for one paper is limited to 2 MB; 20 maximum-size questions per section is about 120 KB, so about 17 fully loaded sections would hit the save limit | Future persistence ticket | Open; T0027 |
+| F028 | The reader question and context label are not wrapped in begin/end delimiters in the Gemini prompt (`src/lib/gemini.ts`, the `answerReaderQuestion` prompt build). This is a prompt-injection surface limited to the asker's own answer; quotes are still verified against the real section | Future security hardening | Open; T0027 |
+| F029 | Two 30 s Gemini attempts can reach the route's 60 s maxDuration (`src/app/api/ask/route.ts`, `src/lib/gemini.ts`). Today only invalid-response errors are retried, so a timeout isn't retried | Future reliability | Open; T0027 |
+| F030 | A model quote over 400 characters fails the whole answer instead of being dropped (`src/lib/reader-questions.ts`, the evidence schema) | Future AI-quality ticket | Open; T0027 |
+| F031 | If the divider unmounts mid-drag, the width it reached isn't saved until the next resize; a click with no movement can shift the divider by the grab offset (`src/components/split-reader.tsx`) | Future UX polish | Open; T0027 |
 
 These entries are reminders for existing ticket decisions, not authorization to implement them early.
 
