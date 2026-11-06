@@ -35,6 +35,8 @@ import { appendReaderQuestion, checkpointFollowUpLabel, type ReaderQuestionEntry
 import { emptyBeginnerProgress, isHelpRequest, requestLessonHelp } from "../lib/beginner-lesson";
 import { normalizeArxivInput, parseArxivUrl } from "../lib/arxiv-url";
 import type { ArxivProgress } from "../lib/arxiv-stream";
+import { buildSectionOutline, detectBadSplit, isBackMatterTitle, markOutlineReviewed, mergeOutlineEntryIntoPrevious, navigableSections, selectNavigableSectionId, setOutlineEntrySkipped, unmergeOutlineEntry, type SectionOutline } from "../lib/section-outline";
+import SectionOutlinePanel from "./section-outline";
 
 type AnswerActivity = { isGrading: boolean; gradingError: string | null; persistenceError: string | null; saving: boolean };
 type LocalAnswer = Omit<WorkspaceAnswer, "persistence"> & Omit<AnswerActivity, "saving"> & { persistence: "idle" | "saving" | "saved" | "failed" };
@@ -97,6 +99,8 @@ export default function PaperUpload() {
   // null follows the default for the current view; a click records an explicit choice.
   const [originalChoice, setOriginalChoice] = useState<boolean | null>(null);
   const [loadedArtifacts, setArtifacts] = useState<GenerationArtifact[]>([]);
+  // The paper whose outline the learner reopened from the toolbar; an unreviewed outline is shown regardless.
+  const [outlinePaperId, setOutlinePaperId] = useState<string | null>(null);
   // Loading state is derived from which section's saved history has finished loading.
   const [historyStatus, setHistoryStatus] = useState<{ key: string | null; error: string | null }>({ key: null, error: null });
   const pdfUrlRef = useRef<string | null>(null);
@@ -114,8 +118,11 @@ export default function PaperUpload() {
   const errorId = `${id}-error`;
   const controlLabel = selectedFile || paper ? "Choose another paper" : "Choose a paper";
   const describedBy = `${descriptionId} ${selectionId}${error ? ` ${errorId}` : ""}`;
-  const sections = paper?.sections ?? [];
-  const selectedSectionId = progress.sectionId ?? sections[0]?.id ?? "";
+  // Lessons, navigation, progress and completion use the outline's included sections; merged runs get derived ids.
+  const outlineEntries = buildSectionOutline(paper?.sections ?? [], progress.outline);
+  const sections = navigableSections(outlineEntries);
+  const selectedSectionId = selectNavigableSectionId(outlineEntries, progress.sectionId) ?? "";
+  const outlineOpen = paper !== null && (progress.outline?.reviewed === false || outlinePaperId === paper.id);
   const selectedSection = sections.find(({ id }) => id === selectedSectionId) ?? sections[0];
   const sectionProgress = progress.sections[selectedSectionId] ?? emptySectionProgress();
   const { stage, questionIndex, activeView } = sectionProgress;
@@ -138,10 +145,10 @@ export default function PaperUpload() {
   }));
   const learningReady = extraction?.status === "success" && sections.length > 0;
   // Older guides are read beside the paper; the beginner lesson shows the passage itself.
-  const originalOpen = !learningReady || (originalChoice ?? (activeView === "guide" && Boolean(guide) && !guide?.beginner && stage !== "PREVIEW"));
+  const originalOpen = !outlineOpen && (!learningReady || (originalChoice ?? (activeView === "guide" && Boolean(guide) && !guide?.beginner && stage !== "PREVIEW")));
   const lessonStep = activeView === "guide" && guide?.beginner?.suitable && guideArtifact ? (sectionProgress.beginner?.[guideArtifact.id] ?? emptyBeginnerProgress()).step : null;
   // The passage sits beside the lesson's Read and Check steps, and beside an open checkpoint, when there is room.
-  const splitEligible = wideLayout && Boolean(selectedSection) && (lessonStep === "reading" || lessonStep === "practice" || (activeView === "questions" && hasQuestions));
+  const splitEligible = wideLayout && !outlineOpen && Boolean(selectedSection) && (lessonStep === "reading" || lessonStep === "practice" || (activeView === "questions" && hasQuestions));
   const splitActive = splitEligible && passagePaneOpen;
   const canStartCheckpoint = Boolean(guide?.beginner) || stage === "READING" || Boolean(paper?.metadata?.arxivId && !questionSet);
   const busy = paperOpening || isExtracting || pdfSaving || isGenerating || isGeneratingGuide || Object.values(answerActivity).some((item) => item.isGrading || item.saving);
@@ -374,12 +381,11 @@ export default function PaperUpload() {
       setArxivProgress(null);
       router.push(paperHref(saved.paper.id));
       setNotice(saved.paper.metadata?.fullTextAvailable ? null : "Only the abstract was available. Upload the PDF for full coverage.");
+      // The outline opens first, so no lesson is generated until the learner has chosen their sections.
       if (!saved.duplicate) {
         const section = researchSection(saved.paper);
-        if (section) {
-          updateProgress((current) => ({ ...current, sectionId: section.id }));
-          await generate("guide", false, saved.paper);
-        } else setError("No section is short enough for question generation. The extracted text is available for reading.");
+        if (section) updateProgress((current) => ({ ...current, sectionId: section.id }));
+        else setError("No section is short enough for question generation. The extracted text is available for reading.");
       }
     } catch (reason) {
       if (controller.signal.aborted) setNotice("Import cancelled.");
@@ -413,6 +419,23 @@ export default function PaperUpload() {
       }
     } catch (openError) { setError(openError instanceof Error ? openError.message : "This paper could not be opened."); }
     finally { setPaperOpening(false); }
+  }
+
+  /** Applies an outline change. A selection that is skipped or merged away moves to the row now holding it. */
+  function changeOutline(update: (outline: SectionOutline | undefined) => SectionOutline) {
+    if (!paper || busy) return;
+    const outline = update(progress.outline);
+    const sectionId = selectNavigableSectionId(buildSectionOutline(paper.sections, outline), selectedSectionId || null);
+    if (sectionId !== selectedSectionId) {
+      invalidateRequests();
+      setArtifacts([]);
+    }
+    updateProgress((current) => ({ ...current, outline, sectionId }));
+  }
+
+  function closeOutline() {
+    if (progress.outline?.reviewed === false) updateProgress((current) => ({ ...current, outline: markOutlineReviewed(current.outline) }));
+    setOutlinePaperId(null);
   }
 
   function selectSection(sectionId: string) {
@@ -466,10 +489,10 @@ export default function PaperUpload() {
     } catch (loadError) { setHistoryStatus((current) => ({ ...current, error: loadError instanceof Error ? loadError.message : "Older versions could not be loaded." })); }
   }
 
-  async function generate(kind: "guide" | "questions", regenerate = false, imported?: PaperWorkspace) {
-    const targetPaper = imported ?? paper;
-    const targetSection = imported ? researchSection(imported) : selectedSection;
-    if (!targetPaper || !targetSection || !workspace.userId || (!imported && (busy || historyLoading))) return;
+  async function generate(kind: "guide" | "questions", regenerate = false) {
+    const targetPaper = paper;
+    const targetSection = selectedSection;
+    if (!targetPaper || !targetSection || !workspace.userId || busy || historyLoading) return;
     if (regenerate && !window.confirm(`Create a new ${kind === "guide" ? "lesson" : "checkpoint"} version? This uses your AI allowance. Existing versions and answers stay saved.`)) return;
     const requests = kind === "guide" ? guideGenerationRequest : questionGenerationRequest;
     const request = ++requests.current;
@@ -557,8 +580,6 @@ export default function PaperUpload() {
   }, [view.name]);
 
   const activityCalendar = buildActivityCalendar(savedAttempts);
-  const importing = isImporting && !isGenerating;
-  const generatingAfterImport = isImporting && isGenerating;
   const paperTitle = paper?.metadata?.title ?? paper?.filename ?? selectedFile?.name ?? null;
   const saveProblem = workspace.saveStatus === "failed" || workspace.saveStatus === "conflict";
   const saveLabel = workspace.saveStatus === "saved" ? "All changes saved to your account" : workspace.saveStatus === "saving" ? "Saving your progress…" : workspace.saveStatus === "conflict" ? "Conflicting saved versions" : workspace.saveStatus === "failed" ? "Save failed" : "";
@@ -591,13 +612,13 @@ export default function PaperUpload() {
                 aria-describedby={arxivError ? `${id}-arxiv-error` : undefined}
                 aria-invalid={arxivError ? true : undefined}
               />
-              <button className={styles.extractButton} disabled={busy} type="submit">{importing ? "Importing…" : "Explore paper"}</button>
+              <button className={styles.extractButton} disabled={busy} type="submit">{isImporting ? "Importing…" : "Explore paper"}</button>
             </div>
             {arxivError && <p id={`${id}-arxiv-error`} className={styles.error} role="alert">{arxivError}</p>}
           </form>
-          {(importing || generatingAfterImport) && (
+          {isImporting && (
             <div className={styles.importStatus}>
-              <p role="status" aria-live="polite" className={isGeneratingGuide ? styles.thinkingInline : styles.working}>{isGeneratingGuide && <OrbDots />}{isGeneratingGuide ? "Paper imported. Preparing a vocabulary-first lesson…" : arxivProgress ? ARXIV_PROGRESS[arxivProgress] : "Retrieving the paper from arXiv…"}</p>
+              <p role="status" aria-live="polite" className={styles.working}>{arxivProgress ? ARXIV_PROGRESS[arxivProgress] : "Retrieving the paper from arXiv…"}</p>
               {arxivProgress && arxivProgress !== "saving" && <button type="button" className={styles.retryGrade} onClick={() => arxivController.current?.abort()}>Cancel import</button>}
             </div>
           )}
@@ -690,7 +711,7 @@ export default function PaperUpload() {
         )}
         {paper?.metadata?.warnings.map((warning) => <p key={warning} className={styles.paperWarning} role="status">{warning}</p>)}
         <div className={styles.workspace}>
-          {learningReady && <LearningToolbar
+          {learningReady && !outlineOpen && <LearningToolbar
             sections={sections}
             sectionIndex={sectionIndex}
             onSelectSection={selectSection}
@@ -703,6 +724,7 @@ export default function PaperUpload() {
             passageOpen={splitEligible ? passagePaneOpen : undefined}
             onTogglePassage={splitEligible ? () => setPassagePaneOpen((open) => !open) : undefined}
             passageId={`${id}-passage`}
+            onOpenOutline={() => { if (paper) setOutlinePaperId(paper.id); }}
             menu={<div className={styles.menuActions}>
               {artifacts.some((item) => item.kind === "guide") && <label>Lesson version<select aria-label="Saved lesson version" value={sectionProgress.guideId ?? ""} disabled={busy || historyLoading} onChange={(event) => { const guideId = event.currentTarget.value; updateSection(selectedSectionId, (current) => ({ ...current, guideId: guideId || null, activeView: "guide", stage: current.stage === "PREVIEW" ? "READING" : current.stage })); }}><option value="" disabled>Choose a saved lesson</option>{artifacts.filter((item) => item.kind === "guide").sort((a,b) => b.version - a.version).map((item) => <option key={item.id} value={item.id}>Version {item.version} · {new Date(item.createdAt).toLocaleString()}</option>)}</select></label>}
               {artifacts.some((item) => item.kind === "questions") && <label>Checkpoint version<select aria-label="Saved checkpoint version" value={sectionProgress.questionSetId ?? ""} disabled={busy || historyLoading} onChange={(event) => { const questionSetId = event.currentTarget.value; updateSection(selectedSectionId, (current) => ({ ...current, questionSetId: questionSetId || null, activeView: "questions", questionIndex: 0, stage: "CHECKPOINT" })); }}><option value="" disabled>Choose a saved checkpoint</option>{artifacts.filter((item) => item.kind === "questions").sort((a,b) => b.version - a.version).map((item) => <option key={item.id} value={item.id}>Version {item.version} · {new Date(item.createdAt).toLocaleString()}</option>)}</select></label>}
@@ -724,7 +746,19 @@ export default function PaperUpload() {
             <SplitReader pane={splitActive && selectedSection ? <PassagePane key={selectedSection.id} id={`${id}-passage`} section={selectedSection} passageRef={passageRef}>{readerQuestions(true)}</PassagePane> : null}>
             {extraction.status === "success" ? (
               <>
-                {paper && sections.length > 0 && (
+                {paper && outlineOpen && <SectionOutlinePanel
+                  entries={outlineEntries}
+                  warning={detectBadSplit(paper.sections)}
+                  isPdfUpload={!paper.metadata?.arxivId}
+                  reviewed={progress.outline?.reviewed !== false}
+                  disabled={busy}
+                  onSkip={(entryId, skip) => changeOutline((outline) => setOutlineEntrySkipped(paper.sections, outline, entryId, skip))}
+                  onMerge={(entryId) => changeOutline((outline) => mergeOutlineEntryIntoPrevious(paper.sections, outline, entryId))}
+                  onUnmerge={(entryId) => changeOutline((outline) => unmergeOutlineEntry(paper.sections, outline, entryId))}
+                  onDone={closeOutline}
+                  onImportArxiv={startAnotherPaper}
+                />}
+                {paper && sections.length > 0 && !outlineOpen && (
                   <div className={styles.questionGenerator}>
                     {/* The step bar belongs to older reading guides; beginner lessons have their own. */}
                     {guide && !guide.beginner && <StageSteps stage={stage} />}
@@ -1069,7 +1103,7 @@ function StageSteps({ stage }: { stage: LearningStage }) {
 }
 
 function researchSection(paper: PaperWorkspace) {
-  const eligible = paper.sections.filter((section) => section.content.trim().length > 0 && section.content.length <= 100_000);
+  const eligible = paper.sections.filter((section) => section.content.trim().length > 0 && section.content.length <= 100_000 && !isBackMatterTitle(section.title));
   return eligible.find((section) => /limitation|discussion|conclusion|future/i.test(section.title))
     ?? eligible.find((section) => /introduction/i.test(section.title))
     ?? eligible.find((section) => !/front matter|reference|bibliography/i.test(section.title));

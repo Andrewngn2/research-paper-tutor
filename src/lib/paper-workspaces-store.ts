@@ -8,9 +8,10 @@ import { SelectedSectionSchema, type SelectedSection } from "./questions";
 import {
   CreatePaperWorkspaceSchema, MAX_ORIGINAL_PDF_BYTES, PAPER_PDF_BUCKET, PaperIdSchema,
   PaperSummarySchema, PaperWorkspaceSchema, SaveWorkspaceProgressSchema,
-  emptyWorkspaceProgress, progressMatchesPaper, type PaperWorkspace,
+  initialWorkspaceProgress, progressMatchesPaper, type PaperWorkspace,
 } from "./paper-workspaces";
 import { WorkspaceError } from "./paper-workspaces-http";
+import { resolveLearningSection } from "./section-outline";
 
 const SUMMARY_COLUMNS = "id,filename,pdf_path,created_at,updated_at,revision";
 const WORKSPACE_COLUMNS = `${SUMMARY_COLUMNS},extracted_text,sections,progress,paper_metadata`;
@@ -57,7 +58,8 @@ export async function loadOwnedPaper(userId: string, paperId: string): Promise<P
 
 export async function loadOwnedPaperSection(userId: string, paperId: string, sectionId: string): Promise<SelectedSection> {
   const paper = await loadOwnedPaper(userId, paperId);
-  const section = paper.sections.find(({ id }) => id === sectionId);
+  // Merged outline sections are derived from the saved sections, so they need no stored copy.
+  const section = resolveLearningSection(paper.sections, sectionId);
   if (!section) throw new WorkspaceError("SECTION_NOT_FOUND", "This section is not part of the saved paper.", 404);
   const parsed = SelectedSectionSchema.safeParse(section);
   if (!parsed.success) throw new WorkspaceError("INVALID_SECTION", "This section is empty or too long to generate learning material.", 400);
@@ -72,12 +74,12 @@ export async function createPaperWorkspace(userId: string, input: unknown, impor
   const id = createHash("sha256").update(identity, "utf8").digest("hex");
   const normalized = imported ?? researchPaperFromPdf(filename, text);
   const { sections, metadata } = normalized;
-  const candidate = PaperWorkspaceSchema.safeParse({ id, filename, text, sections, metadata, hasPdf: false, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), revision: 0, progress: emptyWorkspaceProgress() });
+  const candidate = PaperWorkspaceSchema.safeParse({ id, filename, text, sections, metadata, hasPdf: false, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), revision: 0, progress: initialWorkspaceProgress(sections) });
   if (!candidate.success) throw new WorkspaceError("INVALID_PAPER", "The extracted paper could not be saved. Choose a shorter paper.", 400);
   // INSERT DO NOTHING makes simultaneous uploads converge without resetting saved progress.
   const { data, error } = await createSupabaseAdminClient().from("paper_workspaces").upsert({
     user_id: userId, id, filename, extracted_text: text, sections, paper_metadata: metadata,
-    parser_version: imported ? "arxiv-v1" : "sections-v1", progress: emptyWorkspaceProgress(),
+    parser_version: imported ? "arxiv-v1" : "sections-v1", progress: initialWorkspaceProgress(sections),
   }, { onConflict: "user_id,id", ignoreDuplicates: true }).select(WORKSPACE_COLUMNS).maybeSingle();
   if (error) throw error;
   return { paper: data ? workspaceFromRow(data) : await loadOwnedPaper(userId, id), duplicate: data === null };
