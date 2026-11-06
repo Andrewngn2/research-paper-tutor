@@ -162,7 +162,7 @@ The owner chose Vercel as the deployment target on 2026-10-13. These five ticket
 
 ### T0027 — Reader questions, side-by-side reading, and a daily usage meter
 
-- **Status:** PROPOSED. The design was approved in chat on 2026-11-05; the written spec awaits owner review before planning and implementation.
+- **Status:** VERIFY — implemented and verified 2026-11-05; pending owner review. See `docs/verification/T0027.md`.
 - **Branch:** `codex/t0027-reader-questions`, started from the committed T0026 work.
 - **Design:** `docs/superpowers/specs/2026-11-05-reader-questions-design.md`.
 - **User-authorized handoff:** On 2026-11-05 the owner requested a resizable passage, questions about highlighted text, follow-up questions after wrong answers, and a daily AI usage indicator within free-tier limits. No merge or deployment.

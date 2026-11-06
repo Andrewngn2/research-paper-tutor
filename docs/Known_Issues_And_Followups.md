@@ -32,6 +32,10 @@ No application defect remains from T0001 verification. Development-tooling audit
 | F021 | Some generated distractors are implausible (e.g. "Computers completely run out of electricity") and some term examples restate paper results; the validator cannot detect either | Future AI-quality ticket | Open; T0026 prompt-only safeguard |
 | F022 | A previous guide-generation error ("Gemini is temporarily unavailable…") stays visible after switching to another saved guide version | Future UX ticket | Open; observed during T0026 verification |
 | F023 | The guide button still reads "Prepare reading guide" / "Preparing guide…" although it now creates a beginner lesson | Future copy cleanup | Resolved by the learning page redesign ("Prepare lesson"); see `docs/verification/Learning_UI_Redesign.md` |
+| F024 | Reader answers sometimes put general knowledge in the unlabeled answer text (2 of 6 live samples), and `notInSection` is sometimes true when the section partly answers | Future AI-quality ticket | Open; T0027 |
+| F025 | `/api/ask` has no automated route or retry tests; the route buffers the body before the 8 KB check when content-length is absent | Future test ticket | Open; T0027 |
+| F026 | The reader-question box and follow-up duplicate their textarea/error/Ask markup, and each instance reads `/api/usage` separately | Future cleanup | Open; T0027 |
+| F027 | Progress for one paper is limited to 2 MB; 20 maximum-size questions per section is about 120 KB, so about 16 fully loaded sections would hit the save limit | Future persistence ticket | Open; T0027 |
 
 These entries are reminders for existing ticket decisions, not authorization to implement them early.
 
