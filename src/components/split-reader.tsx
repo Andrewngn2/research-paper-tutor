@@ -45,18 +45,23 @@ export function SplitReader({ pane, children }: { pane: ReactNode; children: Rea
   const containerRef = useRef<HTMLDivElement>(null);
   // The pane only appears after a client-side measurement, so reading storage here never changes the server markup.
   const [width, setWidth] = useState(readStoredWidth);
+  // The latest width, so a drag that ends without a usable position still stores where the divider was.
+  const widthRef = useRef(width);
   const [dragging, setDragging] = useState(false);
   const split = pane !== null && pane !== undefined && pane !== false && pane !== "";
+  // The divider can unmount mid-drag (narrow window, pane toggled, step changed) without any end event reaching it.
+  if (!split && dragging) setDragging(false);
 
   function commit(next: number) {
     const value = clampSplit(next);
+    widthRef.current = value;
     setWidth(value);
     storeWidth(value);
   }
 
   function widthAt(clientX: number): number {
     const rect = containerRef.current?.getBoundingClientRect();
-    if (!rect || rect.width <= 0) return width;
+    if (!rect || rect.width <= 0) return widthRef.current;
     return clampSplit(((clientX - rect.left) / rect.width) * 100);
   }
 
@@ -68,14 +73,18 @@ export function SplitReader({ pane, children }: { pane: ReactNode; children: Rea
   }
 
   function onPointerMove(event: PointerEvent<HTMLDivElement>) {
-    if (dragging) setWidth(widthAt(event.clientX));
+    if (!dragging) return;
+    const next = widthAt(event.clientX);
+    widthRef.current = next;
+    setWidth(next);
   }
 
+  /** Ends a drag. `pointerup` has the release position; `pointercancel` and lost capture keep the last known width. */
   function onPointerEnd(event: PointerEvent<HTMLDivElement>) {
     if (!dragging) return;
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
     setDragging(false);
-    commit(width);
+    commit(event.type === "pointerup" ? widthAt(event.clientX) : widthRef.current);
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
@@ -90,7 +99,7 @@ export function SplitReader({ pane, children }: { pane: ReactNode; children: Rea
   }
 
   const style: (CSSProperties & { "--split": string }) | undefined = split ? { "--split": `${width}%` } : undefined;
-  return <div ref={containerRef} className={split ? styles.split : styles.plain} style={style} data-dragging={dragging || undefined}>
+  return <div ref={containerRef} className={split ? styles.split : styles.plain} style={style} data-dragging={(split && dragging) || undefined}>
     {split && <div id={paneId} className={styles.pane}>{pane}</div>}
     {split && <div
       className={styles.divider}
@@ -106,6 +115,7 @@ export function SplitReader({ pane, children }: { pane: ReactNode; children: Rea
       onPointerMove={onPointerMove}
       onPointerUp={onPointerEnd}
       onPointerCancel={onPointerEnd}
+      onLostPointerCapture={onPointerEnd}
       onKeyDown={onKeyDown}
       onDoubleClick={() => commit(SPLIT_DEFAULT)}
     />}
@@ -118,7 +128,7 @@ export function PassagePane({ section, passageRef, children }: { section: { titl
   const headingId = useId();
   return <section className={styles.passagePane} aria-labelledby={headingId}>
     <h3 id={headingId} className={styles.passageTitle}>{section.title}</h3>
-    <div ref={passageRef} className={styles.passage} data-passage tabIndex={0} aria-label={`Passage: ${section.title}`}>{section.content}</div>
+    <div ref={passageRef} className={styles.passage} data-passage tabIndex={0} role="region" aria-label={`Passage: ${section.title}`}>{section.content}</div>
     {children}
   </section>;
 }
