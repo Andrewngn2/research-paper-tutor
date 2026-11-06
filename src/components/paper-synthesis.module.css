@@ -33,6 +33,9 @@
 .quotes figure { margin: 0; }
 .quotes blockquote { margin: 0; padding-left: 12px; border-left: 2px solid var(--ws-highlight); color: var(--ws-text); font-style: italic; }
 .quotes figcaption { color: var(--ws-text-3); font-size: 12px; }
+.original { display: grid; gap: 8px; color: var(--ws-text-2); }
+.original summary { color: var(--ws-text-2); font-size: 13px; font-weight: 600; cursor: pointer; }
+.original summary:focus-visible { outline: 2px solid var(--ws-highlight); outline-offset: 2px; }
 .background { padding-left: 12px; border-left: 2px dashed var(--ws-line-strong); color: var(--ws-text-2); font-size: 13px; }
 
 .footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }

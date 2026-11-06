@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { challengeRecordSchema, delimitLearnerAnswer, gradeOfRecord } from "./grade-challenge.ts";
 import type { LearningStage } from "./learning-flow.ts";
 import { isBackMatterTitle, type OutlineSourceSection } from "./section-outline.ts";
 
@@ -25,8 +26,8 @@ export const MIN_SYNTHESIS_QUOTE_LENGTH = 12;
 /** Upper bounds on the paper text sent with every synthesis call. */
 export const SYNTHESIS_SOURCE_LIMITS = { abstract: 2_500, introduction: 5_000, conclusion: 5_000 } as const;
 
-export const LEARNER_ANSWER_BEGIN = "<<<LEARNER_ANSWER_BEGIN>>>";
-export const LEARNER_ANSWER_END = "<<<LEARNER_ANSWER_END>>>";
+/** Shared with T0033 grade challenges, which also neutralize challenge-reason markers inside answers. */
+export { LEARNER_ANSWER_BEGIN, LEARNER_ANSWER_END, delimitLearnerAnswer } from "./grade-challenge.ts";
 
 // ---------------------------------------------------------------------------------------------------------------
 // Paper sources
@@ -204,7 +205,7 @@ export function rubricMatchesSources(rubric: SynthesisRubric, sources: readonly 
   return sameSources && SYNTHESIS_PARTS.every((part) => rubric.parts[part].every(({ sourceQuote }) => findQuoteSource(sourceQuote, sources) !== null));
 }
 
-function sourceBlock(source: SynthesisSource): string {
+export function sourceBlock(source: SynthesisSource): string {
   const where = source.position === "start" ? "start of section" : "end of section";
   return `Paper excerpt (${source.role}; "${source.title}"; ${where}) begins:\n${source.text}\nPaper excerpt ends.`;
 }
@@ -274,12 +275,6 @@ export function parseSynthesisGrade(raw: string, expectedMaxScore: number, sourc
   return SynthesisGradeSchema.parse({ ...parsed.data, generalKnowledge: parsed.data.generalKnowledge || null, supportingQuotes });
 }
 
-/** Wraps learner text in delimiters; delimiter look-alikes inside the answer are neutralized so it cannot close early. */
-export function delimitLearnerAnswer(answer: string): string {
-  const safe = answer.replace(/<<<\s*\/?\s*LEARNER_ANSWER_(?:BEGIN|END)\s*>>>/giu, "[marker removed]");
-  return `${LEARNER_ANSWER_BEGIN}\n${safe}\n${LEARNER_ANSWER_END}`;
-}
-
 export type SynthesisGradingInput = {
   part: SynthesisPart;
   answer: string;
@@ -321,6 +316,10 @@ export type SynthesisGradeResponse = z.infer<typeof SynthesisGradeResponseSchema
 // ---------------------------------------------------------------------------------------------------------------
 // Saved progress (optional `synthesis` field of the workspace progress JSON)
 
+/** T0033: a challenge of the answer's current grade. Written only by the server (see `synthesis-challenge.ts`). */
+export const SynthesisChallengeSchema = challengeRecordSchema(SynthesisGradeSchema);
+export type SynthesisChallenge = z.infer<typeof SynthesisChallengeSchema>;
+
 export const SynthesisAnswerSchema = z.object({
   draft: z.string().max(SYNTHESIS_ANSWER_MAX),
   /** When the draft was last edited. */
@@ -331,6 +330,8 @@ export const SynthesisAnswerSchema = z.object({
   gradedAt: z.string().datetime().nullable(),
   /** The rubric the grade used. */
   rubricId: z.string().uuid().nullable(),
+  /** Absent until the grade is challenged; dropped when a new grade replaces it. The original `grade` is kept. */
+  challenge: SynthesisChallengeSchema.optional(),
 }).strict();
 export type SynthesisAnswer = z.infer<typeof SynthesisAnswerSchema>;
 
@@ -424,7 +425,8 @@ export function recordSynthesisGrade(
 ): SynthesisProgress {
   const synthesis = current ?? emptySynthesisProgress();
   const { rubric, grade, gradedAt } = result.response;
-  const previous = synthesis.answers[part] ?? emptySynthesisAnswer();
+  // A challenge belongs to the grade it challenged, so a new grade starts without one.
+  const previous = withoutChallenge(synthesis.answers[part] ?? emptySynthesisAnswer());
   const answers = {
     ...synthesis.answers,
     [part]: { ...previous, draft: previous.draft || result.submitted, gradedAnswer: result.submitted, grade, gradedAt, rubricId: rubric.id },
@@ -433,10 +435,21 @@ export function recordSynthesisGrade(
   return { ...synthesis, rubric, answers, completedAt: synthesis.completedAt ?? (allGraded ? gradedAt : null) };
 }
 
-/** Sum of the latest grades across the four parts, for display. */
+/** The answer without its challenge field. */
+export function withoutChallenge(answer: SynthesisAnswer): SynthesisAnswer {
+  const { draft, updatedAt, gradedAnswer, grade, gradedAt, rubricId } = answer;
+  return { draft, updatedAt, gradedAnswer, grade, gradedAt, rubricId };
+}
+
+/** The part's grade of record: a completed challenge's re-grade, otherwise the original grade. */
+export function synthesisGradeOfRecord(answer: SynthesisAnswer | undefined): SynthesisGrade | null {
+  return answer?.grade ? gradeOfRecord(answer.grade, answer.challenge) : null;
+}
+
+/** Sum of the latest grades across the four parts; a completed challenge's re-grade is the score of record. */
 export function synthesisScore(synthesis: SynthesisProgress | undefined): { score: number; maxScore: number; graded: number } {
   return SYNTHESIS_PARTS.reduce((total, part) => {
-    const grade = synthesis?.answers[part]?.grade;
+    const grade = synthesisGradeOfRecord(synthesis?.answers[part]);
     return grade ? { score: total.score + grade.score, maxScore: total.maxScore + grade.maxScore, graded: total.graded + 1 } : total;
   }, { score: 0, maxScore: 0, graded: 0 });
 }

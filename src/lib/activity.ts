@@ -1,4 +1,4 @@
-import type { SavedAttempt } from "./attempts.ts";
+import { attemptGradeOfRecord, type SavedAttempt } from "./attempts.ts";
 
 /** One square in the activity calendar: a local calendar day and how many questions were answered on it. */
 export type ActivityDay = { key: string; date: Date; count: number; level: 0 | 1 | 2 | 3 | 4; future: boolean };
@@ -77,7 +77,7 @@ export function buildActivityCalendar(attempts: SavedAttempt[], today: Date = ne
   let currentStreak = 0;
   for (let index = days.length - 1 - (days[days.length - 1]?.count ? 0 : 1); index >= 0 && days[index].count > 0; index -= 1) currentStreak += 1;
 
-  const scores = attempts.filter((attempt) => attempt.grade.maxScore > 0).map((attempt) => attempt.grade.score / attempt.grade.maxScore);
+  const scores = attempts.map(attemptGradeOfRecord).filter((grade) => grade.maxScore > 0).map((grade) => grade.score / grade.maxScore);
   const averageScorePercent = scores.length ? Math.round((scores.reduce((sum, score) => sum + score, 0) / scores.length) * 100) : null;
 
   const answeredToday = (days[days.length - 1]?.count ?? 0) > 0;

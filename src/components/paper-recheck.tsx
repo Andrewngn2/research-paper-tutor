@@ -186,7 +186,7 @@ function Comparison({ recheck, onDone }: { recheck: SynthesisRecheck; onDone: ()
       previous={{ answer: recheck.previous.answer, score: recheck.previous.grade.score, maxScore: recheck.previous.grade.maxScore, gradedAt: recheck.previous.gradedAt }}
       recheck={{ answer: recheck.answer ?? "", score: recheck.grade.score, maxScore: recheck.grade.maxScore, gradedAt: recheck.gradedAt }}
     />
-    <GradeView grade={recheck.grade} gradedAt={recheck.gradedAt} stale={false} />
+    <GradeView grade={recheck.grade} original={null} gradedAt={recheck.gradedAt} stale={false} />
     <div className={synthesisStyles.footer}>
       <span>This was the paper’s only re-check. You can see it again on the Results page.</span>
       <button type="button" className={synthesisStyles.primary} onClick={onDone}>Done</button>

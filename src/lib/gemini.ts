@@ -6,7 +6,7 @@ import { reserveAiCall } from "./ai-usage";
 import { callWithReservation } from "./ai-usage-policy";
 import { GeminiConfigurationError, GeminiInvalidResponseError, GeminiProviderError } from "./gemini-errors";
 import { parseGeneratedQuestions } from "./question-generation";
-import { GEMINI_GRADING_OUTPUT_SCHEMA, InvalidGradingOutputError, parseAnswerGrade, type AnswerGradingRequest } from "./grading";
+import { GEMINI_GRADING_OUTPUT_SCHEMA, InvalidGradingOutputError, parseAnswerGrade, type AnswerGrade, type AnswerGradingRequest } from "./grading";
 import { GEMINI_QUESTION_OUTPUT_SCHEMA, type SelectedSection } from "./questions";
 import { InvalidReaderAnswerError, parseReaderAnswer, READER_ANSWER_OUTPUT_SCHEMA, READER_PROMPT, type ReaderAnswer, type ReaderQuestionRequest } from "./reader-questions";
 import { SectionGuideSchema, type SectionGuideRequest } from "./guides";
@@ -16,6 +16,11 @@ import {
   buildSynthesisGradingPrompt, buildSynthesisRubricPrompt, parseSynthesisGrade, parseSynthesisRubric, sourceRef,
   type SynthesisGrade, type SynthesisPart, type SynthesisRubric, type SynthesisSource,
 } from "./synthesis";
+import {
+  CHECKPOINT_CHALLENGE_OUTPUT_SCHEMA, InvalidChallengeOutputError, buildCheckpointChallengePrompt, parseCheckpointChallenge,
+  type ChallengeVerdict, type CheckpointChallengeInput,
+} from "./grade-challenge";
+import { SYNTHESIS_CHALLENGE_OUTPUT_SCHEMA, buildSynthesisChallengePrompt, parseSynthesisChallenge, type SynthesisChallengeInput } from "./synthesis-challenge";
 
 const GEMINI_API_ROOT = "https://generativelanguage.googleapis.com/v1beta";
 const DEFAULT_GEMINI_MODEL = "gemini-3.1-flash-lite";
@@ -348,6 +353,55 @@ export async function gradeSynthesisAnswer(
     label: "Synthesis grading", prompt: (repair) => buildSynthesisGradingPrompt({ part: input.part, answer: input.answer, criteria, sources: input.sources }, repair),
     schema: SYNTHESIS_GRADE_OUTPUT_SCHEMA, maxOutputTokens: 1_500, temperature: 0.1,
   }, (text) => parseSynthesisGrade(text, criteria.length, input.sources));
+}
+
+/**
+ * Exactly one reserved, schema-constrained Gemini call for a grade challenge. Unlike the other capabilities there is
+ * no repair attempt: invalid output fails the challenge, the route releases its claim, and the learner may retry.
+ */
+async function requestChallengeVerdict<G>(
+  userId: string,
+  options: { label: string; prompt: string; schema: unknown },
+  parse: (text: string) => ChallengeVerdict<G>,
+): Promise<ChallengeVerdict<G>> {
+  const { apiKey, model } = getGeminiConfiguration();
+  const response = await callWithReservation(() => reserveAiCall(userId), () => fetch(`${GEMINI_API_ROOT}/models/${encodeURIComponent(model)}:generateContent`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+    body: JSON.stringify({
+      contents: [{ role: "user", parts: [{ text: options.prompt }] }],
+      generationConfig: { responseMimeType: "application/json", responseJsonSchema: options.schema, maxOutputTokens: 1_800, temperature: 0.1 },
+    }),
+    cache: "no-store",
+    signal: AbortSignal.timeout(45_000),
+  }));
+  if (!response.ok) {
+    console.error(`${options.label} provider request failed`, response.status);
+    throw new GeminiProviderError(response.status);
+  }
+  const payload: unknown = await response.json();
+  const generatedText = getGeneratedText(payload);
+  if (!generatedText) throw new GeminiInvalidResponseError();
+  try {
+    return parse(generatedText);
+  } catch (error: unknown) {
+    if (error instanceof InvalidChallengeOutputError) throw new GeminiInvalidResponseError();
+    throw error;
+  }
+}
+
+/** Re-grades a challenged checkpoint answer against the same rubric and section text (one reserved call). */
+export function regradeCheckpointChallenge(input: CheckpointChallengeInput, userId: string): Promise<ChallengeVerdict<AnswerGrade>> {
+  return requestChallengeVerdict(userId, {
+    label: "Checkpoint challenge", prompt: buildCheckpointChallengePrompt(input), schema: CHECKPOINT_CHALLENGE_OUTPUT_SCHEMA,
+  }, (text) => parseCheckpointChallenge(text, input.original));
+}
+
+/** Re-grades a challenged synthesis answer against the same saved rubric and paper excerpts (one reserved call). */
+export function regradeSynthesisChallenge(input: SynthesisChallengeInput, userId: string): Promise<ChallengeVerdict<SynthesisGrade>> {
+  return requestChallengeVerdict(userId, {
+    label: "Synthesis challenge", prompt: buildSynthesisChallengePrompt(input), schema: SYNTHESIS_CHALLENGE_OUTPUT_SCHEMA,
+  }, (text) => parseSynthesisChallenge(text, input.original, input.sources));
 }
 
 function getGeneratedText(value: unknown): string | null {

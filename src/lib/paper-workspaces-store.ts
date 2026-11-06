@@ -8,8 +8,9 @@ import { SelectedSectionSchema, type SelectedSection } from "./questions";
 import {
   CreatePaperWorkspaceSchema, MAX_ORIGINAL_PDF_BYTES, PAPER_PDF_BUCKET, PaperIdSchema,
   PaperSummarySchema, PaperWorkspaceSchema, SaveWorkspaceProgressSchema,
-  initialWorkspaceProgress, progressMatchesPaper, type PaperWorkspace,
+  initialWorkspaceProgress, progressMatchesPaper, type PaperWorkspace, type WorkspaceProgress,
 } from "./paper-workspaces";
+import { preserveServerChallenges } from "./synthesis-challenge";
 import { WorkspaceError } from "./paper-workspaces-http";
 import { resolveLearningSection } from "./section-outline";
 import { SynthesisRecheckSchema } from "./synthesis";
@@ -123,22 +124,35 @@ export async function saveWorkspaceProgress(userId: string, paperId: string, inp
       throw new WorkspaceError("INVALID_PROGRESS", "The selected learning material does not belong to this paper section.", 400);
     }
   }
-  if (paper.revision !== expectedRevision) {
-    if (isDeepStrictEqual(paper.progress, progress)) return { revision: paper.revision, updatedAt: paper.updatedAt };
-    throw new WorkspaceError("WORKSPACE_CONFLICT", "This paper was updated in another tab or device. Reload its saved work before saving again; your draft remains in this tab.", 409);
+  const conflict = () => new WorkspaceError("WORKSPACE_CONFLICT", "This paper was updated in another tab or device. Reload its saved work before saving again; your draft remains in this tab.", 409);
+  // T0033: grade challenges are server-owned, so the stored ones are kept whatever the client sent. The challenge
+  // route changes progress without bumping the revision but always moves `updated_at`, so the update also compares
+  // `updated_at` and retries with a fresh merge when only a challenge write came in between.
+  let current = paper;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const merged = withServerOwnedProgress(current.progress, progress);
+    if (current.revision !== expectedRevision) {
+      if (isDeepStrictEqual(current.progress, merged)) return { revision: current.revision, updatedAt: current.updatedAt };
+      throw conflict();
+    }
+    const { data, error } = await createSupabaseAdminClient().from("paper_workspaces")
+      .update({ progress: merged, revision: expectedRevision + 1, updated_at: new Date().toISOString() })
+      .eq("user_id", userId).eq("id", paperId).eq("revision", expectedRevision).eq("updated_at", current.updatedAt)
+      .select("revision,updated_at").maybeSingle();
+    if (error) throw error;
+    if (data) {
+      const saved = z.object({ revision: z.number().int().nonnegative(), updated_at: z.string().datetime({ offset: true }) }).parse(data);
+      return { revision: saved.revision, updatedAt: saved.updated_at };
+    }
+    current = await loadOwnedPaper(userId, paperId);
   }
-  const { data, error } = await createSupabaseAdminClient().from("paper_workspaces")
-    .update({ progress, revision: expectedRevision + 1, updated_at: new Date().toISOString() })
-    .eq("user_id", userId).eq("id", paperId).eq("revision", expectedRevision)
-    .select("revision,updated_at").maybeSingle();
-  if (error) throw error;
-  if (!data) {
-    const current = await loadOwnedPaper(userId, paperId);
-    if (isDeepStrictEqual(current.progress, progress)) return { revision: current.revision, updatedAt: current.updatedAt };
-    throw new WorkspaceError("WORKSPACE_CONFLICT", "This paper was updated in another tab or device. Reload its saved work before saving again; your draft remains in this tab.", 409);
-  }
-  const saved = z.object({ revision: z.number().int().nonnegative(), updated_at: z.string().datetime({ offset: true }) }).parse(data);
-  return { revision: saved.revision, updatedAt: saved.updated_at };
+  throw conflict();
+}
+
+/** The incoming progress with the server-owned parts of the stored progress (synthesis grade challenges) kept. */
+function withServerOwnedProgress(stored: WorkspaceProgress, incoming: WorkspaceProgress): WorkspaceProgress {
+  if (!incoming.synthesis) return incoming;
+  return { ...incoming, synthesis: preserveServerChallenges(stored.synthesis, incoming.synthesis) };
 }
 
 function pdfPath(userId: string, paperId: string): string { return `${userId}/${paperId}/original.pdf`; }

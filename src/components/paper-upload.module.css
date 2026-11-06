@@ -545,6 +545,7 @@
 .generatedQuestion { max-width: 760px; }
 .checkpointFollowUp { max-width: 760px; margin-top: 12px; }
 .checkpointFlags { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 12px; max-width: 760px; margin-top: 10px; }
+.checkpointChallenge { display: grid; gap: 10px; max-width: 760px; margin-top: 12px; }
 .questionText { margin-top: 0; font-size: 18px; font-weight: 550; }
 .answerForm { margin-top: 4px; }
 .answerForm > label { font-size: 13px; }

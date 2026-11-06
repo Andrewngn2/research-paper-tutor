@@ -1,4 +1,4 @@
-import type { SavedAttempt } from "./attempts.ts";
+import { attemptGradeOfRecord, type SavedAttempt } from "./attempts.ts";
 
 export type PaperLearningResults = {
   questionsAnswered: number;
@@ -13,18 +13,20 @@ export function summarizePaperAttempts(attempts: SavedAttempt[], paperId: string
     .toSorted((left, right) => Date.parse(right.createdAt) - Date.parse(left.createdAt) || right.id.localeCompare(left.id));
   const conceptStatus = new Map<string, { label: string; answeredWell: boolean }>();
 
-  for (const attempt of paperAttempts) {
-    for (const concept of attempt.grade.correctConcepts) {
+  // A challenged attempt counts with its re-grade (the score of record), for both scores and concepts.
+  const grades = paperAttempts.map(attemptGradeOfRecord);
+  for (const grade of grades) {
+    for (const concept of grade.correctConcepts) {
       const key = concept.trim().toLocaleLowerCase();
       if (key && !conceptStatus.has(key)) conceptStatus.set(key, { label: concept.trim(), answeredWell: true });
     }
-    for (const concept of attempt.grade.missingConcepts) {
+    for (const concept of grade.missingConcepts) {
       const key = concept.trim().toLocaleLowerCase();
       if (key && !conceptStatus.has(key)) conceptStatus.set(key, { label: concept.trim(), answeredWell: false });
     }
   }
 
-  const normalizedScores = paperAttempts.map((attempt) => attempt.grade.score / attempt.grade.maxScore);
+  const normalizedScores = grades.map((grade) => grade.score / grade.maxScore);
   const averageScorePercent = normalizedScores.length === 0
     ? 0
     : Math.round((normalizedScores.reduce((sum, score) => sum + score, 0) / normalizedScores.length) * 1000) / 10;
