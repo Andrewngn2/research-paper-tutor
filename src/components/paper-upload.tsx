@@ -31,6 +31,8 @@ import BeginnerLesson from "./beginner-lesson";
 import LearningToolbar from "./learning-toolbar";
 import { PassagePane, SplitReader, useWideContainer } from "./split-reader";
 import { AskFollowUp, ReaderQuestions, type ReaderQuestionTarget } from "./reader-questions";
+import { ContentFlag, ContentFlagsProvider } from "./content-flag";
+import { findGradedAttemptId } from "../lib/content-flags";
 import { appendReaderQuestion, checkpointFollowUpLabel, type ReaderQuestionEntry } from "../lib/reader-questions";
 import { emptyBeginnerProgress, isHelpRequest, requestLessonHelp } from "../lib/beginner-lesson";
 import { normalizeArxivInput, parseArxivUrl } from "../lib/arxiv-url";
@@ -743,6 +745,7 @@ export default function PaperUpload() {
           </section>}
         {extraction && (
           <section ref={learningPanelRef} tabIndex={-1} id="learning-panel" className={styles.extraction} aria-label="Learning">
+            <ContentFlagsProvider paperId={paper?.id ?? null} sectionId={selectedSection?.id ?? null}>
             <SplitReader pane={splitActive && selectedSection ? <PassagePane key={selectedSection.id} id={`${id}-passage`} section={selectedSection} passageRef={passageRef}>{readerQuestions(true)}</PassagePane> : null}>
             {extraction.status === "success" ? (
               <>
@@ -808,6 +811,7 @@ export default function PaperUpload() {
                       passageRef={passageRef}
                       passageExtras={splitActive ? undefined : readerQuestions(false)}
                       renderFollowUp={paper ? (context) => <AskFollowUp paperId={paper.id} section={selectedSection} context={context} onSave={saveReaderQuestion} /> : undefined}
+                      flagSourceId={guideArtifact.id}
                     />}
                     {activeView === "guide" && guide && !guide.beginner && stage !== "PREVIEW" && (
                       <section className={styles.sectionGuide} aria-label={`Reading guide for ${guide.sourceSection.title}`}>
@@ -836,6 +840,17 @@ export default function PaperUpload() {
                           // Outside the article's atomic live region, and reset by a new grade.
                           const followUp = grade && paper && selectedSection && (grade.missingConcepts.length > 0 || grade.misconceptions.length > 0)
                             ? <div className={styles.checkpointFollowUp}><AskFollowUp key={`${question.id}:${answer.gradedAnswer}`} paperId={paper.id} section={selectedSection} context={{ kind: "checkpoint", label: checkpointFollowUpLabel(question.question, grade.missingConcepts, grade.misconceptions) }} onSave={saveReaderQuestion} /></div>
+                            : null;
+                          // Feedback is flaggable once its attempt is saved and has a stable ID.
+                          const feedbackAttemptId = grade && paper && selectedSection
+                            ? findGradedAttemptId(savedAttempts, { paperId: paper.id, sectionId: selectedSection.id, question: question.question, answer: answer.gradedAnswer })
+                            : null;
+                          // Outside the article's atomic live region, so opening a flag doesn't re-announce the question.
+                          const flags = questionArtifact
+                            ? <div className={styles.checkpointFlags}>
+                              <ContentFlag key={`question:${questionArtifact.id}:${questionIndex}`} itemKind="checkpoint_question" sourceId={questionArtifact.id} itemIndex={questionIndex} label="question" />
+                              {feedbackAttemptId && <ContentFlag key={`feedback:${feedbackAttemptId}`} itemKind="grading_feedback" sourceId={feedbackAttemptId} label="feedback" />}
+                            </div>
                             : null;
 
                           return (<>
@@ -908,6 +923,7 @@ export default function PaperUpload() {
                                 <button type="button" disabled={questionIndex === questionSet.questions.length - 1} onClick={() => setQuestionIndex((current) => current + 1)}>Next →</button>
                               </nav>
                             </article>
+                            {flags}
                             {followUp}
                           </>);
                         })()}
@@ -967,6 +983,7 @@ export default function PaperUpload() {
               </p>
             )}
             </SplitReader>
+            </ContentFlagsProvider>
           </section>
         )}
         {!extraction && selectedFile && <section className={styles.emptyLearning} aria-label="Learning workspace"><h2>Extract the paper to continue</h2></section>}
