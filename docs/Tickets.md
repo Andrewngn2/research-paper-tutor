@@ -259,7 +259,7 @@ These tickets come from the owner's product grilling on 2026-11-05/06. Decisions
 
 ### T0034 — "Before you read" paper orientation
 
-- **Status:** PLANNED — depends on T0029.
+- **Status:** VERIFY — implemented on `codex/t0034-before-you-read` pending owner review; not merged
 - **Source decision:** Grilling Q21 (b).
 - **Branch:** `codex/t0034-before-you-read`, from the T0033 branch.
 - **Problem:** Without a mentor, nothing gives the learner the big picture or warns them about missing background before section 1.

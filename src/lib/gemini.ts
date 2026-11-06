@@ -10,6 +10,7 @@ import { GEMINI_GRADING_OUTPUT_SCHEMA, InvalidGradingOutputError, parseAnswerGra
 import { GEMINI_QUESTION_OUTPUT_SCHEMA, type SelectedSection } from "./questions";
 import { InvalidReaderAnswerError, parseReaderAnswer, READER_ANSWER_OUTPUT_SCHEMA, READER_PROMPT, type ReaderAnswer, type ReaderQuestionRequest } from "./reader-questions";
 import { SectionGuideSchema, type SectionGuideRequest } from "./guides";
+import { InvalidPaperOrientationError, PAPER_ORIENTATION_OUTPUT_SCHEMA, orientationPrompt, parsePaperOrientation, type OrientationExcerpt, type PaperOrientation } from "./paper-orientation";
 import { BEGINNER_OUTPUT_SCHEMA, BEGINNER_PROMPT, parseBeginnerLesson, shuffleLessonChoices } from "./beginner-lesson";
 
 const GEMINI_API_ROOT = "https://generativelanguage.googleapis.com/v1beta";
@@ -245,6 +246,37 @@ export async function answerReaderQuestion(
     if (!(error instanceof GeminiInvalidResponseError)) throw error;
   }
   return requestAnswer(true);
+}
+
+/**
+ * The "Before you read" orientation from bounded abstract and introduction excerpts. Exactly one reserved AI call:
+ * an invalid result or an unverified quote fails, and the learner retries explicitly.
+ */
+export async function generatePaperOrientation(excerpts: readonly OrientationExcerpt[], userId: string): Promise<PaperOrientation> {
+  const { apiKey, model } = getGeminiConfiguration();
+  const response = await callWithReservation(() => reserveAiCall(userId), () => fetch(`${GEMINI_API_ROOT}/models/${encodeURIComponent(model)}:generateContent`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+    body: JSON.stringify({
+      contents: [{ role: "user", parts: [{ text: orientationPrompt(excerpts) }] }],
+      generationConfig: { responseMimeType: "application/json", responseJsonSchema: PAPER_ORIENTATION_OUTPUT_SCHEMA, maxOutputTokens: 1500, temperature: 0.2 },
+    }),
+    cache: "no-store",
+    signal: AbortSignal.timeout(30_000),
+  }));
+  if (!response.ok) {
+    console.error("Orientation provider request failed", response.status);
+    throw new GeminiProviderError(response.status);
+  }
+  const payload: unknown = await response.json();
+  const generatedText = getGeneratedText(payload);
+  if (!generatedText) throw new GeminiInvalidResponseError();
+  try {
+    return parsePaperOrientation(generatedText, excerpts);
+  } catch (error: unknown) {
+    if (error instanceof InvalidPaperOrientationError) throw new GeminiInvalidResponseError();
+    throw error;
+  }
 }
 
 export async function gradeSubmittedAnswer(context: AnswerGradingRequest, userId: string) {

@@ -147,3 +147,18 @@ export function toPublicReaderQuestionError(error: unknown): PublicGeminiError {
   };
   return { ...publicError, message: messages[publicError.code] };
 }
+
+export function toPublicOrientationError(error: unknown): PublicGeminiError {
+  const publicError = toPublicGeminiError(error);
+  const messages: Record<PublicGeminiErrorCode, string> = {
+    GEMINI_NOT_CONFIGURED: "The orientation is unavailable because Gemini is not configured on the server.",
+    GEMINI_INVALID_RESPONSE: "The orientation could not be checked against the paper. Try again.",
+    GEMINI_AUTHENTICATION_FAILED: "The orientation could not connect to Gemini. Check the server configuration.",
+    GEMINI_BILLING_REQUIRED: "The orientation is unavailable because the site's AI service has no available credits. Contact the site owner.",
+    GEMINI_RATE_LIMITED: "Gemini's request limit was reached. Try again later.",
+    GEMINI_UNAVAILABLE: "Gemini is temporarily unavailable. Try again later.",
+    GEMINI_REQUEST_FAILED: "The orientation could not be prepared. Try again.",
+    GEMINI_REQUEST_TIMED_OUT: "The orientation took too long. Try again.",
+  };
+  return { ...publicError, message: messages[publicError.code] };
+}

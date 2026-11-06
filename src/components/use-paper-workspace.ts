@@ -136,9 +136,10 @@ export function usePaperWorkspace() {
     return operation;
   }, [keepRecovery]);
 
-  const updateProgress = useCallback((update: (current: WorkspaceProgress) => WorkspaceProgress) => {
+  /** With `paperId`, the update is dropped unless that paper is still the open one. */
+  const updateProgress = useCallback((update: (current: WorkspaceProgress) => WorkspaceProgress, paperId?: string) => {
     const current = active.current;
-    if (!current) return;
+    if (!current || (paperId !== undefined && current.paper.id !== paperId)) return;
     current.progress = update(current.progress);
     setProgress(current.progress);
     keepRecovery();

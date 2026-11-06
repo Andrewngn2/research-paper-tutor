@@ -21,12 +21,14 @@ type Props = {
   passageId?: string;
   /** Opens the section outline, where sections can be skipped, included, merged and unmerged. */
   onOpenOutline: () => void;
+  /** Opens the "Before you read" orientation for the paper. */
+  onOpenOrientation: () => void;
   /** Saved versions and regeneration controls, kept out of the way in the ⋯ menu. */
   menu: ReactNode;
 };
 
 /** The single navigation bar for a paper: where you are, what you're doing, and where the extras live. */
-export default function LearningToolbar({ sections, sectionIndex, onSelectSection, disabled, mode, onModeChange, originalOpen, originalId, onToggleOriginal, passageOpen, onTogglePassage, passageId, onOpenOutline, menu }: Props) {
+export default function LearningToolbar({ sections, sectionIndex, onSelectSection, disabled, mode, onModeChange, originalOpen, originalId, onToggleOriginal, passageOpen, onTogglePassage, passageId, onOpenOutline, onOpenOrientation, menu }: Props) {
   const id = useId();
   const menuRef = useRef<HTMLDetailsElement>(null);
   const current = sections[sectionIndex];
@@ -75,6 +77,10 @@ export default function LearningToolbar({ sections, sectionIndex, onSelectSectio
       <button type="button" className={styles.textToggle} disabled={disabled} onClick={onOpenOutline}>
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h1M2.5 8h1M2.5 12h1M6 4h7.5M6 8h7.5M6 12h7.5" /></svg>
         Outline
+      </button>
+      <button type="button" className={styles.textToggle} disabled={disabled} onClick={onOpenOrientation}>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" /><path d="M8 7.5v4M8 4.8v.4" /></svg>
+        Before you read
       </button>
       {passageOpen !== undefined && onTogglePassage && <button type="button" className={styles.textToggle} aria-expanded={passageOpen} aria-controls={passageOpen ? passageId : undefined} onClick={onTogglePassage}>
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12v10H2zM8 3v10M4 6h2.5M4 8.5h2.5" /></svg>

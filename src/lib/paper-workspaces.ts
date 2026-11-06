@@ -2,6 +2,7 @@ import { z } from "zod";
 import { BeginnerProgressSchema } from "./beginner-lesson.ts";
 import { AnswerGradeSchema } from "./grading.ts";
 import { LEARNING_STAGES } from "./learning-flow.ts";
+import { SavedPaperOrientationSchema, orientationMatchesPaper } from "./paper-orientation.ts";
 import { MAX_READER_HISTORY, ReaderQuestionEntrySchema } from "./reader-questions.ts";
 import { ResearchPaperMetadataSchema } from "./research-paper.ts";
 import { SectionOutlineSchema, defaultSectionOutline, outlineMatchesSections, resolveLearningSection, type OutlineSourceSection } from "./section-outline.ts";
@@ -37,6 +38,8 @@ export const WorkspaceProgressSchema = z.object({
   sections: z.record(sectionId, SectionProgressSchema).refine((sections) => Object.keys(sections).length <= 1_000, "Too many sections."),
   /** Absent in progress saved before T0029: every section is then included. */
   outline: SectionOutlineSchema.optional(),
+  /** The "Before you read" orientation (T0034). Absent until the learner asks for it, and in older progress. */
+  orientation: SavedPaperOrientationSchema.optional(),
 }).strict();
 
 export const SavedPaperSectionSchema = z.object({
@@ -104,10 +107,12 @@ export function initialWorkspaceProgress(sections: readonly OutlineSourceSection
 /**
  * Progress may reference only sections belonging to the saved source version, or merged runs of them.
  * Progress kept for a merged run that was later unmerged stays valid, so merging again restores it.
+ * A saved orientation must quote the saved sections it names.
  */
 export function progressMatchesPaper(progress: WorkspaceProgress, sections: readonly OutlineSourceSection[]): boolean {
   const known = (id: string) => resolveLearningSection(sections, id) !== null;
   return (progress.sectionId === null || known(progress.sectionId))
     && Object.keys(progress.sections).every(known)
-    && (progress.outline === undefined || outlineMatchesSections(progress.outline, sections));
+    && (progress.outline === undefined || outlineMatchesSections(progress.outline, sections))
+    && (progress.orientation === undefined || orientationMatchesPaper(progress.orientation, sections));
 }
