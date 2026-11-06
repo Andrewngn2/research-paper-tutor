@@ -79,7 +79,8 @@ test("the re-check compares with the score of record, not the original grade", (
 });
 
 test("the paper summary shows the synthesis score of record", () => {
-  const summary = summarizeSynthesis(challengedSynthesis());
+  // Graded moments ago, so the delayed re-check is not due and the parts are shown.
+  const summary = summarizeSynthesis(challengedSynthesis(), new Date(GRADED_AT));
   assert.equal(summary.parts.find(({ part }) => part === "approach")?.grade?.score, 2);
   assert.equal(summary.score.score, 8);
 });

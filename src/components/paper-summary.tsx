@@ -104,7 +104,7 @@ export default function PaperSummary({ paperId, livePaper, attempts, onRetryAtte
   }
 
   const title = paper.metadata?.title ?? paperDisplayName(paper.filename).title;
-  const model = buildPaperSummary({ title, paperId: paper.id, sections: paper.sections, progress: paper.progress, guides, attempts });
+  const model = buildPaperSummary({ title, paperId: paper.id, sections: paper.sections, progress: paper.progress, guides, attempts, now: new Date() });
   const lessonErrors = model.keyTerms.some(({ status }) => status === "error");
 
   async function copyMarkdown() {
@@ -193,6 +193,7 @@ function SynthesisSection({ model }: { model: PaperSummaryModel }) {
       {synthesis.status === "not-started" ? <p className={styles.empty}>{SUMMARY_TEXT.synthesisNotStarted}</p> : (
         <>
           <p className={styles.muted}>{synthesisStatusLine(synthesis, formatDate)}</p>
+          {synthesis.hiddenForRecheck && <p className={styles.empty}>{SUMMARY_TEXT.hiddenForRecheck}</p>}
           {synthesis.parts.map((part) => <SynthesisPartView key={part.part} part={part} />)}
         </>
       )}

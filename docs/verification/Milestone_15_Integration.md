@@ -69,25 +69,25 @@ T0033 makes a completed challenge's re-grade the **score of record**, but T0035 
 4. `src/lib/paper-summary.ts`, `selectWeakSpots`: uses `attemptGradeOfRecord`, matching T0033's Results page (`summarizePaperAttempts`).
 5. `src/components/paper-recheck.tsx`: `original={null}` on `GradeView` (described under the T0033 conflict; it is in the merge commit).
 6. `src/components/paper-upload.tsx`: `orientationOpen` excludes `synthesisOpen`, and `panelOpen` includes `synthesisOpen` (described under the T0034 conflict; it is in the merge commit).
+7. `src/lib/paper-summary.ts` and `src/components/paper-summary.tsx` (owner-approved after the integration commit): while a T0036 re-check is due or postponed, the summary hides every earlier synthesis answer, as the workspace hides the synthesis panel. `summarizeSynthesis` takes an injected `now` and returns no parts plus `hiddenForRecheck: true`. The page and "Copy as Markdown" show the status line and score, then `SUMMARY_TEXT.hiddenForRecheck` in place of the parts. Answers show again once the re-check is answered or dismissed.
 
-New test file `tests/milestone-15-integration.test.mts` (4 tests) covers glue edits 1–4. All four fail without the glue edits and pass with them.
+New test file `tests/milestone-15-integration.test.mts` (4 tests) covers glue edits 1–4. All four fail without the glue edits and pass with them. Glue edit 7 is covered by two tests in `tests/paper-summary.test.mts`: answers are hidden when the re-check is due (with and without a draft) or postponed, and shown when it is not yet due, answered or dismissed.
 
 ## Software checks (final tree)
 
-Run on 2026-11-06 with Node 24.21.0 and `npm ci`. There is no `.env.local`.
+Run on 2026-11-06 with Node 24.21.0 and `npm ci`. There is no `.env.local`. Re-run after glue edit 7 with the same results apart from the test count.
 
 | Command | Result |
 | --- | --- |
 | `npm run lint` | Pass (`--max-warnings=0`) |
 | `npm run typecheck` | Pass |
-| `npm test` | Pass, 315 / 315 (249 after merges 1–6 in the trial run, 271 at merge 6 here because of merge order, 290 after T0034, 311 after T0037, plus 4 glue tests) |
+| `npm test` | Pass, 317 / 317 (249 after merges 1–6 in the trial run, 271 at merge 6 here because of merge order, 290 after T0034, 311 after T0037, plus 4 glue tests, plus 2 for glue edit 7) |
 | `npm run build` | Pass. Lists `/api/flags`, `/api/orientation`, `/api/synthesis`, `/api/synthesis/recheck`, `/api/challenges`, `/api/ask/figure` and `/dashboard/papers/[paperId]/summary`. The known pdfjs-dist "can't be external" warning (F014) is unchanged |
 
 Intermediate checks: `npm run typecheck` and `npm test` passed after each conflicting merge (271, 290 and 311 tests).
 
 ## Not reconciled (owner decision needed)
 
-- **The summary page shows synthesis answers while a re-check is pending.** T0036 asks the part again "without showing the earlier answer" and hides the synthesis panel in the workspace while a re-check is due or postponed. T0035's summary page (`/dashboard/papers/[paperId]/summary`) still shows every earlier synthesis answer. Hiding them needs new user-facing copy, which is a product decision, so it was not added here.
 - **The summary page omits figure context.** It shows a T0037 figure question's answer but not "Asked about a region of PDF page N" or the "Read from the figure" text. Nothing breaks: the answer and its evidence still show. Adding the figure context would be new summary UI.
 - **The T0030 estimate leaves out the newer optional calls.** It counts lessons, checkpoints, grading and the synthesis only. It does not include T0034 orientation (1 call), T0033 challenges or T0037 figure questions. That matches T0030's "optional calls not counted" design, so nothing was changed.
 
@@ -108,7 +108,7 @@ All of them need the signed-in app with Supabase, and most need Gemini. See each
 Integration-specific checks that also need the signed-in app:
 
 1. Answer a checkpoint question and check the order below it: the flag row, then "Rubric used for this grade" with the challenge control, then the follow-up box. The question and feedback flags and "Challenge this grade" should all work.
-2. Challenge a synthesis grade so it rises, complete the synthesis, and move `completedAt` back 3+ days. The re-check should pick its part by the re-graded scores and compare with the re-grade. The summary page should show the re-grade for that part.
+2. Challenge a synthesis grade so it rises, complete the synthesis, and move `completedAt` back 3+ days. The re-check should pick its part by the re-graded scores and compare with the re-grade. While the re-check is waiting, the summary page should show the status line, the score and the hidden-answers notice, but no synthesis answers, on screen and in "Copy as Markdown". After the re-check is answered, the summary page should show the answers again, with the re-grade for the challenged part.
 3. With a paper open, use the toolbar to open Outline, Synthesis and Before you read one at a time. Each should replace the lesson area, and closing it should bring the toolbar back.
 4. On an original PDF page, ask a figure question while content flags are loaded. The figure answer in "Your questions" should show its flag button.
 

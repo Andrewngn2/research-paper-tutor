@@ -6,6 +6,7 @@ import {
   SYNTHESIS_PARTS, SYNTHESIS_PROMPTS, isCheckpointComplete, synthesisGradeOfRecord, synthesisScore,
   type SynthesisGrade, type SynthesisPart, type SynthesisProgress,
 } from "./synthesis.ts";
+import { recheckStatus } from "./synthesis-recheck.ts";
 import type { WorkspaceProgress } from "./paper-workspaces.ts";
 
 // The personal paper summary (T0035): a read-only view of saved progress, attempts and lessons. No AI calls.
@@ -55,6 +56,11 @@ export type SynthesisSummary = {
   startedEarly: boolean;
   completedAt: string | null;
   score: { score: number; maxScore: number; graded: number };
+  /**
+   * True while a delayed re-check (T0036) is due or postponed. The earlier answers and feedback stay hidden until the
+   * learner answers or dismisses it, so `parts` is empty and neither the page nor the Markdown copy can show them.
+   */
+  hiddenForRecheck: boolean;
   parts: SynthesisPartSummary[];
 };
 
@@ -76,6 +82,8 @@ export type PaperSummaryInput = {
   /** Every saved attempt available to the page; only this paper's are used. */
   attempts: WeakSpotsSource;
   paperId: string;
+  /** The clock used to tell whether a re-check is waiting. */
+  now: Date;
 };
 
 export type WeakSpotsSource = { status: "ready"; attempts: readonly SavedAttempt[] } | { status: "loading" } | { status: "error" };
@@ -156,7 +164,7 @@ export function selectReaderQuestions(
     .map(({ entry }) => entry);
 }
 
-export function summarizeSynthesis(synthesis: SynthesisProgress | undefined): SynthesisSummary {
+export function summarizeSynthesis(synthesis: SynthesisProgress | undefined, now: Date): SynthesisSummary {
   const parts = SYNTHESIS_PARTS.map((part): SynthesisPartSummary => {
     const saved = synthesis?.answers[part];
     // A completed challenge's re-grade is the score of record (T0033).
@@ -172,21 +180,24 @@ export function summarizeSynthesis(synthesis: SynthesisProgress | undefined): Sy
     };
   });
   const started = synthesis !== undefined && (synthesis.startedAt !== null || parts.some(({ answer }) => answer !== null));
+  const recheck = recheckStatus(synthesis, now).kind;
+  const hiddenForRecheck = recheck === "due" || recheck === "postponed";
   return {
     status: synthesis?.completedAt ? "complete" : started ? "in-progress" : "not-started",
     startedEarly: synthesis?.startedEarly ?? false,
     completedAt: synthesis?.completedAt ?? null,
     score: synthesisScore(synthesis),
-    parts,
+    hiddenForRecheck,
+    parts: hiddenForRecheck ? [] : parts,
   };
 }
 
-export function buildPaperSummary({ title, sections, progress, guides, attempts, paperId }: PaperSummaryInput): PaperSummaryModel {
+export function buildPaperSummary({ title, sections, progress, guides, attempts, paperId, now }: PaperSummaryInput): PaperSummaryModel {
   const included = navigableSections(buildSectionOutline(sections, progress.outline));
   return {
     title,
     checkpoints: { completed: included.filter(({ id }) => isCheckpointComplete(progress.sections[id]?.stage)).length, total: included.length },
-    synthesis: summarizeSynthesis(progress.synthesis),
+    synthesis: summarizeSynthesis(progress.synthesis, now),
     keyTerms: selectKeyTerms(included, progress.sections, guides),
     weakSpots: attempts.status === "ready"
       ? { status: "ready", items: selectWeakSpots(attempts.attempts, paperId), checkpointAnswers: attempts.attempts.filter((attempt) => attempt.paper.id === paperId).length }
@@ -201,6 +212,7 @@ export function buildPaperSummary({ title, sections, progress, guides, attempts,
 /** Empty-state and label text shared by the page and the Markdown copy. */
 export const SUMMARY_TEXT = {
   synthesisNotStarted: "You haven't started the synthesis yet.",
+  hiddenForRecheck: "A re-check is waiting for this paper, so your earlier synthesis answers are hidden. Answer or dismiss it in the paper's Synthesis panel to see them again.",
   partNotAnswered: "Not answered yet.",
   partNotGraded: "Not graded yet.",
   editedSinceGrading: "You edited this answer after it was graded. The grade is for the answer shown.",
@@ -325,6 +337,7 @@ export function paperSummaryMarkdown(model: PaperSummaryModel, formatDate: Summa
     "",
   ];
   if (synthesis.status === "not-started") lines.push(`_${SUMMARY_TEXT.synthesisNotStarted}_`, "");
+  else if (synthesis.hiddenForRecheck) lines.push(synthesisStatusLine(synthesis, formatDate), "", `_${SUMMARY_TEXT.hiddenForRecheck}_`, "");
   else lines.push(synthesisStatusLine(synthesis, formatDate), "", ...synthesis.parts.flatMap((part) => synthesisPartMarkdown(part, formatDate)));
   lines.push("## Key terms", "", ...keyTermsMarkdown(model.keyTerms));
   lines.push("## Weak spots", "", ...weakSpotsMarkdown(model.weakSpots, formatDate));
