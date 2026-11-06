@@ -222,7 +222,7 @@ These tickets come from the owner's product grilling on 2026-11-05/06. Decisions
 
 ### T0031 — Flag wrong or confusing AI content
 
-- **Status:** READY — no functional dependency; the branch stacks on T0030 to keep the build order.
+- **Status:** VERIFY — implemented on `codex/t0031-content-flags` pending owner review and migration approval; not merged. Branched from `1424301` rather than T0030 so tickets could be built in parallel (owner request).
 - **Source decision:** Grilling Q18 (b).
 - **Branch:** `codex/t0031-content-flags`, from the T0030 branch.
 - **Problem:** Known AI-quality issues (F021 implausible distractors, F024 unlabeled background) have no in-app reporting path, so the owner can't see which items fail.

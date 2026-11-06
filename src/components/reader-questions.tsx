@@ -9,6 +9,7 @@ import {
   type ReaderAnswer, type ReaderQuestionEntry, type ReaderQuestionRequest,
 } from "../lib/reader-questions";
 import { AI_USAGE_EVENT, notifyAiUsageChanged } from "../lib/usage-events";
+import { ContentFlag } from "./content-flag";
 import { formatResetTime } from "./usage-meter";
 import { readApiResponse } from "./use-paper-workspace";
 import styles from "./reader-questions.module.css";
@@ -137,16 +138,21 @@ function EntryView({ entry, articleRef }: { entry: ReaderQuestionEntry; articleR
   </article>;
 }
 
+/** Kept outside the answer's article and any live region, so opening it doesn't re-announce the answer. */
+function AnswerFlag({ entry }: { entry: ReaderQuestionEntry }) {
+  return <div className={styles.flag}><ContentFlag itemKind="reader_answer" sourceId={entry.id} label="answer" /></div>;
+}
+
 function History({ entries, firstRef }: { entries: ReaderQuestionEntry[]; firstRef?: Ref<HTMLElement> }) {
   const id = useId();
   const recent = entries.slice(0, RECENT_COUNT);
   const earlier = entries.slice(RECENT_COUNT);
   return <section className={styles.history} aria-labelledby={`${id}-history`}>
     <h4 id={`${id}-history`} className={styles.title}>Your questions</h4>
-    <ol className={styles.entries}>{recent.map((entry, index) => <li key={entry.id}><EntryView entry={entry} articleRef={index === 0 ? firstRef : undefined} /></li>)}</ol>
+    <ol className={styles.entries}>{recent.map((entry, index) => <li key={entry.id}><EntryView entry={entry} articleRef={index === 0 ? firstRef : undefined} /><AnswerFlag entry={entry} /></li>)}</ol>
     {earlier.length > 0 && <details className={styles.earlier}>
       <summary>Show earlier questions ({earlier.length})</summary>
-      <ol className={styles.entries}>{earlier.map((entry) => <li key={entry.id}><EntryView entry={entry} /></li>)}</ol>
+      <ol className={styles.entries}>{earlier.map((entry) => <li key={entry.id}><EntryView entry={entry} /><AnswerFlag entry={entry} /></li>)}</ol>
     </details>}
   </section>;
 }
@@ -380,5 +386,6 @@ export function AskFollowUp({ paperId, section, context, onSave }: {
       <button type="button" className={styles.primary} disabled={pending || !clampReaderQuestion(question) || exhausted !== null} onClick={() => void submit()}>{pending ? "Asking…" : "Ask"}</button>
     </div>
     {latest && <div role="status"><EntryView entry={latest} /></div>}
+    {latest && <AnswerFlag entry={latest} />}
   </div>;
 }

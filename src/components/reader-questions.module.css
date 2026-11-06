@@ -36,6 +36,7 @@
 .history { display: grid; gap: 12px; }
 .entries { display: grid; gap: 12px; padding: 0; list-style: none; }
 .entry { display: grid; gap: 8px; padding: 14px 16px; border: 1px solid var(--ws-line); border-radius: 12px; background: var(--ws-surface); }
+.flag { display: flex; margin-top: 6px; }
 .entryQuestion { font-size: 15px; font-weight: 600; letter-spacing: -.01em; line-height: 1.4; }
 .answer { display: grid; gap: 10px; }
 .group { display: grid; gap: 8px; }

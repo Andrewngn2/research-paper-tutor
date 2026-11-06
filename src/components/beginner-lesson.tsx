@@ -6,6 +6,7 @@ import { finishLesson, recordChoice, requestLessonHelp, choiceOutcome, explained
 import type { SelectedSection } from "../lib/questions";
 import { lessonChoiceLabel } from "../lib/reader-questions";
 import { notifyAiUsageChanged } from "../lib/usage-events";
+import { ContentFlag } from "./content-flag";
 import { readApiResponse } from "./use-paper-workspace";
 import styles from "./beginner-lesson.module.css";
 
@@ -80,8 +81,10 @@ type Props = { lesson: Lesson; section: SelectedSection; progress: BeginnerProgr
   /** Rendered directly under the Read step's passage. */
   passageExtras?: ReactNode;
   /** Rendered inside a practice question's card after a wrong choice. Never changes the outcome. */
-  renderFollowUp?: (context: { kind: "lesson-choice"; label: string }) => ReactNode };
-export default function BeginnerLesson({ lesson, section, progress, onChange, onContinue, hasNext, onFinish, passageInPane, passageRef, passageExtras, renderFollowUp }: Props) {
+  renderFollowUp?: (context: { kind: "lesson-choice"; label: string }) => ReactNode;
+  /** The lesson's saved generation version ID. With it, each term and practice question can be flagged as wrong or confusing. */
+  flagSourceId?: string };
+export default function BeginnerLesson({ lesson, section, progress, onChange, onContinue, hasNext, onFinish, passageInPane, passageRef, passageExtras, renderFollowUp, flagSourceId }: Props) {
   const id = useId();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -147,11 +150,13 @@ export default function BeginnerLesson({ lesson, section, progress, onChange, on
   }
 
   const current = STEPS.findIndex(({ key }) => key === progress.step);
-  const termList = (terms: Lesson["essentialTerms"], withEvidence: boolean) => <ul className={styles.terms}>{terms.map((term) => <li key={term.term} className={styles.term}>
+  // Flags number terms across both lists: essential terms first, then the extra terms (`offset`).
+  const termList = (terms: Lesson["essentialTerms"], withEvidence: boolean, offset = 0) => <ul className={styles.terms}>{terms.map((term, index) => <li key={term.term} className={styles.term}>
     <p className={styles.termName}>{term.term}</p>
     <p>{term.definition}</p>
     {term.example && <p className={styles.example}><span>Example</span>{term.example}</p>}
     {withEvidence && <Evidence quote={term.sourceEvidence} label="Where it appears" />}
+    {withEvidence && flagSourceId && <div><ContentFlag itemKind="lesson_term" sourceId={flagSourceId} itemIndex={offset + index} label="word explanation" /></div>}
   </li>)}</ul>;
 
   return <section className={styles.lesson} aria-labelledby={`${id}-heading`}>
@@ -192,7 +197,7 @@ export default function BeginnerLesson({ lesson, section, progress, onChange, on
       <h4 className={styles.stepTitle}>Words to know first</h4>
       <p className={styles.lead}>Plain meanings for the words that matter most in this passage. They’re general background, not findings from the paper.</p>
       {lesson.essentialTerms.length ? termList(lesson.essentialTerms, true) : <p className={styles.note}>This passage doesn’t need any special vocabulary.</p>}
-      {lesson.moreTerms.length > 0 && <details className={styles.more}><summary>More words in this section ({lesson.moreTerms.length})</summary>{termList(lesson.moreTerms, true)}</details>}
+      {lesson.moreTerms.length > 0 && <details className={styles.more}><summary>More words in this section ({lesson.moreTerms.length})</summary>{termList(lesson.moreTerms, true, lesson.essentialTerms.length)}</details>}
       <div className={styles.actions}><div className={styles.quietActions}>{helpLink()}</div><button type="button" className={styles.primary} onClick={() => setStep("reading")}>Read the passage</button></div>
     </div>}
 
@@ -221,6 +226,7 @@ export default function BeginnerLesson({ lesson, section, progress, onChange, on
         const attempt = progress.attempts[index];
         return <div className={styles.card} key={index}>
           <Check question={question} answer={attempt.selection} onSubmit={(selection) => updateAttempt(index, selection)}>
+            {flagSourceId && <ContentFlag itemKind="lesson_question" sourceId={flagSourceId} itemIndex={index} label="question" />}
             {!resolved(attempt) && <>{helpLink("Not sure? Get a simpler explanation")}<button type="button" className={styles.quiet} onClick={() => updateAttempt(index, null)}>Skip for now</button></>}
             {resolved(attempt) && <>
               <Chip tone={outcomeTone(question, attempt)}>{choiceOutcome(question, attempt)}</Chip>
