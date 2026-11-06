@@ -15,6 +15,9 @@ import styles from "./reader-questions.module.css";
 
 type Context = ReaderQuestionRequest["context"];
 export type FollowUpContext = { kind: "lesson-choice" | "checkpoint"; label: string };
+/** Where a question was asked. The saver drops the entry if that paper is no longer open. */
+export type ReaderQuestionTarget = { paperId: string; sectionId: string };
+type SaveEntry = (entry: ReaderQuestionEntry, target: ReaderQuestionTarget) => void;
 
 const RECENT_COUNT = 3;
 /** Rough width of the floating button, so it never hangs past the passage's right edge. */
@@ -71,7 +74,7 @@ function allowanceMessage(usage: DailyUsage | null): string | null {
 }
 
 /** One question at a time: a second click while a request is pending does nothing. Saves the entry only on success. */
-function useAsk(paperId: string, section: SelectedSection, onSave: (entry: ReaderQuestionEntry) => void) {
+function useAsk(paperId: string, section: SelectedSection, onSave: SaveEntry) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const inFlight = useRef(false);
@@ -83,9 +86,10 @@ function useAsk(paperId: string, section: SelectedSection, onSave: (entry: Reade
     setPending(true);
     setError(null);
     try {
-      const answer = await askReaderQuestion({ paperId, sectionId: section.id, question, selection, context });
+      const target: ReaderQuestionTarget = { paperId, sectionId: section.id };
+      const answer = await askReaderQuestion({ ...target, question, selection, context });
       const entry: ReaderQuestionEntry = { id: crypto.randomUUID(), askedAt: new Date().toISOString(), question, selection, context, answer };
-      onSave(entry);
+      onSave(entry, target);
       return entry;
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : FALLBACK_ERROR);
@@ -146,36 +150,50 @@ function History({ entries }: { entries: ReaderQuestionEntry[] }) {
   </section>;
 }
 
+type RememberedSelection = { text: string; range: Range };
 type LiveSelection = { text: string; position: { top: number; left: number } | null };
+/** Marks the controls that use the remembered selection (`data-uses-selection`), so pressing them doesn't dismiss it. */
+const USES_SELECTION = "[data-uses-selection]";
 
-/** The passage selection, when both ends are inside the passage and its length can be asked about. */
-function readLiveSelection(passage: HTMLElement, root: HTMLElement): LiveSelection | null {
+/** The current passage selection, when both ends are inside the passage and its length can be asked about. */
+function readPassageSelection(passage: HTMLElement): RememberedSelection | null {
   const selection = document.getSelection();
   if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return null;
   if (!selection.anchorNode || !selection.focusNode || !passage.contains(selection.anchorNode) || !passage.contains(selection.focusNode)) return null;
   const text = askableSelection(selection.toString());
-  if (!text) return null;
-  const range = selection.getRangeAt(0);
-  const rects = range.getClientRects();
-  const end = rects.length ? rects[rects.length - 1] : range.getBoundingClientRect();
-  const bounds = passage.getBoundingClientRect();
-  // Scrolled out of the passage's visible area: keep the text usable, but don't float a button over nothing.
-  if (end.bottom <= bounds.top || end.top >= bounds.bottom) return { text, position: null };
-  const box = root.getBoundingClientRect();
-  const left = Math.max(0, Math.min(end.right - box.left - FLOAT_WIDTH / 2, box.width - FLOAT_WIDTH));
-  return { text, position: { top: Math.min(end.bottom, bounds.bottom) - box.top + 6, left } };
+  return text ? { text, range: selection.getRangeAt(0).cloneRange() } : null;
 }
 
+/** Where to float "Ask about this": under the end of the remembered range, or nowhere when it is scrolled out of the passage. */
+function floatPosition(remembered: RememberedSelection, passage: HTMLElement, root: HTMLElement): LiveSelection["position"] {
+  const rects = remembered.range.getClientRects();
+  const end = rects.length ? rects[rects.length - 1] : remembered.range.getBoundingClientRect();
+  const bounds = passage.getBoundingClientRect();
+  if (end.bottom <= bounds.top || end.top >= bounds.bottom) return null;
+  const box = root.getBoundingClientRect();
+  const left = Math.max(0, Math.min(end.right - box.left - FLOAT_WIDTH / 2, box.width - FLOAT_WIDTH));
+  return { top: Math.min(end.bottom, bounds.bottom) - box.top + 6, left };
+}
+
+/** Keeps a press on the control from clearing the native selection (mouse and touch). */
+function keepSelection(event: { preventDefault: () => void }) { event.preventDefault(); }
+
 /** Ask about the section, or about text highlighted in its passage, plus the section's saved questions. */
-export function ReaderQuestions({ paperId, section, history, onSave, passageRef }: {
-  paperId: string; section: SelectedSection; history: ReaderQuestionEntry[]; onSave: (entry: ReaderQuestionEntry) => void; passageRef: RefObject<HTMLElement | null>;
+export function ReaderQuestions({ paperId, section, history, onSave, passageRef, collapsible = false }: {
+  paperId: string; section: SelectedSection; history: ReaderQuestionEntry[]; onSave: SaveEntry; passageRef: RefObject<HTMLElement | null>;
+  /** In the side-by-side pane: start as a compact bar so the passage keeps most of the height. */
+  collapsible?: boolean;
 }) {
   const id = useId();
   const rootRef = useRef<HTMLElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  // The last valid passage selection. A touch tap on a button can clear the native selection before `click`, so the ask uses this.
+  const remembered = useRef<RememberedSelection | null>(null);
   const [question, setQuestion] = useState("");
   const [attached, setAttached] = useState<string | null>(null);
   const [live, setLive] = useState<LiveSelection | null>(null);
+  const [open, setOpen] = useState(!collapsible);
+  const [focusRequest, setFocusRequest] = useState(0);
   const usage = useAiAllowance();
   const { pending, error, ask } = useAsk(paperId, section, onSave);
   const exhausted = allowanceMessage(usage);
@@ -184,73 +202,119 @@ export function ReaderQuestions({ paperId, section, history, onSave, passageRef 
     const passage = passageRef.current;
     const root = rootRef.current;
     if (!passage || !root) return;
-    const update = () => setLive(readLiveSelection(passage, root));
-    document.addEventListener("selectionchange", update);
-    passage.addEventListener("scroll", update, { passive: true });
+    const show = () => {
+      const current = remembered.current;
+      setLive(current ? { text: current.text, position: floatPosition(current, passage, root) } : null);
+    };
+    // Only a new valid selection replaces the remembered one; a collapsed or outside selection keeps it.
+    const onSelectionChange = () => {
+      const next = readPassageSelection(passage);
+      if (next) remembered.current = next;
+      show();
+    };
+    const dismiss = () => { remembered.current = null; show(); };
+    const onPointerDown = (event: PointerEvent) => {
+      if (!remembered.current) return;
+      if (event.target instanceof Element && event.target.closest(USES_SELECTION)) return;
+      dismiss();
+    };
+    const onKeyDown = (event: globalThis.KeyboardEvent) => { if (event.key === "Escape" && remembered.current) dismiss(); };
+    document.addEventListener("selectionchange", onSelectionChange);
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    passage.addEventListener("scroll", show, { passive: true });
     // Covers window resizes and dragging the split divider, which both move the highlighted text.
-    const observer = new ResizeObserver(update);
+    const observer = new ResizeObserver(show);
     observer.observe(passage);
     return () => {
-      document.removeEventListener("selectionchange", update);
-      passage.removeEventListener("scroll", update);
+      document.removeEventListener("selectionchange", onSelectionChange);
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+      passage.removeEventListener("scroll", show);
       observer.disconnect();
     };
   }, [passageRef]);
 
+  // Focus after the box has rendered, since attaching can first expand it.
+  useEffect(() => { if (focusRequest) inputRef.current?.focus(); }, [focusRequest]);
+
   async function submit() {
     if (exhausted) return;
     const entry = await ask(question, attached, null);
+    // Show the new answer, or the error, even if the box was collapsed while waiting.
+    setOpen(true);
     if (entry) { setQuestion(""); setAttached(null); }
   }
 
-  function attach(text: string) {
-    setAttached(text);
-    inputRef.current?.focus();
+  /** Attaches the remembered selection, then forgets it so the floating button goes away. */
+  function attachRemembered() {
+    const current = remembered.current;
+    if (!current) return;
+    remembered.current = null;
+    setLive(null);
+    setAttached(current.text);
+    setOpen(true);
+    setFocusRequest((count) => count + 1);
   }
 
-  return <section ref={rootRef} className={styles.root} aria-labelledby={`${id}-title`}>
+  const selectedChip = live && live.text !== attached
+    ? <button type="button" className={styles.chip} data-uses-selection="" onPointerDown={keepSelection} onMouseDown={keepSelection} onClick={attachRemembered}>Use selected text</button>
+    : null;
+
+  return <section ref={rootRef} className={`${styles.root} ${collapsible ? styles.inPane : ""}`} data-open={open || undefined} aria-labelledby={`${id}-title`}>
     {live?.position && <button
       type="button"
       className={styles.float}
       style={{ top: live.position.top, left: live.position.left }}
-      // Keep the highlighted text selected while the button is pressed.
-      onMouseDown={(event) => event.preventDefault()}
-      onClick={() => attach(live.text)}
+      data-uses-selection=""
+      onPointerDown={keepSelection}
+      onMouseDown={keepSelection}
+      onClick={attachRemembered}
     >Ask about this</button>}
-    <div className={styles.card}>
-      <h4 id={`${id}-title`} className={styles.title}>Ask about this section</h4>
-      <p className={styles.note}>Highlight words in the passage to ask about them, or type any question about this section.</p>
-      {attached && <div className={styles.attached}>
-        <blockquote className={styles.selection}>{attached}</blockquote>
-        <button type="button" className={styles.quiet} aria-label="Remove the highlighted text from your question" onClick={() => setAttached(null)}>Remove</button>
-      </div>}
-      {live && live.text !== attached && <button type="button" className={styles.chip} onMouseDown={(event) => event.preventDefault()} onClick={() => attach(live.text)}>Use selected text</button>}
-      <label htmlFor={`${id}-question`} className={styles.fieldLabel}>Your question</label>
-      <textarea
-        id={`${id}-question`}
-        ref={inputRef}
-        className={styles.textarea}
-        rows={3}
-        maxLength={QUESTION_MAX}
-        placeholder={attached ? "What would you like to know about this text?" : "What would you like to know?"}
-        value={question}
-        readOnly={pending}
-        onChange={(event) => setQuestion(event.target.value)}
-        onKeyDown={(event) => submitOnShortcut(event, () => void submit())}
-      />
-      {error && <p className={styles.error} role="alert">{error}</p>}
-      {exhausted && <p className={styles.note} role="status">{exhausted}</p>}
-      <div className={styles.actions}>
-        <button type="button" className={styles.primary} disabled={pending || !clampReaderQuestion(question) || exhausted !== null} onClick={() => void submit()}>{pending ? "Asking…" : "Ask"}</button>
+    {collapsible && <div className={styles.bar}>
+      <button type="button" className={styles.barToggle} aria-expanded={open} aria-controls={`${id}-body`} onClick={() => setOpen((value) => !value)}>
+        <span id={`${id}-title`}>Ask a question</span>
+        {history.length > 0 && <span className={styles.barCount}> · {history.length} saved</span>}
+        <span className={styles.chevron} aria-hidden="true" />
+      </button>
+      {!open && selectedChip}
+    </div>}
+    {open && <div id={`${id}-body`} className={styles.body}>
+      <div className={styles.card}>
+        {!collapsible && <h4 id={`${id}-title`} className={styles.title}>Ask about this section</h4>}
+        <p className={styles.note}>Highlight words in the passage to ask about them, or type any question about this section.</p>
+        {attached && <div className={styles.attached}>
+          <blockquote className={styles.selection}>{attached}</blockquote>
+          <button type="button" className={styles.quiet} aria-label="Remove the highlighted text from your question" onClick={() => setAttached(null)}>Remove</button>
+        </div>}
+        {selectedChip}
+        <label htmlFor={`${id}-question`} className={styles.fieldLabel}>Your question</label>
+        <textarea
+          id={`${id}-question`}
+          ref={inputRef}
+          className={styles.textarea}
+          rows={3}
+          maxLength={QUESTION_MAX}
+          placeholder={attached ? "What would you like to know about this text?" : "What would you like to know?"}
+          value={question}
+          readOnly={pending}
+          onChange={(event) => setQuestion(event.target.value)}
+          onKeyDown={(event) => submitOnShortcut(event, () => void submit())}
+        />
+        {error && <p className={styles.error} role="alert">{error}</p>}
+        {exhausted && <p className={styles.note} role="status">{exhausted}</p>}
+        <div className={styles.actions}>
+          <button type="button" className={styles.primary} disabled={pending || !clampReaderQuestion(question) || exhausted !== null} onClick={() => void submit()}>{pending ? "Asking…" : "Ask"}</button>
+        </div>
       </div>
-    </div>
-    {history.length > 0 && <History entries={history} />}
+      {history.length > 0 && <History entries={history} />}
+    </div>}
   </section>;
 }
 
 /** A short question box shown after a wrong lesson choice or imperfect checkpoint feedback. It never changes the outcome. */
 export function AskFollowUp({ paperId, section, context, onSave }: {
-  paperId: string; section: SelectedSection; context: FollowUpContext; onSave: (entry: ReaderQuestionEntry) => void;
+  paperId: string; section: SelectedSection; context: FollowUpContext; onSave: SaveEntry;
 }) {
   const id = useId();
   const [question, setQuestion] = useState("");
@@ -267,7 +331,7 @@ export function AskFollowUp({ paperId, section, context, onSave }: {
 
   // Not a <form>: the checkpoint renders this inside its answer form.
   return <div className={`${styles.root} ${styles.followUp}`}>
-    <label htmlFor={`${id}-follow-up`} className={styles.fieldLabel}>Still unsure? Ask about this</label>
+    <label htmlFor={`${id}-follow-up`} className={styles.fieldLabel}>Still unsure? Ask your own question</label>
     <textarea
       id={`${id}-follow-up`}
       className={styles.textarea}

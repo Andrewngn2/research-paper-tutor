@@ -30,7 +30,7 @@ import styles from "./paper-upload.module.css";
 import BeginnerLesson from "./beginner-lesson";
 import LearningToolbar from "./learning-toolbar";
 import { PassagePane, SplitReader, useWideContainer } from "./split-reader";
-import { AskFollowUp, ReaderQuestions } from "./reader-questions";
+import { AskFollowUp, ReaderQuestions, type ReaderQuestionTarget } from "./reader-questions";
 import { appendReaderQuestion, checkpointFollowUpLabel, type ReaderQuestionEntry } from "../lib/reader-questions";
 import { emptyBeginnerProgress, isHelpRequest, requestLessonHelp } from "../lib/beginner-lesson";
 import { normalizeArxivInput, parseArxivUrl } from "../lib/arxiv-url";
@@ -146,8 +146,8 @@ export default function PaperUpload() {
   const canStartCheckpoint = Boolean(guide?.beginner) || stage === "READING" || Boolean(paper?.metadata?.arxivId && !questionSet);
   const busy = paperOpening || isExtracting || pdfSaving || isGenerating || isGeneratingGuide || Object.values(answerActivity).some((item) => item.isGrading || item.saving);
   // Shown under whichever passage is on screen: the side-by-side pane, or the lesson's Read step when stacked.
-  const readerQuestions = paper && selectedSection
-    ? <ReaderQuestions key={`${paper.id}:${selectedSection.id}`} paperId={paper.id} section={selectedSection} history={sectionProgress.readerQuestions ?? []} onSave={saveReaderQuestion} passageRef={passageRef} />
+  const readerQuestions = (inPane: boolean) => paper && selectedSection
+    ? <ReaderQuestions key={`${paper.id}:${selectedSection.id}`} paperId={paper.id} section={selectedSection} history={sectionProgress.readerQuestions ?? []} onSave={saveReaderQuestion} passageRef={passageRef} collapsible={inPane} />
     : null;
 
   /** Owns the object URL for the selected PDF; the previous URL is revoked on every change. */
@@ -159,8 +159,13 @@ export default function PaperUpload() {
   }
   useEffect(() => () => { if (pdfUrlRef.current) URL.revokeObjectURL(pdfUrlRef.current); pdfUrlRef.current = null; }, []);
 
-  /** Saves an answered reader question to this section's history. It never touches lesson or checkpoint outcomes. */
-  function saveReaderQuestion(entry: ReaderQuestionEntry) { updateSection(selectedSectionId, (current) => ({ ...current, readerQuestions: appendReaderQuestion(current.readerQuestions, entry) })); }
+  /**
+   * Saves an answered reader question to the section it was asked about. It is dropped if another paper opened while it was
+   * pending, because section ids repeat across papers. It never touches lesson or checkpoint outcomes.
+   */
+  function saveReaderQuestion(entry: ReaderQuestionEntry, target: ReaderQuestionTarget) {
+    updateSection(target.sectionId, (current) => ({ ...current, readerQuestions: appendReaderQuestion(current.readerQuestions, entry) }), target.paperId);
+  }
   function setActiveView(view: "guide" | "questions") { updateSection(selectedSectionId, (current) => ({ ...current, activeView: view })); }
   function setQuestionIndex(update: (current: number) => number) { updateSection(selectedSectionId, (current) => ({ ...current, questionIndex: update(current.questionIndex) })); }
   function transition(action: Parameters<typeof transitionLearningStage>[1]) { updateSection(selectedSectionId, (current) => ({ ...current, stage: transitionLearningStage(current.stage, action) })); }
@@ -715,7 +720,7 @@ export default function PaperUpload() {
           </section>}
         {extraction && (
           <section ref={learningPanelRef} tabIndex={-1} id="learning-panel" className={styles.extraction} aria-label="Learning">
-            <SplitReader pane={splitActive && selectedSection ? <PassagePane key={selectedSection.id} section={selectedSection} passageRef={passageRef}>{readerQuestions}</PassagePane> : null}>
+            <SplitReader pane={splitActive && selectedSection ? <PassagePane key={selectedSection.id} section={selectedSection} passageRef={passageRef}>{readerQuestions(true)}</PassagePane> : null}>
             {extraction.status === "success" ? (
               <>
                 {paper && sections.length > 0 && (
@@ -766,7 +771,7 @@ export default function PaperUpload() {
                       onFinish={async () => { if (await workspace.flush()) router.push("/dashboard"); }}
                       passageInPane={splitActive}
                       passageRef={passageRef}
-                      passageExtras={splitActive ? undefined : readerQuestions}
+                      passageExtras={splitActive ? undefined : readerQuestions(false)}
                       renderFollowUp={paper ? (context) => <AskFollowUp paperId={paper.id} section={selectedSection} context={context} onSave={saveReaderQuestion} /> : undefined}
                     />}
                     {activeView === "guide" && guide && !guide.beginner && stage !== "PREVIEW" && (
@@ -792,8 +797,13 @@ export default function PaperUpload() {
                           const answer = answers[question.id] ?? EMPTY_ANSWER;
                           const isSaved = answer.submitted !== null && answer.submitted === answer.draft;
                           const isCurrentGrade = answer.grade !== null && answer.gradedAnswer === answer.draft;
+                          const grade = isCurrentGrade ? answer.grade : null;
+                          // Outside the article's atomic live region, and reset by a new grade.
+                          const followUp = grade && paper && selectedSection && (grade.missingConcepts.length > 0 || grade.misconceptions.length > 0)
+                            ? <div className={styles.checkpointFollowUp}><AskFollowUp key={`${question.id}:${answer.gradedAnswer}`} paperId={paper.id} section={selectedSection} context={{ kind: "checkpoint", label: checkpointFollowUpLabel(question.question, grade.missingConcepts, grade.misconceptions) }} onSave={saveReaderQuestion} /></div>
+                            : null;
 
-                          return (
+                          return (<>
                             <article className={styles.generatedQuestion} aria-live="polite" aria-atomic="true">
                               <div className={styles.questionMeta}>
                                 <span>Question {questionIndex + 1} of {questionSet.questions.length}</span>
@@ -847,9 +857,6 @@ export default function PaperUpload() {
                                     </div>
                                   </section>
                                 )}
-                                {isCurrentGrade && answer.grade && paper && selectedSection && (answer.grade.missingConcepts.length > 0 || answer.grade.misconceptions.length > 0) && (
-                                  <AskFollowUp key={question.id} paperId={paper.id} section={selectedSection} context={{ kind: "checkpoint", label: checkpointFollowUpLabel(question.question, answer.grade.missingConcepts, answer.grade.misconceptions) }} onSave={saveReaderQuestion} />
-                                )}
                                 {isCurrentGrade && answer.persistenceError && answer.grade && (
                                   <div className={styles.gradingError} role="alert">
                                     <p>{answer.persistenceError}</p>
@@ -866,7 +873,8 @@ export default function PaperUpload() {
                                 <button type="button" disabled={questionIndex === questionSet.questions.length - 1} onClick={() => setQuestionIndex((current) => current + 1)}>Next →</button>
                               </nav>
                             </article>
-                          );
+                            {followUp}
+                          </>);
                         })()}
                       </section>
                     )}

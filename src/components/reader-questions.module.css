@@ -50,6 +50,17 @@
 .earlier summary:hover { color: var(--ws-highlight-hover); }
 .earlier[open] summary { margin-bottom: 12px; }
 
+/* ---------- In the side-by-side pane: a compact bar that expands, capped so the passage keeps about 60% ---------- */
+.body { display: grid; gap: 16px; min-width: 0; }
+.inPane { display: flex; flex: 0 1 auto; flex-direction: column; gap: 10px; min-height: 0; max-height: 40%; }
+.inPane .body { flex: 0 1 auto; align-content: start; min-height: 0; padding: 4px; overflow: auto; overscroll-behavior: contain; }
+.bar { display: flex; flex-shrink: 0; align-items: center; flex-wrap: wrap; gap: 6px 12px; padding: 4px 8px 4px 14px; border: 1px solid var(--ws-line); border-radius: 12px; background: var(--ws-surface); }
+.barToggle { display: flex; flex: 1 1 auto; align-items: center; gap: 4px; min-height: 40px; padding: 0; border: 0; background: none; color: var(--ws-text); font: inherit; font-size: 14px; font-weight: 600; text-align: left; cursor: pointer; }
+.barCount { color: var(--ws-text-3); font-weight: 500; }
+.chevron { width: 7px; height: 7px; margin: -3px 4px 0 auto; border-right: 2px solid var(--ws-text-3); border-bottom: 2px solid var(--ws-text-3); transform: rotate(45deg); transition: transform 160ms var(--ease); }
+.inPane[data-open] .chevron { margin-top: 3px; transform: rotate(-135deg); }
+.barToggle:hover .chevron { border-color: var(--ws-highlight); }
+
 /* ---------- Follow-up after a wrong answer ---------- */
 .followUp { gap: 10px; padding: 14px 16px; border: 1px solid var(--ws-line); border-left: 3px solid var(--ws-highlight); border-radius: 4px 12px 12px 4px; background: var(--ws-bg); }
 .followUp .entry { background: var(--ws-surface); }
