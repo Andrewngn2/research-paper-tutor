@@ -463,7 +463,7 @@ html:has(.landing[data-motion='off']) { scroll-behavior: auto; }
 .dashboard-topbar .wordmark { font-size: 13px; }
 .dashboard-topbar .wordmark svg { width: 30px; height: 30px; }
 .dashboard-topbar-title { color: var(--ws-text-3); font-size: 14px; }
-.dashboard-topbar-nav { display: flex; align-items: center; margin-left: auto; }
+.dashboard-topbar-nav { display: flex; align-items: center; gap: 8px; margin-left: auto; }
 .account-menu { position: relative; }
 .account-avatar { display: flex; align-items: center; gap: 4px; min-height: 40px; padding: 4px; border: 0; border-radius: 999px; background: none; color: var(--ws-text); }
 .account-avatar > span { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--ws-ink); color: var(--ws-ink-contrast); font-size: 14px; font-weight: 650; }

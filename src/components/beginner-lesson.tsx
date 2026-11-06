@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { AnswerGradeSchema } from "../lib/grading";
 import { finishLesson, recordChoice, requestLessonHelp, choiceOutcome, explainedIndependently, isHelpRequest, type BeginnerChoice, type BeginnerLesson as Lesson, type BeginnerProgress } from "../lib/beginner-lesson";
 import type { SelectedSection } from "../lib/questions";
+import { notifyAiUsageChanged } from "../lib/usage-events";
 import { readApiResponse } from "./use-paper-workspace";
 import styles from "./beginner-lesson.module.css";
 
@@ -116,7 +117,7 @@ export default function BeginnerLesson({ lesson, section, progress, onChange, on
       if (grade.maxScore !== lesson.writing.rubric.length) throw new Error("Feedback could not be read. Retry or skip writing.");
       onChange((current) => ({ ...current, submittedWriting: answer, writingAssisted: assisted, writingGrade: grade, writingReview: grade.score < grade.maxScore || grade.misconceptions.length > 0 }));
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Feedback is unavailable. Retry or skip writing."); }
-    finally { setBusy(false); }
+    finally { notifyAiUsageChanged(); setBusy(false); }
   }
 
   const helpLink = (label = "Need a simpler explanation?") => lesson.help ? <button type="button" className={styles.quiet} aria-expanded={helpOpen} aria-controls={`${id}-help`} onClick={help}>{label}</button> : null;

@@ -16,6 +16,7 @@ import { createAuthBrowserClient } from "../lib/supabase-auth";
 import { emptySectionProgress, emptyWorkspaceAnswer, MAX_ORIGINAL_PDF_BYTES, PAPER_PDF_BUCKET, type WorkspaceAnswer, type PaperWorkspace } from "../lib/paper-workspaces";
 import { GenerationHistorySchema, GenerationResponseSchema, type GenerationArtifact } from "../lib/generation-cache";
 import { generationRecoveryKey, readPendingGeneration, shouldRetainPendingGeneration, type PendingGeneration } from "../lib/workspace-recovery";
+import { notifyAiUsageChanged } from "../lib/usage-events";
 import { usePaperWorkspace, readApiResponse, requireSignedInResponse } from "./use-paper-workspace";
 import PdfViewer from "./pdf-viewer";
 import WorkspaceNav, { paperHref, workspaceView } from "./paper-library-sidebar";
@@ -251,7 +252,7 @@ export default function PaperUpload() {
     } catch (gradingError) {
       if (session !== gradingSession.current) return;
       updateAnswer(question.id, { gradingError: gradingError instanceof Error ? gradingError.message : "Grading could not be completed.", isGrading: false });
-    }
+    } finally { notifyAiUsageChanged(); }
   }
 
   function invalidateRequests() {
@@ -493,7 +494,7 @@ export default function PaperUpload() {
       if (request !== requests.current) return;
       const message = generationError instanceof Error ? generationError.message : "Generation could not finish. Retry to recover your result.";
       if (kind === "guide") setGuideError(message); else setQuestionError(message);
-    } finally { if (request === requests.current) setGenerating(false); }
+    } finally { notifyAiUsageChanged(); if (request === requests.current) setGenerating(false); }
   }
 
   function handleGuideGeneration() { return generate("guide"); }

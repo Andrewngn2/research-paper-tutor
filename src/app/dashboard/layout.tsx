@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import PaperUpload from "../../components/paper-upload";
+import UsageMeter from "../../components/usage-meter";
 import AuthNav from "../../components/auth-nav";
 import { getAuthStatus } from "../../lib/required-auth";
 
@@ -28,6 +29,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
           <span>research<br /><strong>paper tutor</strong></span>
         </Link>
         <nav className="dashboard-topbar-nav" aria-label="Account">
+          <UsageMeter />
           <AuthNav variant="menu" />
         </nav>
       </header>
