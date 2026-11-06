@@ -3,6 +3,7 @@
 import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent } from "react";
 import Link from "next/link";
 import AuthNav from "./auth-nav";
+import BrandLogo from "./brand-logo";
 import PaperHelixScene from "./paper-helix-scene";
 import DescentOrbScene from "./descent-orb-scene";
 import DotDoor from "./dot-door";
@@ -58,15 +59,6 @@ function subscribeReducedMotion(onChange: () => void) {
 
 function getReducedMotion() {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
-
-function BookMark() {
-  return (
-    <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
-      <path d="M16 9c-4-4-9-4-12-3v18c4-1 8 0 12 3 4-3 8-4 12-3V6c-3-1-8-1-12 3Z" />
-      <path d="M16 9v18M8 10c2 0 3 1 4 2M20 12c1-1 2-2 4-2" />
-    </svg>
-  );
 }
 
 function Arrow({ direction = "right" }: { direction?: "right" | "left" | "down" }) {
@@ -195,9 +187,8 @@ export default function LandingExperience() {
             <DescentOrbScene paused={motionOff} />
             <PaperHelixScene track={heroTrack} paused={motionOff} />
             <header className="site-header">
-              <Link className="wordmark" href="/" aria-label="Research Paper Tutor home">
-                <BookMark />
-                <span>research<br /><strong>paper tutor</strong></span>
+              <Link className="wordmark" href="/" aria-label="HUGRPT home">
+                <BrandLogo variant="mark" decorative />
               </Link>
               <nav className="header-nav" aria-label="Main navigation">
                 <a onClick={navigateToSection} href="#approach">The approach</a>
@@ -318,7 +309,7 @@ export default function LandingExperience() {
       </main>
 
       <footer className="site-footer section-shell">
-        <Link className="wordmark" href="/"><BookMark /><span>research<br /><strong>paper tutor</strong></span></Link>
+        <Link className="wordmark" href="/" aria-label="HUGRPT home"><BrandLogo decorative /></Link>
         <a onClick={navigateToSection} href="#home" className="text-link">Back to top <span>↑</span></a>
       </footer>
 

@@ -13,7 +13,7 @@ const geist = localFont({
   weight: "100 900",
 });
 
-/** Display face for large titles and the wordmark (OFL). Fetched at build time and self-hosted by Next.js. */
+/** Display face for large titles (OFL). Fetched at build time and self-hosted by Next.js. */
 const pixel = Pixelify_Sans({
   subsets: ["latin"],
   variable: "--font-pixel",
@@ -21,9 +21,9 @@ const pixel = Pixelify_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "Research Paper Tutor",
+  title: "HUGRPT",
   description:
-    "A place to read research papers with guidance, check your understanding, and learn from feedback.",
+    "HUGRPT helps undergraduates read research papers with guidance, check their understanding, and learn from feedback.",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

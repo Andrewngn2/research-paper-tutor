@@ -116,7 +116,7 @@ function AccountMenu({ email, busy, error, onSignOut }: { email: string; busy: b
           <li><Link href="/dashboard/profile" onClick={() => setOpen(false)}>Your profile</Link></li>
           <li><Link href="/login?mode=reset" onClick={() => setOpen(false)}>Change password</Link></li>
           <li><Link href="/data-handling" onClick={() => setOpen(false)}>Data and privacy</Link></li>
-          <li><Link href="/" onClick={() => setOpen(false)}>Research Paper Tutor home</Link></li>
+          <li><Link href="/" onClick={() => setOpen(false)}>HUGRPT home</Link></li>
         </ul>
         <button type="button" className="account-menu-signout" onClick={onSignOut} disabled={busy}>{busy ? "Signing out…" : "Sign out"}</button>
       </div>

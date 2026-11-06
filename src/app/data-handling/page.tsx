@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 export const metadata: Metadata = {
-  title: "Paper data handling | Research Paper Tutor",
-  description: "How Research Paper Tutor handles PDFs, arXiv imports, saved papers, AI requests, answers, and saved attempts.",
+  title: "Paper data handling | HUGRPT",
+  description: "How HUGRPT handles PDFs, arXiv imports, saved papers, AI requests, answers, and saved attempts.",
 };
 
 export default function DataHandlingPage() {

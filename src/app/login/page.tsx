@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import AuthForm from "../../components/auth-form";
 import AuthNav from "../../components/auth-nav";
+import BrandLogo from "../../components/brand-logo";
 import ResetPasswordForm from "../../components/reset-password-form";
 import { safeDashboardReturnTo } from "../../lib/auth-return";
 
 export const metadata: Metadata = {
-  title: "Log in | Research Paper Tutor",
+  title: "Log in | HUGRPT",
   description: "Log in or sign up with your email and password.",
 };
 
@@ -17,9 +18,8 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
     <div className="auth-page">
       <a className="skip-link" href="#main-content">Skip to content</a>
       <header className="site-header">
-        <Link className="wordmark" href="/" aria-label="Research Paper Tutor home">
-          <svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M16 9c-4-4-9-4-12-3v18c4-1 8 0 12 3 4-3 8-4 12-3V6c-3-1-8-1-12 3Z" /><path d="M16 9v18M8 10c2 0 3 1 4 2M20 12c1-1 2-2 4-2" /></svg>
-          <span>research<br /><strong>paper tutor</strong></span>
+        <Link className="wordmark" href="/" aria-label="HUGRPT home">
+          <BrandLogo variant="mark" decorative />
         </Link>
         <nav className="header-nav" aria-label="Main navigation">
           <Link href="/dashboard">Reading workspace</Link>
@@ -33,7 +33,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
             <h2>Ideas are better<br />when they connect.</h2>
             <p>Read the original paper. Follow each section. Put your understanding into words.</p>
           </div>
-          <p className="auth-story-foot">Research Paper Tutor <span aria-hidden="true">↗</span></p>
+          <p className="auth-story-foot">HUGRPT <span aria-hidden="true">↗</span></p>
         </section>
         <section className="auth-panel" aria-label="Account access">
           {params.mode === "reset"

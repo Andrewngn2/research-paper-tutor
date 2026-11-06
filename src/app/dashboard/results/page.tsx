@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Results | Research Paper Tutor",
+  title: "Results | HUGRPT",
   description: "Your saved answers, scores, and concepts across papers.",
 };
 

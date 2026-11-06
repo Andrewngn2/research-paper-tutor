@@ -41,9 +41,17 @@ main { overflow-x: clip; width: 100%; max-width: 100%; }
 .hero-glow { position: absolute; z-index: -1; width: 90%; height: 70%; left: 5%; bottom: -15%; border-radius: 50%; background: radial-gradient(ellipse, #ffffff10, transparent 70%); filter: blur(55px); pointer-events: none; }
 .hero-grain { position: absolute; z-index: 5; inset: 0; pointer-events: none; opacity: 0.055; background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.95' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' opacity='.5' filter='url(%23n)'/%3E%3C/svg%3E"); }
 .site-header { border-bottom: 1px solid #ffffff14; position: relative; z-index: 10; width: min(100% - 144px, 1320px); margin-inline: auto; height: 124px; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
-.wordmark { display: inline-flex; align-items: center; gap: 13px; font-size: 14px; font-weight: 400; line-height: 1.12; letter-spacing: -0.035em; }
-.wordmark strong { font-weight: 650; }
-.wordmark svg { width: 36px; height: 36px; stroke: currentColor; stroke-width: 1.35; }
+/* HUGRPT logo: pixel art filled with currentColor, so it takes the text colour of whatever surface it sits on.
+   Headers carry the smiley mark alone; the full lockup is kept for the landing footer. Height drives size and
+   aspect-ratio keeps it unstretched. Mark heights are multiples of its 8-cell grid (4px or 3px per cell) so the cells
+   land on whole pixels and stay crisp; never under 16px. Lockup 28px on desktop, 24px on narrow screens, never under
+   20px. The 4px padding keeps at least one mark pixel cell (1/12 of the mark's width) of clear space on every side. */
+.wordmark { display: inline-flex; flex: none; align-items: center; padding: 4px; }
+.brand-logo { display: block; flex: none; width: auto; }
+.brand-logo--lockup { aspect-ratio: 45.6 / 8; height: max(var(--lockup-height, 28px), 20px); }
+.brand-logo--wordmark { aspect-ratio: 54 / 13; height: max(var(--lockup-height, 28px), 20px); }
+.brand-logo--mark { aspect-ratio: 12 / 8; height: max(var(--mark-height, 24px), 16px); }
+.site-header .wordmark { --mark-height: 32px; }
 .header-nav { display: flex; align-items: center; gap: 48px; font-size: 12px; }
 .header-nav > a { transition: color 180ms ease; }
 .header-nav > a:hover { color: var(--accent); }
@@ -196,8 +204,8 @@ html:has(.landing[data-motion='off']) { scroll-behavior: auto; }
   .section-shell, .site-header, .hero-copy, .hero-bottom { width: calc(100% - 44px); }
   .hero { min-height: 970px; }
   .site-header { height: 90px; }
-  .wordmark { gap: 9px; font-size: 12px; }
-  .wordmark svg { width: 30px; height: 30px; }
+  .wordmark { --lockup-height: 24px; }
+  .site-header .wordmark { --mark-height: 24px; }
   .header-nav { font-size: 10px; }
   .nav-link { gap: 9px; }
   .nav-link .arrow { width: 16px; height: 16px; }
@@ -460,8 +468,6 @@ html:has(.landing[data-motion='off']) { scroll-behavior: auto; }
 
 /* Top bar and account menu. */
 .dashboard-topbar { position: sticky; top: 0; z-index: 40; display: flex; align-items: center; gap: 14px; height: 64px; padding: 0 24px; border-bottom: 1px solid var(--ws-line); background: var(--ws-bg); }
-.dashboard-topbar .wordmark { font-size: 13px; }
-.dashboard-topbar .wordmark svg { width: 30px; height: 30px; }
 .dashboard-topbar-title { color: var(--ws-text-3); font-size: 14px; }
 .dashboard-topbar-nav { display: flex; align-items: center; gap: 8px; margin-left: auto; }
 .account-menu { position: relative; }
@@ -639,11 +645,9 @@ html:has(.landing), html:has(.landing) body { background: #0f0f0f; }
   background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.95' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' opacity='.5' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
-/* Type system: Pixelify Sans (pixel) carries the brand in the wordmark and large titles; Geist sets everything else.
+/* Type system: Pixelify Sans (pixel) sets large titles; Geist sets everything else. The HUGRPT logo is drawn, not typed.
    Pixel letterforms need neutral tracking and a little more line height than the old tight display settings. */
 :root { --font-display: var(--font-pixel), var(--font-sans), system-ui, sans-serif; }
-.wordmark > span { font-family: var(--font-display); font-weight: 400; letter-spacing: .02em; line-height: 1.15; }
-.wordmark strong { font-weight: 600; }
 .landing h1,
 .story-title, .question-line, .finale-title, .story-step h3, .concept-track span,
 .auth-card h1, .auth-story h2, .data-notice h1 {
@@ -656,8 +660,6 @@ html:has(.landing), html:has(.landing) body { background: #0f0f0f; }
 .auth-card h1, .auth-story h2 { line-height: 1.06; }
 /* Sections take focus only so skip and section links land screen readers in the right place; no visible ring. */
 .landing section[tabindex="-1"]:focus, .landing main:focus { outline: none; }
-.wordmark > span { white-space: nowrap; }
-@media (max-width: 480px) { .wordmark > span { font-size: 11px; } }
 
 /* The door: a tall track with a sticky stage. --door-progress (0 → 1) comes from the ASCII renderer. */
 .door { position: relative; height: 340svh; }

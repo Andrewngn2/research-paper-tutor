@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Workspace | Research Paper Tutor",
+  title: "Workspace | HUGRPT",
   description: "Explore a new arXiv paper or continue where you left off.",
 };
 

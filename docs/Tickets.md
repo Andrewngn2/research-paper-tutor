@@ -172,6 +172,19 @@ The owner chose Vercel as the deployment target on 2026-10-13. These five ticket
 - **Acceptance:** Grounded answers with only verbatim quotes. Labeled background. An honest "not in this section". Wrong-answer follow-ups in both the lesson and the checkpoint. The meter updates and the limit-reached state works. History persists after a reload, and older progress still loads. The split view works by pointer and keyboard, at phone and desktop widths, in light and dark mode. Software checks and AI quality are recorded separately.
 - **Verification:** `docs/verification/T0027.md`.
 
+## Milestone 14 — Brand
+
+### T0028 — HUGRPT brand logo and name
+
+- **Status:** VERIFY — implemented and verified on 2026-11-05 pending owner review; not merged or deployed.
+- **Branch:** `codex/t0028-hugrpt-brand`, from `main` at `f7afbdf`.
+- **User-authorized handoff:** On 2026-11-05 the owner approved the "First Step" HUGRPT logo (pixel smiley with a stair-step grin beside the HÜGRPT pixel wordmark; Ink `#1B1E3C`, Marigold `#FFB61C`, Paper `#F7F4EC`) and asked for it to replace the current wordmark and for the product to be renamed HUGRPT. Approved source files are in the untracked `output/brand/hugr/final-c/`, which stays uncommitted. No merge or deployment. During implementation the owner directed that headers show only the smiley mark, with the full lockup kept for select places (the landing footer).
+- **Allowed areas:** One brand logo component with the approved SVG path data copied verbatim; the landing, login and dashboard header and footer wordmarks; the `.wordmark` CSS; App Router `favicon.ico`, `icon.svg` and `apple-icon.png`; user-visible product name in metadata, accessible names, link text and page copy; tests and this ticket's verification.
+- **Requirements:** A `lockup | mark | wordmark` component that uses `currentColor`, is decorative inside a named link and otherwise exposes `role="img"` with `aria-label="HUGRPT"`. The book icon and "research paper tutor" text are replaced everywhere, by the mark in headers and the lockup in the landing footer, and unused icon code is removed. The lockup is 28px tall on desktop and 24px on narrow screens (never under 20px); the mark is never under 16px. The logo keeps its aspect ratio, has at least one mark pixel cell of clear space, and fits beside the nav at 375px. The 16px tab icon is crisp. "Research Paper Tutor" is replaced by "HUGRPT" wherever users see or hear it. The package name, `THEME_STORAGE_KEY` (`"rpt-theme"`), database names, environment variables and API routes do not change.
+- **Non-goals:** Palette or theme token changes, layout redesigns, marketing copy beyond the name, a PWA/web manifest, Open Graph or social images, email templates, and new dependencies.
+- **Acceptance:** Every header shows the mark and the landing footer shows the lockup, in light, dark and system themes at 375px and desktop widths, crisp and without seams; the favicon shows in the tab; header links are named "HUGRPT home" or "HUGRPT workspace"; no "Research Paper Tutor" remains in `src/`; lint, typecheck, tests and build pass.
+- **Verification:** `docs/verification/T0028.md`.
+
 ## Future work — Not MVP
 
 Do not implement without new tickets: paper recommendations, Semantic Scholar search, OpenAlex integration, vector similarity search, cross-paper RAG, user mastery graphs, adaptive curricula, spaced repetition, social features, collaborative annotation, mobile applications, autonomous agents, fine-tuning, or citation graph visualization.

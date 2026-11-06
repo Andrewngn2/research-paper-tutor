@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import PaperUpload from "../../components/paper-upload";
 import UsageMeter from "../../components/usage-meter";
 import AuthNav from "../../components/auth-nav";
+import BrandLogo from "../../components/brand-logo";
 import { getAuthStatus } from "../../lib/required-auth";
 
 export const dynamic = "force-dynamic";
@@ -21,12 +22,8 @@ export default async function DashboardLayout({ children }: { children: ReactNod
     <div className="dashboard">
       <a className="skip-link" href="#main-content">Skip to content</a>
       <header className="dashboard-topbar">
-        <Link className="wordmark" href="/dashboard" aria-label="Research Paper Tutor workspace">
-          <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
-            <path d="M16 9c-4-4-9-4-12-3v18c4-1 8 0 12 3 4-3 8-4 12-3V6c-3-1-8-1-12 3Z" />
-            <path d="M16 9v18M8 10c2 0 3 1 4 2M20 12c1-1 2-2 4-2" />
-          </svg>
-          <span>research<br /><strong>paper tutor</strong></span>
+        <Link className="wordmark" href="/dashboard" aria-label="HUGRPT workspace">
+          <BrandLogo variant="mark" decorative />
         </Link>
         <nav className="dashboard-topbar-nav" aria-label="Account">
           <UsageMeter />
