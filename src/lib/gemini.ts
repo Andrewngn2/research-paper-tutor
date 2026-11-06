@@ -8,6 +8,7 @@ import { GeminiConfigurationError, GeminiInvalidResponseError, GeminiProviderErr
 import { parseGeneratedQuestions } from "./question-generation";
 import { GEMINI_GRADING_OUTPUT_SCHEMA, InvalidGradingOutputError, parseAnswerGrade, type AnswerGradingRequest } from "./grading";
 import { GEMINI_QUESTION_OUTPUT_SCHEMA, type SelectedSection } from "./questions";
+import { InvalidReaderAnswerError, parseReaderAnswer, READER_ANSWER_OUTPUT_SCHEMA, READER_PROMPT, type ReaderAnswer, type ReaderQuestionRequest } from "./reader-questions";
 import { SectionGuideSchema, type SectionGuideRequest } from "./guides";
 import { BEGINNER_OUTPUT_SCHEMA, BEGINNER_PROMPT, parseBeginnerLesson, shuffleLessonChoices } from "./beginner-lesson";
 
@@ -195,6 +196,55 @@ export async function generateSectionGuide(section: SectionGuideRequest, userId:
     if (!(error instanceof GeminiInvalidResponseError)) throw error;
   }
   return requestGuide(true);
+}
+
+export async function answerReaderQuestion(
+  input: { section: SelectedSection; question: string; selection: string | null; context: ReaderQuestionRequest["context"] },
+  userId: string,
+): Promise<ReaderAnswer> {
+  const { apiKey, model } = getGeminiConfiguration();
+  const generationUrl = `${GEMINI_API_ROOT}/models/${encodeURIComponent(model)}:generateContent`;
+  const { section, question, selection, context } = input;
+  async function requestAnswer(repair = false): Promise<ReaderAnswer> {
+    const response = await callWithReservation(() => reserveAiCall(userId), () => fetch(generationUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+      body: JSON.stringify({
+        contents: [{ role: "user", parts: [{ text: [
+          READER_PROMPT,
+          ...(repair ? ["The previous result failed validation. Every paperEvidence quote must be an exact contiguous quote from the section (at least 12 characters). Return the complete corrected answer."] : []),
+          `Section title: ${section.title}`,
+          `Section content begins:\n${section.content}\nSection content ends.`,
+          ...(selection ? [`Highlighted selection begins:\n${selection}\nHighlighted selection ends.`] : []),
+          ...(context ? [`Context (${context.kind}): ${context.label}`] : []),
+          `Reader question: ${question}`,
+        ].join("\n\n") }] }],
+        generationConfig: { responseMimeType: "application/json", responseJsonSchema: READER_ANSWER_OUTPUT_SCHEMA, maxOutputTokens: 1500, temperature: 0.2 },
+      }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(30_000),
+    }));
+    if (!response.ok) {
+      console.error("Reader question provider request failed", response.status);
+      throw new GeminiProviderError(response.status);
+    }
+    const payload: unknown = await response.json();
+    const generatedText = getGeneratedText(payload);
+    if (!generatedText) throw new GeminiInvalidResponseError();
+    try {
+      return parseReaderAnswer(generatedText, section.content);
+    } catch (error: unknown) {
+      if (error instanceof InvalidReaderAnswerError) throw new GeminiInvalidResponseError();
+      throw error;
+    }
+  }
+
+  try {
+    return await requestAnswer();
+  } catch (error: unknown) {
+    if (!(error instanceof GeminiInvalidResponseError)) throw error;
+  }
+  return requestAnswer(true);
 }
 
 export async function gradeSubmittedAnswer(context: AnswerGradingRequest, userId: string) {

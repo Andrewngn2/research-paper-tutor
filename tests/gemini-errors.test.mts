@@ -8,6 +8,7 @@ import {
   toPublicGeminiError,
   toPublicGuideError,
   toPublicGradingError,
+  toPublicReaderQuestionError,
 } from "../src/lib/gemini-errors.ts";
 
 test("missing Gemini configuration produces a safe setup error", () => {
@@ -82,4 +83,20 @@ test("guide validation and provider failures map to safe retry messages", () => 
   assert.match(outage.message, /try generating the guide again later/i);
   assert.match(unknown.message, /guide could not be generated/i);
   assert.doesNotMatch(JSON.stringify([invalid, outage, unknown]), /secret-bearing/);
+});
+
+test("reader-question errors keep provider status and codes with reader-specific messages", () => {
+  const invalid = toPublicReaderQuestionError(new GeminiInvalidResponseError());
+  assert.equal(invalid.code, "GEMINI_INVALID_RESPONSE");
+  assert.equal(invalid.status, toPublicGeminiError(new GeminiInvalidResponseError()).status);
+  assert.match(invalid.message, /try again/i);
+
+  const unavailable = toPublicReaderQuestionError(new GeminiProviderError(503));
+  assert.equal(unavailable.code, "GEMINI_UNAVAILABLE");
+  assert.equal(unavailable.status, toPublicGeminiError(new GeminiProviderError(503)).status);
+
+  const unknown = toPublicReaderQuestionError(new Error("secret internal detail"));
+  assert.equal(unknown.code, "GEMINI_REQUEST_FAILED");
+  assert.equal(unknown.status, toPublicGeminiError(new Error("secret internal detail")).status);
+  assert.doesNotMatch(unknown.message, /secret internal detail/);
 });
