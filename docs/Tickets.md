@@ -294,7 +294,7 @@ These tickets come from the owner's product grilling on 2026-11-05/06. Decisions
 
 ### T0037 — Ask about a figure
 
-- **Status:** PLANNED — depends on T0029.
+- **Status:** VERIFY — implemented on `codex/t0037-figure-questions` pending owner review; not merged. Branched from `1424301` rather than stacked on T0036, at the owner's request for parallel work (see `docs/verification/T0037.md`).
 - **Source decision:** Grilling Q14 (b).
 - **Branch:** `codex/t0037-figure-questions`, from the T0036 branch.
 - **Problem:** Extraction drops figures (`\includegraphics` is stripped in `src/lib/arxiv-source.ts`), yet many papers' main results are figures or tables.

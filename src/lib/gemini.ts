@@ -9,6 +9,7 @@ import { parseGeneratedQuestions } from "./question-generation";
 import { GEMINI_GRADING_OUTPUT_SCHEMA, InvalidGradingOutputError, parseAnswerGrade, type AnswerGrade, type AnswerGradingRequest } from "./grading";
 import { GEMINI_QUESTION_OUTPUT_SCHEMA, type SelectedSection } from "./questions";
 import { InvalidReaderAnswerError, parseReaderAnswer, READER_ANSWER_OUTPUT_SCHEMA, READER_PROMPT, type ReaderAnswer, type ReaderQuestionRequest } from "./reader-questions";
+import { FIGURE_ANSWER_OUTPUT_SCHEMA, buildFigurePromptText, parseFigureAnswer, type FigureAnswer } from "./figure-questions";
 import { SectionGuideSchema, type SectionGuideRequest } from "./guides";
 import { InvalidPaperOrientationError, PAPER_ORIENTATION_OUTPUT_SCHEMA, orientationPrompt, parsePaperOrientation, type OrientationExcerpt, type PaperOrientation } from "./paper-orientation";
 import { BEGINNER_OUTPUT_SCHEMA, BEGINNER_PROMPT, parseBeginnerLesson, shuffleLessonChoices } from "./beginner-lesson";
@@ -285,6 +286,44 @@ export async function generatePaperOrientation(excerpts: readonly OrientationExc
     return parsePaperOrientation(generatedText, excerpts);
   } catch (error: unknown) {
     if (error instanceof InvalidPaperOrientationError) throw new GeminiInvalidResponseError();
+    throw error;
+  }
+}
+
+/**
+ * Answers one question about a cropped PNG region of an original PDF page plus the section text.
+ * Exactly one reserved Gemini call: an invalid answer is not retried automatically, because each retry resends the image.
+ */
+export async function answerFigureQuestion(
+  input: { section: SelectedSection; question: string; page: number; imageBase64: string },
+  userId: string,
+): Promise<FigureAnswer> {
+  const { apiKey, model } = getGeminiConfiguration();
+  const { section, question, page, imageBase64 } = input;
+  const response = await callWithReservation(() => reserveAiCall(userId), () => fetch(`${GEMINI_API_ROOT}/models/${encodeURIComponent(model)}:generateContent`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+    body: JSON.stringify({
+      contents: [{ role: "user", parts: [
+        { text: buildFigurePromptText({ sectionTitle: section.title, sectionContent: section.content, page, question }) },
+        { inlineData: { mimeType: "image/png", data: imageBase64 } },
+      ] }],
+      generationConfig: { responseMimeType: "application/json", responseJsonSchema: FIGURE_ANSWER_OUTPUT_SCHEMA, maxOutputTokens: 2000, temperature: 0.2 },
+    }),
+    cache: "no-store",
+    signal: AbortSignal.timeout(40_000),
+  }));
+  if (!response.ok) {
+    console.error("Figure question provider request failed", response.status);
+    throw new GeminiProviderError(response.status);
+  }
+  const payload: unknown = await response.json();
+  const generatedText = getGeneratedText(payload);
+  if (!generatedText) throw new GeminiInvalidResponseError();
+  try {
+    return parseFigureAnswer(generatedText, section.content);
+  } catch (error: unknown) {
+    if (error instanceof InvalidReaderAnswerError) throw new GeminiInvalidResponseError();
     throw error;
   }
 }

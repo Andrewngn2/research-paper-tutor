@@ -20,7 +20,7 @@ import { GenerationHistorySchema, GenerationResponseSchema, type GenerationArtif
 import { generationRecoveryKey, readPendingGeneration, shouldRetainPendingGeneration, type PendingGeneration } from "../lib/workspace-recovery";
 import { notifyAiUsageChanged } from "../lib/usage-events";
 import { usePaperWorkspace, readApiResponse, requireSignedInResponse } from "./use-paper-workspace";
-import PdfViewer from "./pdf-viewer";
+import PdfViewer, { type FigureAskRenderer } from "./pdf-viewer";
 import WorkspaceNav, { paperHref, paperSummaryHref, workspaceView } from "./paper-library-sidebar";
 import PaperSummary from "./paper-summary";
 import PaperLibrary from "./paper-library";
@@ -33,7 +33,7 @@ import styles from "./paper-upload.module.css";
 import BeginnerLesson from "./beginner-lesson";
 import LearningToolbar from "./learning-toolbar";
 import { PassagePane, SplitReader, useWideContainer } from "./split-reader";
-import { AskFollowUp, ReaderQuestions, type ReaderQuestionTarget } from "./reader-questions";
+import { AskFollowUp, FigureQuestion, ReaderQuestions, type ReaderQuestionTarget } from "./reader-questions";
 import { ContentFlag, ContentFlagsProvider } from "./content-flag";
 import { findGradedAttemptId } from "../lib/content-flags";
 import { appendReaderQuestion, checkpointFollowUpLabel, type ReaderQuestionEntry } from "../lib/reader-questions";
@@ -185,6 +185,10 @@ export default function PaperUpload() {
   const readerQuestions = (inPane: boolean) => paper && selectedSection
     ? <ReaderQuestions key={`${paper.id}:${selectedSection.id}`} paperId={paper.id} section={selectedSection} history={sectionProgress.readerQuestions ?? []} onSave={saveReaderQuestion} passageRef={passageRef} collapsible={inPane} />
     : null;
+  // Figure questions need a saved paper and a section whose text goes with the cropped image.
+  const figureAsk: FigureAskRenderer | undefined = paper && selectedSection
+    ? (crop, close) => <FigureQuestion key={`${paper.id}:${selectedSection.id}`} paperId={paper.id} section={selectedSection} crop={crop} onSave={saveReaderQuestion} onClose={close} />
+    : undefined;
 
   /** Owns the object URL for the selected PDF; the previous URL is revoked on every change. */
   function replaceSelectedFile(file: File | null) {
@@ -824,7 +828,7 @@ export default function PaperUpload() {
               <h2 id="original-paper-heading" className={styles.paneLabel}>Original paper</h2>
               {pdfUrl && <a className={styles.openPdf} href={pdfUrl} target="_blank" rel="noopener noreferrer">Open original PDF ↗</a>}
             </div>
-            {pdfUrl && selectedFile ? <PdfViewer key={pdfUrl} file={selectedFile} pageNumber={progress.pdfPage} onPageChange={(pdfPage) => updateProgress((current) => ({ ...current, pdfPage }))} /> : selectedSection ? <div className={styles.sourceText}><h3>{selectedSection.title}</h3><pre className={styles.extractedText}>{selectedSection.content}</pre></div> : <p className={styles.emptyViewer}>The paper’s text or PDF pages will appear here once you add a paper.</p>}
+            {pdfUrl && selectedFile ? <PdfViewer key={pdfUrl} file={selectedFile} pageNumber={progress.pdfPage} onPageChange={(pdfPage) => updateProgress((current) => ({ ...current, pdfPage }))} figureAsk={figureAsk} /> : selectedSection ? <div className={styles.sourceText}><h3>{selectedSection.title}</h3><pre className={styles.extractedText}>{selectedSection.content}</pre></div> : <p className={styles.emptyViewer}>The paper’s text or PDF pages will appear here once you add a paper.</p>}
           </section>}
         {extraction && (
           <section ref={learningPanelRef} tabIndex={-1} id="learning-panel" className={styles.extraction} aria-label="Learning">

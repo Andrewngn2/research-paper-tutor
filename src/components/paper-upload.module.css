@@ -172,6 +172,19 @@
 .pdfPage canvas { display: block; max-width: 100%; height: auto; border-radius: 2px; background: #fff; box-shadow: 0 6px 24px #0000002e; }
 .pdfPage[data-ready="false"] canvas { visibility: hidden; }
 .pdfStatus { padding: 12px; color: var(--ws-text-3); font-size: 12px; }
+/* Figure questions: a box drawn over the rendered page. The overlay matches the canvas, so the box is kept in page fractions. */
+.pdfFrame { position: relative; max-width: 100%; }
+.pdfSelectOverlay { position: absolute; inset: 0; overflow: hidden; border-radius: 2px; cursor: crosshair; touch-action: none; outline: none; }
+.pdfSelectOverlay:focus-visible { box-shadow: inset 0 0 0 3px var(--ws-accent); }
+.pdfSelectBox { position: absolute; box-sizing: border-box; border: 2px solid var(--ws-accent); background: color-mix(in srgb, var(--ws-accent) 12%, transparent); box-shadow: 0 0 0 9999px #00000038; pointer-events: none; }
+.pdfSelectBar { display: grid; gap: 6px; padding: 8px 12px; border-bottom: 1px solid var(--ws-line); background: var(--ws-bg); color: var(--ws-text-2); font-size: 12px; line-height: 1.5; }
+.pdfSelectBar p { margin: 0; }
+.pdfSelectActions { display: flex; flex-wrap: wrap; gap: 8px; }
+.pdfSelectActions button { min-height: 34px; padding: 4px 10px; border: 1px solid var(--ws-line-strong); border-radius: 6px; background: var(--ws-surface); color: var(--ws-text); font-size: 12px; font-weight: 600; }
+.pdfSelectActions button:hover:not(:disabled) { background: var(--ws-hover); }
+.pdfSelectActions button:disabled { opacity: .4; }
+.pdfSelectError { color: var(--ws-danger-text); font-weight: 600; }
+.pdfFigureAsk { padding: 12px; border-top: 1px solid var(--ws-line); background: var(--ws-bg); }
 
 /* ---------- Learning panel ---------- */
 

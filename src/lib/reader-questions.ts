@@ -24,6 +24,14 @@ export const ReaderAnswerSchema = z.object({
 }).strict();
 export type ReaderAnswer = z.infer<typeof ReaderAnswerSchema>;
 
+export const FROM_IMAGE_MAX = 800;
+/** A question asked about a cropped region of an original PDF page. Only the page number is saved, never the image (F027). */
+export const FigureReferenceSchema = z.object({
+  page: z.number().int().min(1).max(100_000),
+  fromImage: z.string().trim().min(1).max(FROM_IMAGE_MAX),
+}).strict();
+export type FigureReference = z.infer<typeof FigureReferenceSchema>;
+
 export const ReaderQuestionEntrySchema = z.object({
   id: z.string().uuid(),
   askedAt: z.string().datetime(),
@@ -31,6 +39,8 @@ export const ReaderQuestionEntrySchema = z.object({
   selection: z.string().max(SELECTION_MAX).nullable(),
   context: ContextSchema.nullable(),
   answer: ReaderAnswerSchema,
+  /** Present only for figure questions; older saved entries have no `figure`. */
+  figure: FigureReferenceSchema.optional(),
 }).strict();
 export type ReaderQuestionEntry = z.infer<typeof ReaderQuestionEntrySchema>;
 
@@ -49,6 +59,15 @@ export function selectionInSection(selection: string, sectionText: string): bool
   return needle.length > 0 && normalize(sectionText).toLowerCase().includes(needle);
 }
 
+/** Keeps only evidence whose quote appears verbatim (after whitespace normalization) in the section. */
+export function keepVerbatimQuotes<T extends { quote: string }>(evidence: T[], sectionText: string): T[] {
+  const source = normalize(sectionText);
+  return evidence.filter((item) => {
+    const quote = normalize(item.quote);
+    return quote.length >= MIN_QUOTE_LENGTH && source.includes(quote);
+  });
+}
+
 export function parseReaderAnswer(raw: string, sectionText: string): ReaderAnswer {
   let parsed: ReaderAnswer;
   try {
@@ -56,11 +75,7 @@ export function parseReaderAnswer(raw: string, sectionText: string): ReaderAnswe
   } catch (error) {
     throw new InvalidReaderAnswerError(error instanceof Error ? error.message : "Invalid reader answer.");
   }
-  const source = normalize(sectionText);
-  const paperEvidence = parsed.paperEvidence.filter((item) => {
-    const quote = normalize(item.quote);
-    return quote.length >= MIN_QUOTE_LENGTH && source.includes(quote);
-  });
+  const paperEvidence = keepVerbatimQuotes(parsed.paperEvidence, sectionText);
   if (paperEvidence.length === 0 && !parsed.notInSection) throw new InvalidReaderAnswerError("Answer has no quote found in the section.");
   return { ...parsed, paperEvidence };
 }
