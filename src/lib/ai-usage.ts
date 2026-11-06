@@ -1,7 +1,15 @@
 import "server-only";
 
 import { NextResponse } from "next/server";
-import { AiUsageLimitedError, AiUsageUnavailableError, parseReservationResult, readAiUsageLimits } from "./ai-usage-policy";
+import {
+  AiUsageLimitedError,
+  AiUsageUnavailableError,
+  type DailyUsage,
+  nextPacificMidnight,
+  pacificDayStart,
+  parseReservationResult,
+  readAiUsageLimits,
+} from "./ai-usage-policy";
 import { createSupabaseAdminClient } from "./supabase-admin";
 
 export async function reserveAiCall(userId: string): Promise<void> {
@@ -20,6 +28,21 @@ export async function reserveAiCall(userId: string): Promise<void> {
     if (error instanceof AiUsageLimitedError) throw error;
     throw new AiUsageUnavailableError();
   }
+}
+
+export async function readDailyUsage(userId: string): Promise<DailyUsage> {
+  const limit = readAiUsageLimits(process.env).accountDay;
+  const now = new Date();
+  const { data, error } = await createSupabaseAdminClient()
+    .from("ai_usage_windows")
+    .select("request_count")
+    .eq("owner_id", userId)
+    .eq("window_kind", "account_day")
+    .eq("window_start", pacificDayStart(now).toISOString())
+    .maybeSingle();
+  if (error) throw new AiUsageUnavailableError();
+  const used = typeof data?.request_count === "number" ? data.request_count : 0;
+  return { used, limit, remaining: Math.max(0, limit - used), resetsAt: nextPacificMidnight(now).toISOString() };
 }
 
 export function usageErrorResponse(error: unknown): NextResponse | null {
