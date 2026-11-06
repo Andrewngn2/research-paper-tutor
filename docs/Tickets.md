@@ -282,7 +282,7 @@ These tickets come from the owner's product grilling on 2026-11-05/06. Decisions
 
 ### T0036 — Delayed synthesis re-check
 
-- **Status:** PLANNED — depends on T0032.
+- **Status:** VERIFY — implemented on `codex/t0036-delayed-recheck` pending owner review; not merged
 - **Source decision:** Grilling Q19 (c) and Q25 (a). The owner explicitly authorized this narrow exception to the "spaced repetition" exclusion below.
 - **Branch:** `codex/t0036-delayed-recheck`, from the T0035 branch.
 - **Allowed areas:** Re-check state in the workspace progress JSON or the synthesis storage; a prompt on Home and in the paper workspace; reuse of the T0032 grading capability; tests and this ticket's verification.

@@ -157,7 +157,7 @@ export default function PaperSynthesis({ paperId, synthesis, unlock, onChange, e
   </section>;
 }
 
-function GradeView({ grade, gradedAt, stale }: { grade: SynthesisGrade; gradedAt: string | null; stale: boolean }) {
+export function GradeView({ grade, gradedAt, stale }: { grade: SynthesisGrade; gradedAt: string | null; stale: boolean }) {
   return <div className={styles.grade} data-stale={stale || undefined}>
     <p className={styles.score}><strong>{grade.score} / {grade.maxScore}</strong>{gradedAt ? ` · graded ${formatTime(gradedAt)}` : ""}</p>
     {stale && <p className={styles.staleNote}>You’ve edited this answer since it was graded. Grade it again to update the score.</p>}

@@ -41,7 +41,9 @@ import type { ArxivProgress } from "../lib/arxiv-stream";
 import { buildSectionOutline, detectBadSplit, isBackMatterTitle, markOutlineReviewed, mergeOutlineEntryIntoPrevious, navigableSections, selectNavigableSectionId, setOutlineEntrySkipped, unmergeOutlineEntry, type SectionOutline } from "../lib/section-outline";
 import SectionOutlinePanel from "./section-outline";
 import PaperSynthesis from "./paper-synthesis";
+import PaperRecheck, { RecheckHomePrompt, RecheckResults } from "./paper-recheck";
 import { synthesisUnlock, type SynthesisProgress } from "../lib/synthesis";
+import { recheckStatus, withLiveRecheck } from "../lib/synthesis-recheck";
 
 type AnswerActivity = { isGrading: boolean; gradingError: string | null; persistenceError: string | null; saving: boolean };
 type LocalAnswer = Omit<WorkspaceAnswer, "persistence"> & Omit<AnswerActivity, "saving"> & { persistence: "idle" | "saving" | "saved" | "failed" };
@@ -108,6 +110,8 @@ export default function PaperUpload() {
   const [outlinePaperId, setOutlinePaperId] = useState<string | null>(null);
   // The paper whose four-part synthesis is open.
   const [synthesisPaperId, setSynthesisPaperId] = useState<string | null>(null);
+  // The paper whose just-graded re-check comparison stays open until the learner closes it.
+  const [recheckResultPaperId, setRecheckResultPaperId] = useState<string | null>(null);
   // Loading state is derived from which section's saved history has finished loading.
   const [historyStatus, setHistoryStatus] = useState<{ key: string | null; error: string | null }>({ key: null, error: null });
   const pdfUrlRef = useRef<string | null>(null);
@@ -133,6 +137,12 @@ export default function PaperUpload() {
   const synthesisOpen = paper !== null && !outlineOpen && synthesisPaperId === paper.id;
   const synthesisGate = synthesisUnlock(sections.map(({ id: sectionId }) => sectionId), progress.sections);
   const synthesisStarted = progress.synthesis?.startedAt != null;
+  // T0036: a due or postponed re-check hides the earlier synthesis answers until it is answered or dismissed.
+  const now = new Date();
+  const recheck = recheckStatus(paper ? progress.synthesis : undefined, now);
+  const recheckPending = recheck.kind === "due" || recheck.kind === "postponed";
+  const recheckResultOpen = paper !== null && recheck.kind === "answered" && recheckResultPaperId === paper.id;
+  const libraryPapers = withLiveRecheck(workspace.papers, paper?.id ?? null, progress.synthesis, now);
   const selectedSection = sections.find(({ id }) => id === selectedSectionId) ?? sections[0];
   const sectionProgress = progress.sections[selectedSectionId] ?? emptySectionProgress();
   const { stage, questionIndex, activeView } = sectionProgress;
@@ -184,8 +194,21 @@ export default function PaperUpload() {
     updateSection(target.sectionId, (current) => ({ ...current, readerQuestions: appendReaderQuestion(current.readerQuestions, entry) }), target.paperId);
   }
   /** Saves a synthesis change to the paper it was made on; dropped if another paper opened meanwhile. */
-  function updateSynthesis(update: (current: SynthesisProgress | undefined) => SynthesisProgress, paperId: string) {
+  function updateSynthesis(update: (current: SynthesisProgress | undefined) => SynthesisProgress | undefined, paperId: string) {
     updateProgress((current) => ({ ...current, synthesis: update(current.synthesis) }), paperId);
+  }
+
+  function renderRecheck(paperId: string, onClose?: () => void) {
+    return <PaperRecheck
+      key={paperId}
+      paperId={paperId}
+      status={recheck}
+      onChange={updateSynthesis}
+      ensureSaved={workspace.flush}
+      onGraded={() => setRecheckResultPaperId(paperId)}
+      onDone={() => setRecheckResultPaperId(null)}
+      onClose={onClose}
+    />;
   }
   function setActiveView(view: "guide" | "questions") { updateSection(selectedSectionId, (current) => ({ ...current, activeView: view })); }
   function setQuestionIndex(update: (current: number) => number) { updateSection(selectedSectionId, (current) => ({ ...current, questionIndex: update(current.questionIndex) })); }
@@ -685,6 +708,7 @@ export default function PaperUpload() {
             Use only public, published papers. Selected text and your answers are sent to Google Gemini. <Link href="/data-handling" target="_blank" rel="noopener noreferrer">Data handling</Link>
           </p>
         </section>
+        <RecheckHomePrompt papers={libraryPapers} />
         <ContinueLearning papers={workspace.papers} attempts={savedAttempts} attemptsReady={!attemptsLoading && !attemptsError} />
         <ActivityTracker calendar={activityCalendar} loading={attemptsLoading} error={attemptsError} headingId="home-activity-heading" />
         {!paper && !selectedFile && !extraction && !workspace.libraryLoading && workspace.papers.length === 0 && (
@@ -776,7 +800,8 @@ export default function PaperUpload() {
                   onDone={closeOutline}
                   onImportArxiv={startAnotherPaper}
                 />}
-                {paper && synthesisOpen && <PaperSynthesis
+                {paper && synthesisOpen && (recheckPending || recheckResultOpen) && renderRecheck(paper.id, () => setSynthesisPaperId(null))}
+                {paper && synthesisOpen && !recheckPending && !recheckResultOpen && <PaperSynthesis
                   key={paper.id}
                   paperId={paper.id}
                   synthesis={progress.synthesis}
@@ -785,6 +810,7 @@ export default function PaperUpload() {
                   ensureSaved={workspace.flush}
                   onClose={() => setSynthesisPaperId(null)}
                 />}
+                {paper && !outlineOpen && !synthesisOpen && (recheck.kind === "due" || recheckResultOpen) && renderRecheck(paper.id)}
                 {paper && sections.length > 0 && !outlineOpen && !synthesisOpen && (
                   <div className={styles.questionGenerator}>
                     {/* The step bar belongs to older reading guides; beginner lessons have their own. */}
@@ -1045,6 +1071,7 @@ export default function PaperUpload() {
           </div>
         )}
         {claimFeedback && <p role="status" className={styles.saveNotice}>{claimFeedback}</p>}
+        <RecheckResults papers={libraryPapers} />
         {attemptsLoading ? <p role="status" className={styles.working}>Loading saved results…</p>
           : attemptsError ? <div role="alert" className={styles.gradingError}><p>{attemptsError}</p><button type="button" className={styles.retryGrade} onClick={() => void refreshAttempts()}>Retry loading</button></div>
           : groups.length === 0 ? <div className={styles.emptyState}><p>No saved answers yet.</p><Link className={styles.textButton} href="/dashboard">Explore a paper</Link></div>

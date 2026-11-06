@@ -334,15 +334,46 @@ export const SynthesisAnswerSchema = z.object({
 }).strict();
 export type SynthesisAnswer = z.infer<typeof SynthesisAnswerSchema>;
 
+/** The earlier synthesis answer a re-check is compared with, copied from saved progress when the re-check was graded. */
+export const SynthesisRecheckPreviousSchema = z.object({
+  answer: z.string().max(SYNTHESIS_ANSWER_MAX),
+  grade: SynthesisGradeSchema,
+  gradedAt: z.string().datetime().nullable(),
+}).strict();
+
+/**
+ * T0036 delayed re-check of one synthesis part. Logic lives in `synthesis-recheck.ts`; the schema is here so
+ * `SynthesisProgressSchema` can include it without a circular import. Created on the learner's first action on the offer.
+ */
+export const SynthesisRecheckSchema = z.object({
+  /** The part asked again; fixed when the record is created. */
+  part: SynthesisPartSchema,
+  createdAt: z.string().datetime(),
+  /** Hidden until this instant (the start of the learner's next local day); null when not postponed. */
+  postponedUntil: z.string().datetime().nullable(),
+  /** Set once when the learner dismisses the re-check; it is then never offered again for this paper. */
+  dismissedAt: z.string().datetime().nullable(),
+  draft: z.string().max(SYNTHESIS_ANSWER_MAX),
+  /** The exact answer that was graded. */
+  answer: z.string().max(SYNTHESIS_ANSWER_MAX).nullable(),
+  grade: SynthesisGradeSchema.nullable(),
+  gradedAt: z.string().datetime().nullable(),
+  rubricId: z.string().uuid().nullable(),
+  previous: SynthesisRecheckPreviousSchema.nullable(),
+}).strict();
+export type SynthesisRecheck = z.infer<typeof SynthesisRecheckSchema>;
+
 export const SynthesisProgressSchema = z.object({
   /** When the learner opened the synthesis; null until then. */
   startedAt: z.string().datetime().nullable(),
   /** True when it was opened with "Start synthesis early", before every included checkpoint was complete. */
   startedEarly: z.boolean(),
-  /** When all four parts first had a grade; never cleared. */
+  /** When all four parts first had a grade; never cleared. Starts the re-check's 3-day clock. */
   completedAt: z.string().datetime().nullable(),
   rubric: SynthesisRubricSchema.nullable(),
   answers: z.partialRecord(SynthesisPartSchema, SynthesisAnswerSchema),
+  /** Absent until the learner acts on the delayed re-check offer (T0036). */
+  recheck: SynthesisRecheckSchema.optional(),
 }).strict();
 export type SynthesisProgress = z.infer<typeof SynthesisProgressSchema>;
 
