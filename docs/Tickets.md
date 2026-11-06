@@ -197,7 +197,7 @@ These tickets come from the owner's product grilling on 2026-11-05/06. Decisions
 
 ### T0029 — Section outline: skip, merge and bad-split detection
 
-- **Status:** READY
+- **Status:** VERIFY — implemented on `codex/t0029-section-outline` pending owner review; not merged
 - **Source decision:** Grilling Q13 (b + d).
 - **Branch:** `codex/t0029-section-outline`, from `codex/t0028-hugrpt-brand`.
 - **Problem:** Learners bring their own papers. Sectioning can fail (F013: 2 sections for 54k characters), and the arXiv source path adds a "References" section (`src/lib/arxiv-source.ts`), so lessons and daily AI calls can be spent on bibliographies, acknowledgments and appendices.

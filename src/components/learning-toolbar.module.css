@@ -24,7 +24,8 @@
 /* Original paper and the ⋯ menu */
 .extras { display: flex; align-items: center; gap: 6px; margin-left: auto; }
 .textToggle { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 6px 10px; border: 0; border-radius: 9px; background: none; color: var(--ws-text-2); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
-.textToggle:hover { background: var(--ws-hover); color: var(--ws-text); }
+.textToggle:hover:not(:disabled) { background: var(--ws-hover); color: var(--ws-text); }
+.textToggle:disabled { cursor: not-allowed; opacity: .5; }
 .textToggle[aria-expanded="true"] { background: var(--ws-highlight-soft); color: var(--ws-highlight); }
 .menu { position: relative; }
 .menu summary { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 9px; color: var(--ws-text-2); list-style: none; cursor: pointer; }

@@ -4,6 +4,7 @@ import { AnswerGradeSchema } from "./grading.ts";
 import { LEARNING_STAGES } from "./learning-flow.ts";
 import { MAX_READER_HISTORY, ReaderQuestionEntrySchema } from "./reader-questions.ts";
 import { ResearchPaperMetadataSchema } from "./research-paper.ts";
+import { SectionOutlineSchema, defaultSectionOutline, outlineMatchesSections, resolveLearningSection, type OutlineSourceSection } from "./section-outline.ts";
 
 export const MAX_PAPER_TEXT_LENGTH = 1_000_000;
 export const MAX_ORIGINAL_PDF_BYTES = 20 * 1024 * 1024;
@@ -34,6 +35,8 @@ export const WorkspaceProgressSchema = z.object({
   sectionId: sectionId.nullable(),
   pdfPage: z.number().int().min(1).max(100_000),
   sections: z.record(sectionId, SectionProgressSchema).refine((sections) => Object.keys(sections).length <= 1_000, "Too many sections."),
+  /** Absent in progress saved before T0029: every section is then included. */
+  outline: SectionOutlineSchema.optional(),
 }).strict();
 
 export const SavedPaperSectionSchema = z.object({
@@ -93,8 +96,18 @@ export function emptyWorkspaceProgress(): WorkspaceProgress {
   return { sectionId: null, pdfPage: 1, sections: {} };
 }
 
-/** Progress may reference only sections belonging to the saved source version. */
-export function progressMatchesPaper(progress: WorkspaceProgress, sections: readonly { id: string }[]): boolean {
-  const ids = new Set(sections.map(({ id }) => id));
-  return (progress.sectionId === null || ids.has(progress.sectionId)) && Object.keys(progress.sections).every((id) => ids.has(id));
+/** A new paper's progress: nothing started, back matter skipped, and the outline waiting for review. */
+export function initialWorkspaceProgress(sections: readonly OutlineSourceSection[]): WorkspaceProgress {
+  return { ...emptyWorkspaceProgress(), outline: defaultSectionOutline(sections) };
+}
+
+/**
+ * Progress may reference only sections belonging to the saved source version, or merged runs of them.
+ * Progress kept for a merged run that was later unmerged stays valid, so merging again restores it.
+ */
+export function progressMatchesPaper(progress: WorkspaceProgress, sections: readonly OutlineSourceSection[]): boolean {
+  const known = (id: string) => resolveLearningSection(sections, id) !== null;
+  return (progress.sectionId === null || known(progress.sectionId))
+    && Object.keys(progress.sections).every(known)
+    && (progress.outline === undefined || outlineMatchesSections(progress.outline, sections));
 }
