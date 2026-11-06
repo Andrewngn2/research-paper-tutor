@@ -714,3 +714,17 @@ html:has(.landing), html:has(.landing) body { background: #0f0f0f; }
   .catalog-grid { grid-template-columns: 1fr; gap: 32px; }
   .catalog-title { font-size: clamp(48px, 15vw, 72px); }
 }
+
+/* Paper summary print (T0035): print only the summary, in light colors. Every ancestor of the summary keeps just the
+   branch that leads to it, which drops the skip link, top bar, workspace sidebar and status notices. */
+@media print {
+  :root:has(.paper-summary-print) { color-scheme: light; }
+  body:has(.paper-summary-print) { background: #fff !important; }
+  .dashboard:has(.paper-summary-print) > :not(.paper-summary-print, :has(.paper-summary-print)),
+  .dashboard :has(.paper-summary-print) > :not(.paper-summary-print, :has(.paper-summary-print)) { display: none !important; }
+  .dashboard:has(.paper-summary-print),
+  .dashboard :has(.paper-summary-print) {
+    display: block !important; position: static !important; min-height: 0 !important; max-width: none !important;
+    margin: 0 !important; padding: 0 !important; border: 0 !important; background: #fff !important; animation: none !important;
+  }
+}

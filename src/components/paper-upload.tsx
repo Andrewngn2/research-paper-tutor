@@ -19,7 +19,8 @@ import { generationRecoveryKey, readPendingGeneration, shouldRetainPendingGenera
 import { notifyAiUsageChanged } from "../lib/usage-events";
 import { usePaperWorkspace, readApiResponse, requireSignedInResponse } from "./use-paper-workspace";
 import PdfViewer from "./pdf-viewer";
-import WorkspaceNav, { paperHref, workspaceView } from "./paper-library-sidebar";
+import WorkspaceNav, { paperHref, paperSummaryHref, workspaceView } from "./paper-library-sidebar";
+import PaperSummary from "./paper-summary";
 import PaperLibrary from "./paper-library";
 import ActivityTracker from "./activity-tracker";
 import ProfilePanel from "./profile-panel";
@@ -712,6 +713,7 @@ export default function PaperUpload() {
           <nav className={styles.breadcrumb} aria-label="Breadcrumb"><Link href="/dashboard/papers">Library</Link><span aria-hidden="true">/</span></nav>
           <div>
             <h2 className={styles.paperHeading}>{paperTitle ?? "Untitled paper"}</h2>
+            {paper && <Link className={styles.textButton} href={paperSummaryHref(paper.id)}>Your paper summary</Link>}
           </div>
         </div>
         {paper && (
@@ -970,6 +972,7 @@ export default function PaperUpload() {
                         <div className={styles.completionActions}>
                           <button type="button" className={styles.generateButton} onClick={() => { if (paper) setSynthesisPaperId(paper.id); }}>{synthesisStarted ? "Continue paper synthesis" : "Start paper synthesis"}</button>
                           <Link className={styles.generateButton} href="/dashboard/results">See your results <span className={styles.arrowIcon} aria-hidden="true">→</span></Link>
+                          {paper && <Link className={styles.retryGrade} href={paperSummaryHref(paper.id)}>Your paper summary</Link>}
                           <button type="button" className={styles.retryGrade} onClick={startAnotherPaper}>Start another paper</button>
                         </div>
                       </section>
@@ -1056,6 +1059,7 @@ export default function PaperUpload() {
                   <div><dt>Answered well</dt><dd>{summary.conceptsAnsweredWell.length ? summary.conceptsAnsweredWell.join(", ") : "None yet"}</dd></div>
                   <div><dt>Needs review</dt><dd>{summary.conceptsNeedingReview.length ? summary.conceptsNeedingReview.join(", ") : "None"}</dd></div>
                 </dl>
+                <Link className={styles.textButton} href={paperSummaryHref(group.paperId)}>View paper summary</Link>
                 <details className={styles.textFallback}>
                   <summary>{group.attempts.length} saved answer{group.attempts.length === 1 ? "" : "s"}</summary>
                   {group.attempts.map((attempt) => (
@@ -1096,7 +1100,7 @@ export default function PaperUpload() {
         streak={{ count: activityCalendar.currentStreak, answeredToday: activityCalendar.answeredToday, loading: attemptsLoading }}
       />
       <main id="main-content" tabIndex={-1} className={styles.dashboardMain}>
-        <div key={view.name === "paper" ? `paper-${view.paperId}` : view.name} className={styles.viewEnter}>
+        <div key={view.name === "paper" || view.name === "summary" ? `${view.name}-${view.paperId}` : view.name} className={styles.viewEnter}>
           {notice && <p className={styles.saveNotice} role="status">{notice}</p>}
           {workspace.recoveryWarning && <p role="alert" className={styles.error}>{workspace.recoveryWarning}</p>}
           {pdfError && <p className={styles.error} role="alert">{pdfError}</p>}
@@ -1104,6 +1108,12 @@ export default function PaperUpload() {
           {view.name === "home" && renderHome()}
           {view.name === "library" && <PaperLibrary papers={workspace.papers} attempts={savedAttempts} attemptsReady={!attemptsLoading && !attemptsError} loading={workspace.libraryLoading} error={workspace.libraryError} hasMore={workspace.nextCursor !== null} onLoadMore={() => void workspace.refreshLibrary(workspace.nextCursor ?? undefined)} onRetry={() => void workspace.refreshLibrary()} />}
           {view.name === "paper" && renderPaper(view.paperId)}
+          {view.name === "summary" && <PaperSummary
+            paperId={view.paperId}
+            livePaper={paper?.id === view.paperId ? { ...paper, progress } : null}
+            attempts={attemptsLoading ? { status: "loading" } : attemptsError ? { status: "error" } : { status: "ready", attempts: savedAttempts }}
+            onRetryAttempts={() => void refreshAttempts()}
+          />}
           {view.name === "results" && renderResults()}
           {view.name === "profile" && <ProfilePanel calendar={activityCalendar} papersSaved={workspace.papers.length} attemptsLoading={attemptsLoading} attemptsError={attemptsError} />}
         </div>
