@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 export type AiUsageLimits = {
   accountMinute: number;
   accountDay: number;
@@ -51,4 +53,51 @@ export function parseReservationResult(value: unknown): void {
 export async function callWithReservation<T>(reserve: () => Promise<void>, invoke: () => Promise<T>): Promise<T> {
   await reserve();
   return invoke();
+}
+
+export const DailyUsageSchema = z.object({
+  used: z.number().int().min(0),
+  limit: z.number().int().min(1),
+  remaining: z.number().int().min(0),
+  resetsAt: z.string(),
+});
+
+export type DailyUsage = z.infer<typeof DailyUsageSchema>;
+
+const PACIFIC_TIME_ZONE = "America/Los_Angeles";
+const HOUR_MS = 60 * 60 * 1000;
+
+const pacificFormatter = new Intl.DateTimeFormat("en-US", {
+  timeZone: PACIFIC_TIME_ZONE,
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  hourCycle: "h23",
+});
+
+function pacificParts(instant: Date): { year: number; month: number; day: number; hour: number } {
+  const parts = pacificFormatter.formatToParts(instant);
+  const read = (type: string): number => Number(parts.find((part) => part.type === type)?.value);
+  return { year: read("year"), month: read("month"), day: read("day"), hour: read("hour") };
+}
+
+// The UTC instant of 00:00 Pacific on the given calendar date (month is 1-based; day may overflow).
+function pacificMidnightUtc(year: number, month: number, day: number): Date {
+  const utcMidnight = Date.UTC(year, month - 1, day);
+  for (const offsetHours of [7, 8]) {
+    const candidate = new Date(utcMidnight + offsetHours * HOUR_MS);
+    if (pacificParts(candidate).hour === 0) return candidate;
+  }
+  throw new AiUsageUnavailableError();
+}
+
+export function pacificDayStart(now: Date): Date {
+  const { year, month, day } = pacificParts(now);
+  return pacificMidnightUtc(year, month, day);
+}
+
+export function nextPacificMidnight(now: Date): Date {
+  const { year, month, day } = pacificParts(now);
+  return pacificMidnightUtc(year, month, day + 1);
 }

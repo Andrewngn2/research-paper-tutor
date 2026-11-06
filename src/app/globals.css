@@ -418,6 +418,9 @@ html:has(.landing[data-motion='off']) { scroll-behavior: auto; }
   --ws-warn-text: #5a4520;
   --ws-success: #466b48;
   --ws-shadow: 0 12px 32px #2628211f;
+  /* Learning highlight: deep moss for the current step, the selection and main actions. */
+  --ws-highlight: #3f5a2a; --ws-highlight-hover: #344b22; --ws-highlight-contrast: #f6f5f0;
+  --ws-highlight-soft: color-mix(in srgb, #3f5a2a 11%, var(--ws-surface));
   background: var(--ws-bg);
   color: var(--ws-text);
 }
@@ -432,6 +435,8 @@ html:has(.landing[data-motion='off']) { scroll-behavior: auto; }
     --ws-danger: #e07a6f; --ws-danger-text: #f0b1a8; --ws-danger-soft: #2a1714;
     --ws-warn: #c9a35e; --ws-warn-text: #e3d2ad; --ws-success: #8fbf91;
     --ws-shadow: 0 16px 40px #00000080;
+    --ws-highlight: #a9c47f; --ws-highlight-hover: #bdd598; --ws-highlight-contrast: #141513;
+    --ws-highlight-soft: color-mix(in srgb, #a9c47f 14%, var(--ws-surface));
   }
 }
 :root[data-theme="dark"] :is(.dashboard, .auth-page) {
@@ -444,6 +449,8 @@ html:has(.landing[data-motion='off']) { scroll-behavior: auto; }
   --ws-danger: #e07a6f; --ws-danger-text: #f0b1a8; --ws-danger-soft: #2a1714;
   --ws-warn: #c9a35e; --ws-warn-text: #e3d2ad; --ws-success: #8fbf91;
   --ws-shadow: 0 16px 40px #00000080;
+  --ws-highlight: #a9c47f; --ws-highlight-hover: #bdd598; --ws-highlight-contrast: #141513;
+  --ws-highlight-soft: color-mix(in srgb, #a9c47f 14%, var(--ws-surface));
 }
 .dashboard :is(a, button, summary, select, input, textarea):focus-visible,
 .auth-page :is(a, button, input):focus-visible { outline: 2px solid var(--ws-ink); outline-offset: 3px; }
@@ -456,7 +463,7 @@ html:has(.landing[data-motion='off']) { scroll-behavior: auto; }
 .dashboard-topbar .wordmark { font-size: 13px; }
 .dashboard-topbar .wordmark svg { width: 30px; height: 30px; }
 .dashboard-topbar-title { color: var(--ws-text-3); font-size: 14px; }
-.dashboard-topbar-nav { display: flex; align-items: center; margin-left: auto; }
+.dashboard-topbar-nav { display: flex; align-items: center; gap: 8px; margin-left: auto; }
 .account-menu { position: relative; }
 .account-avatar { display: flex; align-items: center; gap: 4px; min-height: 40px; padding: 4px; border: 0; border-radius: 999px; background: none; color: var(--ws-text); }
 .account-avatar > span { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--ws-ink); color: var(--ws-ink-contrast); font-size: 14px; font-weight: 650; }

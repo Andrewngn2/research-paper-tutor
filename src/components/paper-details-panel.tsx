@@ -72,13 +72,13 @@ export default function PaperDetailsPanel({ paper, sectionLabel, stageLabel, res
       </section>
 
       <section className={styles.detailsSection} aria-labelledby="learning-context-heading">
-        <h2 id="learning-context-heading" className={styles.detailsLabel}>Your progress</h2>
+        <h2 id="learning-context-heading" className={styles.detailsLabel}>Your saved work</h2><p className={styles.sidebarNote}>Lesson recaps distinguish practice with help from independent answers. Attempt counts do not measure understanding.</p>
         <dl className={styles.detailsList}>
           <div><dt>Last updated</dt><dd>{formatRelativeTime(paper.updatedAt)}</dd></div>
           {sectionLabel && <div><dt>Current section</dt><dd>{sectionLabel}</dd></div>}
           {stageLabel && <div><dt>Stage</dt><dd>{stageLabel}</dd></div>}
-          <div><dt>Saved answers</dt><dd>{attemptsLoading ? "Loading…" : attemptsError ? "Unavailable" : results?.questionsAnswered ?? 0}</dd></div>
-          {results && results.questionsAnswered > 0 && <div><dt>Average score</dt><dd>{results.averageScorePercent}%</dd></div>}
+          <div><dt>Older written attempts</dt><dd>{attemptsLoading ? "Loading…" : attemptsError ? "Unavailable" : results?.questionsAnswered ?? 0}</dd></div>
+
         </dl>
         {results && results.conceptsAnsweredWell.length > 0 && (
           <>

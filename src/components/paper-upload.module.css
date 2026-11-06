@@ -15,7 +15,7 @@
 .visuallyHidden, .fileInput { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; border: 0; clip-path: inset(50%); white-space: nowrap; }
 
 /* ---------- Type primitives ---------- */
-.eyebrow, .paneLabel, .flowProgress, .detailsSubLabel { color: var(--ws-text-3); font-size: 11px; font-weight: 650; letter-spacing: .08em; text-transform: uppercase; }
+.eyebrow, .paneLabel, .detailsSubLabel { color: var(--ws-text-3); font-size: 11px; font-weight: 650; letter-spacing: .08em; text-transform: uppercase; }
 .description, .metadata, .sidebarNote { color: var(--ws-text-3); font-size: 12px; line-height: 1.55; }
 .filename { color: var(--ws-text); font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
 .sectionTitle { display: flex; align-items: baseline; margin: 0 0 14px; color: var(--ws-text); font-size: 15px; font-weight: 600; line-height: 1.3; letter-spacing: -.01em; }
@@ -174,11 +174,6 @@
 .pdfStatus { padding: 12px; color: var(--ws-text-3); font-size: 12px; }
 
 /* ---------- Learning panel ---------- */
-.viewButtons { display: flex; gap: 24px; border-bottom: 1px solid var(--ws-line); }
-.viewButtons button { min-height: 40px; margin-bottom: -1px; padding: 0 2px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--ws-text-3); font-size: 14px; font-weight: 600; }
-.viewButtons button:hover { color: var(--ws-text); }
-.viewButtons button[aria-pressed="true"] { border-color: var(--ws-ink); color: var(--ws-text); }
-.extraction > .generateButton { margin-top: 18px; }
 
 .questionGenerator { margin-top: 22px; }
 .stageProgress { display: grid; gap: 10px; }
@@ -187,9 +182,7 @@
 .stageSteps li[data-state="past"] { border-color: var(--ws-accent); color: var(--ws-text-2); }
 .stageSteps li[data-state="current"] { border-color: var(--ws-ink); color: var(--ws-text); font-weight: 650; }
 .flowInstruction { margin-top: 12px; color: var(--ws-text-2); font-size: 13px; line-height: 1.6; }
-.sectionSelectLabel { display: block; margin: 20px 0 6px; color: var(--ws-text-3); font-size: 12px; font-weight: 600; }
-.questionControls { display: flex; align-items: stretch; flex-wrap: wrap; gap: 10px; }
-.sectionSelect, .versionActions select { flex: 1 1 200px; min-width: 0; min-height: 40px; padding: 8px 10px; border: 1px solid var(--ws-line-strong); border-radius: 8px; background: var(--ws-surface); color: var(--ws-text); font: inherit; font-size: 13px; }
+.versionActions select { flex: 1 1 200px; min-width: 0; min-height: 40px; padding: 8px 10px; border: 1px solid var(--ws-line-strong); border-radius: 8px; background: var(--ws-surface); color: var(--ws-text); font: inherit; font-size: 13px; }
 
 .sectionGuide { margin-top: 24px; color: var(--ws-text); font-size: 14.5px; line-height: 1.7; }
 .sectionGuide h3 { margin: 26px 0 8px; color: var(--ws-text-3); font-size: 11px; font-weight: 650; letter-spacing: .08em; text-transform: uppercase; }
@@ -356,10 +349,6 @@
 .breadcrumb a { background-size: 0 1px, 0 1px; }
 :is(.textButton, .sidebarMore, .openPdf, .breadcrumb a):hover:not(:disabled) { background-size: 100% 1px, 100% 1px; }
 
-.viewButtons button { position: relative; border-bottom-color: transparent !important; transition: color 160ms ease; }
-.viewButtons button::after { content: ""; position: absolute; right: 0; bottom: -1px; left: 0; height: 2px; border-radius: 2px; background: var(--ws-ink); transform: scaleX(0); transition: transform 260ms var(--ease-out); }
-.viewButtons button[aria-pressed="true"]::after { transform: scaleX(1); }
-.viewButtons button:hover:not([aria-pressed="true"])::after { background: var(--ws-line-strong); transform: scaleX(.4); }
 
 .navList a, .sidebarList a, .paperRows a, .continueLearning li > a { transition: background-color 160ms ease, color 160ms ease; }
 .navList a::before { transition: transform 240ms var(--ease-out); }
@@ -370,7 +359,7 @@
 .paperRows a:hover .docIcon, .continueLearning li > a:hover .docIcon, .sidebarList a:hover .docIcon { stroke: var(--ws-text); transform: translateY(-1px); }
 .paperRows a:hover .rowArrow { color: var(--ws-text); }
 .stageSteps li { transition: border-color 300ms ease, color 300ms ease; }
-.arxivInputRow input, .answerForm textarea, .sectionSelect, .librarySearch, .sidebarSearch { transition: border-color 160ms ease, box-shadow 200ms var(--ease-out); }
+.arxivInputRow input, .answerForm textarea, .librarySearch, .sidebarSearch { transition: border-color 160ms ease, box-shadow 200ms var(--ease-out); }
 .arxivInputRow input:focus-visible, .answerForm textarea:focus-visible { box-shadow: 0 0 0 4px color-mix(in srgb, var(--ws-ink) 10%, transparent); }
 
 @keyframes view-enter { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
@@ -539,3 +528,61 @@
 .treeRootDrop { margin-top: 8px; padding: 10px; border: 1px dashed var(--ws-line-strong); border-radius: 8px; color: var(--ws-text-3); font-size: 12px; text-align: center; transition: border-color 140ms ease, background-color 140ms ease; }
 .treeRootDrop[data-drop] { border-color: var(--ws-accent); background: var(--ws-selected); color: var(--ws-text); }
 @media (max-width: 860px) { .tree { display: none; } }
+
+/* ---------- Learning page redesign: one toolbar, one focused card at a time ---------- */
+.questionGenerator { display: grid; gap: 16px; margin-top: 20px; }
+.questionGenerator > .generateButton { justify-self: start; margin-top: 0; }
+.questionGenerator > :is(.error, .guideError, .flowInstruction, .thinking) { margin: 0; }
+.pdfPane { margin-top: 16px; padding: 16px 20px 20px; border: 1px solid var(--ws-line); border-radius: 14px; background: var(--ws-surface); }
+.pdfPane .sourceText { max-height: 60vh; }
+.startCard, .generatedQuestion { display: grid; gap: 12px; max-width: 680px; padding: 24px; border: 1px solid var(--ws-line); border-radius: 14px; background: var(--ws-surface); }
+.startCard h3 { margin: 0; color: var(--ws-text); font-size: 20px; font-weight: 550; letter-spacing: -.02em; line-height: 1.25; }
+.startCard > p { margin: 0; color: var(--ws-text-2); font-size: 15px; line-height: 1.6; }
+.startCard > .generateButton { justify-self: start; min-height: 44px; margin-top: 4px; padding: 10px 20px; border-radius: 10px; font-size: 14px; }
+.startCard > .flowInstruction { margin: 0; }
+.startCard > .textButton { justify-self: start; }
+.questionSet { margin-top: 0; }
+.generatedQuestion { max-width: 760px; }
+.checkpointFollowUp { max-width: 760px; margin-top: 12px; }
+.questionText { margin-top: 0; font-size: 18px; font-weight: 550; }
+.answerForm { margin-top: 4px; }
+.answerForm > label { font-size: 13px; }
+.answerForm textarea { background: var(--ws-bg); }
+.submitAnswer { min-height: 44px; padding: 10px 20px; border-radius: 10px; font-size: 14px; }
+.gradingFeedback { padding: 16px 18px; border-left: 0; border-radius: 10px; background: var(--ws-bg); }
+.feedbackColumns h4, .sectionGuide h3 { font-size: 12px; letter-spacing: 0; text-transform: none; }
+.questionNavigation { margin-top: 8px; }
+.sectionGuide { display: grid; max-width: 680px; margin-top: 0; }
+.legacyNote { margin: 0 0 8px; padding: 2px 0 2px 14px; border-left: 2px solid var(--ws-warn); color: var(--ws-text-2); font-size: 13px; line-height: 1.6; }
+.sectionGuide > .generateButton { justify-self: start; margin-top: 24px; }
+.researchQuestions { max-width: 760px; margin-top: 8px; }
+.textFallback, .advanced { margin-top: 0; }
+.menuActions { display: grid; gap: 10px; }
+.menuActions label { display: grid; gap: 5px; color: var(--ws-text-3); font-size: 12px; }
+.menuActions select { min-height: 36px; padding: 6px 10px; border: 1px solid var(--ws-line-strong); border-radius: 8px; background: var(--ws-surface); color: var(--ws-text); font: inherit; font-size: 13px; }
+.menuActions .retryGrade { justify-content: flex-start; }
+.completion { max-width: 680px; }
+@media (max-width: 600px) {
+  .startCard, .generatedQuestion, .pdfPane { padding: 18px 16px; border-radius: 12px; }
+  .startCard > .generateButton, .submitAnswer { width: 100%; }
+}
+
+/* Learning highlight (deep moss): main actions and "where you are" inside the learning panel only. */
+.extraction :is(.generateButton, .submitAnswer) { border-color: var(--ws-highlight); background: var(--ws-highlight); color: var(--ws-highlight-contrast); }
+.extraction :is(.generateButton, .submitAnswer):hover:not(:disabled) { border-color: var(--ws-highlight-hover); background: var(--ws-highlight-hover); box-shadow: 0 8px 18px -10px color-mix(in srgb, var(--ws-highlight) 70%, transparent); }
+.startCard { border-top: 3px solid var(--ws-highlight); }
+.questionMeta span:first-child { color: var(--ws-highlight); }
+.answerForm textarea:focus-visible { border-color: var(--ws-highlight); outline-color: var(--ws-highlight); }
+.gradingFeedback { border-left: 3px solid var(--ws-highlight); border-radius: 4px 10px 10px 4px; }
+.gradingFeedback h3 { color: var(--ws-highlight); }
+.questionNavigation button:not(:disabled) { color: var(--ws-highlight); }
+.stageSteps li[data-state="current"] { border-color: var(--ws-highlight); color: var(--ws-highlight); }
+.extraction .textButton { color: var(--ws-highlight); }
+
+/* Side-by-side reading: the passage pane takes the sidebar's room. */
+.paperLayout[data-reading="split"] { grid-template-columns: minmax(0, 1fr); }
+.paperLayout[data-reading="split"] > :not(.paperMain) { display: none; }
+/* Hiding the sidebar widens .paperMain past the 940px container query; keep the workspace stacked so the split owns the width. */
+.paperLayout[data-reading="split"] .workspace { grid-template-columns: minmax(0, 1fr); }
+.paperLayout[data-reading="split"] .pdfPane { position: static; }
+.paperLayout[data-reading="split"] .extraction { padding: 24px 0 0; }

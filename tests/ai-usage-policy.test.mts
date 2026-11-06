@@ -4,7 +4,10 @@ import test from "node:test";
 import {
   AiUsageLimitedError,
   AiUsageUnavailableError,
+  DailyUsageSchema,
   callWithReservation,
+  nextPacificMidnight,
+  pacificDayStart,
   parseReservationResult,
   readAiUsageLimits,
 } from "../src/lib/ai-usage-policy.ts";
@@ -43,4 +46,21 @@ test("a rejected or failed reservation never calls the provider", async () => {
   assert.equal(providerCalls, 0);
   assert.equal(await callWithReservation(async () => {}, provider), "ok");
   assert.equal(providerCalls, 1);
+});
+
+test("nextPacificMidnight handles standard time, the fall-back boundary and the 25-hour day", () => {
+  assert.equal(nextPacificMidnight(new Date("2026-11-05T20:00:00Z")).toISOString(), "2026-11-06T08:00:00.000Z");
+  assert.equal(nextPacificMidnight(new Date("2026-10-31T20:00:00Z")).toISOString(), "2026-11-01T07:00:00.000Z");
+  assert.equal(nextPacificMidnight(new Date("2026-11-01T12:00:00Z")).toISOString(), "2026-11-02T08:00:00.000Z");
+});
+
+test("pacificDayStart returns the UTC instant of today's Pacific midnight, including the 25-hour day", () => {
+  assert.equal(pacificDayStart(new Date("2026-11-01T12:00:00Z")).toISOString(), "2026-11-01T07:00:00.000Z");
+  assert.equal(pacificDayStart(new Date("2026-11-05T20:00:00Z")).toISOString(), "2026-11-05T08:00:00.000Z");
+});
+
+test("DailyUsageSchema accepts a valid reading and rejects negative remaining", () => {
+  const valid = { used: 8, limit: 40, remaining: 32, resetsAt: "2026-11-06T08:00:00.000Z" };
+  assert.deepEqual(DailyUsageSchema.parse(valid), valid);
+  assert.equal(DailyUsageSchema.safeParse({ ...valid, remaining: -1 }).success, false);
 });

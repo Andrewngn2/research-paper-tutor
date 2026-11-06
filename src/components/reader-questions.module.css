@@ -1,0 +1,82 @@
+/* Reader questions: ask about the passage or a highlighted part of it. Colours come from the workspace --ws-* tokens (light and dark). */
+.root { --ease: cubic-bezier(.22, 1, .36, 1); position: relative; flex: 0 0 auto; display: grid; gap: 16px; min-width: 0; color: var(--ws-text); font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
+.root p, .root h4, .root ol, .root blockquote, .root figure { margin: 0; }
+
+.card { display: grid; gap: 10px; padding: 16px 18px; border: 1px solid var(--ws-line); border-radius: 12px; background: var(--ws-surface); }
+.title { font-size: 15px; font-weight: 600; letter-spacing: -.01em; line-height: 1.3; }
+.note { color: var(--ws-text-3); font-size: 13px; line-height: 1.55; }
+.kicker { color: var(--ws-highlight); font-size: 12px; font-weight: 600; }
+.fieldLabel { font-size: 13px; font-weight: 600; }
+.error { color: var(--ws-danger-text); font-size: 13px; }
+
+/* ---------- Floating "Ask about this" next to the highlighted text ---------- */
+.float { position: absolute; z-index: 5; display: inline-flex; align-items: center; min-height: 36px; padding: 6px 14px; border: 1px solid var(--ws-highlight); border-radius: 999px; background: var(--ws-highlight); color: var(--ws-highlight-contrast); font: inherit; font-size: 13px; font-weight: 600; line-height: 1.2; white-space: nowrap; box-shadow: var(--ws-shadow); cursor: pointer; animation: rise 140ms var(--ease); }
+.float:hover { background: var(--ws-highlight-hover); border-color: var(--ws-highlight-hover); }
+@keyframes rise { from { opacity: 0; transform: translateY(-4px); } }
+
+/* ---------- Question box ---------- */
+.attached { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.selection { display: -webkit-box; padding: 2px 0 2px 12px; overflow: hidden; border-left: 2px solid var(--ws-highlight); color: var(--ws-text-2); font-size: 13px; line-height: 1.55; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; }
+.attached .selection { flex: 1; min-width: 0; }
+.chip { justify-self: start; min-height: 32px; padding: 4px 12px; border: 1px solid color-mix(in srgb, var(--ws-highlight) 45%, transparent); border-radius: 999px; background: var(--ws-highlight-soft); color: var(--ws-highlight); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.chip:hover { border-color: var(--ws-highlight); }
+.textarea { width: 100%; box-sizing: border-box; min-height: 72px; padding: 10px 12px; resize: vertical; border: 1px solid var(--ws-line-strong); border-radius: 10px; background: var(--ws-bg); color: var(--ws-text); font: inherit; font-size: 15px; line-height: 1.55; }
+.textarea::placeholder { color: var(--ws-text-3); }
+.textarea:read-only { opacity: .8; }
+.textarea:focus-visible { border-color: var(--ws-highlight); }
+.actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px 16px; }
+.primary { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 8px 20px; border: 1px solid var(--ws-highlight); border-radius: 10px; background: var(--ws-highlight); color: var(--ws-highlight-contrast); font: inherit; font-size: 14px; font-weight: 600; line-height: 1.2; cursor: pointer; transition: transform 160ms var(--ease), background-color 160ms ease, border-color 160ms ease; }
+.primary:hover:not(:disabled) { background: var(--ws-highlight-hover); border-color: var(--ws-highlight-hover); transform: translateY(-1px); }
+.primary:active:not(:disabled) { transform: scale(.98); }
+.primary:disabled { cursor: not-allowed; opacity: .5; }
+.quiet { flex-shrink: 0; min-height: 32px; padding: 0; border: 0; background: none; color: var(--ws-highlight); font: inherit; font-size: 13px; font-weight: 600; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--ws-highlight) 40%, transparent); text-underline-offset: 4px; cursor: pointer; }
+.quiet:hover { color: var(--ws-highlight-hover); text-decoration-color: currentColor; }
+
+/* ---------- Answers ---------- */
+.history { display: grid; gap: 12px; }
+.entries { display: grid; gap: 12px; padding: 0; list-style: none; }
+.entry { display: grid; gap: 8px; padding: 14px 16px; border: 1px solid var(--ws-line); border-radius: 12px; background: var(--ws-surface); }
+.entryQuestion { font-size: 15px; font-weight: 600; letter-spacing: -.01em; line-height: 1.4; }
+.answer { display: grid; gap: 10px; }
+.group { display: grid; gap: 8px; }
+.evidence { display: grid; gap: 4px; }
+.evidence blockquote { padding: 2px 0 2px 14px; border-left: 2px solid var(--ws-highlight); color: var(--ws-text-2); font-size: 14px; line-height: 1.6; white-space: pre-wrap; }
+.evidence figcaption { padding-left: 16px; color: var(--ws-text-3); font-size: 13px; }
+.background { display: grid; gap: 4px; padding: 10px 12px; border-radius: 8px; background: var(--ws-bg); color: var(--ws-text-2); }
+.background .kicker { color: var(--ws-text-3); }
+.notice { padding: 6px 10px; border-radius: 8px; background: color-mix(in srgb, var(--ws-warn) 16%, transparent); color: var(--ws-warn-text); font-size: 13px; font-weight: 600; }
+.earlier { display: grid; gap: 12px; font-size: 14px; }
+.earlier summary { width: fit-content; color: var(--ws-highlight); font-weight: 600; cursor: pointer; }
+.earlier summary:hover { color: var(--ws-highlight-hover); }
+.earlier[open] summary { margin-bottom: 12px; }
+
+/* ---------- In the side-by-side pane: a compact bar that expands, capped so the passage keeps about 60% ---------- */
+.body { display: grid; gap: 16px; min-width: 0; }
+.inPane { display: flex; flex: 0 1 auto; flex-direction: column; gap: 10px; min-height: 0; max-height: 40%; }
+.inPane .body { flex: 0 1 auto; align-content: start; min-height: 0; padding: 4px; overflow: auto; overscroll-behavior: contain; }
+.bar { display: flex; flex-shrink: 0; align-items: center; flex-wrap: wrap; gap: 6px 12px; padding: 4px 8px 4px 14px; border: 1px solid var(--ws-line); border-radius: 12px; background: var(--ws-surface); }
+.barToggle { display: flex; flex: 1 1 auto; align-items: center; gap: 4px; min-height: 40px; padding: 0; border: 0; background: none; color: var(--ws-text); font: inherit; font-size: 14px; font-weight: 600; text-align: left; cursor: pointer; }
+.barCount { color: var(--ws-text-3); font-weight: 500; }
+.chevron { width: 7px; height: 7px; margin: -3px 4px 0 auto; border-right: 2px solid var(--ws-text-3); border-bottom: 2px solid var(--ws-text-3); transform: rotate(45deg); transition: transform 160ms var(--ease); }
+.inPane[data-open] .chevron { margin-top: 3px; transform: rotate(-135deg); }
+.barToggle:hover .chevron { border-color: var(--ws-highlight); }
+
+/* ---------- Follow-up after a wrong answer ---------- */
+.followUp { gap: 10px; padding: 14px 16px; border: 1px solid var(--ws-line); border-left: 3px solid var(--ws-highlight); border-radius: 4px 12px 12px 4px; background: var(--ws-bg); }
+.followUp .entry { background: var(--ws-surface); }
+
+.root :is(button, summary, textarea):focus-visible { outline: 2px solid var(--ws-highlight); outline-offset: 3px; border-radius: 6px; }
+.root .float:focus-visible, .root .chip:focus-visible { border-radius: 999px; }
+
+@media (max-width: 600px) {
+  .card, .entry, .followUp { padding: 14px; }
+  .primary { width: 100%; min-height: 44px; }
+  .float { min-height: 40px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .float { animation: none; }
+  .root *, .root *::before, .root *::after { transition-duration: 0ms !important; }
+}
+
+.visuallyHidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; border: 0; clip-path: inset(50%); white-space: nowrap; }
+.entry:focus-visible { outline: 2px solid var(--ws-highlight); outline-offset: 2px; }

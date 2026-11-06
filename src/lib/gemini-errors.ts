@@ -132,3 +132,18 @@ export function toPublicGuideError(error: unknown): PublicGeminiError {
   };
   return { ...publicError, message: messages[publicError.code] };
 }
+
+export function toPublicReaderQuestionError(error: unknown): PublicGeminiError {
+  const publicError = toPublicGeminiError(error);
+  const messages: Record<PublicGeminiErrorCode, string> = {
+    GEMINI_NOT_CONFIGURED: "Questions are unavailable because Gemini is not configured on the server.",
+    GEMINI_INVALID_RESPONSE: "The answer could not be checked against the section. Try again.",
+    GEMINI_AUTHENTICATION_FAILED: "Questions could not connect to Gemini. Check the server configuration.",
+    GEMINI_BILLING_REQUIRED: "Questions are unavailable because the site's AI service has no available credits. Contact the site owner.",
+    GEMINI_RATE_LIMITED: "Gemini's request limit was reached. Try asking again later.",
+    GEMINI_UNAVAILABLE: "Gemini is temporarily unavailable. Try asking again later.",
+    GEMINI_REQUEST_FAILED: "Your question could not be answered. Try again.",
+    GEMINI_REQUEST_TIMED_OUT: "The answer took too long. Try again.",
+  };
+  return { ...publicError, message: messages[publicError.code] };
+}

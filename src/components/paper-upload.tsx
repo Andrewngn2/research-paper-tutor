@@ -16,6 +16,7 @@ import { createAuthBrowserClient } from "../lib/supabase-auth";
 import { emptySectionProgress, emptyWorkspaceAnswer, MAX_ORIGINAL_PDF_BYTES, PAPER_PDF_BUCKET, type WorkspaceAnswer, type PaperWorkspace } from "../lib/paper-workspaces";
 import { GenerationHistorySchema, GenerationResponseSchema, type GenerationArtifact } from "../lib/generation-cache";
 import { generationRecoveryKey, readPendingGeneration, shouldRetainPendingGeneration, type PendingGeneration } from "../lib/workspace-recovery";
+import { notifyAiUsageChanged } from "../lib/usage-events";
 import { usePaperWorkspace, readApiResponse, requireSignedInResponse } from "./use-paper-workspace";
 import PdfViewer from "./pdf-viewer";
 import WorkspaceNav, { paperHref, workspaceView } from "./paper-library-sidebar";
@@ -26,6 +27,12 @@ import { buildActivityCalendar } from "../lib/activity";
 import ContinueLearning from "./continue-learning";
 import PaperDetailsPanel from "./paper-details-panel";
 import styles from "./paper-upload.module.css";
+import BeginnerLesson from "./beginner-lesson";
+import LearningToolbar from "./learning-toolbar";
+import { PassagePane, SplitReader, useWideContainer } from "./split-reader";
+import { AskFollowUp, ReaderQuestions, type ReaderQuestionTarget } from "./reader-questions";
+import { appendReaderQuestion, checkpointFollowUpLabel, type ReaderQuestionEntry } from "../lib/reader-questions";
+import { emptyBeginnerProgress, isHelpRequest, requestLessonHelp } from "../lib/beginner-lesson";
 import { normalizeArxivInput, parseArxivUrl } from "../lib/arxiv-url";
 import type { ArxivProgress } from "../lib/arxiv-stream";
 
@@ -59,6 +66,11 @@ export default function PaperUpload() {
   const [isImporting, setIsImporting] = useState(false);
   const arxivInputRef = useRef<HTMLInputElement>(null);
   const learningPanelRef = useRef<HTMLElement>(null);
+  // Measure main and sidebar together: hiding the sidebar widens the main column, which would make the split flicker.
+  const paperLayoutRef = useRef<HTMLDivElement>(null);
+  const passageRef = useRef<HTMLDivElement>(null);
+  const wideLayout = useWideContainer(paperLayoutRef, 1000);
+  const [passagePaneOpen, setPassagePaneOpen] = useState(true);
   const arxivController = useRef<AbortController | null>(null);
   useEffect(() => () => arxivController.current?.abort(), []);
   const [paperOpening, setPaperOpening] = useState(false);
@@ -82,6 +94,8 @@ export default function PaperUpload() {
   const [pdfSaving, setPdfSaving] = useState(false);
   const [pdfError, setPdfError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // null follows the default for the current view; a click records an explicit choice.
+  const [originalChoice, setOriginalChoice] = useState<boolean | null>(null);
   const [loadedArtifacts, setArtifacts] = useState<GenerationArtifact[]>([]);
   // Loading state is derived from which section's saved history has finished loading.
   const [historyStatus, setHistoryStatus] = useState<{ key: string | null; error: string | null }>({ key: null, error: null });
@@ -122,7 +136,19 @@ export default function PaperUpload() {
     const activity = answerActivity[key] ?? EMPTY_ACTIVITY;
     return [key, { ...answer, isGrading: activity.isGrading, gradingError: activity.gradingError, persistenceError: activity.persistenceError, persistence: activity.saving ? "saving" : answer.persistence }];
   }));
+  const learningReady = extraction?.status === "success" && sections.length > 0;
+  // Older guides are read beside the paper; the beginner lesson shows the passage itself.
+  const originalOpen = !learningReady || (originalChoice ?? (activeView === "guide" && Boolean(guide) && !guide?.beginner && stage !== "PREVIEW"));
+  const lessonStep = activeView === "guide" && guide?.beginner?.suitable && guideArtifact ? (sectionProgress.beginner?.[guideArtifact.id] ?? emptyBeginnerProgress()).step : null;
+  // The passage sits beside the lesson's Read and Check steps, and beside an open checkpoint, when there is room.
+  const splitEligible = wideLayout && Boolean(selectedSection) && (lessonStep === "reading" || lessonStep === "practice" || (activeView === "questions" && hasQuestions));
+  const splitActive = splitEligible && passagePaneOpen;
+  const canStartCheckpoint = Boolean(guide?.beginner) || stage === "READING" || Boolean(paper?.metadata?.arxivId && !questionSet);
   const busy = paperOpening || isExtracting || pdfSaving || isGenerating || isGeneratingGuide || Object.values(answerActivity).some((item) => item.isGrading || item.saving);
+  // Shown under whichever passage is on screen: the side-by-side pane, or the lesson's Read step when stacked.
+  const readerQuestions = (inPane: boolean) => paper && selectedSection
+    ? <ReaderQuestions key={`${paper.id}:${selectedSection.id}`} paperId={paper.id} section={selectedSection} history={sectionProgress.readerQuestions ?? []} onSave={saveReaderQuestion} passageRef={passageRef} collapsible={inPane} />
+    : null;
 
   /** Owns the object URL for the selected PDF; the previous URL is revoked on every change. */
   function replaceSelectedFile(file: File | null) {
@@ -133,6 +159,13 @@ export default function PaperUpload() {
   }
   useEffect(() => () => { if (pdfUrlRef.current) URL.revokeObjectURL(pdfUrlRef.current); pdfUrlRef.current = null; }, []);
 
+  /**
+   * Saves an answered reader question to the section it was asked about. It is dropped if another paper opened while it was
+   * pending, because section ids repeat across papers. It never touches lesson or checkpoint outcomes.
+   */
+  function saveReaderQuestion(entry: ReaderQuestionEntry, target: ReaderQuestionTarget) {
+    updateSection(target.sectionId, (current) => ({ ...current, readerQuestions: appendReaderQuestion(current.readerQuestions, entry) }), target.paperId);
+  }
   function setActiveView(view: "guide" | "questions") { updateSection(selectedSectionId, (current) => ({ ...current, activeView: view })); }
   function setQuestionIndex(update: (current: number) => number) { updateSection(selectedSectionId, (current) => ({ ...current, questionIndex: update(current.questionIndex) })); }
   function transition(action: Parameters<typeof transitionLearningStage>[1]) { updateSection(selectedSectionId, (current) => ({ ...current, stage: transitionLearningStage(current.stage, action) })); }
@@ -215,6 +248,12 @@ export default function PaperUpload() {
   }
 
   async function gradeAnswer(question: Question, answerText: string) {
+    if (isHelpRequest(answerText)) {
+      if (guide?.beginner && guideArtifact) {
+        updateSection(selectedSectionId, (current) => ({ ...current, activeView: "guide", beginner: { ...current.beginner, [guideArtifact.id]: requestLessonHelp(current.beginner?.[guideArtifact.id] ?? emptyBeginnerProgress()) } }));
+      } else updateAnswer(question.id, { gradingError: "Asking for help is not a failed attempt. Open the Beginner lesson view and create a beginner lesson version for vocabulary, a simpler explanation and smaller questions. Your existing work stays saved." });
+      return;
+    }
     if (!selectedSection || !paper) return;
     const session = gradingSession.current;
     const existing = answers[question.id];
@@ -236,7 +275,7 @@ export default function PaperUpload() {
     } catch (gradingError) {
       if (session !== gradingSession.current) return;
       updateAnswer(question.id, { gradingError: gradingError instanceof Error ? gradingError.message : "Grading could not be completed.", isGrading: false });
-    }
+    } finally { notifyAiUsageChanged(); }
   }
 
   function invalidateRequests() {
@@ -339,7 +378,7 @@ export default function PaperUpload() {
         const section = researchSection(saved.paper);
         if (section) {
           updateProgress((current) => ({ ...current, sectionId: section.id }));
-          await generate("questions", false, saved.paper);
+          await generate("guide", false, saved.paper);
         } else setError("No section is short enough for question generation. The extracted text is available for reading.");
       }
     } catch (reason) {
@@ -431,7 +470,7 @@ export default function PaperUpload() {
     const targetPaper = imported ?? paper;
     const targetSection = imported ? researchSection(imported) : selectedSection;
     if (!targetPaper || !targetSection || !workspace.userId || (!imported && (busy || historyLoading))) return;
-    if (regenerate && !window.confirm(`Generate a new ${kind === "guide" ? "guide" : "question set"}? This uses AI allowance. Existing versions and answers will remain saved.`)) return;
+    if (regenerate && !window.confirm(`Create a new ${kind === "guide" ? "lesson" : "checkpoint"} version? This uses your AI allowance. Existing versions and answers stay saved.`)) return;
     const requests = kind === "guide" ? guideGenerationRequest : questionGenerationRequest;
     const request = ++requests.current;
     const setGenerating = kind === "guide" ? setIsGeneratingGuide : setIsGenerating;
@@ -478,7 +517,7 @@ export default function PaperUpload() {
       if (request !== requests.current) return;
       const message = generationError instanceof Error ? generationError.message : "Generation could not finish. Retry to recover your result.";
       if (kind === "guide") setGuideError(message); else setQuestionError(message);
-    } finally { if (request === requests.current) setGenerating(false); }
+    } finally { notifyAiUsageChanged(); if (request === requests.current) setGenerating(false); }
   }
 
   function handleGuideGeneration() { return generate("guide"); }
@@ -558,7 +597,7 @@ export default function PaperUpload() {
           </form>
           {(importing || generatingAfterImport) && (
             <div className={styles.importStatus}>
-              <p role="status" aria-live="polite" className={isGenerating ? styles.thinkingInline : styles.working}>{isGenerating && <OrbDots />}{isGenerating ? "Paper imported. Generating questions grounded in a selected section…" : arxivProgress ? ARXIV_PROGRESS[arxivProgress] : "Retrieving the paper from arXiv…"}</p>
+              <p role="status" aria-live="polite" className={isGeneratingGuide ? styles.thinkingInline : styles.working}>{isGeneratingGuide && <OrbDots />}{isGeneratingGuide ? "Paper imported. Preparing a vocabulary-first lesson…" : arxivProgress ? ARXIV_PROGRESS[arxivProgress] : "Retrieving the paper from arXiv…"}</p>
               {arxivProgress && arxivProgress !== "saving" && <button type="button" className={styles.retryGrade} onClick={() => arxivController.current?.abort()}>Cancel import</button>}
             </div>
           )}
@@ -633,7 +672,7 @@ export default function PaperUpload() {
       );
     }
     return (
-      <div className={styles.paperLayout}>
+      <div ref={paperLayoutRef} className={styles.paperLayout} data-reading={splitActive ? "split" : undefined}>
         <div className={styles.paperMain}>
         <div className={styles.workspaceHeading}>
           <nav className={styles.breadcrumb} aria-label="Breadcrumb"><Link href="/dashboard/papers">Library</Link><span aria-hidden="true">/</span></nav>
@@ -651,77 +690,94 @@ export default function PaperUpload() {
         )}
         {paper?.metadata?.warnings.map((warning) => <p key={warning} className={styles.paperWarning} role="status">{warning}</p>)}
         <div className={styles.workspace}>
-          <section className={styles.pdfPane} aria-labelledby="original-paper-heading">
+          {learningReady && <LearningToolbar
+            sections={sections}
+            sectionIndex={sectionIndex}
+            onSelectSection={selectSection}
+            disabled={busy || historyLoading}
+            mode={activeView}
+            onModeChange={setActiveView}
+            originalOpen={originalOpen}
+            originalId={`${id}-original`}
+            onToggleOriginal={() => setOriginalChoice(!originalOpen)}
+            passageOpen={splitEligible ? passagePaneOpen : undefined}
+            onTogglePassage={splitEligible ? () => setPassagePaneOpen((open) => !open) : undefined}
+            passageId={`${id}-passage`}
+            menu={<div className={styles.menuActions}>
+              {artifacts.some((item) => item.kind === "guide") && <label>Lesson version<select aria-label="Saved lesson version" value={sectionProgress.guideId ?? ""} disabled={busy || historyLoading} onChange={(event) => { const guideId = event.currentTarget.value; updateSection(selectedSectionId, (current) => ({ ...current, guideId: guideId || null, activeView: "guide", stage: current.stage === "PREVIEW" ? "READING" : current.stage })); }}><option value="" disabled>Choose a saved lesson</option>{artifacts.filter((item) => item.kind === "guide").sort((a,b) => b.version - a.version).map((item) => <option key={item.id} value={item.id}>Version {item.version} · {new Date(item.createdAt).toLocaleString()}</option>)}</select></label>}
+              {artifacts.some((item) => item.kind === "questions") && <label>Checkpoint version<select aria-label="Saved checkpoint version" value={sectionProgress.questionSetId ?? ""} disabled={busy || historyLoading} onChange={(event) => { const questionSetId = event.currentTarget.value; updateSection(selectedSectionId, (current) => ({ ...current, questionSetId: questionSetId || null, activeView: "questions", questionIndex: 0, stage: "CHECKPOINT" })); }}><option value="" disabled>Choose a saved checkpoint</option>{artifacts.filter((item) => item.kind === "questions").sort((a,b) => b.version - a.version).map((item) => <option key={item.id} value={item.id}>Version {item.version} · {new Date(item.createdAt).toLocaleString()}</option>)}</select></label>}
+              {olderGuides && <button type="button" className={styles.retryGrade} disabled={busy} onClick={() => void loadOlderVersions("guide")}>Load older lesson versions</button>}
+              {olderQuestions && <button type="button" className={styles.retryGrade} disabled={busy} onClick={() => void loadOlderVersions("questions")}>Load older checkpoint versions</button>}
+              <button type="button" className={styles.retryGrade} disabled={busy || historyLoading} onClick={() => void generate("guide", true)}>New lesson version</button>
+              {(guide || questionSet || paper?.metadata?.arxivId) && <button type="button" className={styles.retryGrade} disabled={busy || historyLoading} onClick={() => void generate("questions", true)}>New checkpoint version</button>}
+            </div>}
+          />}
+          {originalOpen && <section id={`${id}-original`} className={styles.pdfPane} aria-labelledby="original-paper-heading">
             <div className={styles.paneHeader}>
               <h2 id="original-paper-heading" className={styles.paneLabel}>Original paper</h2>
               {pdfUrl && <a className={styles.openPdf} href={pdfUrl} target="_blank" rel="noopener noreferrer">Open original PDF ↗</a>}
             </div>
             {pdfUrl && selectedFile ? <PdfViewer key={pdfUrl} file={selectedFile} pageNumber={progress.pdfPage} onPageChange={(pdfPage) => updateProgress((current) => ({ ...current, pdfPage }))} /> : selectedSection ? <div className={styles.sourceText}><h3>{selectedSection.title}</h3><pre className={styles.extractedText}>{selectedSection.content}</pre></div> : <p className={styles.emptyViewer}>The paper’s text or PDF pages will appear here once you add a paper.</p>}
-          </section>
+          </section>}
         {extraction && (
-          <section ref={learningPanelRef} tabIndex={-1} id="learning-panel" className={styles.extraction} aria-label="Paper analysis">
+          <section ref={learningPanelRef} tabIndex={-1} id="learning-panel" className={styles.extraction} aria-label="Learning">
+            <SplitReader pane={splitActive && selectedSection ? <PassagePane key={selectedSection.id} id={`${id}-passage`} section={selectedSection} passageRef={passageRef}>{readerQuestions(true)}</PassagePane> : null}>
             {extraction.status === "success" ? (
               <>
-                <div className={styles.viewButtons} role="group" aria-label="Learning views">
-                  <button type="button" aria-pressed={activeView === "guide"} onClick={() => setActiveView("guide")}>Guide</button>
-                  <button type="button" aria-pressed={activeView === "questions"} onClick={() => setActiveView("questions")}>Questions</button>
-                </div>
-                {paper?.metadata?.arxivId && !questionSet && <button type="button" className={styles.generateButton} disabled={busy || historyLoading || !selectedSection} onClick={() => void handleQuestionGeneration()}>Generate questions for this section</button>}
                 {paper && sections.length > 0 && (
                   <div className={styles.questionGenerator}>
-                    <StageSteps stage={stage} sectionNumber={Math.max(sectionIndex + 1, 1)} sectionCount={sections.length} />
-                    {activeView === "questions" && !hasQuestions && stage !== "NEXT_SECTION" && <p className={styles.flowInstruction}>Questions open after the reading step.</p>}
-                    {activeView === "guide" && stage !== "PREVIEW" && !guide && !historyLoading && !historyError && (
-                      <div className={styles.flowInstruction}>
-                        <button type="button" className={styles.retryGrade} disabled={!selectedSection || busy} onClick={() => void handleGuideGeneration()}>{isGeneratingGuide ? "Preparing guide…" : "Prepare reading guide"}</button>
+                    {/* The step bar belongs to older reading guides; beginner lessons have their own. */}
+                    {guide && !guide.beginner && <StageSteps stage={stage} />}
+                    {activeView === "guide" && !guide?.beginner && !guideError && (stage === "PREVIEW" || (!guide && !historyLoading && !historyError)) && (
+                      <div className={styles.startCard}>
+                        <h3>{guide ? "Your saved guide is ready" : "Learn this section step by step"}</h3>
+                        <p>{guide ? "Open it to pick up where you left off." : "A short lesson teaches the key words first, then checks your understanding with two quick questions."}</p>
+                        <button type="button" className={styles.generateButton} disabled={!selectedSection || busy || historyLoading} onClick={() => void handleGuideGeneration()}>{isGeneratingGuide ? "Preparing lesson…" : guide ? "Open saved guide" : "Prepare lesson"}</button>
                       </div>
                     )}
-                    <label className={styles.sectionSelectLabel} htmlFor={`${id}-question-section`}>Section</label>
-                    <div className={styles.questionControls}>
-                      <select
-                        id={`${id}-question-section`}
-                        className={styles.sectionSelect}
-                        value={selectedSection?.id ?? ""}
-                        disabled={busy || historyLoading}
-                        onChange={(event) => selectSection(event.currentTarget.value)}
-                      >
-                        {sections.map((section) => <option key={section.id} value={section.id}>{section.title}</option>)}
-                      </select>
-                      {activeView === "guide" && stage === "PREVIEW" && <button
-                        type="button"
-                        className={styles.generateButton}
-                        disabled={!selectedSection || busy || historyLoading}
-                        onClick={() => void handleGuideGeneration()}
-                      >
-                        {isGeneratingGuide ? "Preparing guide…" : guide ? "Open saved guide" : "Prepare reading guide"}
-                      </button>}
-                      {activeView === "guide" && stage === "READING" && <button
-                        type="button"
-                        className={styles.generateButton}
-                        disabled={!selectedSection || busy || historyLoading}
-                        onClick={() => void handleQuestionGeneration()}
-                      >
-                        {isGenerating ? "Opening checkpoint…" : "Start comprehension checkpoint"}
-                      </button>}
-                    </div>
-                    {isGeneratingGuide && <ThinkingOrbs label="Reading the section and preparing a guide…" />}
-                    {isGenerating && <ThinkingOrbs label="Writing questions grounded in this section…" />}
+                    {/* Beginner lessons replace the legacy READING-stage button, so the checkpoint starts here. */}
+                    {activeView === "questions" && !hasQuestions && stage !== "NEXT_SECTION" && (
+                      <div className={styles.startCard}>
+                        <h3>Check your understanding</h3>
+                        <p>Four open questions about this section. Answer in your own words and get feedback based on the paper.</p>
+                        {canStartCheckpoint
+                          ? !questionError && <button type="button" className={styles.generateButton} disabled={!selectedSection || busy || historyLoading} onClick={() => void handleQuestionGeneration()}>{isGenerating ? "Preparing questions…" : questionSet ? "Open checkpoint" : "Start checkpoint"}</button>
+                          : <><p className={styles.flowInstruction}>Start with the lesson. The checkpoint opens after the reading step.</p><button type="button" className={styles.textButton} onClick={() => setActiveView("guide")}>Go to the lesson</button></>}
+                      </div>
+                    )}
+                    {isGeneratingGuide && <ThinkingOrbs label="Preparing your lesson…" />}
+                    {isGenerating && <ThinkingOrbs label="Writing questions based on this section…" />}
                     {historyLoading && <p role="status" className={`${styles.flowInstruction} ${styles.working}`}>Loading saved versions…</p>}
                     {historyError && <p className={styles.error} role="alert">{historyError} Reopen this paper to retry loading saved versions.</p>}
                     {questionError && (
                       <div className={styles.guideError} role="alert">
                         <p>{questionError}</p>
-                        <button type="button" className={styles.retryGrade} disabled={busy || historyLoading} onClick={() => void handleQuestionGeneration()}>Retry question request</button>
+                        <button type="button" className={styles.retryGrade} disabled={busy || historyLoading} onClick={() => void handleQuestionGeneration()}>Retry</button>
                       </div>
                     )}
                     {activeView === "guide" && guideError && (
                       <div className={styles.guideError} role="alert">
                         <p>{guideError}</p>
-                        <button type="button" className={styles.retryGrade} disabled={isGeneratingGuide} onClick={() => void handleGuideGeneration()}>Retry guide</button>
+                        <button type="button" className={styles.retryGrade} disabled={isGeneratingGuide} onClick={() => void handleGuideGeneration()}>Retry</button>
                       </div>
                     )}
-                    {activeView === "guide" && guide && stage !== "PREVIEW" && (
+                    {activeView === "guide" && guide?.beginner && selectedSection && guideArtifact && <BeginnerLesson
+                      key={guideArtifact.id}
+                      lesson={guide.beginner}
+                      section={selectedSection}
+                      progress={sectionProgress.beginner?.[guideArtifact.id] ?? emptyBeginnerProgress()}
+                      onChange={(update) => updateSection(selectedSectionId, (current) => ({ ...current, beginner: { ...current.beginner, [guideArtifact.id]: update(current.beginner?.[guideArtifact.id] ?? emptyBeginnerProgress()) } }))}
+                      hasNext={hasNextSection}
+                      onContinue={() => { if (hasNextSection) selectSection(sections[sectionIndex + 1].id); else updateSection(selectedSectionId, (current) => ({ ...current, beginner: { ...current.beginner, [guideArtifact.id]: { ...(current.beginner?.[guideArtifact.id] ?? emptyBeginnerProgress()), step: "reading" } } })); }}
+                      onFinish={async () => { if (await workspace.flush()) router.push("/dashboard"); }}
+                      passageInPane={splitActive}
+                      passageRef={passageRef}
+                      passageExtras={splitActive ? undefined : readerQuestions(false)}
+                      renderFollowUp={paper ? (context) => <AskFollowUp paperId={paper.id} section={selectedSection} context={context} onSave={saveReaderQuestion} /> : undefined}
+                    />}
+                    {activeView === "guide" && guide && !guide.beginner && stage !== "PREVIEW" && (
                       <section className={styles.sectionGuide} aria-label={`Reading guide for ${guide.sourceSection.title}`}>
+                        <p className={styles.legacyNote}>This is an older saved guide, so help wasn’t tracked for it. For the step-by-step lesson, choose “New lesson version” in the ⋯ menu. This guide and its answers stay saved.</p>
                         <h3>Objective</h3>
                         <GuideItem item={guide.objective} />
                         <h3>Prerequisite concepts</h3>
@@ -732,6 +788,7 @@ export default function PaperUpload() {
                         {guide.terminology.length ? <ul>{guide.terminology.map((item, index) => <li key={`term-${index}`}><strong>{item.term}</strong> — {item.meaning}<details className={styles.guideEvidence}><summary>Source evidence</summary><blockquote>{item.sourceEvidence}</blockquote></details></li>)}</ul> : <p className={styles.guideEmpty}>No section-specific terminology was identified.</p>}
                         <h3>Reading prompts</h3>
                         <ol>{guide.readingPrompts.map((item, index) => <li key={`prompt-${index}`}><GuideItem item={item} /></li>)}</ol>
+                        {stage === "READING" && <button type="button" className={styles.generateButton} disabled={!selectedSection || busy || historyLoading} onClick={() => void handleQuestionGeneration()}>{isGenerating ? "Opening checkpoint…" : "Start comprehension checkpoint"}</button>}
                       </section>
                     )}
                     {activeView === "questions" && hasQuestions && questionSet && (
@@ -741,8 +798,13 @@ export default function PaperUpload() {
                           const answer = answers[question.id] ?? EMPTY_ANSWER;
                           const isSaved = answer.submitted !== null && answer.submitted === answer.draft;
                           const isCurrentGrade = answer.grade !== null && answer.gradedAnswer === answer.draft;
+                          const grade = isCurrentGrade ? answer.grade : null;
+                          // Outside the article's atomic live region, and reset by a new grade.
+                          const followUp = grade && paper && selectedSection && (grade.missingConcepts.length > 0 || grade.misconceptions.length > 0)
+                            ? <div className={styles.checkpointFollowUp}><AskFollowUp key={`${question.id}:${answer.gradedAnswer}`} paperId={paper.id} section={selectedSection} context={{ kind: "checkpoint", label: checkpointFollowUpLabel(question.question, grade.missingConcepts, grade.misconceptions) }} onSave={saveReaderQuestion} /></div>
+                            : null;
 
-                          return (
+                          return (<>
                             <article className={styles.generatedQuestion} aria-live="polite" aria-atomic="true">
                               <div className={styles.questionMeta}>
                                 <span>Question {questionIndex + 1} of {questionSet.questions.length}</span>
@@ -812,7 +874,8 @@ export default function PaperUpload() {
                                 <button type="button" disabled={questionIndex === questionSet.questions.length - 1} onClick={() => setQuestionIndex((current) => current + 1)}>Next →</button>
                               </nav>
                             </article>
-                          );
+                            {followUp}
+                          </>);
                         })()}
                       </section>
                     )}
@@ -839,15 +902,15 @@ export default function PaperUpload() {
                       </section>
                     )}
                     {activeView === "questions" && questionSet?.researchQuestions && <section className={styles.researchQuestions} aria-label="Proposed research questions">
-                      <h3>Proposed research questions</h3>
+                      <details><summary>Advanced: proposed research questions</summary>
                       <p>Proposals grounded in {questionSet.sourceSection.title}{paper?.metadata?.fullTextAvailable === false ? " (abstract only)" : ""}.</p>
                       {questionSet.researchQuestions.length === 0 && <p>No explicit research gap was supported by this section. Try the discussion, limitations, or conclusion section.</p>}
                       {questionSet.researchQuestions.map((question) => <article key={question.question}>
                         <h4>{question.question}</h4><p>{question.rationale}</p><p><strong>Research gap:</strong> {question.researchGap}</p>
                         <blockquote>{question.sourceEvidence}</blockquote><p>Source: {question.sourceSection.title}</p>
                       </article>)}
-                    </section>}
-                    {activeView === "guide" && <details className={styles.textFallback}>
+                    </details></section>}
+                    {activeView === "guide" && !guide?.beginner && <details className={styles.textFallback}>
                       <summary>Read extracted section text</summary>
                       <div className={styles.sectionList} aria-label="Detected paper sections">
                       {sections.map((section) => (
@@ -861,17 +924,6 @@ export default function PaperUpload() {
                       ))}
                       </div>
                     </details>}
-                    <details className={styles.advanced}>
-                      <summary>Saved versions and regeneration</summary>
-                      <div className={styles.versionActions}>
-                        {artifacts.some((item) => item.kind === "guide") && <label>Guide version<select aria-label="Saved guide version" value={sectionProgress.guideId ?? ""} disabled={busy || historyLoading} onChange={(event) => { const guideId = event.currentTarget.value; updateSection(selectedSectionId, (current) => ({ ...current, guideId: guideId || null, activeView: "guide", stage: current.stage === "PREVIEW" ? "READING" : current.stage })); }}><option value="" disabled>Choose a saved guide</option>{artifacts.filter((item) => item.kind === "guide").sort((a,b) => b.version - a.version).map((item) => <option key={item.id} value={item.id}>Version {item.version} · {new Date(item.createdAt).toLocaleString()}</option>)}</select></label>}
-                        {artifacts.some((item) => item.kind === "questions") && <label>Question version<select aria-label="Saved question version" value={sectionProgress.questionSetId ?? ""} disabled={busy || historyLoading} onChange={(event) => { const questionSetId = event.currentTarget.value; updateSection(selectedSectionId, (current) => ({ ...current, questionSetId: questionSetId || null, activeView: "questions", questionIndex: 0, stage: "CHECKPOINT" })); }}><option value="" disabled>Choose saved questions</option>{artifacts.filter((item) => item.kind === "questions").sort((a,b) => b.version - a.version).map((item) => <option key={item.id} value={item.id}>Version {item.version} · {new Date(item.createdAt).toLocaleString()}</option>)}</select></label>}
-                        {olderGuides && <button type="button" className={styles.retryGrade} disabled={busy} onClick={() => void loadOlderVersions("guide")}>Load older guide versions</button>}
-                        {olderQuestions && <button type="button" className={styles.retryGrade} disabled={busy} onClick={() => void loadOlderVersions("questions")}>Load older question versions</button>}
-                        <button type="button" className={styles.retryGrade} disabled={busy || historyLoading} onClick={() => void generate("guide", true)}>Generate a new guide version</button>
-                        {(guide || questionSet || paper?.metadata?.arxivId) && <button type="button" className={styles.retryGrade} disabled={busy || historyLoading} onClick={() => void generate("questions", true)}>Generate a new question version</button>}
-                      </div>
-                    </details>
                   </div>
                 )}
               </>
@@ -880,6 +932,7 @@ export default function PaperUpload() {
                 {extraction.error.message}
               </p>
             )}
+            </SplitReader>
           </section>
         )}
         {!extraction && selectedFile && <section className={styles.emptyLearning} aria-label="Learning workspace"><h2>Extract the paper to continue</h2></section>}
@@ -1002,11 +1055,10 @@ const STAGE_STEPS: { label: string; stages: LearningStage[] }[] = [
 ];
 
 /** Shows where the student is in the application-controlled section flow; it never changes the stage itself. */
-function StageSteps({ stage, sectionNumber, sectionCount }: { stage: LearningStage; sectionNumber: number; sectionCount: number }) {
+function StageSteps({ stage }: { stage: LearningStage }) {
   const currentStep = stage === "NEXT_SECTION" ? STAGE_STEPS.length : STAGE_STEPS.findIndex(({ stages }) => stages.includes(stage));
   return (
     <div className={styles.stageProgress}>
-      <p className={styles.flowProgress}>Section {sectionNumber} of {sectionCount}</p>
       <ol className={styles.stageSteps} aria-label="Steps for this section">
         {STAGE_STEPS.map(({ label }, index) => (
           <li key={label} data-state={index < currentStep ? "past" : index === currentStep ? "current" : "upcoming"} aria-current={index === currentStep ? "step" : undefined}>{label}</li>

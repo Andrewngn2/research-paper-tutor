@@ -145,7 +145,9 @@ export function usePaperWorkspace() {
     if (!current.conflict) setSaveStatus("saving");
   }, [keepRecovery]);
 
-  const updateSection = useCallback((sectionId: string, update: (section: SectionProgress) => SectionProgress) => {
+  /** With `paperId`, the update is dropped unless that paper is still the open one (section ids repeat across papers). */
+  const updateSection = useCallback((sectionId: string, update: (section: SectionProgress) => SectionProgress, paperId?: string) => {
+    if (paperId !== undefined && active.current?.paper.id !== paperId) return;
     updateProgress((current) => ({ ...current, sections: { ...current.sections, [sectionId]: update(current.sections[sectionId] ?? emptySectionProgress()) } }));
   }, [updateProgress]);
 

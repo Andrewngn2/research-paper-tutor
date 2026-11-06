@@ -147,6 +147,31 @@ The owner chose Vercel as the deployment target on 2026-10-13. These five ticket
 - **Acceptance criteria:** Supported modern, legacy and versioned URLs normalize safely; mocked retrieval covers fallback and error paths; the dashboard previews metadata and generates grounded questions from saved normalized sections. Applicable checks pass or blockers are recorded. Attempt one real-paper flow when configuration permits.
 - **Manual verification:** See `docs/verification/T0025.md`. No deployment, acceptance, merge, or unrelated ticket implementation is authorized by this handoff.
 
+## Milestone 13 — Beginner learning
+
+### T0026 — Vocabulary-first beginner lessons
+
+- **Status:** VERIFY — implemented and verified 2026-11-05 (Codex start, Claude Code finish); pending owner review. Committed as `060a575` together with the owner-directed learning-page redesign and moss highlight (`docs/verification/Learning_UI_Redesign.md`). Not merged. See `docs/verification/T0026.md`.
+- **Branch:** `codex/t0026-beginner-lessons`
+- **User-authorized handoff:** 2026-11-05: establish and implement this one ticket from the owner's beginner-experience request. Preserve the accepted UX branch baseline and unrelated `output/` files; no merge or deployment.
+- **Allowed areas:** Versioned guide generation and validation, bounded beginner teaching UI, deterministic MCQs, optional writing feedback, existing workspace progress JSON, compatibility tests and this ticket's verification. Existing provider, usage reservations, authentication, ownership and recovery patterns remain authoritative.
+- **Requirements:** Teach up to three essential terms before reading, optional additional terms, explicitly labeled background/example help and one easier check. Two evidence-grounded MCQs with feedback for every option, optional one-sentence explanation, help distinct from failed attempts, one bounded recovery, review/skip paths, truthful recap and next step. Persist version-specific assistance and response history; retain legacy artifacts without automatic replacement. Advanced proposals remain optional.
+- **Non-goals:** Multi-pass curriculum, recall scheduling, spaced repetition, notifications, mastery analytics, autonomous chat, provider or database architecture changes.
+- **Acceptance:** Verify vocabulary-first ordering; exact source evidence and unambiguous supported MCQs; nonpunitive confusion; optional writing completion; assisted/independent distinctions after reload; legacy compatibility; recap; loading/failure/retry states. Test Transformer abstract, substantive and unsuitable sections. Software checks and AI quality are separate; one example is not reliability evidence.
+- **Verification:** `docs/verification/T0026.md`. Leave in VERIFY pending review.
+
+### T0027 — Reader questions, side-by-side reading, and a daily usage meter
+
+- **Status:** VERIFY — implemented and verified 2026-11-05; pending owner review. Commits `a875f99..7517324` on `codex/t0027-reader-questions`, including the final whole-branch review fixes; typecheck, lint, 151 tests and build pass. Not merged or deployed. Owner steps: the browser checks listed as not run, a phone touch test, and the Vercel AI limit values. See `docs/verification/T0027.md`.
+- **Branch:** `codex/t0027-reader-questions`, started from the committed T0026 work.
+- **Design:** `docs/superpowers/specs/2026-11-05-reader-questions-design.md`.
+- **User-authorized handoff:** On 2026-11-05 the owner requested a resizable passage, questions about highlighted text, follow-up questions after wrong answers, and a daily AI usage indicator within free-tier limits. No merge or deployment.
+- **Allowed areas:** A focused grounded answer capability and `POST /api/ask`; a read-only `GET /api/usage`; optional per-section question history in the existing workspace progress JSON; the split reading layout, the question UI, and the usage meter; local AI limit values; tests and this ticket's verification.
+- **Requirements:** Answers quote the section verbatim where they rely on it, label general background as not from the paper, and say so when the section doesn't cover a question. The server loads section text and validates highlighted text. Each question is answered on its own, costs one reserved request, and has bounded input. History keeps the last 20 questions per section and is backward compatible. The usage meter shows the account's remaining daily allowance and the Pacific reset time. The divider is accessible by keyboard, and narrow screens stay stacked.
+- **Non-goals:** Multi-turn chat, cross-section or cross-paper questions, highlighting inside PDF pages, per-feature quotas, new providers, new tables, or deployment configuration changes.
+- **Acceptance:** Grounded answers with only verbatim quotes. Labeled background. An honest "not in this section". Wrong-answer follow-ups in both the lesson and the checkpoint. The meter updates and the limit-reached state works. History persists after a reload, and older progress still loads. The split view works by pointer and keyboard, at phone and desktop widths, in light and dark mode. Software checks and AI quality are recorded separately.
+- **Verification:** `docs/verification/T0027.md`.
+
 ## Future work — Not MVP
 
 Do not implement without new tickets: paper recommendations, Semantic Scholar search, OpenAlex integration, vector similarity search, cross-paper RAG, user mastery graphs, adaptive curricula, spaced repetition, social features, collaborative annotation, mobile applications, autonomous agents, fine-tuning, or citation graph visualization.

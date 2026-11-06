@@ -1,6 +1,8 @@
 import { z } from "zod";
+import { BeginnerProgressSchema } from "./beginner-lesson.ts";
 import { AnswerGradeSchema } from "./grading.ts";
 import { LEARNING_STAGES } from "./learning-flow.ts";
+import { MAX_READER_HISTORY, ReaderQuestionEntrySchema } from "./reader-questions.ts";
 import { ResearchPaperMetadataSchema } from "./research-paper.ts";
 
 export const MAX_PAPER_TEXT_LENGTH = 1_000_000;
@@ -18,6 +20,8 @@ export const WorkspaceAnswerSchema = z.object({
 }).strict();
 
 export const SectionProgressSchema = z.object({
+  beginner: z.record(z.string().uuid(), BeginnerProgressSchema).refine((versions) => Object.keys(versions).length <= 100, "Too many lesson versions.").optional(),
+  readerQuestions: z.array(ReaderQuestionEntrySchema).max(MAX_READER_HISTORY).optional(),
   stage: z.enum(LEARNING_STAGES),
   questionIndex: z.number().int().min(0).max(3),
   activeView: z.enum(["guide", "questions"]),
