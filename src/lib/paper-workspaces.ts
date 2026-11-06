@@ -5,6 +5,7 @@ import { LEARNING_STAGES } from "./learning-flow.ts";
 import { MAX_READER_HISTORY, ReaderQuestionEntrySchema } from "./reader-questions.ts";
 import { ResearchPaperMetadataSchema } from "./research-paper.ts";
 import { SectionOutlineSchema, defaultSectionOutline, outlineMatchesSections, resolveLearningSection, type OutlineSourceSection } from "./section-outline.ts";
+import { SynthesisProgressSchema } from "./synthesis.ts";
 
 export const MAX_PAPER_TEXT_LENGTH = 1_000_000;
 export const MAX_ORIGINAL_PDF_BYTES = 20 * 1024 * 1024;
@@ -37,6 +38,8 @@ export const WorkspaceProgressSchema = z.object({
   sections: z.record(sectionId, SectionProgressSchema).refine((sections) => Object.keys(sections).length <= 1_000, "Too many sections."),
   /** Absent in progress saved before T0029: every section is then included. */
   outline: SectionOutlineSchema.optional(),
+  /** Absent until the learner opens the four-part synthesis (T0032). */
+  synthesis: SynthesisProgressSchema.optional(),
 }).strict();
 
 export const SavedPaperSectionSchema = z.object({

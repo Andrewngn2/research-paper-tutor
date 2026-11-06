@@ -1,6 +1,6 @@
 import "server-only";
 
-import { randomInt } from "node:crypto";
+import { randomInt, randomUUID } from "node:crypto";
 
 import { reserveAiCall } from "./ai-usage";
 import { callWithReservation } from "./ai-usage-policy";
@@ -11,6 +11,11 @@ import { GEMINI_QUESTION_OUTPUT_SCHEMA, type SelectedSection } from "./questions
 import { InvalidReaderAnswerError, parseReaderAnswer, READER_ANSWER_OUTPUT_SCHEMA, READER_PROMPT, type ReaderAnswer, type ReaderQuestionRequest } from "./reader-questions";
 import { SectionGuideSchema, type SectionGuideRequest } from "./guides";
 import { BEGINNER_OUTPUT_SCHEMA, BEGINNER_PROMPT, parseBeginnerLesson, shuffleLessonChoices } from "./beginner-lesson";
+import {
+  InvalidSynthesisOutputError, SYNTHESIS_GRADE_OUTPUT_SCHEMA, SYNTHESIS_RUBRIC_OUTPUT_SCHEMA, SYNTHESIS_RUBRIC_VERSION,
+  buildSynthesisGradingPrompt, buildSynthesisRubricPrompt, parseSynthesisGrade, parseSynthesisRubric, sourceRef,
+  type SynthesisGrade, type SynthesisPart, type SynthesisRubric, type SynthesisSource,
+} from "./synthesis";
 
 const GEMINI_API_ROOT = "https://generativelanguage.googleapis.com/v1beta";
 const DEFAULT_GEMINI_MODEL = "gemini-3.1-flash-lite";
@@ -278,6 +283,71 @@ export async function gradeSubmittedAnswer(context: AnswerGradingRequest, userId
     if (error instanceof InvalidGradingOutputError) throw new GeminiInvalidResponseError();
     throw error;
   }
+}
+
+/**
+ * One reserved, schema-constrained Gemini call for the synthesis capability. Invalid output gets one repair
+ * attempt, which reserves usage again like the other capabilities.
+ */
+async function requestSynthesisJson<T>(
+  userId: string,
+  options: { label: string; prompt: (repair: boolean) => string; schema: unknown; maxOutputTokens: number; temperature: number },
+  parse: (text: string) => T,
+): Promise<T> {
+  const { apiKey, model } = getGeminiConfiguration();
+  const generationUrl = `${GEMINI_API_ROOT}/models/${encodeURIComponent(model)}:generateContent`;
+  async function attempt(repair: boolean): Promise<T> {
+    const response = await callWithReservation(() => reserveAiCall(userId), () => fetch(generationUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+      body: JSON.stringify({
+        contents: [{ role: "user", parts: [{ text: options.prompt(repair) }] }],
+        generationConfig: { responseMimeType: "application/json", responseJsonSchema: options.schema, maxOutputTokens: options.maxOutputTokens, temperature: options.temperature },
+      }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(45_000),
+    }));
+    if (!response.ok) {
+      console.error(`${options.label} provider request failed`, response.status);
+      throw new GeminiProviderError(response.status);
+    }
+    const payload: unknown = await response.json();
+    const generatedText = getGeneratedText(payload);
+    if (!generatedText) throw new GeminiInvalidResponseError();
+    try {
+      return parse(generatedText);
+    } catch (error: unknown) {
+      if (error instanceof InvalidSynthesisOutputError) throw new GeminiInvalidResponseError();
+      throw error;
+    }
+  }
+  try {
+    return await attempt(false);
+  } catch (error: unknown) {
+    if (!(error instanceof GeminiInvalidResponseError)) throw error;
+  }
+  return attempt(true);
+}
+
+/** Generates the paper's synthesis rubric from its bounded abstract, introduction and conclusion excerpts. */
+export async function generateSynthesisRubric(sources: readonly SynthesisSource[], userId: string): Promise<SynthesisRubric> {
+  const parts = await requestSynthesisJson(userId, {
+    label: "Synthesis rubric", prompt: (repair) => buildSynthesisRubricPrompt(sources, repair),
+    schema: SYNTHESIS_RUBRIC_OUTPUT_SCHEMA, maxOutputTokens: 3_000, temperature: 0.2,
+  }, (text) => parseSynthesisRubric(text, sources));
+  return { id: randomUUID(), version: SYNTHESIS_RUBRIC_VERSION, createdAt: new Date().toISOString(), model: getGeminiModelId(), sources: sources.map(sourceRef), parts };
+}
+
+/** Grades one synthesis part against the saved rubric; supporting quotes are verified verbatim against the excerpts. */
+export async function gradeSynthesisAnswer(
+  input: { part: SynthesisPart; answer: string; rubric: SynthesisRubric; sources: readonly SynthesisSource[] },
+  userId: string,
+): Promise<SynthesisGrade> {
+  const criteria = input.rubric.parts[input.part];
+  return requestSynthesisJson(userId, {
+    label: "Synthesis grading", prompt: (repair) => buildSynthesisGradingPrompt({ part: input.part, answer: input.answer, criteria, sources: input.sources }, repair),
+    schema: SYNTHESIS_GRADE_OUTPUT_SCHEMA, maxOutputTokens: 1_500, temperature: 0.1,
+  }, (text) => parseSynthesisGrade(text, criteria.length, input.sources));
 }
 
 function getGeneratedText(value: unknown): string | null {
