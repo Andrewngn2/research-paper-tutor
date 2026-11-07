@@ -176,7 +176,7 @@ The owner chose Vercel as the deployment target on 2026-10-13. These five ticket
 
 ### T0028 — HUGRPT brand logo and name
 
-- **Status:** VERIFY — implemented and verified on 2026-11-05 pending owner review; not merged or deployed.
+- **Status:** COMPLETE — accepted by the owner on 2026-11-06; merged to `main` by fast-forward to `5eeb7fa` through `codex/milestone-15-integration`. Not yet pushed or deployed; Production needs the `20261106120000_content_flags.sql` migration and `AI_ACCOUNT_DAY_LIMIT=60` first.
 - **Branch:** `codex/t0028-hugrpt-brand`, from `main` at `f7afbdf`.
 - **User-authorized handoff:** On 2026-11-05 the owner approved the "First Step" HUGRPT logo (pixel smiley with a stair-step grin beside the HÜGRPT pixel wordmark; Ink `#1B1E3C`, Marigold `#FFB61C`, Paper `#F7F4EC`) and asked for it to replace the current wordmark and for the product to be renamed HUGRPT. Approved source files are in the untracked `output/brand/hugr/final-c/`, which stays uncommitted. No merge or deployment. During implementation the owner directed that headers show only the smiley mark, with the full lockup kept for select places (the landing footer).
 - **Allowed areas:** One brand logo component with the approved SVG path data copied verbatim; the landing, login and dashboard header and footer wordmarks; the `.wordmark` CSS; App Router `favicon.ico`, `icon.svg` and `apple-icon.png`; user-visible product name in metadata, accessible names, link text and page copy; tests and this ticket's verification.
@@ -197,7 +197,7 @@ These tickets come from the owner's product grilling on 2026-11-05/06. Decisions
 
 ### T0029 — Section outline: skip, merge and bad-split detection
 
-- **Status:** VERIFY — implemented on `codex/t0029-section-outline` pending owner review; not merged
+- **Status:** COMPLETE — accepted by the owner on 2026-11-06; merged to `main` by fast-forward to `5eeb7fa` through `codex/milestone-15-integration`. Not yet pushed or deployed; Production needs the `20261106120000_content_flags.sql` migration and `AI_ACCOUNT_DAY_LIMIT=60` first.
 - **Source decision:** Grilling Q13 (b + d).
 - **Branch:** `codex/t0029-section-outline`, from `codex/t0028-hugrpt-brand`.
 - **Problem:** Learners bring their own papers. Sectioning can fail (F013: 2 sections for 54k characters), and the arXiv source path adds a "References" section (`src/lib/arxiv-source.ts`), so lessons and daily AI calls can be spent on bibliographies, acknowledgments and appendices.
@@ -209,7 +209,7 @@ These tickets come from the owner's product grilling on 2026-11-05/06. Decisions
 
 ### T0030 — AI-call estimate at import and a higher daily allowance
 
-- **Status:** VERIFY — implemented on `codex/t0030-usage-estimate` pending owner review; not merged
+- **Status:** COMPLETE — accepted by the owner on 2026-11-06; merged to `main` by fast-forward to `5eeb7fa` through `codex/milestone-15-integration`. Not yet pushed or deployed; Production needs the `20261106120000_content_flags.sql` migration and `AI_ACCOUNT_DAY_LIMIT=60` first.
 - **Source decision:** Grilling Q15 (b + c).
 - **Branch:** `codex/t0030-usage-estimate`, from the T0029 branch.
 - **Problem:** A 12-section paper needs about 70 AI calls against a 40-call account limit, so learners hit "limit reached" mid-paper with no warning.
@@ -222,7 +222,7 @@ These tickets come from the owner's product grilling on 2026-11-05/06. Decisions
 
 ### T0031 — Flag wrong or confusing AI content
 
-- **Status:** VERIFY — implemented on `codex/t0031-content-flags` pending owner review and migration approval; not merged. Branched from `1424301` rather than T0030 so tickets could be built in parallel (owner request).
+- **Status:** COMPLETE — accepted by the owner on 2026-11-06; merged to `main` by fast-forward to `5eeb7fa` through `codex/milestone-15-integration`. Not yet pushed or deployed; Production needs the `20261106120000_content_flags.sql` migration and `AI_ACCOUNT_DAY_LIMIT=60` first. Branched from `1424301` rather than T0030 so tickets could be built in parallel (owner request).
 - **Source decision:** Grilling Q18 (b).
 - **Branch:** `codex/t0031-content-flags`, from the T0030 branch.
 - **Problem:** Known AI-quality issues (F021 implausible distractors, F024 unlabeled background) have no in-app reporting path, so the owner can't see which items fail.
@@ -235,7 +235,7 @@ These tickets come from the owner's product grilling on 2026-11-05/06. Decisions
 
 ### T0032 — Four-part paper synthesis
 
-- **Status:** VERIFY — implemented on `codex/t0032-paper-synthesis` pending owner review; not merged
+- **Status:** COMPLETE — accepted by the owner on 2026-11-06; merged to `main` by fast-forward to `5eeb7fa` through `codex/milestone-15-integration`. Not yet pushed or deployed; Production needs the `20261106120000_content_flags.sql` migration and `AI_ACCOUNT_DAY_LIMIT=60` first.
 - **Source decision:** Grilling Q9 (b), Q2 (d) as revised (no mentor) and Q19.
 - **Branch:** `codex/t0032-paper-synthesis`, from the T0031 branch.
 - **Problem:** Each section ends with a checkpoint, but nothing checks whether the learner understands the paper as a whole. With no mentor, the synthesis is the only judge.
@@ -247,7 +247,7 @@ These tickets come from the owner's product grilling on 2026-11-05/06. Decisions
 
 ### T0033 — Challenge a grade
 
-- **Status:** VERIFY — implemented on `codex/t0033-grade-challenge` pending owner review; not merged
+- **Status:** COMPLETE — accepted by the owner on 2026-11-06; merged to `main` by fast-forward to `5eeb7fa` through `codex/milestone-15-integration`. Not yet pushed or deployed; Production needs the `20261106120000_content_flags.sql` migration and `AI_ACCOUNT_DAY_LIMIT=60` first.
 - **Source decision:** Grilling Q22 (b).
 - **Branch:** `codex/t0033-grade-challenge`, from the T0032 branch.
 - **Problem:** With no mentor, a correct paraphrase marked wrong has no recourse.
@@ -259,7 +259,7 @@ These tickets come from the owner's product grilling on 2026-11-05/06. Decisions
 
 ### T0034 — "Before you read" paper orientation
 
-- **Status:** VERIFY — implemented on `codex/t0034-before-you-read` pending owner review; not merged
+- **Status:** COMPLETE — accepted by the owner on 2026-11-06; merged to `main` by fast-forward to `5eeb7fa` through `codex/milestone-15-integration`. Not yet pushed or deployed; Production needs the `20261106120000_content_flags.sql` migration and `AI_ACCOUNT_DAY_LIMIT=60` first.
 - **Source decision:** Grilling Q21 (b).
 - **Branch:** `codex/t0034-before-you-read`, from the T0033 branch.
 - **Problem:** Without a mentor, nothing gives the learner the big picture or warns them about missing background before section 1.
@@ -271,7 +271,7 @@ These tickets come from the owner's product grilling on 2026-11-05/06. Decisions
 
 ### T0035 — Personal paper summary page
 
-- **Status:** VERIFY — implemented on `codex/t0035-paper-summary` pending owner review; not merged
+- **Status:** COMPLETE — accepted by the owner on 2026-11-06; merged to `main` by fast-forward to `5eeb7fa` through `codex/milestone-15-integration`. Not yet pushed or deployed; Production needs the `20261106120000_content_flags.sql` migration and `AI_ACCOUNT_DAY_LIMIT=60` first.
 - **Source decision:** Grilling Q20 (b), with Q10 revised for no mentor.
 - **Branch:** `codex/t0035-paper-summary`, from the T0034 branch.
 - **Allowed areas:** One dashboard page per paper; print styles; a copy-as-Markdown action; read-only use of existing progress, attempts and synthesis data; tests and this ticket's verification.
@@ -282,7 +282,7 @@ These tickets come from the owner's product grilling on 2026-11-05/06. Decisions
 
 ### T0036 — Delayed synthesis re-check
 
-- **Status:** VERIFY — implemented on `codex/t0036-delayed-recheck` pending owner review; not merged
+- **Status:** COMPLETE — accepted by the owner on 2026-11-06; merged to `main` by fast-forward to `5eeb7fa` through `codex/milestone-15-integration`. Not yet pushed or deployed; Production needs the `20261106120000_content_flags.sql` migration and `AI_ACCOUNT_DAY_LIMIT=60` first.
 - **Source decision:** Grilling Q19 (c) and Q25 (a). The owner explicitly authorized this narrow exception to the "spaced repetition" exclusion below.
 - **Branch:** `codex/t0036-delayed-recheck`, from the T0035 branch.
 - **Allowed areas:** Re-check state in the workspace progress JSON or the synthesis storage; a prompt on Home and in the paper workspace; reuse of the T0032 grading capability; tests and this ticket's verification.
@@ -294,7 +294,7 @@ These tickets come from the owner's product grilling on 2026-11-05/06. Decisions
 
 ### T0037 — Ask about a figure
 
-- **Status:** VERIFY — implemented on `codex/t0037-figure-questions` pending owner review; not merged. Branched from `1424301` rather than stacked on T0036, at the owner's request for parallel work (see `docs/verification/T0037.md`).
+- **Status:** COMPLETE — accepted by the owner on 2026-11-06; merged to `main` by fast-forward to `5eeb7fa` through `codex/milestone-15-integration`. Not yet pushed or deployed; Production needs the `20261106120000_content_flags.sql` migration and `AI_ACCOUNT_DAY_LIMIT=60` first. Branched from `1424301` rather than stacked on T0036, at the owner's request for parallel work (see `docs/verification/T0037.md`).
 - **Source decision:** Grilling Q14 (b).
 - **Branch:** `codex/t0037-figure-questions`, from the T0036 branch.
 - **Problem:** Extraction drops figures (`\includegraphics` is stripped in `src/lib/arxiv-source.ts`), yet many papers' main results are figures or tables.
