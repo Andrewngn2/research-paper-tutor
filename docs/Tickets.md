@@ -362,7 +362,7 @@ From the owner's beta-readiness handoff of 2026-11-16. **Goal:** production runs
 
 ### T0079 — Delete saved papers (closes F012)
 
-- **Status:** COMPLETE — accepted by the owner on 2026-11-16; merged to `main` (fast-forward to `896b56e`, then the T0080 merge `4e5f318`). Not pushed or deployed. The live signed-in deletion passed; the stored-PDF and two-account checks in `docs/verification/T0079.md` remain follow-ups.
+- **Status:** COMPLETE — accepted by the owner on 2026-11-16; merged to `main` (fast-forward to `896b56e`, then the T0080 merge `4e5f318`) and deployed to Vercel Production on 2026-11-16 (`c7fa9c4`). The live signed-in deletion passed; the stored-PDF and two-account checks in `docs/verification/T0079.md` remain follow-ups.
 - **Branch:** `codex/t0079-delete-papers`, from `main`.
 - **Depends on:** nothing. Can run in parallel with T0080.
 - **Problem:** Saved papers, generated materials and stored PDFs cannot be deleted from the app. F012 calls this a hard blocker before anyone else signs up.
@@ -389,7 +389,7 @@ From the owner's beta-readiness handoff of 2026-11-16. **Goal:** production runs
 
 ### T0080 — Invite-only beta access
 
-- **Status:** COMPLETE — accepted by the owner on 2026-11-16; merged to `main` as `4e5f318`. Not pushed or deployed: **set `BETA_ALLOWED_EMAILS` in Vercel Production (at least the owner's email) before pushing**, because it fails closed. The Vercel Preview check in `docs/verification/T0080.md` remains a follow-up.
+- **Status:** COMPLETE — accepted by the owner on 2026-11-16; merged to `main` as `4e5f318` and deployed to Vercel Production on 2026-11-16 (`c7fa9c4`), with `BETA_ALLOWED_EMAILS` (Secret, Production) set to the owner's email only. Add testers' emails to it and redeploy; it fails closed when unset. The Vercel Preview check in `docs/verification/T0080.md` remains a follow-up.
 - **Branch:** `codex/t0080-invite-only-beta`, from `main`.
 - **Depends on:** nothing. Can run in parallel with T0079.
 - **Problem:** Signup is open: anyone who reaches `/login` can create an account and spend from the shared project AI allowance.
