@@ -356,7 +356,7 @@ From the owner's beta-readiness handoff of 2026-11-16. **Goal:** production runs
 - **IDs:** T0055–T0078 are reserved for Milestone 16.
 - **Owner steps (not ticketed; T0081 needs steps 1–3 done first):**
   1. Choose how testers get accounts: custom SMTP (finishes T0022), or for 2–3 testers, turn off sign-ups and create auto-confirmed users in the Supabase dashboard.
-  2. After T0080 ships, change Vercel Deployment Protection from "All Deployments" to "Standard Protection".
+  2. **Done 2026-11-17:** Vercel Deployment Protection was changed from "All Deployments" to "Standard Protection". Checked without a Vercel session: `hugrpt.vercel.app` `/`, `/login` and `/data-handling` return 200; `/dashboard` returns 307 to `/login`; `/api/papers` returns 401; `/api/internal/database-check` returns 404. Preview and branch URLs still return 302 to Vercel sign-in.
   3. **Decided 2026-11-17:**
      - **G2:** stay on Vercel Hobby until the product charges money.
      - **G3:** stay on Gemini's free (unpaid) tier until the product charges money, which overrides the plan's "paid tier before any other user joins".
