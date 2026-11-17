@@ -347,6 +347,99 @@ These tickets come from the owner's product grilling on 2026-11-05/06. Decisions
   - **Live check.** After deployment, "Show orientation" on the production Adam workspace (`d71b81b1…`) succeeds within two tries and survives a reload. One PDF-derived beginner lesson also generates, with quote matches recorded in the verification file.
 - **Verification:** `docs/verification/T0082.md`.
 
+## Beta readiness (runs before Milestone 16 Phase 1 continues)
+
+From the owner's beta-readiness handoff of 2026-11-16. **Goal:** production runs current `main`, and 2–5 invited adult testers can use HUGRPT safely. No payments yet.
+
+- **Order:** T0079 and T0080 can run in parallel, then T0081, then invite testers. T0079 owns `/data-handling`, and T0080 must not edit it.
+- **Milestone 16:** finish the Milestone 16 ticket already in progress up to VERIFY, then hold T0039 and later until T0081 passes.
+- **IDs:** T0055–T0078 are reserved for Milestone 16.
+- **Owner steps (not ticketed; T0081 needs steps 1–3 done first):**
+  1. Choose how testers get accounts: custom SMTP (finishes T0022), or for 2–3 testers, turn off sign-ups and create auto-confirmed users in the Supabase dashboard.
+  2. After T0080 ships, change Vercel Deployment Protection from "All Deployments" to "Standard Protection".
+  3. Amend G2 (stay on Vercel Hobby while there are no payments) and G3 (Gemini paid billing with a monthly cap of about $10) if you agree.
+  4. Pick 2–5 adult testers and collect their emails.
+
+### T0079 — Delete saved papers (closes F012)
+
+- **Status:** PLANNED
+- **Branch:** `codex/t0079-delete-papers`, from `main`.
+- **Depends on:** nothing. Can run in parallel with T0080.
+- **Problem:** Saved papers, generated materials and stored PDFs cannot be deleted from the app. F012 calls this a hard blocker before anyone else signs up.
+- **Allowed areas:**
+  - `DELETE` on the existing `src/app/api/papers/[paperId]/route.ts`;
+  - server-only deletion in the paper-workspace store and the stored-PDF helper;
+  - a confirmation dialog in the paper UI;
+  - `/data-handling` copy;
+  - tests and this ticket's verification.
+- **Requirements:**
+  - **Route:** `DELETE /api/papers/[paperId]` behind `requireApiUser`, with an Origin check (reuse `isSameOriginRequest`, as the attempts routes do). Every query filters by the signed-in user's ID. Another user's paper ID returns 404, as other paper routes do.
+  - **What it deletes:** the workspace row with its progress and drafts, its generation versions, its folder placement, the stored original PDF in Storage, and that paper's saved attempts.
+  - **Current schema:** `paper_generation_versions`, `paper_folder_items` and `content_flags` reference `paper_workspaces` with `on delete cascade`, so they go with the row; confirm this against the migrations. `question_attempts` has a `paper_id` but no foreign key, so delete those attempts explicitly.
+  - **UI:** a confirmation dialog that names the paper and says the deletion can't be undone.
+  - **Failures:** if the Storage delete fails, report it and allow a safe retry. Never show the paper as deleted while its PDF remains.
+  - **Copy:** update `/data-handling` to describe the new deletion.
+- **Non-goals:** account deletion, bulk delete.
+- **Acceptance:**
+  - Tests cover owner filtering (another user's paper ID returns 404) and removal of the Storage object.
+  - The paper stays gone after a reload.
+  - A production-style two-account check passes.
+  - Lint, typecheck, tests and build pass.
+- **Verification:** `docs/verification/T0079.md`.
+
+### T0080 — Invite-only beta access
+
+- **Status:** PLANNED
+- **Branch:** `codex/t0080-invite-only-beta`, from `main`.
+- **Depends on:** nothing. Can run in parallel with T0079.
+- **Problem:** Signup is open: anyone who reaches `/login` can create an account and spend from the shared project AI allowance.
+- **Allowed areas:**
+  - the allowlist check in `requireApiUser` (`src/lib/required-auth.ts`) and the dashboard guard;
+  - an "invite-only beta" page;
+  - login-page copy;
+  - a "Send feedback" link;
+  - `.env.example`;
+  - tests and this ticket's verification.
+- **Requirements:**
+  - **Allowlist:** a `BETA_ALLOWED_EMAILS` env var, comma-separated and case-insensitive, checked inside `requireApiUser` and the dashboard guard. It fails closed in production when unset. Locally, unset can mean everyone is allowed.
+  - **Blocked users:** a signed-in user who isn't on the list gets a 403 from every learning, AI and data API, and sees an "invite-only beta" page.
+  - **Login page copy:** says the beta is invite-only and for users 18 or older. Confirm the current age wording in Gemini's API terms.
+  - **Feedback link:** a "Send feedback" link from a `BETA_FEEDBACK_URL` env var, for example a form. Don't hard-code an email address.
+  - **Boundaries:** don't edit `/data-handling` (T0079 owns it), and don't add a migration.
+- **Non-goals:** payments, a waitlist, an admin UI.
+- **Acceptance:**
+  - Route tests cover allowed, blocked and unset-in-production cases.
+  - On a Vercel preview, a listed account works and an unlisted account is blocked.
+  - Lint, typecheck, tests and build pass.
+- **Verification:** `docs/verification/T0080.md`.
+
+### T0081 — Beta launch check (verification and docs)
+
+- **Status:** PLANNED
+- **Branch:** `codex/t0081-beta-launch-check`, from `main` after T0079 and T0080 merge.
+- **Depends on:** T0079, T0080, and owner steps 1–3 above.
+- **Allowed areas:**
+  - `docs/Beta_Tester_Guide.md`;
+  - this ticket's verification;
+  - status and follow-up notes in the planning docs.
+  - No application code.
+- **Requirements:**
+  - **Production pass:** with a second, non-owner account on the allowlist, sign in on production and walk the whole flow:
+    - import an arXiv paper;
+    - get the lesson, questions and grading;
+    - ask a question and ask about a figure;
+    - flag content, challenge a grade, then delete the paper.
+
+    Also confirm that an unlisted account is blocked, that the usage meter and limits behave, and that the layout works at phone width.
+  - **Tester guide:** write `docs/Beta_Tester_Guide.md`. It covers what to try, the 18+ rule, not uploading confidential papers, how to send feedback, and how to ask for data deletion.
+  - **Record:** write the results to `docs/verification/T0081.md` and end with a go/no-go decision.
+- **Non-goals:** code changes, inviting testers (the owner does that after a "go"), payments.
+- **Acceptance:**
+  - Every step of the production pass is recorded with its result.
+  - The tester guide exists.
+  - `docs/verification/T0081.md` ends with an explicit go/no-go decision. Any failure is reported, not fixed, under this ticket.
+- **Verification:** `docs/verification/T0081.md`.
+
 ## Future work — Not MVP
 
 Do not implement without new tickets: paper recommendations, Semantic Scholar search, OpenAlex integration, vector similarity search, cross-paper RAG, user mastery graphs, adaptive curricula, spaced repetition (T0036's single delayed re-check is the only authorized exception), social features, collaborative annotation, mobile applications, autonomous agents, fine-tuning, or citation graph visualization.
