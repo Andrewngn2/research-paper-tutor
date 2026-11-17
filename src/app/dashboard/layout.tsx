@@ -5,6 +5,8 @@ import PaperUpload from "../../components/paper-upload";
 import UsageMeter from "../../components/usage-meter";
 import AuthNav from "../../components/auth-nav";
 import BrandLogo from "../../components/brand-logo";
+import BetaInviteOnly from "../../components/beta-invite-only";
+import { betaFeedbackUrl } from "../../lib/beta-access";
 import { getAuthStatus } from "../../lib/required-auth";
 
 export const dynamic = "force-dynamic";
@@ -15,9 +17,11 @@ export const dynamic = "force-dynamic";
  */
 export default async function DashboardLayout({ children }: { children: ReactNode }) {
   const authStatus = await getAuthStatus();
+  if (authStatus === "not_invited") return <BetaInviteOnly />;
   if (authStatus !== "authenticated") {
     redirect(authStatus === "unavailable" ? "/login?next=%2Fdashboard&auth=unavailable" : "/login?next=%2Fdashboard");
   }
+  const feedbackUrl = betaFeedbackUrl(process.env.BETA_FEEDBACK_URL);
   return (
     <div className="dashboard">
       <a className="skip-link" href="#main-content">Skip to content</a>
@@ -26,6 +30,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
           <BrandLogo variant="mark" decorative />
         </Link>
         <nav className="dashboard-topbar-nav" aria-label="Account">
+          {feedbackUrl && <a className="beta-feedback-link" href={feedbackUrl} target="_blank" rel="noopener noreferrer">Send feedback</a>}
           <UsageMeter />
           <AuthNav variant="menu" />
         </nav>

@@ -4,11 +4,13 @@ import { createServerClient } from "@supabase/ssr";
 import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
+import { BETA_BLOCKED_BODY, betaAccessConfig, isBetaAllowed, resolveApiAccess } from "./beta-access";
 import { authConfig } from "./supabase-auth";
 
-export type AuthStatus = "authenticated" | "unauthenticated" | "unavailable";
+/** "not_invited": signed in, but not on the invite-only beta allowlist (T0080). */
+export type AuthStatus = "authenticated" | "not_invited" | "unauthenticated" | "unavailable";
 
-type AuthIdentity = { status: "authenticated"; userId: string } | { status: "unauthenticated" | "unavailable" };
+type AuthIdentity = { status: "authenticated"; userId: string; email: string | null } | { status: "unauthenticated" | "unavailable" };
 
 async function getAuthIdentity(): Promise<AuthIdentity> {
   const config = authConfig();
@@ -32,7 +34,7 @@ async function getAuthIdentity(): Promise<AuthIdentity> {
     if (error) return { status: isAuthRetryableFetchError(error) || error.status === 429 || (error.status ?? 0) >= 500 || error.status === undefined
       ? "unavailable" : "unauthenticated" };
     return data.user && !data.user.is_anonymous
-      ? { status: "authenticated", userId: data.user.id }
+      ? { status: "authenticated", userId: data.user.id, email: data.user.email ?? null }
       : { status: "unauthenticated" };
   } catch {
     return { status: "unavailable" };
@@ -40,12 +42,18 @@ async function getAuthIdentity(): Promise<AuthIdentity> {
 }
 
 export async function getAuthStatus(): Promise<AuthStatus> {
-  return (await getAuthIdentity()).status;
+  const identity = await getAuthIdentity();
+  if (identity.status === "authenticated" && !isBetaAllowed(identity.email, betaAccessConfig())) return "not_invited";
+  return identity.status;
 }
 
 export async function requireApiUser(): Promise<{ userId: string } | { response: NextResponse }> {
   const identity = await getAuthIdentity();
-  if (identity.status === "authenticated") return { userId: identity.userId };
+  if (identity.status === "authenticated") {
+    const access = resolveApiAccess(identity, betaAccessConfig());
+    if ("userId" in access) return { userId: access.userId };
+    return { response: NextResponse.json(BETA_BLOCKED_BODY, { status: access.status, headers: { "Cache-Control": "private, no-store" } }) };
+  }
   const unavailable = identity.status === "unavailable";
   return { response: NextResponse.json(
     unavailable

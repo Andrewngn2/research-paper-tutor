@@ -83,6 +83,7 @@ export default function AuthForm({ confirmationFailed, authUnavailable, returnTo
       <p className="auth-kicker">Your account</p>
       <h1>{mode === "login" ? "Welcome back." : "Begin here."}</h1>
       <p className="auth-intro">{mode === "login" ? "Log in with your email and password." : "Create an account with your email and password."}</p>
+      <p className="auth-scope">HUGRPT is an invite-only beta for adults aged 18 or older. Use the email address your invitation was sent to.</p>
 
       <div className="auth-mode" role="group" aria-label="Account action">
         <button type="button" aria-pressed={mode === "login"} onClick={() => changeMode("login")}>Log in</button>
