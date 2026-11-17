@@ -307,7 +307,7 @@ These tickets come from the owner's product grilling on 2026-11-05/06. Decisions
 
 ### T0082 — Match verbatim quotes on PDF-extracted text
 
-- **Status:** COMPLETE — accepted by the owner on 2026-11-16; merged to `main` by fast-forward to `1238cad`. Not yet pushed or deployed; the post-deploy live check in `docs/verification/T0082.md` is pending. Deviation: matching stays case-sensitive (see Requirements).
+- **Status:** COMPLETE — accepted by the owner on 2026-11-16; merged to `main` by fast-forward to `1238cad` and deployed to Vercel Production on 2026-11-16 (`d325aaa`). The live check in `docs/verification/T0082.md` passed. Deviation: matching stays case-sensitive (see Requirements).
 - **Source:** F032 (`docs/Known_Issues_And_Followups.md`) and "Production deployment" in `docs/verification/Milestone_15_Integration.md`. The ID follows the IDs reserved for Milestone 16 (T0055–T0078) and the beta-readiness proposal (T0079–T0081).
 - **Branch:** `codex/t0082-pdf-quote-matching`, from `main`. **Depends on:** nothing.
 - **Problem:** On production, "Before you read" (T0034) failed on every try for arXiv `1412.6980`, which came in through the PDF fallback. Each try spent an AI request and returned 502 `GEMINI_INVALID_RESPONSE`.

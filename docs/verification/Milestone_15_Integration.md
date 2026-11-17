@@ -176,7 +176,7 @@ The owner approved applying `20261106120000_content_flags.sql` to production Sup
 - **Existing fix pattern.** The T0009 guide matcher (`src/lib/guides.ts:54-87`) already handles both artefacts: it joins wrapped hyphens, lowercases, and reduces punctuation to spaces. Applied to the same quote, it passes, and it still rejects a made-up quote.
 - **Cost to learners.** Every failed attempt spends one AI request.
 
-No code was changed during the deployment. The fix is T0082, accepted and merged to `main` as `1238cad` on 2026-11-16 (`docs/verification/T0082.md`). It is not deployed yet.
+No code was changed during the deployment. The fix is T0082, accepted and merged to `main` as `1238cad` and deployed on 2026-11-16 (`d325aaa`). After deployment, the Adam orientation succeeded on its first try and survived a reload, which means T0034 steps 1 and 2 now pass in production (`docs/verification/T0082.md`).
 
 **Not run (stopped after the failure):** all remaining steps in T0029–T0037 and integration checks 1–4. Steps that need local-only setup would not have run on production anyway: a bad `GEMINI_API_KEY`, a low local limit, editing `completedAt` in a local database, a real touch drag, print preview, and a second account for isolation. The built-in browser also dismisses `window.confirm` silently, which affects steps such as T0034 step 5 (Regenerate).
 
