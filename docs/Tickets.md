@@ -389,7 +389,7 @@ From the owner's beta-readiness handoff of 2026-11-16. **Goal:** production runs
 
 ### T0080 — Invite-only beta access
 
-- **Status:** PLANNED
+- **Status:** VERIFY — implemented on `codex/t0080-invite-only-beta` on 2026-11-16; software and local allowlist checks pass; the Vercel Preview check in `docs/verification/T0080.md` is pending owner configuration. Set `BETA_ALLOWED_EMAILS` in Production before merging (it fails closed).
 - **Branch:** `codex/t0080-invite-only-beta`, from `main`.
 - **Depends on:** nothing. Can run in parallel with T0079.
 - **Problem:** Signup is open: anyone who reaches `/login` can create an account and spend from the shared project AI allowance.
