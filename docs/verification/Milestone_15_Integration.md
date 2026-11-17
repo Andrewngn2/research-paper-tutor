@@ -121,3 +121,63 @@ Integration-specific checks that also need the signed-in app:
 ## Cross-cutting follow-up (recorded, not changed)
 
 `src/proxy.ts`'s `matcher` does not include the new routes `/api/flags`, `/api/orientation`, `/api/synthesis`, `/api/synthesis/recheck`, `/api/challenges` and `/api/ask/figure`. The pre-existing `/api/ask` isn't in it either. Each route calls `requireApiUser()` itself, so they are not unauthenticated. They do skip what the proxy adds: the `Cache-Control: private, no-store` response header and the Supabase session-cookie refresh (`getClaims`). The matcher was not changed.
+
+## Production deployment (2026-11-16, owner-approved)
+
+The owner approved applying `20261106120000_content_flags.sql` to production Supabase, setting `AI_ACCOUNT_DAY_LIMIT=60`, pushing `main` and running the signed-in production checks. No application code was changed. **The checks stopped at the first failure (T0034 step 1, below), as the owner instructed.** Production was not broken, so no rollback was done.
+
+### Database (production `Exposure` project, `bkkoqjznnnxoybfrsssy`)
+
+- **Backup first (22:32 PST).** Saved to the gitignored local `backups/` folder (mode 600): `prod-public-schema-20261116-223259.sql` (public schema), `prod-public-data-20261116-223259.sql` (data-only `INSERT`s, 94 rows: `ai_usage_windows` 56, `arxiv_request_gate` 1, `paper_folder_items` 1, `paper_folders` 1, `paper_generation_versions` 22, `paper_workspaces` 4, `question_attempts` 9) and `prod-public-full-20261116-223259.dump` (custom format, 7 table-data entries). `pg_dump` warned that `paper_folders` has a circular (self-referencing) foreign key, so restore the data-only file with triggers disabled, or use the full dump.
+- **Pre-check.** PostgreSQL 17.11. `public.content_flags` did not exist. It was the only migration on `main` not already applied; `20261105160000_paper_folders.sql` was applied on 2026-11-05.
+- **Applied** with `psql --single-transaction -v ON_ERROR_STOP=1`: CREATE TABLE, CREATE INDEX, ALTER TABLE, REVOKE, GRANT, COMMENT. No migration-history row was inserted (the project has no CLI history, as before).
+- **Checks afterwards.**
+  - **RLS:** `content_flags` has `relrowsecurity = true` and 0 policies. RLS is still on for all 8 public tables.
+  - **Grants:** only `postgres` (owner) and `service_role`, the same as `paper_workspaces`. `has_table_privilege` is false for `anon` and `authenticated` SELECT, and true for `service_role` INSERT.
+  - **Constraints:** all 10 present (primary key, `content_flags_one_per_item`, `content_flags_single_item_index`, the check constraints, and the foreign keys to `auth.users` and `paper_workspaces`).
+  - **Data API:** `GET /rest/v1/content_flags` with the publishable key returned 401 `42501 permission denied for table content_flags`.
+  - **Other tables:** row counts unchanged.
+
+### Vercel
+
+- **`AI_ACCOUNT_DAY_LIMIT`:** changed from 40 to 60 (Production only, Config type). Vercel asked for an emailed verification code, which the owner entered. The other limits are unchanged.
+- **Push:** `main` pushed `f7afbdf..f52147b` (23 commits). Vercel built Production from `main` @ `f52147b` ("docs: accept T0028-T0037 and record merged state"), Ready in 41 s. The build log was not opened.
+- **Rollback target:** the previous Production deployment, `main` @ `f7afbdf` (Nov 5, "docs: mark T0026 and T0027 complete").
+- **Production domain has changed.** The project's only domain is now **`hugrpt.vercel.app`** (from the T0028 rebrand; "Valid Configuration"). `research-paper-tutor.vercel.app` now returns `404 DEPLOYMENT_NOT_FOUND`, but `docs/Deployment.md` still lists it. The Supabase Auth Site URL and redirect allowlist were not checked against the new host. Password login works, but confirmation and recovery emails depend on that allowlist.
+
+### Signed-out production checks (`https://hugrpt.vercel.app`): pass
+
+- **Vercel Authentication:** without a Vercel session, every path returns 302 to `vercel.com/sso-api`.
+- **Through the owner's Vercel session:**
+  - `/dashboard` redirects to `/login?next=%2Fdashboard`.
+  - Login-required routes return 401 `AUTH_REQUIRED` with `Cache-Control: private, no-store`: `GET`/`PUT`/`DELETE /api/flags`, `GET /api/papers`, `GET /api/usage`, and `POST /api/orientation`, `/api/synthesis`, `/api/synthesis/recheck`, `/api/challenges` and `/api/ask/figure`.
+  - `/dashboard/papers/x/summary` redirects.
+  - `/api/internal/database-check` and `/api/internal/gemini-check` return 404.
+  - `/data-handling` returns 200.
+
+### Signed-in production checks (owner account; the owner logged in, Claude entered no credentials)
+
+| Check | Result |
+| --- | --- |
+| T0030 step 3, limit 60 | **Pass.** `GET /api/usage` returned `limit: 60`, `used: 0`; the usage ring showed 60. |
+| T0029 step 1, outline on import, no AI call | **Partial pass.** Importing `1412.6980` (Adam) found no LaTeX source and used the PDF fallback, which produced one "Full text" section. The outline opened before any lesson, and the usage ring stayed at 60. References skipping could not be checked because the paper has a single section. |
+| T0029 step 6, bad-split warning | **Pass (arXiv case).** "The sections may not have been detected well… split into only 1 section for about 9,571 words" was shown. No arXiv suggestion appeared, which fits, because this is already an arXiv import. The PDF-upload case was not run. |
+| T0030 step 1, estimate line | **Pass.** "About 10–14 AI requests for 1 section and the final synthesis, roughly 1 day at your daily limit of 60." |
+| T0034 step 1, layout | **Pass.** The "Before you read" card appeared above the outline. |
+| **T0034 step 1, "Show orientation"** | **FAIL.** Two attempts each used one AI request (60 → 59 → 58). Both returned 502 `GEMINI_INVALID_RESPONSE`, and the UI showed "The orientation could not be checked against the paper. Try again." No orientation was saved. |
+
+**Root cause of the T0034 failure (confirmed 2026-11-16, recorded as F032).**
+- **Input.** This paper came in through the PDF fallback as one "Full text" section, so `selectOrientationSource` sends only its first 2,995 characters and no introduction excerpt.
+- **Reproduction.** A local script sent that exact excerpt with the production prompt, schema and settings to Gemini (`gemini-3.5-flash-lite`, local key, outside the app's usage counter) 3 times. Each time the response was HTTP 200, `finishReason` was STOP, and JSON parsing and the Zod schema passed. Each time `quoteInTexts` rejected the quote, which was the abstract's first sentence copied correctly: "We introduce Adam, an algorithm … lower-order moments."
+- **What breaks the match.** The stored text is `We introduce   Adam , an algorithm … lower-order mo-\nments.` `quoteInTexts` only applies NFKC and collapses whitespace, so two PDF artefacts each fail the match on their own:
+  - the space pdf.js leaves before the comma after the italic "Adam" (`Adam ,` vs `Adam,`);
+  - the line-end hyphen (`mo-\nments` vs `moments`).
+- **Spread.** The excerpt has 5 line-end hyphen breaks and 3 spaces before punctuation. The arXiv HTML import of `1706.03762` has none, so this hits PDF-derived text: PDF fallback imports and likely PDF uploads.
+- **Existing fix pattern.** The T0009 guide matcher (`src/lib/guides.ts:54-87`) already handles both artefacts: it joins wrapped hyphens, lowercases, and reduces punctuation to spaces. Applied to the same quote, it passes, and it still rejects a made-up quote.
+- **Cost to learners.** Every failed attempt spends one AI request.
+
+No code was changed during the deployment. The fix is T0082, accepted and merged to `main` as `1238cad` on 2026-11-16 (`docs/verification/T0082.md`). It is not deployed yet.
+
+**Not run (stopped after the failure):** all remaining steps in T0029–T0037 and integration checks 1–4. Steps that need local-only setup would not have run on production anyway: a bad `GEMINI_API_KEY`, a low local limit, editing `completedAt` in a local database, a real touch drag, print preview, and a second account for isolation. The built-in browser also dismisses `window.confirm` silently, which affects steps such as T0034 step 5 (Regenerate).
+
+**Production data left by the checks:** the owner account now has a saved workspace for "Adam: A Method for Stochastic Optimization" (`d71b81b1…`) with no orientation, and 2 AI requests were used today.
