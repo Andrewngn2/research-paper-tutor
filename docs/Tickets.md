@@ -362,7 +362,7 @@ From the owner's beta-readiness handoff of 2026-11-16. **Goal:** production runs
 
 ### T0079 — Delete saved papers (closes F012)
 
-- **Status:** VERIFY — implemented on `codex/t0079-delete-papers` on 2026-11-16; software checks pass; the live signed-in deletion and two-account checks in `docs/verification/T0079.md` are pending owner action.
+- **Status:** VERIFY — implemented on `codex/t0079-delete-papers` on 2026-11-16; software checks pass; a live signed-in deletion passed on 2026-11-16; the stored-PDF and two-account checks in `docs/verification/T0079.md` are pending.
 - **Branch:** `codex/t0079-delete-papers`, from `main`.
 - **Depends on:** nothing. Can run in parallel with T0080.
 - **Problem:** Saved papers, generated materials and stored PDFs cannot be deleted from the app. F012 calls this a hard blocker before anyone else signs up.
