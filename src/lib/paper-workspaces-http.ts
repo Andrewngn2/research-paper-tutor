@@ -1,7 +1,13 @@
 export class WorkspaceError extends Error {
-  constructor(public readonly code: string, message: string, public readonly status: number) {
+  // Explicit fields rather than parameter properties, so Node's type-stripping test runner can load this file.
+  readonly code: string;
+  readonly status: number;
+
+  constructor(code: string, message: string, status: number) {
     super(message);
     this.name = "WorkspaceError";
+    this.code = code;
+    this.status = status;
   }
 }
 

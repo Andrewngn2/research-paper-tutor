@@ -17,7 +17,7 @@ import { paperDisplayName } from "../lib/paper-display";
 import { createAuthBrowserClient } from "../lib/supabase-auth";
 import { emptySectionProgress, emptyWorkspaceAnswer, MAX_ORIGINAL_PDF_BYTES, PAPER_PDF_BUCKET, type WorkspaceAnswer, type PaperWorkspace } from "../lib/paper-workspaces";
 import { GenerationHistorySchema, GenerationResponseSchema, type GenerationArtifact } from "../lib/generation-cache";
-import { generationRecoveryKey, readPendingGeneration, shouldRetainPendingGeneration, type PendingGeneration } from "../lib/workspace-recovery";
+import { generationRecoveryKey, generationRecoveryPrefix, readPendingGeneration, shouldRetainPendingGeneration, type PendingGeneration } from "../lib/workspace-recovery";
 import { notifyAiUsageChanged } from "../lib/usage-events";
 import { usePaperWorkspace, readApiResponse, requireSignedInResponse } from "./use-paper-workspace";
 import PdfViewer, { type FigureAskRenderer } from "./pdf-viewer";
@@ -107,6 +107,8 @@ export default function PaperUpload() {
   const [pdfSaving, setPdfSaving] = useState(false);
   const [pdfError, setPdfError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [deletingPaper, setDeletingPaper] = useState(false);
+  const [paperDeleteError, setPaperDeleteError] = useState<string | null>(null);
   // null follows the default for the current view; a click records an explicit choice.
   const [originalChoice, setOriginalChoice] = useState<boolean | null>(null);
   const [loadedArtifacts, setArtifacts] = useState<GenerationArtifact[]>([]);
@@ -283,6 +285,32 @@ export default function PaperUpload() {
     } finally {
       setDeletingAttemptId(null);
       setDeletingAllAttempts(false);
+    }
+  }
+
+  /** T0079: permanently deletes the open paper after the learner confirms, then returns to the library. */
+  async function deleteOpenPaper(paperId: string, title: string) {
+    if (!window.confirm(`Permanently delete “${title}”? Its lessons, checkpoints, saved answers, flags, reader questions and stored PDF will be deleted. This cannot be undone.`)) return;
+    setDeletingPaper(true);
+    setPaperDeleteError(null);
+    // The URL still names the paper until navigation commits; mark it requested so the route effect does not reopen it.
+    requestedPaper.current = paperId;
+    try {
+      await workspace.deletePaper(paperId);
+      invalidateRequests();
+      replaceSelectedFile(null);
+      setExtraction(null);
+      if (workspace.userId) {
+        const prefix = generationRecoveryPrefix(workspace.userId, paperId);
+        for (const key of [...pendingOperations.current.keys()]) if (key.startsWith(prefix)) pendingOperations.current.delete(key);
+      }
+      setNotice(`Deleted “${title}” and everything saved with it.`);
+      router.push("/dashboard/papers");
+      void refreshAttempts();
+    } catch (deletionError: unknown) {
+      setPaperDeleteError(deletionError instanceof Error ? deletionError.message : "The paper could not be deleted. Try again.");
+    } finally {
+      setDeletingPaper(false);
     }
   }
 
@@ -785,8 +813,10 @@ export default function PaperUpload() {
           <div>
             <h2 className={styles.paperHeading}>{paperTitle ?? "Untitled paper"}</h2>
             {paper && <Link className={styles.textButton} href={paperSummaryHref(paper.id)}>Your paper summary</Link>}
+            {paper && <button type="button" className={styles.deletePaperButton} disabled={busy || deletingPaper} onClick={() => void deleteOpenPaper(paper.id, paperTitle ?? "this paper")}>{deletingPaper ? "Deleting paper…" : "Delete paper"}</button>}
           </div>
         </div>
+        {paperDeleteError && <p role="alert" className={styles.error}>{paperDeleteError}</p>}
         {paper && (
           <div className={saveProblem ? styles.saveProblem : styles.saveStatus} aria-live="polite">
             {saveLabel && <strong>{saveLabel}</strong>}

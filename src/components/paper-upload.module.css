@@ -41,7 +41,13 @@
   font: inherit; font-size: 13px; font-weight: 600; text-decoration: underline; text-decoration-color: var(--ws-line-strong); text-underline-offset: 4px;
 }
 .textButton:hover:not(:disabled), .openPdf:hover, .sidebarMore:hover:not(:disabled) { color: var(--ws-text); text-decoration-color: currentColor; }
-:is(.generateButton, .extractButton, .submitAnswer, .retryGrade, .deleteButton, .textButton, .sidebarMore):disabled { cursor: not-allowed; opacity: .5; }
+/* T0079: a quiet text-style danger action beside "Your paper summary". */
+.deletePaperButton {
+  display: inline-flex; align-items: center; min-height: 32px; margin-left: 20px; padding: 0; border: 0; background: none; color: var(--ws-danger-text);
+  font: inherit; font-size: 13px; font-weight: 600; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--ws-danger) 45%, transparent); text-underline-offset: 4px; cursor: pointer;
+}
+.deletePaperButton:hover:not(:disabled) { text-decoration-color: currentColor; }
+:is(.generateButton, .extractButton, .submitAnswer, .retryGrade, .deleteButton, .deletePaperButton, .textButton, .sidebarMore):disabled { cursor: not-allowed; opacity: .5; }
 .newPaperButton { min-height: 30px; padding: 3px 11px; border-radius: 7px; font-size: 12px; }
 .newPaperButton .docIcon { margin: 0; stroke: currentColor; }
 

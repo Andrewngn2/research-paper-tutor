@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
-import { shouldRetainPendingGeneration } from "../src/lib/workspace-recovery.ts";
+import test, { describe, it } from "node:test";
+import { generationRecoveryKey, generationRecoveryPrefix, shouldRetainPendingGeneration } from "../src/lib/workspace-recovery.ts";
 
 describe("pending generation retention after a failed response", () => {
   it("keeps the request when a saved result can still be recovered or the request may still finish", () => {
@@ -14,4 +14,15 @@ describe("pending generation retention after a failed response", () => {
       assert.equal(shouldRetainPendingGeneration({ code, hasRecoveryToken: false }), false, String(code));
     }
   });
+});
+
+test("a paper's generation-recovery prefix matches only that account's keys for that paper (T0079)", () => {
+  const owner = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const other = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+  const paper = "a".repeat(64);
+  const prefix = generationRecoveryPrefix(owner, paper);
+  assert.ok(generationRecoveryKey(owner, paper, "section-1-intro", "guide").startsWith(prefix));
+  assert.ok(generationRecoveryKey(owner, paper, "section-2-methods", "questions").startsWith(prefix));
+  assert.equal(generationRecoveryKey(owner, "b".repeat(64), "section-1-intro", "guide").startsWith(prefix), false);
+  assert.equal(generationRecoveryKey(other, paper, "section-1-intro", "guide").startsWith(prefix), false);
 });

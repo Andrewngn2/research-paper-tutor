@@ -35,8 +35,13 @@ export const PendingGenerationSchema = z.object({
 }).strict();
 export type PendingGeneration = z.infer<typeof PendingGenerationSchema>;
 
+/** The start of every generation-recovery key for one account's paper, used to clear them when it is deleted (T0079). */
+export function generationRecoveryPrefix(userId: string, paperId: string): string {
+  return `paper-generation:v1:${userId}:${paperId}:`;
+}
+
 export function generationRecoveryKey(userId: string, paperId: string, sectionId: string, kind: "guide" | "questions"): string {
-  return `paper-generation:v1:${userId}:${paperId}:${sectionId}:${kind}`;
+  return `${generationRecoveryPrefix(userId, paperId)}${sectionId}:${kind}`;
 }
 
 export function readPendingGeneration(raw: string | null): PendingGeneration | null {

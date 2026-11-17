@@ -12,6 +12,7 @@ import {
 } from "./paper-workspaces";
 import { preserveServerChallenges } from "./synthesis-challenge";
 import { WorkspaceError } from "./paper-workspaces-http";
+import { originalPdfPath as pdfPath } from "./paper-deletion";
 import { resolveLearningSection } from "./section-outline";
 import { SynthesisRecheckSchema } from "./synthesis";
 import { preserveClosedRecheck, summarizeRecheck } from "./synthesis-recheck";
@@ -154,8 +155,6 @@ function withServerOwnedProgress(stored: WorkspaceProgress, incoming: WorkspaceP
   if (!incoming.synthesis) return incoming;
   return { ...incoming, synthesis: preserveServerChallenges(stored.synthesis, incoming.synthesis) };
 }
-
-function pdfPath(userId: string, paperId: string): string { return `${userId}/${paperId}/original.pdf`; }
 
 export async function prepareOriginalPdfUpload(userId: string, paperId: string, input: unknown) {
   await loadOwnedPaper(userId, paperId);

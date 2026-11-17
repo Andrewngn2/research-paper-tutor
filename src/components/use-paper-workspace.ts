@@ -6,7 +6,7 @@ import {
   PaperWorkspaceSchema, PaperSummarySchema, emptyWorkspaceProgress, emptySectionProgress,
   type PaperWorkspace, type PaperSummary, type WorkspaceProgress, type SectionProgress,
 } from "../lib/paper-workspaces";
-import { readWorkspaceRecovery, workspaceRecoveryKey } from "../lib/workspace-recovery";
+import { generationRecoveryPrefix, readWorkspaceRecovery, workspaceRecoveryKey } from "../lib/workspace-recovery";
 import { readArxivStream, type ArxivProgress } from "../lib/arxiv-stream";
 
 const LibrarySchema = z.object({ userId: z.string().uuid(), papers: z.array(PaperSummarySchema), nextCursor: z.string().nullable() });
@@ -253,6 +253,36 @@ export function usePaperWorkspace() {
     return true;
   }, [flush]);
 
+  /**
+   * T0079: permanently deletes a saved paper. Unsaved progress for that paper is discarded rather than flushed, and its
+   * offline recovery copies (progress and interrupted generations) are removed so they cannot reappear. A 404 means an
+   * earlier attempt already deleted it (its response may have been lost), so it is treated as deleted. Throws with the
+   * server's message when nothing was deleted.
+   */
+  const deletePaper = useCallback(async (paperId: string) => {
+    if (saving.current) await saving.current;
+    const response = await fetch(`/api/papers/${encodeURIComponent(paperId)}`, { method: "DELETE" });
+    if (response.status !== 404) await readApiResponse(response);
+    const current = active.current;
+    if (current?.paper.id === paperId) {
+      active.current = null;
+      setPaper(null);
+      setProgress(emptyWorkspaceProgress());
+      setSaveStatus("idle");
+      setSaveError(null);
+    }
+    const owner = current?.userId ?? userId;
+    if (owner) {
+      try {
+        localStorage.removeItem(workspaceRecoveryKey(owner, paperId));
+        const prefix = generationRecoveryPrefix(owner, paperId);
+        const keys = Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index));
+        for (const key of keys) if (key?.startsWith(prefix)) localStorage.removeItem(key);
+      } catch { /* Browser storage may be disabled. */ }
+    }
+    setPapers((list) => list.filter(({ id }) => id !== paperId));
+  }, [userId]);
+
   const markPdfSaved = useCallback(() => {
     const current = active.current;
     if (!current) return;
@@ -262,5 +292,5 @@ export function usePaperWorkspace() {
   }, [refreshLibrary]);
 
   return { userId, papers, nextCursor, libraryLoading, libraryError, paper, progress, saveStatus, saveError, recoveryWarning,
-    refreshLibrary, openPaper, savePaper, importArxiv, clearPaper, updateProgress, updateSection, flush, resolveConflict, markPdfSaved };
+    refreshLibrary, openPaper, savePaper, importArxiv, clearPaper, deletePaper, updateProgress, updateSection, flush, resolveConflict, markPdfSaved };
 }
