@@ -221,3 +221,8 @@ test("the grade request accepts one part and a bounded answer only", () => {
   assert.equal(SynthesisGradeRequestSchema.safeParse({ paperId, part: "problem", answer: "x".repeat(SYNTHESIS_ANSWER_MAX + 1) }).success, false);
   assert.equal(SynthesisGradeRequestSchema.safeParse({ paperId, part: "problem", answer: "x", rubric }).success, false, "the client cannot supply a rubric");
 });
+
+test("findQuoteSource matches a correctly copied quote in PDF-extracted text (F032)", () => {
+  const pdfSources = [{ role: "discussion", text: "Our sample came from a sin-\ngle school , so the results may not generalize." }];
+  assert.equal(findQuoteSource("Our sample came from a single school, so the results", pdfSources)?.role, "discussion");
+});

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { textContainsQuote } from "./quote-match.ts";
 import { isBackMatterTitle, type OutlineSourceSection } from "./section-outline.ts";
 
 /** Character budgets for the orientation input: the abstract (or opening section), then the introduction. */
@@ -77,12 +78,9 @@ export function selectOrientationSource(sections: readonly OutlineSourceSection[
   return excerpts.sort((a, b) => sections.findIndex(({ id }) => id === a.sectionId) - sections.findIndex(({ id }) => id === b.sectionId));
 }
 
-const normalize = (value: string) => value.normalize("NFKC").replace(/\s+/gu, " ").trim();
-
-/** True when the quote appears verbatim (ignoring whitespace differences) inside one of the texts. */
+/** True when the quote appears verbatim inside one of the texts (see `textContainsQuote` for what is ignored). */
 export function quoteInTexts(quote: string, texts: readonly string[]): boolean {
-  const needle = normalize(quote);
-  return needle.length >= ORIENTATION_QUOTE_MIN && texts.some((text) => normalize(text).includes(needle));
+  return texts.some((text) => textContainsQuote(text, quote, ORIENTATION_QUOTE_MIN));
 }
 
 /** Validates model output and checks that the supporting quote is copied from the excerpts the model was given. */

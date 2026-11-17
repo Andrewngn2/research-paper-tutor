@@ -118,6 +118,11 @@ describe("quote verification", () => {
     assert.equal(quoteInTexts("We propose a new\n  simple network architecture", [abstractText]), true);
   });
 
+  it("accepts a correctly copied quote from PDF-extracted text (F032)", () => {
+    const pdfAbstract = "We introduce   Kestrel , a method for low-rank adap-\ntation of sensor models.";
+    assert.equal(quoteInTexts("We introduce Kestrel, a method for low-rank adaptation of sensor models.", [pdfAbstract]), true);
+  });
+
   it("rejects a paraphrased or invented quote", () => {
     const raw = JSON.stringify({ ...good, questionQuote: "We introduce a simple architecture built only on attention." });
     assert.throws(() => parsePaperOrientation(raw, excerpts), InvalidPaperOrientationError);

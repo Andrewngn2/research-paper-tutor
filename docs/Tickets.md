@@ -305,6 +305,48 @@ These tickets come from the owner's product grilling on 2026-11-05/06. Decisions
 - **Acceptance:** Box selection works by pointer and has a keyboard alternative or documented limitation; oversized crops are rejected clearly; answers on at least three real figures are recorded with AI quality separate from software checks; history persists; lint, typecheck, tests and build pass.
 - **Verification:** `docs/verification/T0037.md`.
 
+### T0082 — Match verbatim quotes on PDF-extracted text
+
+- **Status:** VERIFY — owner approved on 2026-11-16 and implemented on `codex/t0082-pdf-quote-matching`. Pending owner review, merge and the post-deploy live check. Deviation: matching stays case-sensitive (see Requirements).
+- **Source:** F032 (`docs/Known_Issues_And_Followups.md`) and "Production deployment" in `docs/verification/Milestone_15_Integration.md`. The ID follows the IDs reserved for Milestone 16 (T0055–T0078) and the beta-readiness proposal (T0079–T0081).
+- **Branch:** `codex/t0082-pdf-quote-matching`, from `main`. **Depends on:** nothing.
+- **Problem:** On production, "Before you read" (T0034) failed on every try for arXiv `1412.6980`, which came in through the PDF fallback. Each try spent an AI request and returned 502 `GEMINI_INVALID_RESPONSE`.
+  - **Reproduction.** A local reproduction with the production excerpt failed 3/3. JSON and Zod passed every time; only the quote check failed.
+  - **Cause.** PDF text keeps line-end hyphens (`mo-\nments`) and spaces from pdf.js text runs before punctuation (`Adam ,`). Each one breaks a correctly copied quote, because these matchers only apply NFKC and collapse whitespace:
+    - `quoteInTexts` (`src/lib/paper-orientation.ts`);
+    - `parseBeginnerLesson` (`src/lib/beginner-lesson.ts`);
+    - `keepVerbatimQuotes` (`src/lib/reader-questions.ts`, also used by `src/lib/figure-questions.ts`);
+    - `findQuoteSource` (`src/lib/synthesis.ts`);
+    - research-proposal filtering (`src/lib/question-generation.ts`).
+  - **Existing working pattern.** The T0009 guide matcher (`src/lib/guides.ts` `normalizeEvidence` with the wrapped-hyphen join) accepts the same quote and still rejects a fabricated one.
+  - **Effect by feature.** Orientation and beginner lessons reject the whole result. Reader and figure answers, synthesis rubrics and grades, and research proposals silently drop quotes that are in fact present.
+- **Allowed areas:**
+  - one small shared quote-matching module in `src/lib/`;
+  - switching the five matchers above, and the save-time re-checks that call them (`orientationMatchesPaper`, the synthesis rubric source check), to it;
+  - unit tests with synthetic text, not copied paper text;
+  - this ticket's verification file.
+- **Requirements:**
+  - **Matching.** Quotes are matched against source text after Unicode NFKC and soft-hyphen removal. Line-wrapped hyphens between letters or digits are tried both joined and kept. Every run of characters that are not letters or digits becomes a single space. Unlike the guide matcher, matching stays case-sensitive, because an accepted T0032 test (`tests/synthesis.test.mts`) requires case-only differences to be rejected and case is not a PDF artefact.
+  - **Still rejected.** A quote must still be one contiguous run of the source's words: a reordered, paraphrased or invented quote fails. Each feature's current minimum quote length stays.
+  - **Save-time checks.** Generation-time and save-time checks use the same function, so anything accepted at generation is also accepted when progress is saved.
+  - **Unchanged.** Stored section text, section IDs and quotes already shown to learners do not change.
+  - **Single change.** One matcher replaces the duplicated `normalize` helpers in those files. `guides.ts` may switch to it only if its behavior is unchanged and its tests pass.
+- **Non-goals:**
+  - cleaning PDF text at extraction time (it changes stored text and the alignment work planned in Milestone 16);
+  - fuzzy or edit-distance matching;
+  - changes to prompts, schemas, token limits or retry policy;
+  - `selectionInSection` (learner-selected text);
+  - refunding requests already spent.
+- **Acceptance:**
+  - **Tests.**
+    - Accepted: quotes that cross a line-end hyphen, a space before punctuation, a ligature or a soft hyphen. Case-only differences are still rejected.
+    - Rejected: a fabricated quote, a reordered quote, a quote below the minimum length, and a quote whose words exist only in different places.
+    - Each of the five matchers gains at least one PDF-style case.
+  - **Existing behavior.** Existing orientation, lesson, reader, figure, synthesis and question-generation tests pass unchanged.
+  - **Checks.** Lint, typecheck, tests and build pass.
+  - **Live check.** After deployment, "Show orientation" on the production Adam workspace (`d71b81b1…`) succeeds within two tries and survives a reload. One PDF-derived beginner lesson also generates, with quote matches recorded in the verification file.
+- **Verification:** `docs/verification/T0082.md`.
+
 ## Future work — Not MVP
 
 Do not implement without new tickets: paper recommendations, Semantic Scholar search, OpenAlex integration, vector similarity search, cross-paper RAG, user mastery graphs, adaptive curricula, spaced repetition (T0036's single delayed re-check is the only authorized exception), social features, collaborative annotation, mobile applications, autonomous agents, fine-tuning, or citation graph visualization.

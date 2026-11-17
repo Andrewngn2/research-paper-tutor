@@ -126,3 +126,8 @@ test("Transformer abstract, substantive excerpt and unsuitable fixtures retain e
   const cases: Array<{source:string; lesson: unknown}> = JSON.parse(await readFile(new URL("./fixtures/beginner-lessons.json", import.meta.url), "utf8"));
   for (const fixture of cases) assert.ok(parseBeginnerLesson(JSON.stringify(fixture.lesson), fixture.source));
 });
+
+test("parseBeginnerLesson accepts correctly copied evidence from PDF-extracted text (F032)", () => {
+  const pdfSource = "The researchers tested water fil-\nters . The filter removed sand from wa-\nter. The study did not test whether the water was safe to drink.";
+  assert.deepEqual(parseBeginnerLesson(JSON.stringify(lesson), pdfSource), lesson);
+});

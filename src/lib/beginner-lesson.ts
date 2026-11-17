@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { AnswerGradeSchema } from "./grading.ts";
+import { textContainsQuote } from "./quote-match.ts";
 
 const text = z.string().trim().min(3).max(420);
 const evidence = z.string().trim().min(12).max(600);
@@ -79,12 +80,12 @@ export function explainedIndependently(progress: BeginnerProgress): boolean {
   const grade = progress.writingGrade;
   return Boolean(progress.submittedWriting && grade && grade.score === grade.maxScore && grade.misconceptions.length === 0 && !progress.writingAssisted);
 }
-const normalize = (value: string) => value.normalize("NFKC").replace(/\s+/gu, " ").trim();
 export function parseBeginnerLesson(raw: string, source: string): BeginnerLesson {
   const lesson = BeginnerLessonSchema.parse(JSON.parse(raw));
   const quotes = [lesson.sourceEvidence, ...lesson.essentialTerms.map((t) => t.sourceEvidence), ...lesson.moreTerms.map((t) => t.sourceEvidence), ...lesson.questions.map((q) => q.sourceEvidence), ...(lesson.help ? [lesson.help.check.sourceEvidence] : []), ...(lesson.writing ? [lesson.writing.sourceEvidence] : [])];
-  if (quotes.some((quote) => !normalize(source).includes(normalize(quote)))) throw new Error("Lesson evidence is not present in the section.");
-  if ([...lesson.essentialTerms, ...lesson.moreTerms].some((t) => !normalize(source).toLowerCase().includes(normalize(t.term).toLowerCase()))) throw new Error("Vocabulary must occur in the section.");
+  if (quotes.some((quote) => !textContainsQuote(source, quote))) throw new Error("Lesson evidence is not present in the section.");
+  const lowerSource = source.toLowerCase();
+  if ([...lesson.essentialTerms, ...lesson.moreTerms].some((t) => !textContainsQuote(lowerSource, t.term.toLowerCase()))) throw new Error("Vocabulary must occur in the section.");
   return lesson;
 }
 

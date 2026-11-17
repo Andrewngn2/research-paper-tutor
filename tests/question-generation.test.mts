@@ -66,6 +66,12 @@ describe("structured question generation parsing", () => {
     assert.equal(new Set(result.questions.map(({ id: questionId }) => questionId)).size, 4);
   });
 
+  it("keeps a research proposal whose evidence crosses a PDF line-end hyphen (F032)", () => {
+    const pdfSection = { ...section, content: "The study compares linked publica-\ntions and unlinked publications ." };
+    const proposal = { question: "Would this comparison generalize to a different publication population?", rationale: "Testing the population boundary would examine generalization.", researchGap: "The comparison concerns linked and unlinked publications.", sourceEvidence: "compares linked publications and unlinked publications." };
+    assert.equal(parseGeneratedQuestions(JSON.stringify({ ...draftSet(), researchQuestions: [proposal] }), pdfSection).researchQuestions?.length, 1);
+  });
+
   it("rejects malformed JSON and incomplete structured output", () => {
     assert.throws(() => parseGeneratedQuestions("not json", section), InvalidQuestionOutputError);
     assert.throws(() => parseGeneratedQuestions(JSON.stringify({ questions: [] }), section), InvalidQuestionOutputError);

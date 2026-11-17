@@ -87,3 +87,9 @@ test("parseReaderAnswer drops a verbatim quote shorter than 12 normalized charac
 test("the prompt keeps general knowledge out of the answer when notInSection", () => {
   assert.match(READER_PROMPT, /general knowledge goes in background, never in answer/);
 });
+
+test("parseReaderAnswer keeps a correctly copied quote from PDF-extracted text (F032)", () => {
+  const pdfSection = "Recurrent models factor computation along symbol positions . This inherently sequential nature precludes paral-\nlelization within training examples.";
+  const parsed = parseReaderAnswer(JSON.stringify(good), pdfSection);
+  assert.equal(parsed.paperEvidence.length, 1);
+});

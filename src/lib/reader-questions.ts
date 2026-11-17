@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { textContainsQuote } from "./quote-match.ts";
 
 export const MAX_READER_HISTORY = 20;
 export const QUESTION_MAX = 500;
@@ -59,13 +60,9 @@ export function selectionInSection(selection: string, sectionText: string): bool
   return needle.length > 0 && normalize(sectionText).toLowerCase().includes(needle);
 }
 
-/** Keeps only evidence whose quote appears verbatim (after whitespace normalization) in the section. */
+/** Keeps only evidence whose quote appears verbatim in the section (see `textContainsQuote` for what is ignored). */
 export function keepVerbatimQuotes<T extends { quote: string }>(evidence: T[], sectionText: string): T[] {
-  const source = normalize(sectionText);
-  return evidence.filter((item) => {
-    const quote = normalize(item.quote);
-    return quote.length >= MIN_QUOTE_LENGTH && source.includes(quote);
-  });
+  return evidence.filter((item) => textContainsQuote(sectionText, item.quote, MIN_QUOTE_LENGTH));
 }
 
 export function parseReaderAnswer(raw: string, sectionText: string): ReaderAnswer {

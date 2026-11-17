@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { challengeRecordSchema, delimitLearnerAnswer, gradeOfRecord } from "./grade-challenge.ts";
 import type { LearningStage } from "./learning-flow.ts";
+import { textContainsQuote } from "./quote-match.ts";
 import { isBackMatterTitle, type OutlineSourceSection } from "./section-outline.ts";
 
 /**
@@ -124,11 +125,9 @@ export function sourceRef({ role, sectionId, title, position }: SynthesisSource)
 
 const normalizeQuote = (value: string) => value.normalize("NFKC").replace(/\s+/gu, " ").trim();
 
-/** The source a quote was copied from verbatim (ignoring whitespace differences), or null. */
+/** The source a quote was copied from verbatim (see `textContainsQuote` for what is ignored), or null. */
 export function findQuoteSource<T extends { text: string }>(quote: string, sources: readonly T[]): T | null {
-  const needle = normalizeQuote(quote);
-  if (needle.length < MIN_SYNTHESIS_QUOTE_LENGTH) return null;
-  return sources.find(({ text }) => normalizeQuote(text).includes(needle)) ?? null;
+  return sources.find(({ text }) => textContainsQuote(text, quote, MIN_SYNTHESIS_QUOTE_LENGTH)) ?? null;
 }
 
 // ---------------------------------------------------------------------------------------------------------------
