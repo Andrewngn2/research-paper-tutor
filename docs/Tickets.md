@@ -93,7 +93,7 @@ The owner chose Vercel as the deployment target on 2026-10-13. These five ticket
 
 ### T0022 — Production Signup and Recovery Email
 
-- **Status:** IN_PROGRESS — configuration guide prepared; Supabase SMTP, domain, redirect, and live mailbox verification pending.
+- **Status:** IN_PROGRESS — on 2026-11-17 custom SMTP went live through Resend (`no-reply@mail.hugrpt.com`, domain verified), the Site URL and redirects moved to `hugrpt.vercel.app`, and an owner password recovery completed end to end. Pending: a fresh-address sign-up confirmation, spam placement, a Confirm signup template review, and the rate-limit decision (`docs/verification/T0022.md`).
 - **Dependencies:** T0019; T0017 and T0018 already accepted and merged.
 - **Branch:** `codex/t0022-production-auth-email`
 - **Goal:** Make Supabase confirmation and password-recovery email reliable for pilot accounts on the Vercel domain.
