@@ -357,7 +357,11 @@ From the owner's beta-readiness handoff of 2026-11-16. **Goal:** production runs
 - **Owner steps (not ticketed; T0081 needs steps 1–3 done first):**
   1. Choose how testers get accounts: custom SMTP (finishes T0022), or for 2–3 testers, turn off sign-ups and create auto-confirmed users in the Supabase dashboard.
   2. After T0080 ships, change Vercel Deployment Protection from "All Deployments" to "Standard Protection".
-  3. Amend G2 (stay on Vercel Hobby while there are no payments) and G3 (Gemini paid billing with a monthly cap of about $10) if you agree.
+  3. **Decided 2026-11-17:**
+     - **G2:** stay on Vercel Hobby until the product charges money.
+     - **G3:** stay on Gemini's free (unpaid) tier until the product charges money, which overrides the plan's "paid tier before any other user joins".
+     - **Consequences of G3:** Gemini's terms (checked 2026-11-17) allow only Paid Services for end users in the EEA, Switzerland and the UK, so **beta testers must be outside those regions**. Free-tier inputs and outputs may be read by human reviewers and used to improve Google's products, so testers must not submit confidential or personal information. `/data-handling` already discloses the free tier and stays accurate.
+     - **To do:** amend the Milestone 16 plan's G2/G3 wording on the T0038 branch.
   4. Pick 2–5 adult testers and collect their emails.
 
 ### T0079 — Delete saved papers (closes F012)
@@ -431,7 +435,7 @@ From the owner's beta-readiness handoff of 2026-11-16. **Goal:** production runs
     - flag content, challenge a grade, then delete the paper.
 
     Also confirm that an unlisted account is blocked, that the usage meter and limits behave, and that the layout works at phone width.
-  - **Tester guide:** write `docs/Beta_Tester_Guide.md`. It covers what to try, the 18+ rule, not uploading confidential papers, how to send feedback, and how to ask for data deletion.
+  - **Tester guide:** write `docs/Beta_Tester_Guide.md`. It covers what to try, the 18+ rule, not uploading confidential papers, how to send feedback, and how to ask for data deletion. Per the G3 decision it also states that AI requests use Gemini's free tier (Google may review and use the content), that nothing confidential or personal should be entered, and that the beta is not available in the EEA, Switzerland or the UK.
   - **Record:** write the results to `docs/verification/T0081.md` and end with a go/no-go decision.
 - **Non-goals:** code changes, inviting testers (the owner does that after a "go"), payments.
 - **Acceptance:**
