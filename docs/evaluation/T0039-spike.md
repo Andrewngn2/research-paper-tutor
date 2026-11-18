@@ -24,7 +24,7 @@ Twelve papers: one from each of eleven arXiv categories (submitted 2026-09-01 on
 | `2609.00558v1` | hep-th | CC BY 4.0 | two | 7 | 4.37 | 137 |
 | `2609.00559v1` | eess.SP | arXiv non-exclusive | two | 6 | 0.24 | 245 |
 | `2609.00619v1` | cs.RO | CC BY-NC-ND 4.0 | two | 11 | 15.50 | 178 |
-| `2609.00622v1` | quant-ph | CC BY 4.0 | two, single-column supplement | 17 | 1.22 | 463 |
+| `2609.00622v1` | cond-mat.stat-mech (in the quant-ph listing) | CC BY 4.0 | two, single-column supplement | 17 | 1.22 | 463 |
 | `2609.00690v1` | math.PR | arXiv non-exclusive | single | 35 | 0.47 | 978 |
 | `2609.00693v1` | astro-ph.GA | CC BY 4.0 | two | 12 | 5.88 | 287 |
 
