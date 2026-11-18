@@ -1,5 +1,23 @@
 # Vercel deployment
 
+## Current production (2026-11-17)
+
+This section supersedes the 2026-10-21 table below, which is kept as history.
+
+- **Addresses.** The main production address is **`https://hugrpt.com`**.
+  - `https://www.hugrpt.com` redirects there with a 308, keeping the path.
+  - `https://hugrpt.vercel.app` still serves the same Production deployment.
+  - `research-paper-tutor.vercel.app` no longer exists (404).
+- **DNS (Cloudflare, registrar and nameservers).**
+  - `@` and `www` are CNAMEs to `592756abc399e0fe.vercel-dns-017.com`, DNS only; Cloudflare flattens the apex.
+  - The Let's Encrypt certificate was issued by Vercel.
+  - The Resend email records for `mail.hugrpt.com` and DMARC are separate (see `docs/verification/T0022.md`).
+- **Access.** Vercel Deployment Protection is **Standard Protection**: production domains are public, and preview and branch URLs require Vercel sign-in. Use of the app is invite-only through `BETA_ALLOWED_EMAILS` (T0080).
+- **Supabase Auth.**
+  - The Site URL is `https://hugrpt.com/`.
+  - The redirect allowlist includes `/auth/confirm` and `/auth/confirm?flow=recovery` on both `hugrpt.com` and `hugrpt.vercel.app`, plus older entries pending cleanup.
+  - **Dashboard pitfall:** saving redirect URLs on the URL Configuration page can show, and on 2026-11-17 apparently re-saved, a stale Site URL. After changing either setting, reload the page and confirm both before trusting them.
+
 ## Deployment record
 
 T0019 changes the intended host to Vercel. The first Git push unexpectedly became the new project's first Production deployment, even though Production branch tracking is `main`. Vercel documents that a new project's first deployment is marked Production. This deployment is restricted to Vercel team members while acceptance checks remain open. It is **not** a release of the reviewed `main` revision.
