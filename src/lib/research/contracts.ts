@@ -804,14 +804,29 @@ export const EvidenceSummarySchema = z.strictObject({
   sectionPath: z.array(z.string().min(1)).optional(),
 });
 
+/** A stored message's state (§8.7, §9.3): `pending` until it ends `complete`, `failed` or `cancelled`. */
+export const MessageStatusSchema = z.enum(["pending", "complete", "failed", "cancelled"]);
+export type MessageStatus = z.infer<typeof MessageStatusSchema>;
+
+/**
+ * `unverified_claims`: more than half of the paper claims were still downgraded after the one allowed repair, so the
+ * outcome is `partial` (§8.5). Not part of {@link AnswerMessageSchema}; it travels beside the message (T0051).
+ */
+export const AnswerWarningSchema = z.enum(["unverified_claims"]);
+
 /**
  * One NDJSON line of `POST /api/research/conversations/{id}/messages`. The answer arrives only in `complete`, after
  * validation, because citations must not be shown before they are checked.
+ *
+ * T0051 adds `accepted`, always the first line: the stored message's ID (for `GET /api/research/messages/{id}` after
+ * a lost stream) and whether this response replays an earlier request with the same `requestId` (no AI call). A
+ * replay of a `pending` message ends after `accepted`; a `failed` or `cancelled` one ends with its `error`.
  */
 export const MessageEventSchema = z.discriminatedUnion("type", [
+  z.strictObject({ type: z.literal("accepted"), messageId: UuidSchema, requestId: UuidSchema, status: MessageStatusSchema, replayed: z.boolean() }),
   z.strictObject({ type: z.literal("progress"), stage: z.enum(["retrieving", "generating", "validating"]) }),
   z.strictObject({ type: z.literal("evidence"), items: z.array(EvidenceSummarySchema) }),
-  z.strictObject({ type: z.literal("complete"), message: AnswerMessageSchema }),
+  z.strictObject({ type: z.literal("complete"), message: AnswerMessageSchema, warning: AnswerWarningSchema.optional() }),
   z.strictObject({ type: z.literal("error"), ...apiErrorShape }),
 ]);
 export type MessageEvent = z.infer<typeof MessageEventSchema>;
@@ -901,3 +916,92 @@ export const BenchmarkItemSchema = BenchmarkItemObject.superRefine((item, ctx) =
   checkBenchmarkSelection(item, ctx);
 });
 export type BenchmarkItem = z.infer<typeof BenchmarkItemSchema>;
+
+// ---------------------------------------------------------------------------------------------------------------
+// Conversations and messages (T0051; §9.3, §10, §10.1, §10.2)
+// ---------------------------------------------------------------------------------------------------------------
+
+/** §10.2 limits. */
+export const MAX_CONVERSATION_PAPERS = 5;
+export const MAX_QUESTION_CHARS = 2000;
+export const MAX_CONVERSATION_TITLE_CHARS = 200;
+
+/** Answer length (§8.4): a request parameter mapped to block and output limits (`DEPTH_LIMITS` in `answer.ts`). */
+export const ResearchAnswerDepthSchema = z.enum(["brief", "standard", "detailed"]);
+
+/** `POST /api/research/conversations`: 1 to 5 distinct versions of the caller's library, and an optional title. */
+export const CreateConversationRequestSchema = z.strictObject({
+  paperVersionIds: z.array(UuidSchema).min(1).max(MAX_CONVERSATION_PAPERS)
+    .refine((ids) => new Set(ids).size === ids.length, "Each paper version appears once."),
+  title: z.string().trim().min(1).max(MAX_CONVERSATION_TITLE_CHARS).optional(),
+});
+export type CreateConversationRequest = z.infer<typeof CreateConversationRequestSchema>;
+
+/**
+ * A conversation as its owner sees it. `paperVersionIds` are in the order given at creation; a version removed from
+ * the library leaves the conversation (§9.4), so the list can shrink, even to empty.
+ */
+export const ConversationSchema = z.strictObject({
+  id: UuidSchema,
+  title: z.string().min(1).max(MAX_CONVERSATION_TITLE_CHARS).nullable(),
+  paperVersionIds: z.array(UuidSchema).max(MAX_CONVERSATION_PAPERS),
+  createdAt: z.string().min(1),
+  updatedAt: z.string().min(1),
+});
+export type Conversation = z.infer<typeof ConversationSchema>;
+
+/** `GET /api/research/conversations?paperVersionId=&cursor=`: one page, most recently active first. */
+export const ConversationPageSchema = z.strictObject({ items: z.array(ConversationSchema), nextCursor: z.string().min(1).nullable() });
+export type ConversationPage = z.infer<typeof ConversationPageSchema>;
+
+/**
+ * `POST /api/research/conversations/{id}/messages` (§10.1). `requestId` is the client's idempotency key: retry a lost
+ * request only with the same one, and use a new one to ask again. Only `ask` mode is answered until the selection
+ * modes are ticketed (they need `selection`, §7.7).
+ */
+export const AskRequestSchema = z.strictObject({
+  requestId: UuidSchema,
+  question: z.string().trim().min(1).max(MAX_QUESTION_CHARS),
+  mode: ResearchModeSchema.default("ask"),
+  depth: ResearchAnswerDepthSchema.default("standard"),
+});
+export type AskRequest = z.infer<typeof AskRequestSchema>;
+
+/**
+ * One stored question and its final state. `answer` is present exactly when `status` is `complete`; `error` exactly
+ * when it is `failed` or `cancelled`. A message whose server stopped mid-answer reads as `failed` with
+ * `INTERRUPTED` once its lease expires, never as `pending` forever.
+ */
+export const ResearchMessageSchema = z
+  .strictObject({
+    id: UuidSchema,
+    conversationId: UuidSchema,
+    requestId: UuidSchema,
+    ordinal: z.int().min(1),
+    mode: ResearchModeSchema,
+    depth: ResearchAnswerDepthSchema,
+    question: z.string().min(1).max(MAX_QUESTION_CHARS),
+    status: MessageStatusSchema,
+    answer: AnswerMessageSchema.nullable(),
+    warning: AnswerWarningSchema.optional(),
+    error: ApiErrorSchema.nullable(),
+    createdAt: z.string().min(1),
+    completedAt: z.string().min(1).nullable(),
+  })
+  .superRefine((message, ctx) => {
+    if ((message.status === "complete") !== (message.answer !== null)) fail(ctx, ["answer"], "An answer is present exactly for complete messages.");
+    if (message.answer && message.answer.id !== message.id) fail(ctx, ["answer", "id"], "The answer carries its message ID.");
+    const ended = message.status === "failed" || message.status === "cancelled";
+    if (ended !== (message.error !== null)) fail(ctx, ["error"], "An error is present exactly for failed or cancelled messages.");
+    if ((message.status === "pending") !== (message.completedAt === null)) fail(ctx, ["completedAt"], "completedAt is set exactly when the message has ended.");
+    if (message.warning && message.status !== "complete") fail(ctx, ["warning"], "Only a complete message has a warning.");
+  });
+export type ResearchMessage = z.infer<typeof ResearchMessageSchema>;
+
+/** A page of a conversation's messages in ascending order; `nextBefore` fetches the older page (`?before=`). */
+export const MessagePageSchema = z.strictObject({ messages: z.array(ResearchMessageSchema), nextBefore: z.int().min(1).nullable() });
+export type MessagePage = z.infer<typeof MessagePageSchema>;
+
+/** `GET /api/research/conversations/{id}`: the conversation and its latest page of messages. */
+export const ConversationDetailSchema = z.strictObject({ conversation: ConversationSchema, messages: z.array(ResearchMessageSchema), nextBefore: z.int().min(1).nullable() });
+export type ConversationDetail = z.infer<typeof ConversationDetailSchema>;

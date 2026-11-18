@@ -582,7 +582,7 @@ The architecture, data model, contracts and full ticket cards are in [`docs/prop
 
 ### T0051 — Conversations and the ask route
 
-- **Status:** PLANNED · **Branch:** `codex/t0051-research-conversations` · **Depends on:** T0049, T0050.
+- **Status:** VERIFY — implemented on `codex/t0051-research-conversations` (from `codex/milestone-16-integration` @ `ef522a4`); database checks ran on a throwaway local PostgreSQL 18.6 with stub Supabase schemas and the stub `vector` type (`docs/verification/T0051.md`); no live Gemini call was made. Pending owner review, the owner's disposable-project and live-key checks (plan Scenarios 3, 4, 10 and 12), owner approval of the migration for production, and merge to `main`. · **Branch:** `codex/t0051-research-conversations` · **Depends on:** T0049, T0050.
 - **Plan:** §8.7, §9.3, §10.
 - **Allowed areas:** One migration (conversations, messages, citations); store module; conversation and message routes with NDJSON streaming; `src/proxy.ts` matcher entries; tests.
 - **Acceptance:**
