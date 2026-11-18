@@ -5,6 +5,10 @@
  * convergence are enforced: `papers.arxiv_id`, `paper_versions (paper_id, version)`, `library_items (user, version)`,
  * `ingestion_job_requests (job, user)` and the active `ingestion_jobs.pipeline_key` (409 / 23505 on update).
  *
+ * T0045 adds `source_files` inserts (insert-if-absent on `(paper_version_id, kind)`) and a fake Storage API for the
+ * private `paper-sources` bucket: upload with `x-upsert: false` (an existing path answers like Supabase, 400 with
+ * statusCode "409"), HEAD for `exists()`, and signed URLs. The bucket's size and MIME limits are enforced.
+ *
  * The SQL itself is verified on a real PostgreSQL (docs/verification/T0042.md, T0043.md, T0044.md); this fake only
  * lets the route logic run end to end without a database. Not a test file (the runner loads tests/*.test.mts).
  */
@@ -13,6 +17,12 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 export type Row = Record<string, unknown>;
 export type Recorded = { method: string; path: string; params: URLSearchParams; body: unknown };
+export type StoredObject = { bytes: Uint8Array; contentType: string };
+export type StorageCall = { method: string; path: string; upsert: string | null; expiresIn?: unknown };
+/** The bucket as T0042 creates it: private, 50 MiB, PDF and HTML only. */
+const BUCKET_LIMITS: Readonly<Record<string, { maxBytes: number; types: readonly string[] }>> = {
+  "paper-sources": { maxBytes: 52_428_800, types: ["application/pdf", "text/html"] },
+};
 type Tables = {
   papers: Row[]; paper_versions: Row[]; source_files: Row[]; library_items: Row[]; ingestion_jobs: Row[]; ingestion_job_requests: Row[];
 };
@@ -122,6 +132,21 @@ export function fakeResearchDb() {
     const addedAt = nowIso();
     tables.library_items.push({ user_id: userId, paper_version_id: versionId, paper_id: version["paper_id"], workspace_id: null, added_at: addedAt, last_opened_at: null });
     return [{ paper_version_id: versionId, added_at: addedAt, created: true }];
+  }
+
+  /** Mirrors the source_files checks of the T0042 migration that matter here, and its unique (version, kind). */
+  function insertSourceFile(row: Row): void {
+    const sha = String(row["sha256"]);
+    const path = String(row["storage_path"]);
+    const size = Number(row["byte_size"]);
+    if (!/^[a-f0-9]{64}$/.test(sha) || !path.startsWith(`sha256/${sha.slice(0, 2)}/${sha}.`) || !/^https:\/\//.test(String(row["fetched_url"]))) {
+      throw new Error("fake: source_files check violation");
+    }
+    if (!(size >= 1 && size <= 52_428_800) || !["pdf", "html", "eprint"].includes(String(row["kind"])) || !versionById(row["paper_version_id"])) {
+      throw new Error("fake: source_files check violation");
+    }
+    if (tables.source_files.some((file) => file["paper_version_id"] === row["paper_version_id"] && file["kind"] === row["kind"])) return;
+    tables.source_files.push({ id: randomUUID(), ...row, fetched_at: nowIso() });
   }
 
   function attach(jobId: unknown, userId: unknown): void {
@@ -262,11 +287,57 @@ export function fakeResearchDb() {
     }
     if (method === "POST") {
       const inserted = Array.isArray(body) ? body as Row[] : [body as Row];
-      if (table !== "ingestion_job_requests" || !prefer.includes("resolution=ignore-duplicates")) throw new Error(`fake: unsupported insert into ${table}`);
-      for (const row of inserted) attach(row["job_id"], row["user_id"]);
-      return new Response(null, { status: 201 });
+      if (!prefer.includes("resolution=ignore-duplicates")) throw new Error(`fake: unsupported insert into ${table}`);
+      if (table === "ingestion_job_requests") {
+        for (const row of inserted) attach(row["job_id"], row["user_id"]);
+        return new Response(null, { status: 201 });
+      }
+      if (table === "source_files" && params.get("on_conflict") === "paper_version_id,kind") {
+        for (const row of inserted) insertSourceFile(row);
+        return new Response(null, { status: 201 });
+      }
+      throw new Error(`fake: unsupported insert into ${table}`);
     }
     throw new Error(`fake: unsupported ${method} ${table}`);
+  }
+
+  const objects = new Map<string, StoredObject>();
+  const storageCalls: StorageCall[] = [];
+  /** Set to make the next storage requests fail with this HTTP status (a storage outage). */
+  const storageFault: { status: number | null; remaining: number } = { status: null, remaining: 0 };
+  let signatures = 0;
+
+  async function storage(request: Request, url: URL): Promise<Response> {
+    const route = url.pathname.replace("/storage/v1/", "");
+    const sign = route.startsWith("object/sign/");
+    const key = decodeURIComponent(route.replace(/^object\/(sign\/)?/, ""));
+    const bucket = key.slice(0, key.indexOf("/"));
+    const call: StorageCall = { method: request.method, path: route, upsert: request.headers.get("x-upsert") };
+    storageCalls.push(call);
+    if (storageFault.status !== null && storageFault.remaining > 0) {
+      storageFault.remaining -= 1;
+      return json({ statusCode: String(storageFault.status), error: "Internal", message: "fake storage outage" }, storageFault.status);
+    }
+    if (!route.startsWith("object/") || !(bucket in BUCKET_LIMITS)) return json({ statusCode: "400", error: "invalid", message: `fake: unexpected storage ${request.method} ${route}` }, 400);
+    if (request.method === "HEAD") return new Response(null, { status: objects.has(key) ? 200 : 400 });
+    if (request.method === "POST" && sign) {
+      const body: unknown = JSON.parse(await request.text());
+      call.expiresIn = typeof body === "object" && body !== null && "expiresIn" in body ? body.expiresIn : undefined;
+      if (!objects.has(key)) return json({ statusCode: "404", error: "not_found", message: "Object not found" }, 400);
+      signatures += 1;
+      return json({ signedURL: `/object/sign/${key}?token=fake-signature-${signatures}` });
+    }
+    if (request.method === "POST") {
+      const bytes = new Uint8Array(await request.arrayBuffer());
+      const contentType = request.headers.get("content-type") ?? "";
+      const limits = BUCKET_LIMITS[bucket];
+      if (!limits.types.includes(contentType)) return json({ statusCode: "415", error: "invalid_mime_type", message: "mime type not supported" }, 400);
+      if (bytes.byteLength > limits.maxBytes) return json({ statusCode: "413", error: "Payload too large", message: "The object exceeded the maximum allowed size" }, 400);
+      if (objects.has(key) && request.headers.get("x-upsert") !== "true") return json({ statusCode: "409", error: "Duplicate", message: "The resource already exists" }, 400);
+      objects.set(key, { bytes, contentType });
+      return json({ Id: randomUUID(), Key: key });
+    }
+    return json({ statusCode: "400", error: "invalid", message: `fake: unsupported storage ${request.method} ${route}` }, 400);
   }
 
   const client: SupabaseClient = createClient("https://database.example", "server-test-key", {
@@ -275,6 +346,7 @@ export function fakeResearchDb() {
       fetch: async (input, init) => {
         const request = input instanceof Request ? input : new Request(input, init);
         const url = new URL(request.url);
+        if (url.pathname.startsWith("/storage/v1/")) return storage(request, url);
         const text = request.body ? await request.text() : "";
         const body: unknown = text ? JSON.parse(text) : {};
         const path = url.pathname.replace("/rest/v1/", "");
@@ -290,7 +362,7 @@ export function fakeResearchDb() {
     },
   });
 
-  return { client, tables, requests, gateCalls, jobById };
+  return { client, tables, requests, gateCalls, jobById, objects, storageCalls, storageFault };
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -303,6 +375,10 @@ export type FakeArxivPaper = {
   /** License per version; a missing entry shows the default arXiv license. */
   licenses?: Record<number, string>;
   withdrawn?: number[];
+  /** PDF bytes per version; a missing entry serves {@link fakePdfBytes}. */
+  pdf?: Record<number, Uint8Array<ArrayBuffer>>;
+  /** HTML per version; null answers 404 (no HTML); a missing entry serves {@link latexmlHtmlFor}. */
+  html?: Record<number, string | null>;
 };
 
 export const DEFAULT_LICENSE = "http://arxiv.org/licenses/nonexclusive-distrib/1.0/";
@@ -323,6 +399,16 @@ export function absPageFor(versionedId: string, options: { licenseUrl?: string |
   return `<!DOCTYPE html><html><head><meta property="og:url" content="https://arxiv.org/abs/${versionedId}" /></head><body><div class="extra-services"><div class="full-text"><h2>Access Paper:</h2><ul>${access}</ul><div class="abs-license">${license}</div></div></div></body></html>`;
 }
 
+/** A tiny stand-in PDF: the `%PDF-` magic is all the source steps check. */
+export function fakePdfBytes(versionedId: string): Uint8Array<ArrayBuffer> {
+  return new TextEncoder().encode(`%PDF-1.7\n% fake PDF for ${versionedId}\n%%EOF\n`);
+}
+
+/** Shaped like arXiv's LaTeXML pages in the parts the HTML step checks (generator comment, ltx_document). */
+export function latexmlHtmlFor(versionedId: string, body = "<p class=\"ltx_p\">Text.</p>"): string {
+  return `<!DOCTYPE html><html lang="en"><head><title>${versionedId}</title><!--Generated by LaTeXML (version 0.8.8) http://dlmf.nist.gov/LaTeXML/.--></head><body><div class="ltx_page_main"><article class="ltx_document ltx_authors_1line">${body}</article></div></body></html>`;
+}
+
 export function fakeArxiv(papers: Record<string, FakeArxivPaper>, overrides: { status?: number; headers?: Record<string, string> } = {}) {
   const calls: string[] = [];
   const fetcher: typeof fetch = async (input, init) => {
@@ -331,7 +417,24 @@ export function fakeArxiv(papers: Record<string, FakeArxivPaper>, overrides: { s
     if (init?.redirect !== "error") throw new Error("fake arXiv: requests must use redirect: error");
     if (overrides.status) return new Response("", { status: overrides.status, headers: overrides.headers });
     const parsed = new URL(url);
+    const html = parsed.pathname.match(/^\/html\/(.+)v(\d+)$/);
+    if (html) {
+      if (parsed.hostname !== "arxiv.org") throw new Error(`fake arXiv: HTML is only on arxiv.org, not ${parsed.hostname}`);
+      const paper = papers[html[1]];
+      const version = Number(html[2]);
+      if (!paper || version > paper.latest) return new Response("", { status: 404 });
+      const page = paper.html && version in paper.html ? paper.html[version] : latexmlHtmlFor(`${html[1]}v${version}`);
+      return page === null ? new Response("<html>No HTML</html>", { status: 404 }) : new Response(page, { headers: { "content-type": "text/html; charset=utf-8" } });
+    }
     if (parsed.hostname !== "export.arxiv.org") throw new Error(`fake arXiv: unexpected host ${parsed.hostname}`);
+    const pdf = parsed.pathname.match(/^\/pdf\/(.+)v(\d+)$/);
+    if (pdf) {
+      const paper = papers[pdf[1]];
+      const version = Number(pdf[2]);
+      if (!paper || version > paper.latest) return new Response("", { status: 404 });
+      const bytes = paper.pdf?.[version] ?? fakePdfBytes(`${pdf[1]}v${version}`);
+      return new Response(bytes, { headers: { "content-type": "application/pdf" } });
+    }
     if (parsed.pathname === "/api/query") {
       const requested = parsed.searchParams.get("id_list") ?? "";
       const match = requested.match(/^(.*?)(?:v(\d+))?$/);

@@ -2,15 +2,20 @@
  * The ingestion pipeline's shipped step handlers (plan §5.4). The runner claims only steps listed here, so a job at a
  * step without a handler waits (unclaimed, using no attempt) until the ticket that implements that step ships.
  *
- * T0044: `resolve`. A resolved job then waits at `download_pdf` until T0045.
+ * T0044: `resolve`. T0045: `download_pdf`, `download_html` and `store`. A job whose sources are stored then waits at
+ * `build_pdf` until T0046.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { IngestionStepSchema, type IngestionStep } from "../research/contracts.ts";
 import { kickIngestionJob, runSteps, type RunResult, type StepHandlers } from "./jobs.ts";
 import { createResolveStep } from "./resolve.ts";
+import { createDownloadHtmlStep, createDownloadPdfStep, createStoreStep } from "./sources.ts";
 
 export const INGESTION_STEP_HANDLERS: StepHandlers = Object.freeze({
   resolve: createResolveStep(),
+  download_pdf: createDownloadPdfStep(),
+  download_html: createDownloadHtmlStep(),
+  store: createStoreStep(),
 });
 
 /** The steps the shipped registry can run; a status poll kicks only jobs at one of these (§5.4 point 3). */

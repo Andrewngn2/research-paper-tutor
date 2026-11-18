@@ -260,12 +260,12 @@ test("an idle job (leased elsewhere, final, or no handler for its step) makes on
   }
 });
 
-test("the shipped registry offers only resolve, so a job at a later step is not claimed (T0044)", async () => {
-  assert.deepEqual(Object.keys(INGESTION_STEP_HANDLERS), ["resolve"]);
-  const db = fakeJobDatabase({ step: "download_pdf" });
+test("the shipped registry offers resolve and the source steps, so a job at build_pdf is not claimed (T0045)", async () => {
+  assert.deepEqual(Object.keys(INGESTION_STEP_HANDLERS), ["resolve", "download_pdf", "download_html", "store"]);
+  const db = fakeJobDatabase({ step: "build_pdf" });
   const result = await runSteps(db.client, jobId, INGESTION_STEP_HANDLERS, { deadline: Date.now() + 300_000 });
   assert.equal(result.outcome, "idle");
-  assert.deepEqual(db.requests.map((request) => [request.path, request.body["p_steps"]]), [["claim_ingestion_step", ["resolve"]]]);
+  assert.deepEqual(db.requests.map((request) => [request.path, request.body["p_steps"]]), [["claim_ingestion_step", ["resolve", "download_pdf", "download_html", "store"]]]);
   assert.equal(db.state.job.attempts, 0);
 });
 
