@@ -11,7 +11,12 @@
  *
  * T0046 adds object downloads (GET; a missing object answers 400 with statusCode "404", like Supabase), the
  * document tables, and `insert_document_build` (one build per (version, builder version, PDF source); a ready or
- * retired build is returned unchanged, a building or failed one is replaced).
+ * retired build is returned unchanged, a building or failed one is replaced). Element rows use the table's column names
+ * (`section_path`, `pdf_spans`, ...).
+ *
+ * T0047 adds the chunk tables and `insert_chunk_set` (one set per (build, chunker version); a ready or retired set is
+ * returned unchanged, a building or failed one is replaced; the build must be ready; a chunk without provenance is
+ * rejected like the SQL trigger rejects it, with 23514). `order` compares numbers numerically.
  *
  * The SQL itself is verified on a real PostgreSQL (docs/verification/T0042.md, T0043.md, T0044.md); this fake only
  * lets the route logic run end to end without a database. Not a test file (the runner loads tests/*.test.mts).
@@ -30,6 +35,7 @@ const BUCKET_LIMITS: Readonly<Record<string, { maxBytes: number; types: readonly
 type Tables = {
   papers: Row[]; paper_versions: Row[]; source_files: Row[]; library_items: Row[]; ingestion_jobs: Row[]; ingestion_job_requests: Row[];
   document_builds: Row[]; document_pages: Row[]; document_elements: Row[]; element_relations: Row[];
+  chunk_sets: Row[]; chunks: Row[]; chunk_elements: Row[];
 };
 
 const json = (value: unknown, status = 200, headers: Record<string, string> = {}) =>
@@ -107,9 +113,12 @@ export function fakeResearchDb() {
   const tables: Tables = {
     papers: [], paper_versions: [], source_files: [], library_items: [], ingestion_jobs: [], ingestion_job_requests: [],
     document_builds: [], document_pages: [], document_elements: [], element_relations: [],
+    chunk_sets: [], chunks: [], chunk_elements: [],
   };
   /** Set to make the next insert_document_build calls fail like a database error. */
   const buildFault: { remaining: number } = { remaining: 0 };
+  /** Set to make the next insert_chunk_set calls fail like a database error (a statement timeout unless `code` is set). */
+  const chunkFault: { remaining: number; code?: string } = { remaining: 0 };
   const requests: Recorded[] = [];
   const gateCalls: string[] = [];
 
@@ -124,6 +133,13 @@ export function fakeResearchDb() {
     const id = randomUUID();
     tables.papers.push({ id, arxiv_id: arxivId, latest_known_version: null, metadata_checked_at: null, created_at: nowIso() });
     return id;
+  }
+
+  function removeChunkSet(id: unknown): void {
+    const chunkIds = new Set(tables.chunks.filter((chunk) => chunk["chunk_set_id"] === id).map((chunk) => chunk["id"]));
+    tables.chunk_elements = tables.chunk_elements.filter((row) => !chunkIds.has(row["chunk_id"]));
+    tables.chunks = tables.chunks.filter((chunk) => chunk["chunk_set_id"] !== id);
+    tables.chunk_sets = tables.chunk_sets.filter((set) => set["id"] !== id);
   }
 
   function versionResult(version: Row, created: boolean): Row {
@@ -291,9 +307,56 @@ export function fakeResearchDb() {
         if (text.includes("\u0000")) return json({ code: "22P05", message: "unsupported Unicode escape sequence", details: null, hint: null }, 400);
         tables.document_pages.push({ build_id: id, page_number: page["page"], view_box: page["viewBox"], rotation: page["rotation"], text, line_boxes: page["lineBoxes"] });
       }
-      for (const element of elements as Row[]) tables.document_elements.push({ build_id: id, ...element });
+      for (const element of elements as Row[]) {
+        const location = element["location"] as Row;
+        tables.document_elements.push({
+          build_id: id, id: element["id"], ordinal: element["ordinal"], kind: element["kind"], section_path: element["sectionPath"] ?? [],
+          text: element["text"], latex: element["latex"] ?? null, label: element["label"] ?? null, html_ref: element["htmlRef"] ?? null,
+          pdf_spans: element["pdfSpans"] ?? [], boxes: element["boxes"] ?? [], location_status: location["status"],
+          location_confidence: location["confidence"], source: element["source"], attrs: element["attrs"] ?? {},
+        });
+      }
       for (const relation of (body["p_relations"] ?? []) as Row[]) tables.element_relations.push({ build_id: id, ...relation });
       return json([{ build_id: id, status: "ready", created: true }]);
+    },
+    insert_chunk_set: (body) => {
+      if (chunkFault.remaining > 0) {
+        chunkFault.remaining -= 1;
+        return json({ code: chunkFault.code ?? "57014", message: "fake chunk set failure", details: null, hint: null }, 500);
+      }
+      const build = tables.document_builds.find((row) => row["id"] === body["p_build_id"] && row["status"] === "ready");
+      if (!build) return json({ code: "23503", message: "the build is not a ready document build", details: null, hint: null }, 409);
+      const chunks = body["p_chunks"];
+      if (!Array.isArray(chunks) || chunks.length === 0) return json({ code: "22023", message: "bad chunk set", details: null, hint: null }, 400);
+      const sameKey = (set: Row) => set["build_id"] === body["p_build_id"] && set["chunker_version"] === body["p_chunker_version"];
+      const existing = tables.chunk_sets.find(sameKey);
+      if (existing && (existing["status"] === "ready" || existing["status"] === "retired")) {
+        return json([{ chunk_set_id: existing["id"], status: existing["status"], created: false, chunk_count: existing["chunk_count"] }]);
+      }
+      if (existing) removeChunkSet(existing["id"]);
+      if ((chunks as Row[]).some((chunk) => !Array.isArray(chunk["pieces"]) || chunk["pieces"].length === 0)) {
+        return json({ code: "23514", message: "chunk set provenance is incomplete: no provenance", details: null, hint: null }, 400);
+      }
+      const id = randomUUID();
+      const ids = new Map<string, string>();
+      for (const chunk of chunks as Row[]) ids.set(`${String(chunk["level"])}:${String(chunk["ordinal"])}`, randomUUID());
+      const children = (chunks as Row[]).filter((chunk) => chunk["level"] === "child");
+      tables.chunk_sets.push({ id, build_id: body["p_build_id"], chunker_version: body["p_chunker_version"], status: "ready", chunk_count: children.length, stats: body["p_stats"], created_at: nowIso() });
+      for (const chunk of chunks as Row[]) {
+        const chunkId = ids.get(`${String(chunk["level"])}:${String(chunk["ordinal"])}`);
+        const parentId = typeof chunk["parentOrdinal"] === "number" ? ids.get(`parent:${chunk["parentOrdinal"]}`) ?? null : null;
+        tables.chunks.push({
+          id: chunkId, chunk_set_id: id, ordinal: chunk["ordinal"], level: chunk["level"], parent_chunk_id: parentId, kind: chunk["kind"],
+          section_path: chunk["sectionPath"], context_header: chunk["contextHeader"], text: chunk["text"], token_estimate: chunk["tokenEstimate"],
+        });
+        for (const piece of chunk["pieces"] as Row[]) {
+          tables.chunk_elements.push({
+            chunk_id: chunkId, build_id: body["p_build_id"], element_id: piece["elementId"], char_start: piece["chunkStart"], char_end: piece["chunkEnd"],
+            element_start: piece["elementStart"], element_end: piece["elementEnd"],
+          });
+        }
+      }
+      return json([{ chunk_set_id: id, status: "ready", created: true, chunk_count: children.length }]);
     },
     acquire_arxiv_request: (body) => { gateCalls.push(`acquire:${String(body["p_token"])}`); return json(true); },
     release_arxiv_request: (body) => { gateCalls.push(`release:${String(body["p_pause_ms"])}`); return json(null); },
@@ -307,7 +370,11 @@ export function fakeResearchDb() {
       const order = params.get("order");
       if (order) {
         const [column, direction] = order.split(".");
-        found = [...found].sort((left, right) => String(left[column]).localeCompare(String(right[column])) * (direction === "desc" ? -1 : 1));
+        const byColumn = (left: Row, right: Row) => {
+          const [a, b] = [left[column], right[column]];
+          return typeof a === "number" && typeof b === "number" ? a - b : String(a).localeCompare(String(b));
+        };
+        found = [...found].sort((left, right) => byColumn(left, right) * (direction === "desc" ? -1 : 1));
       }
       const limit = params.get("limit");
       const limited = limit ? found.slice(0, Number(limit)) : found;
@@ -409,7 +476,7 @@ export function fakeResearchDb() {
     },
   });
 
-  return { client, tables, requests, gateCalls, jobById, objects, storageCalls, storageFault, buildFault };
+  return { client, tables, requests, gateCalls, jobById, objects, storageCalls, storageFault, buildFault, chunkFault };
 }
 
 // ---------------------------------------------------------------------------------------------------------------
