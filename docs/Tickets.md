@@ -573,7 +573,7 @@ The architecture, data model, contracts and full ticket cards are in [`docs/prop
 
 ### T0050 — Evidence assembly, grounded answers and citation validation
 
-- **Status:** PLANNED · **Branch:** `codex/t0050-grounded-answers` · **Depends on:** T0040 (can start with fixture evidence).
+- **Status:** VERIFY — implemented on codex/t0050-grounded-answers; pending review and integration. · **Branch:** `codex/t0050-grounded-answers` · **Depends on:** T0040 (can start with fixture evidence).
 - **Plan:** §8.2–8.5.
 - **Allowed areas:** `src/lib/retrieval/evidence.ts`, `src/lib/research/{answer,citations}.ts`, tests.
 - **Acceptance:**
