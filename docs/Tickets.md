@@ -514,7 +514,7 @@ The architecture, data model, contracts and full ticket cards are in [`docs/prop
 
 ### T0043 — Ingestion job runner
 
-- **Status:** PLANNED · **Branch:** `codex/t0043-ingestion-jobs` · **Depends on:** T0042.
+- **Status:** VERIFY — implemented on `codex/t0043-ingestion-jobs`; verified on a throwaway local PostgreSQL (`docs/verification/T0043.md`). The Vercel preview `after()` hand-off check awaits the owner; pending review and integration. · **Branch:** `codex/t0043-ingestion-jobs` · **Depends on:** T0042.
 - **Plan:** §5.4, §9.2, ADR-09.
 - **Allowed areas:** One migration (jobs, job requests, claim/complete/fail functions), `src/lib/ingestion/jobs.ts`, an HMAC-authenticated internal run route, a daily Vercel cron sweep, tests and verification.
 - **Requirements:** Leased idempotent steps with fencing tokens, backoff, dead-lettering and time-budget hand-off via `after()`.
