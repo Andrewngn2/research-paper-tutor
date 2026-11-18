@@ -498,7 +498,7 @@ The architecture, data model, contracts and full ticket cards are in [`docs/prop
 
 ### T0041 — Retrieval benchmark v0
 
-- **Status:** PLANNED · **Branch:** `codex/t0041-research-benchmark` · **Depends on:** T0040.
+- **Status:** VERIFY — drafted on codex/t0041-research-benchmark; awaiting owner verification of every item. · **Branch:** `codex/t0041-research-benchmark` · **Depends on:** T0040.
 - **Plan:** §12.1–12.2.
 - **Allowed areas:** `fixtures/research/benchmark/`, its README with licenses and provenance, and a validation test.
 - **Requirements:** About 200 items (at least 100 if starting with 6 papers) across the plan's categories. Gold answers are given as page-text spans. Dev/test split. The owner verifies every item.
