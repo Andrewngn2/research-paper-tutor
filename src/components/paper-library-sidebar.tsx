@@ -6,13 +6,15 @@ import StreakCounter from "./streak-counter";
 import FolderTree from "./folder-tree";
 import styles from "./paper-upload.module.css";
 
-export type WorkspaceView = { name: "home" } | { name: "library" } | { name: "results" } | { name: "profile" } | { name: "paper"; paperId: string } | { name: "summary"; paperId: string };
+export type WorkspaceView = { name: "home" } | { name: "research" } | { name: "library" } | { name: "results" } | { name: "profile" } | { name: "paper"; paperId: string } | { name: "summary"; paperId: string };
 
 /** Maps a /dashboard pathname to the workspace page it shows. Unknown paths fall back to home. */
 export function workspaceView(pathname: string): WorkspaceView {
   if (pathname === "/dashboard/papers") return { name: "library" };
   if (pathname === "/dashboard/results") return { name: "results" };
   if (pathname === "/dashboard/profile") return { name: "profile" };
+  // T0053: the research workspace renders its own page; the learning workspace stays mounted but shows nothing.
+  if (pathname === "/dashboard/research" || pathname.startsWith("/dashboard/research/")) return { name: "research" };
   const paper = pathname.match(/^\/dashboard\/papers\/([^/]+)$/);
   if (paper) return { name: "paper", paperId: decodeURIComponent(paper[1]) };
   const summary = pathname.match(/^\/dashboard\/papers\/([^/]+)\/summary$/);

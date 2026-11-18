@@ -1221,6 +1221,8 @@ export default function PaperUpload() {
     );
   }
 
+  // The research workspace (T0053) is its own page; staying mounted keeps drafts and in-flight requests here.
+  if (view.name === "research") return null;
   return (
     <div className={styles.dashboardLayout}>
       <WorkspaceNav

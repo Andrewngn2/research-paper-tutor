@@ -471,8 +471,8 @@ html:has(.landing[data-motion='off']) { scroll-behavior: auto; }
 .dashboard-topbar-title { color: var(--ws-text-3); font-size: 14px; }
 .dashboard-topbar-nav { display: flex; align-items: center; gap: 8px; margin-left: auto; }
 /* T0080: invite-only beta. */
-.beta-feedback-link { display: inline-flex; align-items: center; min-height: 40px; padding: 0 8px; color: var(--ws-text-2); font-size: 13px; font-weight: 600; text-decoration: underline; text-decoration-color: var(--ws-line-strong); text-underline-offset: 4px; }
-.beta-feedback-link:hover { color: var(--ws-text); text-decoration-color: currentColor; }
+.beta-feedback-link, .dashboard-topbar-link { display: inline-flex; align-items: center; min-height: 40px; padding: 0 8px; color: var(--ws-text-2); font-size: 13px; font-weight: 600; text-decoration: underline; text-decoration-color: var(--ws-line-strong); text-underline-offset: 4px; }
+.beta-feedback-link:hover, .dashboard-topbar-link:hover { color: var(--ws-text); text-decoration-color: currentColor; }
 .beta-invite-only { width: min(100% - 32px, 640px); margin: 96px auto; color: var(--ws-text); line-height: 1.7; }
 .beta-invite-only h1 { margin: 8px 0 16px; font-size: clamp(26px, 4vw, 36px); font-weight: 450; line-height: 1.15; letter-spacing: -.03em; }
 .beta-invite-only p { color: var(--ws-text-2); }
