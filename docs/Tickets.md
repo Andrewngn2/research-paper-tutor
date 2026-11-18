@@ -608,7 +608,7 @@ The architecture, data model, contracts and full ticket cards are in [`docs/prop
 
 ### T0054 — Phase 1 evaluation and gate report
 
-- **Status:** PLANNED · **Branch:** `codex/t0054-research-eval` · **Depends on:** T0041, T0049, T0050.
+- **Status:** IN_PROGRESS (harness ready and validated offline with fake vectors; reviewed and integrated on `codex/milestone-16-integration` on 2026-11-18, its follow-ups renumbered F080–F082; awaiting owner benchmark verification and the live run — no acceptance numbers yet, see `docs/evaluation/T0054-baseline.md`) · **Branch:** `codex/t0054-research-eval` · **Depends on:** T0041, T0049, T0050.
 - **Plan:** §12.3–12.6.
 - **Allowed areas:** `scripts/eval/` with an embedding cache, and `docs/evaluation/T0054-baseline.md`.
 - **Acceptance:** Retrieval metrics for experiments E1–E3 on dev and test, a generation sample with an owner audit, and a go/no-go against the Phase 1 exit gate (gold-in-pack ≥ 0.75, citation support ≥ 0.85).

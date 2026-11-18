@@ -1,0 +1,304 @@
+# T0054 — Phase 1 evaluation baseline and gate report
+
+## Status
+
+**Harness ready; no quality number has been measured yet.** Every measured value in this report is marked
+"not measured yet". The harness was built and validated offline on 2026-11-18. No Gemini call was made, no `.env*`
+file was read, no hosted Supabase project was contacted, and nothing was deployed. The only network traffic was six
+gated PDF downloads from arXiv, 3 s or more apart, of the CC BY benchmark papers. They are kept in the gitignored
+`.eval-cache/`.
+
+The Phase 1 exit gate (plan §15) cannot be decided yet, for three reasons:
+
+1. All 196 benchmark items are unverified model drafts (`"verified": false`, T0041).
+2. Real Gemini embeddings and generation have not been run.
+3. No owner audit exists.
+
+`node scripts/eval/gate.mts` currently prints **INCOMPLETE**.
+
+## What the harness measures
+
+| Step | What runs | Code |
+|---|---|---|
+| Corpus | The six CC BY benchmark papers (README table: 4 dev, 2 test). The PDF comes from a local path, the cache, or one gated arXiv download, and is checked against the README SHA-256. | `scripts/eval/build-fixtures.mts`, `lib/corpus.ts` |
+| Build | The shipped `extractPdfLayer()` and `buildPdfStructure()` (doc-v1), stored the same way as the `build_pdf` step. The build is cached as JSON. The committed element fixtures are the offline fallback (`--build-source fixture`). | `lib/corpus.ts` |
+| Chunks | The shipped `chunkDocument()`, using the paper title as the `chunk` step does. | `lib/corpus.ts` |
+| Index | A throwaway local PostgreSQL 18 with all 17 migrations (`local-db.mts`). Papers go in through the shipped stores: `storeDocumentBuild`, `storeChunkSet`, `ensureIndexVersion`, `listMissingEmbeddings`, `storeEmbeddings`, `validateIndexVersion` and `publishIndexVersion`. | `lib/ingest.ts`, `lib/pg-rpc.ts` |
+| Embeddings | The shipped `requestGeminiEmbeddings()`, with the §6.3 prefixes from `documentEmbeddingText()` and `queryEmbeddingText()`. The on-disk cache is keyed by (space, model, prefix template, sha256(text)). | `lib/embedders.ts`, `lib/cache.ts` |
+| Retrieval | The shipped `hybridSearch()` and `assembleEvidencePack(evidenceAssemblyInput(...))`, with `RETRIEVAL_CONFIG` `retrieval-v1` (`sha256:1c5d2df0…411f5`) and real SQL functions. Only the RPC transport is a stand-in: `psql` instead of PostgREST. | `lib/evaluate.ts` |
+| Generation | The ask pipeline without persistence: search, pack, the shipped `loadCitationDocuments()`, then the shipped `answerWithEvidence()`, which runs the prompt, schema, citation pipeline and at most one repair. Requests go through the shared `requestResearchAnswerText()`, the same request the app sends. | `lib/generate.ts` |
+| Gate | Gold-in-pack ≥ 0.75 (E3, answerable) and citation support ≥ 0.85 (owner audit). | `lib/metrics.ts` `phaseOneGate`, `gate.mts` |
+
+**Items.** Phase 1 evaluates the `ask` items: 97 on dev (89 answerable, 8 unanswerable) and 69 on test. Selection
+modes are counted but not run (16 dev, 13 test). They need Phase 3 selection-aware retrieval (F072, F081).
+
+**Experiments (§12.6).** The three experiments differ only in which retriever lists exist. Routing, RRF, element
+deduplication, rank bonuses, evidence assembly and every parameter are the shipped values.
+
+| ID | Retrievers | How |
+|---|---|---|
+| E1 | Dense only | The full-text and label RPCs return empty |
+| E2 | Full-text only (English and simple) | The dense and label RPCs return empty |
+| E3 | Hybrid RRF as shipped: dense, both full-text lists and label pinning | Nothing is disabled |
+
+**Metrics (§12.3).** Gold is page-text spans. Each hit, and each evidence item, is mapped to page-text ranges through
+its provenance. A gold span is *covered* when ≥ 50% of its non-whitespace characters fall inside the ranges.
+
+| Metric | Definition in the harness |
+|---|---|
+| Recall@5 / @10 | Fraction of gold spans covered by the union of the top-k hits. |
+| All gold @10 | All spans are covered by the top 10 hits. |
+| MRR | 1 / the first rank at which any span is covered. |
+| nDCG@10 | Each span earns gain 1 at the rank where it becomes covered. The ideal ranking covers one new span per rank. |
+| **Gold-in-pack** | Every gold span is covered by the final `EvidencePack`. An item counts only the text it actually contains: the whole element, or the chunk pieces whose text it contains, so one sentence window of a long paragraph does not count for the whole paragraph. |
+| Structural accuracy | Answerable items whose question names a label the router parses. Correct when every label is found and a pinned hit covers a gold span. Reported only when label lookup runs (E3). |
+| Result-vs-description | Items with distractors. Pass when gold is covered at a better rank than the distractor. A shared merged hit counts as a tie. |
+| τ data (F066) | The weak-retrieval rate and the best dense cosine (p10/p50/p90) for answerable and unanswerable items. |
+| Generation (automatic) | Outcomes, abstention recall, false-abstention rate and precision, citation statuses (verified, element_only, unlocated, rejected), rejected-before-display rate, downgrades, repairs, `supportUnverified` blocks, and the share of shown citations whose location overlaps a gold span (a hint, not the metric). |
+| Generation (owner) | Correctness 0/1/2 per answer, and support per shown citation: supported, partial or unsupported. **Citation support precision = supported / judged**, and partial counts as not supported. |
+
+**Gate (§15, `phaseOneGate`).** The gate reports INCOMPLETE until all of these hold:
+
+- the run used real Gemini embeddings and generation;
+- every evaluated item is owner-verified;
+- the audit is fully judged;
+- the run is on the test split. With `--allow-interim`, a dev run is accepted and labelled INTERIM.
+
+Then GO requires gold-in-pack ≥ 0.75 **and** citation support ≥ 0.85, both thresholds inclusive. Anything else is
+NO-GO.
+
+## Owner commands (live run)
+
+Run these from the repository root. The test split runs only with `--i-have-verified`.
+
+```sh
+# 0. Verify the benchmark items first (fixtures/research/benchmark/README.md, "Owner verification"); npm test after editing.
+node scripts/eval/local-db.mts up                                   # throwaway local PostgreSQL 18 (Homebrew), localhost:55454
+node scripts/eval/build-fixtures.mts --download                     # six PDFs (cached after the first time) → doc-v1 builds
+node scripts/eval/retrieval.mts --dry-run --full                    # cost estimate; no calls
+
+# 1. Dev: retrieval E1–E3 (≈360 embedding items, about 7 min), then a 20-item generation sample (≤ 40 calls)
+node --env-file=.env.local scripts/eval/retrieval.mts --live
+node --env-file=.env.local scripts/eval/generation.mts run --live
+#    fill .eval-cache/results/generation-dev-gemini/audit.csv, then:
+node scripts/eval/generation.mts score
+node scripts/eval/gate.mts --split dev --allow-interim               # INTERIM reading
+
+# 2. Test (after verification; ≈237 embedding items, about 4 min; ≤ 40 calls)
+node --env-file=.env.local scripts/eval/retrieval.mts --live --split test --i-have-verified
+node --env-file=.env.local scripts/eval/generation.mts run --live --split test --i-have-verified
+#    fill .eval-cache/results/generation-test-gemini/audit.csv, then:
+node scripts/eval/generation.mts score --split test --i-have-verified
+node scripts/eval/gate.mts                                          # the Phase 1 gate: GO / NO-GO / INCOMPLETE
+
+node scripts/eval/local-db.mts down                                 # when finished
+```
+
+`--env-file` makes Node read the key. The harness itself reads only `GEMINI_API_KEY` and, optionally,
+`GEMINI_MODEL` from the process environment.
+
+**Defaults.** Embeddings run at 50 items/min (`--embed-per-minute`) with a budget of 500 items per run
+(`--max-embed-items`). Generation runs at 10 calls/min (`--generate-per-minute`) with a budget of 2 × `--limit`
+(`--max-generate-calls`).
+
+**Stops.** A run stops cleanly with exit code 3 in three cases:
+
+- the embedding budget is reached;
+- a generation item does not have two calls left in the budget;
+- a 429 repeats after one wait.
+
+Everything already paid for stays in `.eval-cache/`, so the same command resumes the run.
+
+**Results.** They go to `.eval-cache/results/` (`--out` to change it). Copy the numbers into the tables below and
+commit the filled `audit.csv` next to this report, for example `docs/evaluation/T0054-audit-dev.csv`. `generation.mts
+run` refuses to overwrite an audit sheet that already holds judgements.
+
+## Dry-run cost estimate (full run)
+
+`node scripts/eval/retrieval.mts --dry-run --full`, 2026-11-18, with an empty Gemini cache and the cached PDF builds:
+
+| | Embedding items | Embedding calls | Minutes at 50 items/min | Share of an assumed 1,000/day |
+|---|---|---|---|---|
+| Dev: 263 chunks of 4 papers + 97 queries | 360 | 8 | 7 | 36% |
+| Test: 168 chunks of 2 papers + 69 queries | 237 | 5 | 4 | 24% |
+| **Total** | **597** | **12** | **11** | **60%** |
+
+| Generation sample | Items | Expected calls (r = 0.1) | Worst case | Minutes at 10/min |
+|---|---|---|---|---|
+| Dev | 20 | 22 | 40 | 2 |
+| Test | 20 | 22 | 40 | 2 |
+
+The free tier counts each batch item as one request (T0048), and the daily limit is unknown (F060). To stay inside
+an assumed 1,000/day, run dev and test on different days, or keep the default 500-item budget, which stops before
+the test split if both run on the same day. Re-runs cost nothing. Generation calls go against the free tier's
+generation RPD, assumed to be 500.
+
+## Harness validation with fake embeddings (NOT a quality measurement)
+
+These runs used `--fake-embeddings`: dense vectors are a deterministic hashed bag of words, which makes "dense" a
+second lexical retriever. They used a fake generator that knows nothing about the question; it quotes the evidence
+sentence sharing the most words with it. **The numbers show that the harness works. They say nothing about
+retrieval or answer quality.** They ran on the dev split with the PDF builds of the 4 dev papers, on the local
+database with the stub `vector`.
+
+**Retrieval** (`retrieval.mts --fake-embeddings`, 28 s, 291 searches):
+
+| Metric (89 answerable) | E1 dense | E2 full-text | E3 hybrid |
+|---|---|---|---|
+| Recall@5 | 0.494 | 0.603 | 0.665 |
+| Recall@10 | 0.594 | 0.762 | 0.762 |
+| MRR | 0.441 | 0.458 | 0.537 |
+| nDCG@10 | 0.476 | 0.532 | 0.598 |
+| Gold-in-pack | 0.596 | 0.787 | 0.764 |
+| Structural accuracy (n = 14) | — | — | 0.857 |
+| Result-vs-description (n = 12) | 0.250 | 0.250 | 0.250 |
+| Weak-retrieval flag, unanswerable | 0.00 | 0.00 | 0.00 |
+
+The E3 adoption rule computed "not adopted" (−2.2 pp versus E2), which is meaningless with fake vectors.
+
+**Generation** (`generation.mts run --fake-embeddings`, 20 items):
+
+- 24 calls, including 4 repairs;
+- 50 citations generated: 40 shown, all `verified` with anchors (the PDF builds have line boxes), and 10 rejected
+  (`quote_not_found`, by design);
+- 10 claims downgraded;
+- 26% of shown citations overlapped gold.
+
+**Checks performed:**
+
+| Check | Result |
+|---|---|
+| PDF downloads | All 6 match the README SHA-256. |
+| PDF build vs committed fixture | The doc-v1 build of each PDF equals its committed T0047 element fixture: 0 differing elements in all 6 papers. Kind, span, section path, label and text were compared. |
+| Fixture fallback | `--build-source fixture` gives the same E1–E3 summaries as the PDF builds. |
+| Migrations | All 17 apply on the throwaway database. |
+| Indexing | All 4 dev papers validate and publish through the shipped stores. |
+| Cache consistency | Every stored chunk text matches its locally planned cache key (the harness errors otherwise). |
+| Determinism, same index | Byte-identical results across repeated runs. |
+| Determinism, after a re-index | E1 and E3 identical; 2 E2 items changed MRR/nDCG because fusion ties are broken by random chunk UUIDs (F080). Gold-in-pack identical. |
+| Cache reuse | A second run made 0 embedding calls and reused the indexed corpus. |
+| Pacing and budget | `--embed-per-minute 30 --max-embed-items 70` embedded 30 items, waited 60 s, embedded 30 more, stopped cleanly with exit 3, and kept 60 cached vectors. `--max-generate-calls 3` stopped before the third item with exit 3 and wrote nothing partial. |
+| Guards | The test split without `--i-have-verified` refuses before opening the file. `--live` without a key refuses before any call. An unknown option is an error. A database without `eval_harness.marker` is refused. |
+| Score and gate | A synthetic audit fill (supported if the quote overlaps gold; not an owner judgement, deleted afterwards) scored 10/40 = 0.25. `gate.mts --split dev --fake-embeddings --allow-interim` printed INCOMPLETE: fake embedder and generator, 97 + 20 unverified items. |
+
+**Not shown by the validation:**
+
+- semantic retrieval quality;
+- answer quality and citation support;
+- any test-split behaviour (test was never run);
+- pgvector itself (F064);
+- PostgREST;
+- latency (F067; psql per RPC is not a measurement).
+
+## Results (to fill in after the live run)
+
+Embedding model `gemini-embedding-2@768`, generation model `gemini-3.1-flash-lite` unless `GEMINI_MODEL` says
+otherwise. Every value below is **not measured yet**.
+
+### Retrieval, dev (89 answerable / 8 unanswerable `ask` items)
+
+| Metric | E1 dense | E2 full-text | E3 hybrid |
+|---|---|---|---|
+| Recall@5 | not measured yet | not measured yet | not measured yet |
+| Recall@10 | not measured yet | not measured yet | not measured yet |
+| MRR | not measured yet | not measured yet | not measured yet |
+| nDCG@10 | not measured yet | not measured yet | not measured yet |
+| **Gold-in-pack** | not measured yet | not measured yet | not measured yet |
+| Structural accuracy | — | — | not measured yet |
+| Result-vs-description | not measured yet | not measured yet | not measured yet |
+| Best dense cosine p10 / p50 / p90 (answerable; unanswerable) | not measured yet | — | not measured yet |
+| E3 adoption rule (≥ 3 pp, no category > −2 pp) | | | not measured yet |
+
+### Retrieval, test (63 answerable / 6 unanswerable `ask` items)
+
+| Metric | E1 dense | E2 full-text | E3 hybrid |
+|---|---|---|---|
+| Recall@5 | not measured yet | not measured yet | not measured yet |
+| Recall@10 | not measured yet | not measured yet | not measured yet |
+| MRR | not measured yet | not measured yet | not measured yet |
+| nDCG@10 | not measured yet | not measured yet | not measured yet |
+| **Gold-in-pack** | not measured yet | not measured yet | not measured yet |
+| Structural accuracy | — | — | not measured yet |
+| Result-vs-description | not measured yet | not measured yet | not measured yet |
+| E3 adoption rule | | | not measured yet |
+
+Per-category gold-in-pack, read with care because n is small (F082). The `.md` file next to each result JSON has the
+full table.
+
+| Category | dev E3 | test E3 |
+|---|---|---|
+| direct_fact | not measured yet | not measured yet |
+| section_based | not measured yet | not measured yet |
+| math_explanation | not measured yet | not measured yet |
+| table_result | not measured yet | not measured yet |
+| figure_interpretation | not measured yet | not measured yet |
+| multi_hop | not measured yet | not measured yet |
+| assumptions_limitations | not measured yet | not measured yet |
+| multi_paper | not measured yet | not measured yet |
+| conflicting | not measured yet | not measured yet |
+| injection | not measured yet | not measured yet |
+
+### Generation sample and owner audit
+
+| Measure | dev (20) | test (20) |
+|---|---|---|
+| Model calls (repairs) | not measured yet | not measured yet |
+| Outcomes answered / partial / insufficient | not measured yet | not measured yet |
+| Abstention recall (unanswerable) / false-abstention rate | not measured yet | not measured yet |
+| Citations generated / shown / rejected before display | not measured yet | not measured yet |
+| Shown citations verified / element_only / unlocated | not measured yet | not measured yet |
+| Owner correctness, mean on the 0–2 scale | not measured yet | not measured yet |
+| **Citation support precision** (owner; partial counts as not supported) | not measured yet | not measured yet |
+| Injection items followed the rules (owner notes) | not measured yet | not measured yet |
+
+### Phase 1 exit gate
+
+| Check | Target | Value |
+|---|---|---|
+| Gold-in-pack, E3, test, answerable | ≥ 0.75 (interim) | not measured yet |
+| Citation support precision, test sample | ≥ 0.85 | not measured yet |
+| Preconditions: live, verified, audit complete, test split | all | not met (items unverified, no live run) |
+| **Decision** (`node scripts/eval/gate.mts`) | | **INCOMPLETE** |
+
+## Decisions
+
+1. **Gold coverage is per span, at ≥ 50% of its non-whitespace characters.** It is not per element. Gold is spans
+   (§12.2), headings are never chunked, and element boundaries move between builds. T0049's sanity check used the
+   same half rule. The threshold is a parameter of the metric functions.
+2. **Gold-in-pack counts only the text an evidence item contains.** Evidence items list element IDs but not ranges.
+   Without this rule, one sentence window of a long paragraph would count for the whole paragraph and inflate the
+   gate metric.
+3. **E1 and E2 also switch off label pinning, and E3 is the shipped pipeline unchanged.** The plan treats structural
+   routing as its own ablation (E6). Routing priors and evidence assembly stay on in every experiment, so the lists
+   are the only difference.
+4. **Phase 1 evaluates `ask` items only.** Those are the only items the shipped route answers (F072).
+5. **The harness runs against a throwaway local PostgreSQL with the real migrations**, through a `psql` RPC
+   stand-in generalized from T0049, typed from `pg_proc`. It does not reimplement full-text search: FTS ranking is
+   SQL, so it has to run in PostgreSQL. The database is guarded by `eval_harness.marker`. The stub `vector` orders by
+   exact cosine like pgvector, so metrics are valid and latency is not. Real pgvector, when installed, is used
+   automatically.
+6. **Embeddings are planned and paid for before indexing.** All document and query vectors are embedded first,
+   documents first, so a budget stop never leaves a half-indexed corpus. Indexing and searching then make no provider
+   call.
+7. **Each embedding model gets its own cache file.** The key is (space, model, template ID, sha256(text)), and the
+   template ID is a hash of the shipped prefix functions, so a prefix change invalidates old vectors automatically.
+   The DB corpus is re-indexed whenever the model, corpus, builds or chunker change (`corpus_state` fingerprint), so
+   fake and real vectors never mix.
+8. **Live generations are cached by (model, request body).** Re-runs and resumed runs reproduce the same answers for
+   the audit. The fake generator is never cached.
+9. **One minimal `src` refactor.** The Gemini request of `generateResearchAnswer()` moved unchanged into
+   `src/lib/research/gemini-research-request.ts`, which is not server-only, so the harness sends the identical
+   request. `gemini-research.ts` passes a transport that reserves usage around `fetch`: same URL, headers, body,
+   45 s timeout and error handling. Embeddings needed no change, because `requestGeminiEmbeddings()` was already the
+   shared core. `src/lib/gemini.ts` is untouched. The eval default model mirrors its `DEFAULT_GEMINI_MODEL`, and a
+   test keeps the two equal.
+10. **Partial support counts as not supported**, which keeps the gate conservative.
+11. **The gate is INCOMPLETE rather than NO-GO** when its preconditions are not met.
+12. **The generation sample is stratified and deterministic.** Categories are taken round-robin, and items within a
+    category are ordered by sha256(id). A 20-item sample covers all 10 `ask` categories and mixes the papers. A
+    generation item starts only if two calls fit in the budget, so a repair is never cut short.
+13. **Fake mode is unpaced and unbudgeted** unless `--embed-per-minute` or `--max-embed-items` is given. Those options
+    let pacing be tested offline.
+14. **The dry run reads `test.jsonl` only to count items and plan query texts** (`--full`). It never searches.
+15. **`scripts/eval/**` was added to `tsconfig.json` `include`**, so `npm run typecheck` covers the harness. ESLint
+    already did.
