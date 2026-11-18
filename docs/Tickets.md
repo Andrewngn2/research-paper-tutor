@@ -601,7 +601,7 @@ The architecture, data model, contracts and full ticket cards are in [`docs/prop
 
 ### T0053 — Research workspace page
 
-- **Status:** PLANNED · **Branch:** `codex/t0053-research-workspace` · **Depends on:** T0051, T0052.
+- **Status:** VERIFY — implemented on `codex/t0053-research-workspace`; preview-checked with fixture data; Scenarios 1 and 9 on a disposable project await the owner (`docs/verification/T0053.md`). · **Branch:** `codex/t0053-research-workspace` · **Depends on:** T0051, T0052.
 - **Plan:** §3.1, §8.4, §10.2.
 - **Allowed areas:** One research page behind `RESEARCH_WORKSPACE_ENABLED`; arXiv submit with progress; viewer plus chat panel reusing `split-reader`; block-type rendering; citation chips; "location not found" and insufficient-evidence states; tests.
 - **Acceptance:** A real paper goes from submission to a cited answer to a citation jump in the preview (plan Scenarios 1 and 9).

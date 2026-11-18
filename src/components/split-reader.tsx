@@ -40,7 +40,7 @@ function storeWidth(width: number) {
  * Puts `pane` beside `children` with a resizable divider. With no pane, it renders only `children`
  * in the same position, so switching the split on or off never remounts the content.
  */
-export function SplitReader({ pane, children }: { pane: ReactNode; children: ReactNode }) {
+export function SplitReader({ pane, children, dividerLabel = "Resize passage" }: { pane: ReactNode; children: ReactNode; dividerLabel?: string }) {
   const paneId = useId();
   const containerRef = useRef<HTMLDivElement>(null);
   // The pane only appears after a client-side measurement, so reading storage here never changes the server markup.
@@ -108,7 +108,7 @@ export function SplitReader({ pane, children }: { pane: ReactNode; children: Rea
       aria-valuemin={SPLIT_MIN}
       aria-valuemax={SPLIT_MAX}
       aria-valuenow={Math.round(width)}
-      aria-label="Resize passage"
+      aria-label={dividerLabel}
       aria-controls={paneId}
       tabIndex={0}
       onPointerDown={onPointerDown}
