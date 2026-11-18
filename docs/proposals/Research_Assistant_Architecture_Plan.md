@@ -1939,4 +1939,3 @@ Revisions made during this review: chunking was split from embedding (`chunk_set
 - W3C Web Annotation selectors: https://www.w3.org/TR/annotation-model/#text-quote-selector · PDF.js text normalization: https://github.com/mozilla/pdf.js/blob/master/src/display/api.js
 
 Facts marked "not verified" in the body were not confirmed from a primary source: Gemini free-tier numbers, Cohere prices, Supabase Queues plan scope, arXiv CORS behavior, Vercel Hobby log retention, Vercel Hobby commercial-use terms, and the project's installed pgvector version.
-
