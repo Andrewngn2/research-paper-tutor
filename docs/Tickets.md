@@ -533,7 +533,7 @@ The architecture, data model, contracts and full ticket cards are in [`docs/prop
 
 ### T0045 — Source download and storage
 
-- **Status:** VERIFY — implemented on `codex/t0045-research-sources` (from `codex/milestone-16-integration` @ `3bc24c6`); no migration; pending review, the hosted disposable-project Storage check and merge to `main`. · **Branch:** `codex/t0045-research-sources` · **Depends on:** T0044.
+- **Status:** VERIFY — implemented on `codex/t0045-research-sources` (from `codex/milestone-16-integration` @ `3bc24c6`); no migration; reviewed and integrated on `codex/milestone-16-integration` (database checks rerun independently on 2026-11-18); pending owner review, the hosted disposable-project Storage check and merge to `main`. · **Branch:** `codex/t0045-research-sources` · **Depends on:** T0044.
 - **Plan:** §5.3–5.4.
 - **Allowed areas:** `download_pdf`, `download_html` and `store` steps; content-addressed storage; `GET /api/research/papers/[pvId]/pdf` with license-based delivery per G1; tests.
 - **Acceptance:** One stored object per hash, reused by a second user. HTML absence is non-fatal. Delivery follows G1.
