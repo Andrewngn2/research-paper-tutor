@@ -1,0 +1,58 @@
+{
+  "id": "synth-eq-001",
+  "schemaVersion": 1,
+  "split": "dev",
+  "category": "highlighted_equation",
+  "mode": "explain_equation",
+  "question": "What does each factor in this update mean?",
+  "papers": [
+    {
+      "arxivId": "2609.00622",
+      "version": 1
+    }
+  ],
+  "selection": {
+    "type": "pdf_region",
+    "paper": {
+      "arxivId": "2609.00622",
+      "version": 1
+    },
+    "page": 1,
+    "rect": [
+      70,
+      612,
+      239,
+      626
+    ],
+    "intent": "equation"
+  },
+  "gold": {
+    "spans": [
+      {
+        "paper": {
+          "arxivId": "2609.00622",
+          "version": 1
+        },
+        "page": 1,
+        "start": 324,
+        "end": 357
+      },
+      {
+        "paper": {
+          "arxivId": "2609.00622",
+          "version": 1
+        },
+        "page": 1,
+        "start": 303,
+        "end": 323
+      }
+    ],
+    "latex": [
+      "w_t = w_{t-1}\\, p(y_t \\mid x_t)"
+    ],
+    "expectAbstention": false,
+    "expectDisagreement": false
+  },
+  "annotator": "owner",
+  "verified": true
+}

@@ -1,0 +1,728 @@
+{
+  "build": {
+    "id": "22222222-2222-4222-8222-222222222222",
+    "paperVersionId": "11111111-1111-4111-8111-111111111111",
+    "builderVersion": "doc-v1",
+    "extractorVersion": "pdfjs-6.4.299/pt-v1",
+    "pdfSha256": "18086409d0c6a84f23d4359696871d6568f99e93f05f013a3a07ffe614cbc36b",
+    "htmlSha256": "0c6542bdd0b5a5b4254af5e6d2899a2525e0146cf51e65c3e986b6edf7b6ddb6",
+    "quality": {
+      "pageCount": 2,
+      "textCoverage": 0.98,
+      "alignedParagraphs": 1,
+      "locatedEquations": 1,
+      "locatedCaptions": 1,
+      "warnings": [
+        "footnote1 is unlocated"
+      ]
+    }
+  },
+  "metadata": {
+    "arxivId": "2609.00622",
+    "version": 1,
+    "title": "Synthetic Notes on Sequential Filtering",
+    "authors": [
+      "A. Author",
+      "B. Author"
+    ],
+    "licenseUrl": "http://creativecommons.org/licenses/by/4.0/"
+  },
+  "pages": [
+    {
+      "page": 1,
+      "viewBox": [
+        0,
+        0,
+        612,
+        792
+      ],
+      "rotation": 0,
+      "text": "Synthetic Notes on Sequential Filtering\nA. Author, B. Author\nWe describe a toy ﬁlter whose resam-\npling threshold is 0 . 10 of the particle count.\n 1 Introduction\nThe ﬁlter keeps N particles and reweights them at each step.\nResampling happens when the effective size falls below the threshold.\n2 Method\nThe weight update is\n𝑤𝑡 = 𝑤𝑡−1 𝑝(𝑦𝑡 | 𝑥𝑡) (1)\nTable 1: Effective size per run.\nRun ESS\nA 0.42\n",
+      "lineBoxes": [
+        [
+          0,
+          39,
+          72,
+          740,
+          267,
+          750
+        ],
+        [
+          40,
+          60,
+          72,
+          726,
+          172,
+          736
+        ],
+        [
+          61,
+          97,
+          72,
+          712,
+          252,
+          722
+        ],
+        [
+          98,
+          146,
+          72,
+          698,
+          312,
+          708
+        ],
+        [
+          147,
+          162,
+          72,
+          684,
+          147,
+          694
+        ],
+        [
+          163,
+          223,
+          72,
+          670,
+          372,
+          680
+        ],
+        [
+          224,
+          293,
+          72,
+          656,
+          417,
+          666
+        ],
+        [
+          294,
+          302,
+          72,
+          642,
+          112,
+          652
+        ],
+        [
+          303,
+          323,
+          72,
+          628,
+          172,
+          638
+        ],
+        [
+          324,
+          357,
+          72,
+          614,
+          237,
+          624
+        ],
+        [
+          358,
+          390,
+          72,
+          600,
+          232,
+          610
+        ],
+        [
+          391,
+          398,
+          72,
+          586,
+          107,
+          596
+        ],
+        [
+          399,
+          405,
+          72,
+          572,
+          102,
+          582
+        ]
+      ]
+    },
+    {
+      "page": 2,
+      "viewBox": [
+        0,
+        0,
+        612,
+        792
+      ],
+      "rotation": 0,
+      "text": "3 Results\nWith the threshold set to 0.10, run A kept an effective size of 0.42.\nWe did not test adaptive thresholds.\nReferences\n[1] C. Writer. A made-up survey of filters. 2020.\n",
+      "lineBoxes": [
+        [
+          0,
+          9,
+          72,
+          740,
+          117,
+          750
+        ],
+        [
+          10,
+          79,
+          72,
+          726,
+          417,
+          736
+        ],
+        [
+          80,
+          116,
+          72,
+          712,
+          252,
+          722
+        ],
+        [
+          117,
+          127,
+          72,
+          698,
+          122,
+          708
+        ],
+        [
+          128,
+          177,
+          72,
+          684,
+          317,
+          694
+        ]
+      ]
+    }
+  ],
+  "elements": [
+    {
+      "id": "el_000000",
+      "ordinal": 0,
+      "kind": "title",
+      "sectionPath": [],
+      "text": "Synthetic Notes on Sequential Filtering",
+      "pdfSpans": [
+        {
+          "page": 1,
+          "start": 0,
+          "end": 39
+        }
+      ],
+      "boxes": [
+        {
+          "page": 1,
+          "x0": 72,
+          "y0": 740,
+          "x1": 267,
+          "y1": 750
+        }
+      ],
+      "location": {
+        "status": "exact",
+        "confidence": 1
+      },
+      "source": "pdf"
+    },
+    {
+      "id": "el_000001",
+      "ordinal": 1,
+      "kind": "author_block",
+      "sectionPath": [],
+      "text": "A. Author, B. Author",
+      "pdfSpans": [
+        {
+          "page": 1,
+          "start": 40,
+          "end": 60
+        }
+      ],
+      "boxes": [
+        {
+          "page": 1,
+          "x0": 72,
+          "y0": 726,
+          "x1": 172,
+          "y1": 736
+        }
+      ],
+      "location": {
+        "status": "exact",
+        "confidence": 1
+      },
+      "source": "pdf"
+    },
+    {
+      "id": "el_000002",
+      "ordinal": 2,
+      "kind": "abstract",
+      "sectionPath": [],
+      "text": "We describe a toy ﬁlter whose resam- pling threshold is 0 . 10 of the particle count.",
+      "pdfSpans": [
+        {
+          "page": 1,
+          "start": 61,
+          "end": 411
+        }
+      ],
+      "boxes": [
+        {
+          "page": 1,
+          "x0": 72,
+          "y0": 698,
+          "x1": 312,
+          "y1": 722
+        }
+      ],
+      "location": {
+        "status": "exact",
+        "confidence": 1
+      },
+      "source": "pdf"
+    },
+    {
+      "id": "el_000003",
+      "ordinal": 3,
+      "kind": "heading",
+      "sectionPath": [],
+      "text": "1 Introduction",
+      "pdfSpans": [
+        {
+          "page": 1,
+          "start": 148,
+          "end": 162
+        }
+      ],
+      "boxes": [
+        {
+          "page": 1,
+          "x0": 72,
+          "y0": 684,
+          "x1": 147,
+          "y1": 694
+        }
+      ],
+      "location": {
+        "status": "exact",
+        "confidence": 1
+      },
+      "source": "pdf",
+      "label": "1"
+    },
+    {
+      "id": "el_000004",
+      "ordinal": 4,
+      "kind": "paragraph",
+      "sectionPath": [
+        "el_000003"
+      ],
+      "text": "The ﬁlter keeps N particles and reweights them at each step. Resampling happens when the effective size falls below the threshold.",
+      "pdfSpans": [
+        {
+          "page": 1,
+          "start": 163,
+          "end": 293
+        }
+      ],
+      "boxes": [
+        {
+          "page": 1,
+          "x0": 72,
+          "y0": 656,
+          "x1": 417,
+          "y1": 680
+        }
+      ],
+      "location": {
+        "status": "exact",
+        "confidence": 1
+      },
+      "source": "pdf"
+    },
+    {
+      "id": "el_000005",
+      "ordinal": 5,
+      "kind": "heading",
+      "sectionPath": [],
+      "text": "2 Method",
+      "pdfSpans": [
+        {
+          "page": 1,
+          "start": 294,
+          "end": 302
+        }
+      ],
+      "boxes": [
+        {
+          "page": 1,
+          "x0": 72,
+          "y0": 642,
+          "x1": 112,
+          "y1": 652
+        }
+      ],
+      "location": {
+        "status": "exact",
+        "confidence": 1
+      },
+      "source": "pdf",
+      "label": "2"
+    },
+    {
+      "id": "el_000006",
+      "ordinal": 6,
+      "kind": "paragraph",
+      "sectionPath": [
+        "el_000005"
+      ],
+      "text": "The weight update is",
+      "pdfSpans": [
+        {
+          "page": 1,
+          "start": 303,
+          "end": 323
+        }
+      ],
+      "boxes": [
+        {
+          "page": 1,
+          "x0": 72,
+          "y0": 628,
+          "x1": 172,
+          "y1": 638
+        }
+      ],
+      "location": {
+        "status": "exact",
+        "confidence": 1
+      },
+      "source": "pdf"
+    },
+    {
+      "id": "el_000007",
+      "ordinal": 7,
+      "kind": "equation",
+      "sectionPath": [
+        "el_000005"
+      ],
+      "text": "𝑤𝑡 = 𝑤𝑡−1 𝑝(𝑦𝑡 | 𝑥𝑡) (1)",
+      "pdfSpans": [
+        {
+          "page": 1,
+          "start": 324,
+          "end": 357
+        }
+      ],
+      "boxes": [
+        {
+          "page": 1,
+          "x0": 72,
+          "y0": 614,
+          "x1": 237,
+          "y1": 624
+        }
+      ],
+      "location": {
+        "status": "aligned",
+        "confidence": 0.97
+      },
+      "source": "aligned",
+      "label": "(1)",
+      "latex": "w_t = w_{t-1}\\, p(y_t \\mid x_t)",
+      "htmlRef": "S2.E1"
+    },
+    {
+      "id": "el_000008",
+      "ordinal": 8,
+      "kind": "table_caption",
+      "sectionPath": [
+        "el_000005"
+      ],
+      "text": "Table 1: Effective size per run.",
+      "pdfSpans": [
+        {
+          "page": 1,
+          "start": 358,
+          "end": 390
+        }
+      ],
+      "boxes": [
+        {
+          "page": 1,
+          "x0": 72,
+          "y0": 600,
+          "x1": 232,
+          "y1": 610
+        }
+      ],
+      "location": {
+        "status": "exact",
+        "confidence": 1
+      },
+      "source": "pdf",
+      "label": "Table 1"
+    },
+    {
+      "id": "el_000009",
+      "ordinal": 9,
+      "kind": "table",
+      "sectionPath": [
+        "el_000005"
+      ],
+      "text": "Run ESS A 0.42",
+      "pdfSpans": [
+        {
+          "page": 1,
+          "start": 391,
+          "end": 405
+        }
+      ],
+      "boxes": [
+        {
+          "page": 1,
+          "x0": 72,
+          "y0": 572,
+          "x1": 107,
+          "y1": 596
+        }
+      ],
+      "location": {
+        "status": "exact",
+        "confidence": 1
+      },
+      "source": "pdf",
+      "label": "Table 1",
+      "attrs": {
+        "type": "table",
+        "schemaVersion": 1,
+        "captionId": "el_000008",
+        "rows": [
+          [
+            {
+              "text": "Run",
+              "header": true,
+              "rowSpan": 1,
+              "colSpan": 1
+            },
+            {
+              "text": "ESS",
+              "header": true,
+              "rowSpan": 1,
+              "colSpan": 1
+            }
+          ],
+          [
+            {
+              "text": "A",
+              "header": false,
+              "rowSpan": 1,
+              "colSpan": 1
+            },
+            {
+              "text": "0.42",
+              "header": false,
+              "rowSpan": 1,
+              "colSpan": 1
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "id": "el_000010",
+      "ordinal": 10,
+      "kind": "heading",
+      "sectionPath": [],
+      "text": "3 Results",
+      "pdfSpans": [
+        {
+          "page": 2,
+          "start": 0,
+          "end": 9
+        }
+      ],
+      "boxes": [
+        {
+          "page": 2,
+          "x0": 72,
+          "y0": 740,
+          "x1": 117,
+          "y1": 750
+        }
+      ],
+      "location": {
+        "status": "exact",
+        "confidence": 1
+      },
+      "source": "pdf",
+      "label": "3"
+    },
+    {
+      "id": "el_000011",
+      "ordinal": 11,
+      "kind": "paragraph",
+      "sectionPath": [
+        "el_000010"
+      ],
+      "text": "With the threshold set to 0.10, run A kept an effective size of 0.42.",
+      "pdfSpans": [
+        {
+          "page": 2,
+          "start": 10,
+          "end": 79
+        }
+      ],
+      "boxes": [
+        {
+          "page": 2,
+          "x0": 72,
+          "y0": 726,
+          "x1": 417,
+          "y1": 736
+        }
+      ],
+      "location": {
+        "status": "exact",
+        "confidence": 1
+      },
+      "source": "pdf"
+    },
+    {
+      "id": "el_000012",
+      "ordinal": 12,
+      "kind": "paragraph",
+      "sectionPath": [
+        "el_000010"
+      ],
+      "text": "We did not test adaptive thresholds.",
+      "pdfSpans": [
+        {
+          "page": 2,
+          "start": 80,
+          "end": 116
+        }
+      ],
+      "boxes": [
+        {
+          "page": 2,
+          "x0": 72,
+          "y0": 712,
+          "x1": 252,
+          "y1": 722
+        }
+      ],
+      "location": {
+        "status": "exact",
+        "confidence": 1
+      },
+      "source": "pdf"
+    },
+    {
+      "id": "el_000013",
+      "ordinal": 13,
+      "kind": "heading",
+      "sectionPath": [],
+      "text": "References",
+      "pdfSpans": [
+        {
+          "page": 2,
+          "start": 117,
+          "end": 127
+        }
+      ],
+      "boxes": [
+        {
+          "page": 2,
+          "x0": 72,
+          "y0": 698,
+          "x1": 122,
+          "y1": 708
+        }
+      ],
+      "location": {
+        "status": "exact",
+        "confidence": 1
+      },
+      "source": "pdf"
+    },
+    {
+      "id": "el_000014",
+      "ordinal": 14,
+      "kind": "reference_entry",
+      "sectionPath": [
+        "el_000013"
+      ],
+      "text": "[1] C. Writer. A made-up survey of filters. 2020.",
+      "pdfSpans": [
+        {
+          "page": 2,
+          "start": 128,
+          "end": 177
+        }
+      ],
+      "boxes": [
+        {
+          "page": 2,
+          "x0": 72,
+          "y0": 684,
+          "x1": 317,
+          "y1": 694
+        }
+      ],
+      "location": {
+        "status": "exact",
+        "confidence": 1
+      },
+      "source": "pdf",
+      "label": "[1]",
+      "attrs": {
+        "type": "reference",
+        "schemaVersion": 1,
+        "bibKey": "writer2020"
+      }
+    },
+    {
+      "id": "el_000015",
+      "ordinal": 15,
+      "kind": "footnote",
+      "sectionPath": [
+        "el_000005"
+      ],
+      "text": "Synthetic footnote present only in the HTML layer.",
+      "pdfSpans": [],
+      "boxes": [],
+      "location": {
+        "status": "unlocated",
+        "confidence": 0
+      },
+      "source": "html",
+      "htmlRef": "footnote1"
+    }
+  ],
+  "relations": [
+    {
+      "from": "el_000008",
+      "to": "el_000009",
+      "kind": "caption_of"
+    },
+    {
+      "from": "el_000011",
+      "to": "el_000009",
+      "kind": "refers_to"
+    },
+    {
+      "from": "el_000006",
+      "to": "el_000007",
+      "kind": "refers_to"
+    },
+    {
+      "from": "el_000004",
+      "to": "el_000014",
+      "kind": "cites"
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "id": "55555555-5555-4555-8555-555555555555",
+  "status": "running",
+  "step": "ocr",
+  "progress": {
+    "pdfStored": true,
+    "pages": 2,
+    "elements": 16,
+    "chunks": 6,
+    "embedded": 3,
+    "total": 6
+  },
+  "paperVersionId": "11111111-1111-4111-8111-111111111111",
+  "readable": true,
+  "askable": false,
+  "error": null
+}

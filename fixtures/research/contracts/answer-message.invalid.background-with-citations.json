@@ -1,0 +1,12 @@
+{
+  "id": "44444444-4444-4444-8444-444444444444",
+  "outcome": "answered",
+  "blocks": [
+    {
+      "type": "background",
+      "text": "Effective sample size is a common diagnostic for weight degeneracy in particle filters.",
+      "citations": []
+    }
+  ],
+  "notAddressed": "The paper does not evaluate adaptive thresholds."
+}

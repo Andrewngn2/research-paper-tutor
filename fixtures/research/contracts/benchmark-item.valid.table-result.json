@@ -1,0 +1,52 @@
+{
+  "id": "synth-table-001",
+  "schemaVersion": 1,
+  "split": "test",
+  "category": "table_result",
+  "mode": "ask",
+  "question": "What effective size did run A keep?",
+  "papers": [
+    {
+      "arxivId": "2609.00622",
+      "version": 1
+    }
+  ],
+  "gold": {
+    "spans": [
+      {
+        "paper": {
+          "arxivId": "2609.00622",
+          "version": 1
+        },
+        "page": 1,
+        "start": 391,
+        "end": 405
+      },
+      {
+        "paper": {
+          "arxivId": "2609.00622",
+          "version": 1
+        },
+        "page": 2,
+        "start": 10,
+        "end": 79
+      }
+    ],
+    "distractors": [
+      {
+        "paper": {
+          "arxivId": "2609.00622",
+          "version": 1
+        },
+        "page": 1,
+        "start": 163,
+        "end": 293
+      }
+    ],
+    "shortAnswer": "0.42",
+    "expectAbstention": false,
+    "expectDisagreement": false
+  },
+  "annotator": "model-draft",
+  "verified": false
+}

@@ -1,0 +1,5 @@
+{
+  "code": "AI_USAGE_LIMIT_REACHED",
+  "error": "AI use is temporarily limited. Try again in 30 seconds.",
+  "retryAfterSeconds": 30
+}

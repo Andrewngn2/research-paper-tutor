@@ -1,0 +1,20 @@
+{
+  "id": "44444444-4444-4444-8444-444444444444",
+  "outcome": "answered",
+  "blocks": [
+    {
+      "type": "paper_claim",
+      "text": "Claim.",
+      "citations": [
+        {
+          "evidenceId": "E9",
+          "quote": "an invented quote that is not in the pack",
+          "status": "rejected",
+          "reason": "unknown_id",
+          "elementIds": []
+        }
+      ]
+    }
+  ],
+  "notAddressed": "The paper does not evaluate adaptive thresholds."
+}

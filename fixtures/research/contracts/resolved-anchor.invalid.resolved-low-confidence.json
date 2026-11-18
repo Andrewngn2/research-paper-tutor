@@ -1,0 +1,31 @@
+{
+  "type": "pdf_text",
+  "schemaVersion": 1,
+  "paperVersionId": "11111111-1111-4111-8111-111111111111",
+  "pdfSha256": "18086409d0c6a84f23d4359696871d6568f99e93f05f013a3a07ffe614cbc36b",
+  "extractorVersion": "pdfjs-6.4.299/pt-v1",
+  "segments": [
+    {
+      "page": 2,
+      "start": 42,
+      "end": 78,
+      "quads": [
+        [
+          72,
+          726,
+          417,
+          736
+        ]
+      ]
+    }
+  ],
+  "exact": "run A kept an effective size of 0.42",
+  "prefix": "3resultswiththethresholdsetto010",
+  "suffix": "wedidnottestadaptivethresholdsre",
+  "status": "resolved",
+  "confidence": 0.8,
+  "buildId": "22222222-2222-4222-8222-222222222222",
+  "elementIds": [
+    "el_000011"
+  ]
+}
