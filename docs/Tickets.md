@@ -593,7 +593,7 @@ The architecture, data model, contracts and full ticket cards are in [`docs/prop
 
 ### T0052 — Research PDF viewer
 
-- **Status:** PLANNED · **Branch:** `codex/t0052-research-viewer` · **Depends on:** T0040.
+- **Status:** VERIFY — implemented on codex/t0052-research-viewer; pending review and integration. · **Branch:** `codex/t0052-research-viewer` · **Depends on:** T0040.
 - **Plan:** §7.1–7.2, §5.3 (hash check).
 - **Allowed areas:** `src/components/research/` viewer components, which share the existing pdf.js loader without changing the T0016/T0037 viewer behavior; tests.
 - **Requirements:** URL loading with a SHA-256 check, virtualized pages, zoom, rotation, a text layer, overlays, and a `scrollToAnchor` flash highlight.
