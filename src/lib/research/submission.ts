@@ -175,6 +175,9 @@ const JOB_ERROR_MESSAGES: Readonly<Record<string, string>> = {
   ARXIV_RATE_LIMITED: "arXiv is limiting requests right now. Try again later.",
   ARXIV_ACCESS_DENIED: "arXiv declined the request. Try again later.",
   LEASE_EXPIRED: "Processing stopped unexpectedly. Try again later.",
+  PDF_NOT_AVAILABLE: "arXiv has no PDF for this paper version.",
+  PDF_TOO_LARGE: "This paper's PDF is larger than 50 MB, the most this app can process.",
+  NOT_A_PDF: "arXiv did not return a PDF for this paper version.",
 };
 const GENERIC_JOB_ERROR = "This paper couldn't be processed. Try again later.";
 

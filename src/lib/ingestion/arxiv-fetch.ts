@@ -29,6 +29,8 @@ export type ArxivFetchDependencies = {
   gate: RequestGate;
   sleep?: (ms: number, signal: AbortSignal) => Promise<void>;
   now?: () => number;
+  /** Per-request timeout, covering the whole body read. Defaults to {@link ARXIV_REQUEST_TIMEOUT_MS}. */
+  requestTimeoutMs?: number;
 };
 
 /** The User-Agent every arXiv request sends. */
@@ -79,6 +81,7 @@ export function createArxivDownloader(dependencies: ArxivFetchDependencies) {
   const fetcher = dependencies.fetch ?? fetch;
   const sleep = dependencies.sleep ?? (async (ms, signal) => { await delay(ms, undefined, { signal }); });
   const now = dependencies.now ?? Date.now;
+  const requestTimeoutMs = dependencies.requestTimeoutMs ?? ARXIV_REQUEST_TIMEOUT_MS;
 
   return async function download(url: string, limit: number, signal: AbortSignal): Promise<Uint8Array> {
     for (let attempt = 0; attempt < 3; attempt++) {
@@ -86,7 +89,7 @@ export function createArxivDownloader(dependencies: ArxivFetchDependencies) {
       try {
         return await dependencies.gate(async () => {
           const response = await fetcher(url, {
-            redirect: "error", cache: "no-store", signal: AbortSignal.any([signal, AbortSignal.timeout(ARXIV_REQUEST_TIMEOUT_MS)]),
+            redirect: "error", cache: "no-store", signal: AbortSignal.any([signal, AbortSignal.timeout(requestTimeoutMs)]),
             headers: { "User-Agent": ARXIV_USER_AGENT, Accept: "*/*" },
           });
           if (!response.ok) {

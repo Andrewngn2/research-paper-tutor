@@ -214,7 +214,8 @@ test("an unversioned submission resolves to the latest version with its license 
   assert.deepEqual(status.body, {
     id: jobId, status: "queued", step: "download_pdf", progress: {}, paperVersionId: version["id"], readable: false, askable: false, error: null,
   });
-  assert.equal(shouldKickJob(status.job, RUNNABLE_STEPS, Date.now()), false, "no kick while the step has no handler");
+  // T0045 registered download_pdf, so a poll now kicks the waiting job (in this test only resolve has a handler).
+  assert.equal(shouldKickJob(status.job, RUNNABLE_STEPS, Date.now()), true, "download_pdf is runnable since T0045");
 
   const detail = await getPaperVersionDetail(db.client, userA, String(version["id"]));
   assert.equal(detail.body.licenseUrl, CC_BY);
