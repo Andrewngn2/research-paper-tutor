@@ -548,7 +548,7 @@ The architecture, data model, contracts and full ticket cards are in [`docs/prop
 
 ### T0047 — Chunker and full-text search
 
-- **Status:** PLANNED · **Branch:** `codex/t0047-chunker` · **Depends on:** T0046.
+- **Status:** VERIFY — implemented on `codex/t0047-chunker` (from `codex/milestone-16-integration` @ `e672011`); verified on a throwaway local PostgreSQL (`docs/verification/T0047.md`); pending review, the owner's Vercel preview check and merge. · **Branch:** `codex/t0047-chunker` · **Depends on:** T0046.
 - **Plan:** §6.2, §9.1 (`chunk_sets`, `chunks`, `chunk_elements`).
 - **Allowed areas:** One migration; `src/lib/retrieval/chunker.ts`; the `chunk` step; tests.
 - **Acceptance:** Equations, tables and captions stay intact. Every chunk has provenance, and a chunk set publishes only when provenance is complete. Counts fall within the T0039 estimate ±30%.

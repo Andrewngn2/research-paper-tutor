@@ -3,12 +3,13 @@
  * step without a handler waits (unclaimed, using no attempt) until the ticket that implements that step ships.
  *
  * T0044: `resolve`. T0045: `download_pdf`, `download_html` and `store`. T0046: `build_pdf`, which hands on to `chunk`
- * (Phase 1 skips `build_html` and `align`), where a job waits until T0047.
+ * (Phase 1 skips `build_html` and `align`). T0047: `chunk`, which hands on to `embed`, where a job waits until T0048.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { IngestionStepSchema, type IngestionStep } from "../research/contracts.ts";
 import { kickIngestionJob, runSteps, type RunResult, type StepHandlers } from "./jobs.ts";
 import { createBuildPdfStep } from "./build-pdf.ts";
+import { createChunkStep } from "./chunk.ts";
 import { createResolveStep } from "./resolve.ts";
 import { createDownloadHtmlStep, createDownloadPdfStep, createStoreStep } from "./sources.ts";
 
@@ -18,6 +19,7 @@ export const INGESTION_STEP_HANDLERS: StepHandlers = Object.freeze({
   download_html: createDownloadHtmlStep(),
   store: createStoreStep(),
   build_pdf: createBuildPdfStep(),
+  chunk: createChunkStep(),
 });
 
 /** The steps the shipped registry can run; a status poll kicks only jobs at one of these (§5.4 point 3). */

@@ -57,7 +57,7 @@ test("build_pdf stores the sample paper's build in one call, with exact spans, a
   const w = await stored();
   const logs: Record<string, unknown>[] = [];
   const result = await runSteps(w.db.client, w.jobId, { build_pdf: createBuildPdfStep({ log: (event) => logs.push(event) }) }, { deadline: Date.now() + 300_000 });
-  assert.deepEqual([result.outcome, result.stepsCompleted], ["idle", 1], "chunk (T0047) has no handler, so the job waits there");
+  assert.deepEqual([result.outcome, result.stepsCompleted], ["idle", 1], "only build_pdf is registered here, so the job waits at chunk");
   assert.equal(NEXT_STEP_AFTER_BUILD_PDF, "chunk");
   const job = w.db.jobById(w.jobId);
   const elementRows = w.db.tables.document_elements;
@@ -76,7 +76,7 @@ test("build_pdf stores the sample paper's build in one call, with exact spans, a
   const pageText = new Map(pages.map((row) => [Number(row["page_number"]), String(row["text"])]));
   assert.ok(elementRows.length > 150);
   for (const row of elementRows) {
-    const spans = row["pdfSpans"] as Array<{ page: number; start: number; end: number }>;
+    const spans = row["pdf_spans"] as Array<{ page: number; start: number; end: number }>;
     assert.equal(row["text"], spans.map((span) => pageText.get(span.page)?.slice(span.start, span.end)).join(""), String(row["id"]));
   }
   const expected = buildPdfStructure((await extractPdfLayer(SAMPLE)).pages);
