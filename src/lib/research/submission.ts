@@ -178,6 +178,9 @@ const JOB_ERROR_MESSAGES: Readonly<Record<string, string>> = {
   PDF_NOT_AVAILABLE: "arXiv has no PDF for this paper version.",
   PDF_TOO_LARGE: "This paper's PDF is larger than 50 MB, the most this app can process.",
   NOT_A_PDF: "arXiv did not return a PDF for this paper version.",
+  PDF_UNPARSEABLE: "This paper's PDF could not be read, so it can't be searched or asked about.",
+  LIMIT_EXCEEDED: "This paper is larger than this app can process (at most 300 pages).",
+  NO_TEXT: "This paper's PDF has no selectable text (it may be scanned), so it can't be searched or asked about.",
 };
 const GENERIC_JOB_ERROR = "This paper couldn't be processed. Try again later.";
 

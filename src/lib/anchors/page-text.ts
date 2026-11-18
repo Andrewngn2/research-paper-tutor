@@ -53,3 +53,16 @@ export function buildPageText(items: readonly PdfTextContentItem[]): PageText {
   }
   return { text, itemStarts };
 }
+
+const UNSTORABLE = /\u0000|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
+
+/**
+ * The page text as it is stored (`document_pages.text`, T0046): the stream with every U+0000 and every unpaired
+ * surrogate replaced by U+FFFD. PostgreSQL text and jsonb cannot hold either, and pdf.js emits U+0000 for some math
+ * glyphs. Each replacement is one UTF-16 unit for one, so every offset, item start and line box is unchanged, and
+ * `normForMatch` drops both characters, so quote matching is unaffected. Compare a browser stream with stored text
+ * (or hash it) only after applying this.
+ */
+export function toStoredPageText(text: string): string {
+  return text.replace(UNSTORABLE, "\uFFFD");
+}

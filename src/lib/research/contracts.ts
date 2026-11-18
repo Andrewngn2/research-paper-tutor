@@ -120,6 +120,8 @@ export const BuildQualitySchema = z.strictObject({
   locatedEquations: UnitSchema.optional(),
   locatedCaptions: UnitSchema.optional(),
   warnings: z.array(z.string().min(1)),
+  /** Builder counts, for example `{ elements, headings, equations, twoColumnPages }` (T0046). */
+  stats: z.record(z.string().regex(/^[a-zA-Z]+$/), z.int().min(0)).optional(),
 });
 export type BuildQuality = z.infer<typeof BuildQualitySchema>;
 
@@ -276,7 +278,7 @@ function checkElementReferences(element: DocumentElement, index: number, byId: M
   if (captionId && !byId.has(captionId)) fail(ctx, ["elements", index, "attrs", "captionId"], "captionId must be an element of this build.");
 }
 
-function checkElements(document: z.infer<typeof CanonicalDocumentObject>, ctx: Ctx): Map<string, DocumentElement> {
+function checkElements(document: { pages: DocumentPage[]; elements: DocumentElement[] }, ctx: Ctx): Map<string, DocumentElement> {
   const byId = new Map<string, DocumentElement>();
   document.elements.forEach((element, index) => {
     if (element.id !== elementIdFor(element.ordinal)) fail(ctx, ["elements", index, "id"], "id must encode the ordinal.");
@@ -317,6 +319,19 @@ export const CanonicalDocumentSchema = CanonicalDocumentObject.superRefine((docu
   checkRelations(document.relations, byId, ctx);
 });
 export type CanonicalDocument = z.infer<typeof CanonicalDocumentSchema>;
+
+/**
+ * The pages, elements and relations of a build without its identity and metadata, with the same invariants as
+ * {@link CanonicalDocumentSchema}. A builder validates this before storing a build, whose ID the database assigns.
+ */
+export const DocumentContentSchema = z
+  .strictObject({ pages: z.array(DocumentPageSchema).min(1), elements: z.array(DocumentElementSchema), relations: z.array(ElementRelationSchema) })
+  .superRefine((content, ctx) => {
+    checkPages(content.pages, ctx);
+    const byId = checkElements(content, ctx);
+    checkRelations(content.relations, byId, ctx);
+  });
+export type DocumentContent = z.infer<typeof DocumentContentSchema>;
 
 // ---------------------------------------------------------------------------------------------------------------
 // Anchors (§7.4, §7.6)

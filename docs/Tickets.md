@@ -540,7 +540,7 @@ The architecture, data model, contracts and full ticket cards are in [`docs/prop
 
 ### T0046 — PDF layer builder
 
-- **Status:** PLANNED · **Branch:** `codex/t0046-pdf-layer` · **Depends on:** T0045.
+- **Status:** VERIFY — implemented on `codex/t0046-pdf-layer` (from `codex/milestone-16-integration` @ `635e78b`); verified on a throwaway local PostgreSQL (`docs/verification/T0046.md`); pending review, integration, the owner's Vercel preview check and merge to `main`. · **Branch:** `codex/t0046-pdf-layer` · **Depends on:** T0045.
 - **Plan:** §5.6 (PDF-only builder), §9.1 (`document_builds`, `document_pages`, `document_elements`, `element_relations`), §11.1 parser controls.
 - **Allowed areas:** One migration; `src/lib/document/{pdf-layer,pdf-structure,build-store}.ts`; the `build_pdf` step; tests.
 - **Requirements:** Server pdf.js runs with eval disabled and enforced limits. Builds are deterministic, and every element has exact PDF spans. Builds are inserted in one transaction.
