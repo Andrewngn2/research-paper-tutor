@@ -1,0 +1,31 @@
+{
+  "id": "synth-none-001",
+  "schemaVersion": 1,
+  "split": "dev",
+  "category": "unanswerable",
+  "mode": "ask",
+  "question": "Which GPU did the authors use?",
+  "papers": [
+    {
+      "arxivId": "2609.00622",
+      "version": 1
+    }
+  ],
+  "gold": {
+    "spans": [
+      {
+        "paper": {
+          "arxivId": "2609.00622",
+          "version": 1
+        },
+        "page": 2,
+        "start": 10,
+        "end": 79
+      }
+    ],
+    "expectAbstention": true,
+    "expectDisagreement": false
+  },
+  "annotator": "owner",
+  "verified": true
+}

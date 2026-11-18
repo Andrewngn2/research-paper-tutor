@@ -1,0 +1,11 @@
+{
+  "outcome": "answered",
+  "blocks": [
+    {
+      "type": "paper_claim",
+      "text": "Uncited claim.",
+      "citations": []
+    }
+  ],
+  "notAddressed": "The paper does not evaluate adaptive thresholds."
+}

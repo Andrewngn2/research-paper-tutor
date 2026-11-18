@@ -490,7 +490,7 @@ The architecture, data model, contracts and full ticket cards are in [`docs/prop
 
 ### T0040 — Shared research contracts
 
-- **Status:** PLANNED · **Branch:** `codex/t0040-research-contracts` · **Depends on:** T0039.
+- **Status:** VERIFY — implemented on `codex/t0040-research-contracts`; pending review and integration. · **Branch:** `codex/t0040-research-contracts` · **Depends on:** T0039.
 - **Plan:** §5.6, §7.2–7.4, §8.2, §8.4, §16 (T0040 card).
 - **Allowed areas:** `src/lib/research/contracts.ts`; `src/lib/anchors/{coords,page-text,normalize}.ts`; fixtures under `fixtures/research/contracts/`; tests.
 - **Requirements:** Zod schemas and inferred types for paper references, the canonical document, text and region anchors, evidence packs, answers, citations, ingestion status, stream events, benchmark items and the API error shape. Pure coordinate, page-text and normalization functions.

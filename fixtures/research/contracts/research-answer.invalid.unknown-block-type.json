@@ -1,0 +1,10 @@
+{
+  "outcome": "answered",
+  "blocks": [
+    {
+      "type": "speculation",
+      "text": "Maybe."
+    }
+  ],
+  "notAddressed": "The paper does not evaluate adaptive thresholds."
+}
