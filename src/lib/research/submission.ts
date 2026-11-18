@@ -181,6 +181,7 @@ const JOB_ERROR_MESSAGES: Readonly<Record<string, string>> = {
   PDF_UNPARSEABLE: "This paper's PDF could not be read, so it can't be searched or asked about.",
   LIMIT_EXCEEDED: "This paper is larger than this app can process (at most 300 pages).",
   NO_TEXT: "This paper's PDF has no selectable text (it may be scanned), so it can't be searched or asked about.",
+  INDEX_INCOMPLETE: "This paper's search index could not be completed. Try again later.",
 };
 const GENERIC_JOB_ERROR = "This paper couldn't be processed. Try again later.";
 

@@ -1,7 +1,6 @@
 /**
  * The `chunk` step (T0047; plan §5.4, §6.2): loads the version's ready `doc-v1` build, chunks it, stores the chunk set
- * with its provenance and full-text vectors in one transaction, and hands the job on to `embed` (T0048). Until T0048
- * ships, the job waits at `embed` unclaimed (T0043 decision 3).
+ * with its provenance and full-text vectors in one transaction, and hands the job on to `embed` (T0048).
  *
  * Idempotent (§5.4): a ready chunk set for `(build, CHUNKER_VERSION)` is reused without loading the build; storing
  * again returns the stored set; a leftover `building`/`failed` set is replaced by the SQL function.
@@ -31,13 +30,15 @@ export const NEXT_STEP_AFTER_CHUNK = "embed";
 const sourceRow = z.object({ id: UuidSchema });
 const versionRow = z.object({ title: z.string() });
 
-async function loadPdfSourceId(client: SupabaseClient, paperVersionId: string): Promise<string | null> {
+/** The version's PDF source row ID, or null when no PDF is stored. Also used by the T0048 index steps. */
+export async function loadPdfSourceId(client: SupabaseClient, paperVersionId: string): Promise<string | null> {
   const { data, error } = await client.from("source_files").select("id").eq("paper_version_id", paperVersionId).eq("kind", "pdf").maybeSingle();
   if (error) throw error;
   return data ? sourceRow.parse(data).id : null;
 }
 
-async function loadTitle(client: SupabaseClient, paperVersionId: string): Promise<string> {
+/** The version's title; `dead: VERSION_MISSING` when the version row is gone. Also used by the T0048 embed step. */
+export async function loadTitle(client: SupabaseClient, paperVersionId: string): Promise<string> {
   const { data, error } = await client.from("paper_versions").select("title").eq("id", paperVersionId).maybeSingle();
   if (error) throw error;
   if (!data) throw new IngestionStepError({ outcome: "dead", code: "VERSION_MISSING" });

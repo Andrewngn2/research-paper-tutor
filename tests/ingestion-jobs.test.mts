@@ -78,7 +78,7 @@ function fakeJobDatabase(initial: Partial<JobRow> = {}) {
     if (path === "fail_ingestion_step") {
       if (job.status !== "running" || job.lease_token !== body["p_token"]) return json([]);
       const outcome = body["p_outcome"];
-      const status = outcome === "retry" && job.attempts < 5 ? "queued" : outcome === "failed" ? "failed" : "dead";
+      const status = outcome === "defer" || (outcome === "retry" && job.attempts < 5) ? "queued" : outcome === "failed" ? "failed" : "dead";
       state.job = { ...job, status, lease_token: null, lease_expires_at: null, last_error_code: String(body["p_error_code"]) };
       return json([state.job]);
     }
@@ -260,13 +260,25 @@ test("an idle job (leased elsewhere, final, or no handler for its step) makes on
   }
 });
 
-test("the shipped registry offers resolve, the source steps, build_pdf and chunk, so a job at embed is not claimed (T0047)", async () => {
-  assert.deepEqual(Object.keys(INGESTION_STEP_HANDLERS), ["resolve", "download_pdf", "download_html", "store", "build_pdf", "chunk"]);
-  const db = fakeJobDatabase({ step: "embed" });
+test("the shipped registry offers every Phase 1 step through publish, so a job at build_html is not claimed (T0048)", async () => {
+  const shipped = ["resolve", "download_pdf", "download_html", "store", "build_pdf", "chunk", "embed", "validate", "publish"];
+  assert.deepEqual(Object.keys(INGESTION_STEP_HANDLERS), shipped);
+  const db = fakeJobDatabase({ step: "build_html" });
   const result = await runSteps(db.client, jobId, INGESTION_STEP_HANDLERS, { deadline: Date.now() + 300_000 });
   assert.equal(result.outcome, "idle");
-  assert.deepEqual(db.requests.map((request) => [request.path, request.body["p_steps"]]), [["claim_ingestion_step", ["resolve", "download_pdf", "download_html", "store", "build_pdf", "chunk"]]]);
+  assert.deepEqual(db.requests.map((request) => [request.path, request.body["p_steps"]]), [["claim_ingestion_step", shipped]]);
   assert.equal(db.state.job.attempts, 0);
+});
+
+test("a deferred step is recorded with the defer outcome and its retry time (F039)", async () => {
+  const db = fakeJobDatabase();
+  const retryAt = new Date(Date.now() + 60_000).toISOString();
+  const result = await runSteps(db.client, jobId, {
+    resolve: async () => { throw new IngestionStepError({ outcome: "defer", code: "EMBEDDING_QUOTA_WAIT", retryAt }); },
+  }, { deadline: Date.now() + 300_000 });
+  assert.equal(result.outcome, "defer");
+  const failed = db.requests.find((request) => request.path === "fail_ingestion_step");
+  assert.deepEqual([failed?.body["p_outcome"], failed?.body["p_error_code"], failed?.body["p_retry_at"]], ["defer", "EMBEDDING_QUOTA_WAIT", retryAt]);
 });
 
 test("step failures are recorded with the outcome the step chose", async () => {
