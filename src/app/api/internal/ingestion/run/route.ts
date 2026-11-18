@@ -1,8 +1,8 @@
 import { after, NextResponse } from "next/server";
 import {
-  INGESTION_SIGNATURE_HEADER, INGESTION_STEP_HANDLERS, isConfiguredSecret, kickIngestionJob, parseRunRequest, runSteps,
-  verifyIngestionRunSignature,
+  INGESTION_SIGNATURE_HEADER, isConfiguredSecret, kickIngestionJob, parseRunRequest, runSteps, verifyIngestionRunSignature,
 } from "../../../../../lib/ingestion/jobs";
+import { INGESTION_STEP_HANDLERS } from "../../../../../lib/ingestion/steps";
 import { createSupabaseAdminClient } from "../../../../../lib/supabase-admin";
 
 /**

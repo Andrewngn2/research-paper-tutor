@@ -6,9 +6,10 @@
  * (as `papers-store.ts` does) so tests can pass a fake. The race-safe and fencing logic lives in the SQL functions of
  * migration `20261117130000_ingestion_jobs.sql`; this module validates inputs and maps rows to domain types.
  *
- * Step handlers are injected. T0043 registers none ({@link INGESTION_STEP_HANDLERS} is empty); the real steps
- * (`resolve`, `download_pdf`, …) arrive with T0044 and later tickets. A step handler must be idempotent: it checks
- * for its own output by unique key, so a duplicate run after a lost lease is harmless (§5.4).
+ * Step handlers are injected. The shipped registry is `INGESTION_STEP_HANDLERS` in `steps.ts`, kept apart so this
+ * module does not import the steps that import it; T0044 registers `resolve`, and later tickets add the rest. A step
+ * handler must be idempotent: it checks for its own output by unique key, so a duplicate run after a lost lease is
+ * harmless (§5.4).
  */
 import { createHash, createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -232,9 +233,6 @@ export type StepContext = {
 };
 export type StepHandler = (context: StepContext) => Promise<StepResult>;
 export type StepHandlers = Partial<Record<IngestionStep, StepHandler>>;
-
-/** The real pipeline's handlers. Empty in T0043; T0044 and later tickets register their steps here. */
-export const INGESTION_STEP_HANDLERS: StepHandlers = Object.freeze({});
 
 export type RunBudget = {
   /** Epoch milliseconds when the invocation's duration limit is reached. */

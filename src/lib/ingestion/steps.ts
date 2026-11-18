@@ -1,0 +1,37 @@
+/**
+ * The ingestion pipeline's shipped step handlers (plan §5.4). The runner claims only steps listed here, so a job at a
+ * step without a handler waits (unclaimed, using no attempt) until the ticket that implements that step ships.
+ *
+ * T0044: `resolve`. A resolved job then waits at `download_pdf` until T0045.
+ */
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { IngestionStepSchema, type IngestionStep } from "../research/contracts.ts";
+import { kickIngestionJob, runSteps, type RunResult, type StepHandlers } from "./jobs.ts";
+import { createResolveStep } from "./resolve.ts";
+
+export const INGESTION_STEP_HANDLERS: StepHandlers = Object.freeze({
+  resolve: createResolveStep(),
+});
+
+/** The steps the shipped registry can run; a status poll kicks only jobs at one of these (§5.4 point 3). */
+export const RUNNABLE_STEPS: ReadonlySet<IngestionStep> = new Set(IngestionStepSchema.options.filter((step) => INGESTION_STEP_HANDLERS[step] !== undefined));
+
+type Env = Readonly<Record<string, string | undefined>>;
+
+/**
+ * Runs the job's steps within the invocation's budget, and continues it in a fresh invocation when the budget runs
+ * low (§5.4 points 1–2). For `after()` callbacks: it never throws; a lost run is resumed by the next poll or sweep.
+ */
+export async function runIngestionJob(client: SupabaseClient, jobId: string, deadline: number, env: Env): Promise<RunResult | null> {
+  const startedAt = Date.now();
+  try {
+    const result = await runSteps(client, jobId, INGESTION_STEP_HANDLERS, { deadline });
+    const kick = result.outcome === "handoff" ? await kickIngestionJob(jobId, { env }) : null;
+    console.warn(JSON.stringify({ event: "ingestion_run", jobId, outcome: result.outcome, stepsCompleted: result.stepsCompleted, kick, durationMs: Date.now() - startedAt }));
+    return result;
+  } catch (error: unknown) {
+    // The lease expires on its own, so the next poll or sweep retries the step.
+    console.warn(JSON.stringify({ event: "ingestion_run_failed", jobId, error: error instanceof Error ? error.name : "unknown" }));
+    return null;
+  }
+}
