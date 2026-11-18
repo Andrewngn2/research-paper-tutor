@@ -1,0 +1,83 @@
+# Milestone 16 integration (T0038–T0054, Phase 1)
+
+## Handoff / current status
+
+All Phase 1 tickets are merged into `codex/milestone-16-integration` (G5). Nothing is merged to `main`, pushed, deployed, or applied to any Supabase project. Every ticket was implemented by an agent in its own worktree, then reviewed, re-checked independently and merged here on 2026-11-17 and 2026-11-18. T0039 is accepted by the owner. T0042's schema is approved by the owner. T0054 is IN_PROGRESS: its harness is ready, and the live run waits for the owner.
+
+## Merge order
+
+| Ticket | Branch | Merge commit |
+|---|---|---|
+| T0038 plan, T0039 spike | `codex/t0038-research-assistant-plan`, `codex/t0039-research-spike` | integration base |
+| T0040 contracts | `codex/t0040-research-contracts` | merged 2026-11-17 |
+| T0041 benchmark | `codex/t0041-research-benchmark` | `1555bf0` |
+| T0042 paper tables | `codex/t0042-research-paper-tables` | merged 2026-11-17 |
+| T0050 grounded answers | `codex/t0050-grounded-answers` | merged 2026-11-17 |
+| T0052 viewer | `codex/t0052-research-viewer` | merged 2026-11-17 |
+| T0043 job runner | `codex/t0043-ingestion-jobs` | `a3dba5e` |
+| T0044 submission | `codex/t0044-research-submit` | `2158613` |
+| T0045 sources | `codex/t0045-research-sources` | `c7a38db` |
+| T0046 PDF layer | `codex/t0046-pdf-layer` | `b9e7930` |
+| T0047 chunker | `codex/t0047-chunker` | `0f51a89` |
+| T0048 embeddings | `codex/t0048-embeddings-index` | `8601001` |
+| T0049 retrieval | `codex/t0049-retrieval` | `4eab9bf` |
+| T0051 conversations | `codex/t0051-research-conversations` | `c768963` |
+| T0053 workspace page | `codex/t0053-research-workspace` | `7e27009` |
+| T0054 evaluation harness | `codex/t0054-research-eval` | `8808251` |
+
+## Conflicts and how each was resolved
+
+- **Follow-up numbers at T0054.** T0053 and T0054 both added F076–F078 in parallel. T0053's F076–F079 were kept; T0054's rows became F080–F082, and the three references in `docs/evaluation/T0054-baseline.md` were renumbered to match.
+- No code conflicts occurred; the database lane was strictly sequential (one migration owner at a time, plan §17).
+
+## Software checks (final tree, 2026-11-18)
+
+| Check | Result |
+|---|---|
+| `npm run lint` | Pass, 0 warnings |
+| `npm run typecheck` | Pass (now also covers `scripts/eval`) |
+| `npm test` | 668 of 668 pass |
+| `npm run build` | Pass; one warning, the known F014 ("Package pdfjs-dist can't be external") |
+| `git diff --check main...HEAD` | Clean |
+
+**Database:** each ticket's `verify.sql`, `behavior.sql`, concurrency script, and down/re-apply ran on a throwaway local PostgreSQL 18 (UTF-8 from T0047 on), with every earlier ticket's behavior script re-run on the same database. pgvector is not installed locally, so T0048–T0051 used a stub `vector` type (T0049 added a SQL `<=>`). Each cluster was deleted afterwards.
+
+## Migrations added (not applied anywhere)
+
+`20261117120000_research_paper_tables`, `20261117130000_ingestion_jobs`, `20261118120000_document_builds`, `20261118130000_chunk_sets`, `20261118140000_embeddings_index`, `20261118150000_hybrid_search`, `20261118160000_research_conversations`. Timestamps are finalized at merge to `main` (plan §17.1).
+
+Two of them change objects that already exist in production:
+- `20261118140000_embeddings_index` widens the `ai_usage_windows.window_kind` check (adds `embed_minute`, `embed_day`) and replaces `fail_ingestion_step` (adds `defer`).
+- `20261118120000_document_builds` adds a unique constraint to `source_files` and the deferred FK on `paper_versions.active_build_id`; both tables are new in this milestone.
+
+## Checks still waiting for a human
+
+One disposable Supabase project and one Vercel preview can cover all of these. Never production.
+
+1. **Hosted database (disposable project):** apply all migrations; run each ticket's `verify.sql`, `behavior.sql`, concurrency script, `down.sql` and re-apply for T0042–T0051 (skip `local-stubs.sql` and the stub vector). This also covers PostgreSQL 17.11 and real pgvector.
+2. **pgvector-specific (T0048, T0049):** the checks in `docs/verification/T0048.md` (parser, `<=>`, storage size, NaN and wrong-dimension refusals) and T0049's `latency.sql` for the p95 < 100 ms acceptance at ~500 chunks.
+3. **Storage (T0045):** the two-account check in `docs/verification/T0045.md` (one object per hash, signed URL expiry, stored vs arXiv delivery).
+4. **Vercel preview:**
+   - T0043 `after()` hand-off with `preview-diagnostic.patch` on a throwaway branch;
+   - T0046 server pdf.js;
+   - T0047/T0048 a full ingestion of a CC BY paper to `askable`;
+   - T0051 live ask, replay, cancel, logs;
+   - T0053 Scenarios 1 and 9, the flag-off 404, arXiv-mode cross-origin loading, keyboard and VoiceOver.
+5. **Phone:** T0052 touch test.
+6. **Benchmark:** verify the 196 T0041 items (`fixtures/research/benchmark/README.md`), then run the T0054 live commands in `docs/evaluation/T0054-baseline.md` and fill both audit CSVs.
+
+## Owner actions
+
+- Read the Gemini free-tier **embedding requests per day** for `gemini-embedding-2` in AI Studio and set `AI_EMBED_DAY_LIMIT` (F060). The full T0054 run needs about 597 embedding items.
+- Set Preview (and later Production) values for `INGESTION_HMAC_SECRET` and `CRON_SECRET` (`openssl rand -hex 32` each) and enable Protection Bypass for Automation for the preview checks.
+- Set `RESEARCH_WORKSPACE_ENABLED=true` only where the workspace should appear.
+- Review the decisions listed in each `docs/verification/T00xx.md`; approve the production migration separately.
+- Decide F046 (NC licenses) before the product charges money, and F082 (is a 2-paper test split enough for the gate).
+
+## Defaults applied without an explicit owner decision
+
+These were set during integration and should be confirmed or changed at review:
+- Reference chunks are not embedded (T0048; saves ~42% of embedding quota; they stay findable by keyword search).
+- Embeddings are paced at 50 items per clock minute and charged to the project, not to the account that triggered them (T0048).
+- Each question costs one item of the project embedding budget for its query embedding (T0049).
+- G1 is applied as written: CC BY, BY-SA, BY-NC*, CC0 served from storage; BY-ND, arXiv licenses and unknown licenses load from arXiv (T0045).
