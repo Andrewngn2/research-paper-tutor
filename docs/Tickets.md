@@ -566,7 +566,7 @@ The architecture, data model, contracts and full ticket cards are in [`docs/prop
 
 ### T0049 — Hybrid retrieval
 
-- **Status:** VERIFY — implemented on `codex/t0049-retrieval`; local database checks ran on a stub `vector` type with a SQL `<=>`; pending review, integration, the owner's hosted pgvector and p95 checks, and merge to `main` (`docs/verification/T0049.md`). · **Branch:** `codex/t0049-retrieval` · **Depends on:** T0048.
+- **Status:** VERIFY — implemented on `codex/t0049-retrieval`; local database checks ran on a stub `vector` type with a SQL `<=>`; reviewed and integrated on `codex/milestone-16-integration` (database checks rerun independently on 2026-11-18); pending owner review, the owner's hosted pgvector and p95 checks, and merge to `main` (`docs/verification/T0049.md`). · **Branch:** `codex/t0049-retrieval` · **Depends on:** T0048.
 - **Plan:** §6.4–6.6, §8.1, §8.6.
 - **Allowed areas:** `src/lib/retrieval/{search,fuse,route-query,config}.ts`; SQL search functions; tests.
 - **Acceptance:** Search is exact, scoped dense search plus two full-text searches and label lookup, fused with RRF and deduplicated by element. Unauthorized scopes are refused. p95 is under 100 ms at 500 chunks on the disposable project.
