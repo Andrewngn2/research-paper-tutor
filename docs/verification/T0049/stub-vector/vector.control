@@ -1,0 +1,8 @@
+# STUB for local verification only: NOT pgvector. T0048's text-backed type (accepts the vector(n) syntax, stores the
+# literal, enforces n through a length-coercion cast, provides vector_dims()) plus, for T0049, a cosine-distance
+# operator <=> computed in SQL from the stored literal. No binary storage, no indexes, no other operators.
+comment = 'stub vector type with a SQL cosine-distance operator, for local verification only (not pgvector)'
+default_version = '0.8.2'
+relocatable = false
+schema = extensions
+trusted = false
