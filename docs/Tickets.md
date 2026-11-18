@@ -461,7 +461,7 @@ The architecture, data model, contracts and full ticket cards are in [`docs/prop
 
 ### T0038 — Research-assistant planning decision and scope update
 
-- **Status:** VERIFY — docs only; pending owner review and merge.
+- **Status:** VERIFY — docs only; G2/G3 amended to the owner's 2026-11-17 decisions. Integrated on `codex/milestone-16-integration` (G5); pending owner review and merge to `main`.
 - **Branch:** `codex/t0038-research-assistant-plan`
 - **Allowed areas:** The plan document, this milestone section, the "Future work — Not MVP" list, a scope addendum in `docs/MVP_Technical_Design.md`, and this ticket's verification record.
 - **Requirements:** Record G0–G7 as accepted, add T0039–T0054, and amend the exclusions only as the decisions allow.
@@ -471,7 +471,7 @@ The architecture, data model, contracts and full ticket cards are in [`docs/prop
 
 ### T0039 — Parser, alignment and text-layer spike
 
-- **Status:** PLANNED — READY after T0038 is merged.
+- **Status:** VERIFY — ACCEPT by the owner on 2026-11-17 (report, ADR-01 go, G1 go, contract changes). Integrated on `codex/milestone-16-integration`; COMPLETE when merged to `main`. Ran before T0038's merge and the beta-readiness hold at the owner's request ("RAG foundation first").
 - **Branch:** `codex/t0039-research-spike`
 - **Plan:** §5.5, §5.6, §7.3, §16 (T0039 card).
 - **Allowed areas:** Throwaway scripts under `scripts/spikes/research/`, a browser harness page used only in local preview, and `docs/evaluation/T0039-spike.md`. App code must not import any of it.
