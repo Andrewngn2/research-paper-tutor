@@ -305,6 +305,175 @@ These tickets come from the owner's product grilling on 2026-11-05/06. Decisions
 - **Acceptance:** Box selection works by pointer and has a keyboard alternative or documented limitation; oversized crops are rejected clearly; answers on at least three real figures are recorded with AI quality separate from software checks; history persists; lint, typecheck, tests and build pass.
 - **Verification:** `docs/verification/T0037.md`.
 
+## Milestone 16 — Research workspace (arXiv Q&A with verified citations)
+
+The architecture, data model, contracts and full ticket cards are in [`docs/proposals/Research_Assistant_Architecture_Plan.md`](proposals/Research_Assistant_Architecture_Plan.md) ("the plan"). Read only the sections a ticket names. On 2026-11-06 the owner accepted the plan's recommended default for every open decision:
+
+- **G0 — Scope:** the research workspace is an *additional* workspace for the same self-directed learner, reachable from a paper. The learning flow is unchanged. Cross-paper features (plan Phase 6) stay excluded until Phase 3 completes.
+- **G1 — PDF delivery:** arXiv PDFs are stored privately for processing. Stored copies are served (signed URLs, never public) only for CC BY/BY-SA/BY-NC*/CC0 versions. Other versions load from arXiv if cross-origin loading works (measured in T0039); otherwise the owner decides again with that result.
+- **G2 — Hosting:** stay on Supabase Free and Vercel Hobby through Phase 1. Upgrade Supabase when the database passes 350 MB or storage passes 700 MB. **Amended 2026-11-17 by the owner:** stay on Vercel Hobby until the product charges money (this replaces "Vercel Pro before any user other than the owner").
+- **G3 — Gemini tier:** free tier, disclosed on `/data-handling`. **Amended 2026-11-17 by the owner:** stay on the free (unpaid) tier until the product charges money, even with beta testers. Testers must be outside the EEA, Switzerland and the UK, and must not submit confidential or personal information (see "Beta readiness" on `main`). Move to the paid tier sooner only if benchmark or ingestion runs exceed the free quota (T0039 measured 100 embedding requests per minute).
+- **G4 — Models and providers:** embeddings use `gemini-embedding-2` at 768 dimensions. No second AI provider (for example a reranker) unless plan experiment E4 meets its adoption rule.
+- **G5 — Parallel work:** the four lanes in plan §17 may run in parallel on an integration branch, as in Milestone 15. Migrations stay in one lane.
+- **G6 — Math rendering:** show LaTeX as code in Phase 1. T0059 decides on KaTeX.
+- **G7 — Browser automation:** no Playwright for now; use preview-based manual verification.
+
+**Build order:** T0038 → T0039 → T0040, then lanes per plan §17. Phase 1 ends at T0054's evaluation gate, and later phases (T0055–T0078) are ticketed after that gate. Every ticket uses the standard checks (`npm run lint`, `npm run typecheck`, `npm test`, `npm run build`). Migration tickets also apply to a disposable Supabase project, run their verification SQL and a down script, and need owner approval before production.
+
+### T0038 — Research-assistant planning decision and scope update
+
+- **Status:** VERIFY — docs only; pending owner review and merge.
+- **Branch:** `codex/t0038-research-assistant-plan`
+- **Allowed areas:** The plan document, this milestone section, the "Future work — Not MVP" list, a scope addendum in `docs/MVP_Technical_Design.md`, and this ticket's verification record.
+- **Requirements:** Record G0–G7 as accepted, add T0039–T0054, and amend the exclusions only as the decisions allow.
+- **Non-goals:** Any code, dependency, migration or configuration change.
+- **Acceptance:** Decisions and tickets are recorded consistently across the plan, this file and the design document. `git diff --check` passes.
+- **Verification:** `docs/verification/T0038.md`.
+
+### T0039 — Parser, alignment and text-layer spike
+
+- **Status:** PLANNED — READY after T0038 is merged.
+- **Branch:** `codex/t0039-research-spike`
+- **Plan:** §5.5, §5.6, §7.3, §16 (T0039 card).
+- **Allowed areas:** Throwaway scripts under `scripts/spikes/research/`, a browser harness page used only in local preview, and `docs/evaluation/T0039-spike.md`. App code must not import any of it.
+- **Requirements:** For up to 12 papers, measure:
+  1. pdf.js reading order on two-column pages.
+  2. That the browser text layer and the server page text map to the same offsets.
+  3. A prototype HTML↔PDF alignment coverage.
+  4. Equation-number localization.
+  5. Element/chunk counts, sizes and parse time.
+  6. Cross-origin loading of `arxiv.org/pdf` by pdf.js, and `Range` support on Supabase signed URLs.
+  7. The pgvector version available in the Supabase project.
+  8. The Gemini embedding batch size and free-tier limits (the owner reads AI Studio).
+- **Non-goals:** Production code, migrations, UI.
+- **Acceptance:** The report gives a measured value or a stated reason for each question, a go/no-go on the parsing decision (plan ADR-01) and on PDF delivery (G1), and any contract changes.
+- **Verification:** `docs/verification/T0039.md`.
+
+### T0040 — Shared research contracts
+
+- **Status:** PLANNED · **Branch:** `codex/t0040-research-contracts` · **Depends on:** T0039.
+- **Plan:** §5.6, §7.2–7.4, §8.2, §8.4, §16 (T0040 card).
+- **Allowed areas:** `src/lib/research/contracts.ts`; `src/lib/anchors/{coords,page-text,normalize}.ts`; fixtures under `fixtures/research/contracts/`; tests.
+- **Requirements:** Zod schemas and inferred types for paper references, the canonical document, text and region anchors, evidence packs, answers, citations, ingestion status, stream events, benchmark items and the API error shape. Pure coordinate, page-text and normalization functions.
+- **Acceptance:** Tests cover rotations and scales, offset round-trips and ligature/hyphen normalization. Later tickets import these types and define no duplicates. Standard checks pass.
+
+### T0041 — Retrieval benchmark v0
+
+- **Status:** PLANNED · **Branch:** `codex/t0041-research-benchmark` · **Depends on:** T0040.
+- **Plan:** §12.1–12.2.
+- **Allowed areas:** `fixtures/research/benchmark/`, its README with licenses and provenance, and a validation test.
+- **Requirements:** About 200 items (at least 100 if starting with 6 papers) across the plan's categories. Gold answers are given as page-text spans. Dev/test split. The owner verifies every item.
+- **Acceptance:** Every item validates and its gold spans exist in the fixture page text. Licenses are recorded.
+
+### T0042 — Shared paper identity, private library and source bucket
+
+- **Status:** PLANNED · **Branch:** `codex/t0042-research-paper-tables` · **Depends on:** T0040.
+- **Plan:** §9.1 (`papers`, `paper_versions`, `source_files`), §9.3 (`library_items`), §9.5, §8.6.
+- **Allowed areas:** One migration, the `paper-sources` bucket and its restrictive policy, `src/lib/research/papers-store.ts`, tests and verification.
+- **Requirements:** RLS on, service role only. Unique keys on arXiv ID and (paper, version). `authorizePaperScope` returns only versions in the caller's library.
+- **Acceptance:** Concurrent inserts converge to one version, and another user's version is not authorized. The migration is verified on a disposable project. Owner review of the schema comes before production.
+
+### T0043 — Ingestion job runner
+
+- **Status:** PLANNED · **Branch:** `codex/t0043-ingestion-jobs` · **Depends on:** T0042.
+- **Plan:** §5.4, §9.2, ADR-09.
+- **Allowed areas:** One migration (jobs, job requests, claim/complete/fail functions), `src/lib/ingestion/jobs.ts`, an HMAC-authenticated internal run route, a daily Vercel cron sweep, tests and verification.
+- **Requirements:** Leased idempotent steps with fencing tokens, backoff, dead-lettering and time-budget hand-off via `after()`.
+- **Acceptance:** Crash/lease-expiry resume, single winner on concurrent claims, and stale-token rejection are tested. The `after()` hand-off is verified on a Vercel preview.
+
+### T0044 — Paper submission, version resolution and status
+
+- **Status:** PLANNED · **Branch:** `codex/t0044-research-submit` · **Depends on:** T0043.
+- **Plan:** §5.1–5.2, §10.
+- **Allowed areas:** `POST/GET /api/research/papers`, `GET /api/research/papers/[pvId]`, `GET /api/research/ingestions/[id]`; the `resolve` step; extracting the arXiv fetch helpers into `src/lib/ingestion/arxiv-fetch.ts` without changing `/api/arxiv` behavior; per-version license capture; tests.
+- **Acceptance:**
+  - All URL forms resolve to an arXiv ID plus version.
+  - Duplicate and concurrent submissions converge.
+  - Another user's job returns 404.
+  - `/api/arxiv` tests still pass.
+
+### T0045 — Source download and storage
+
+- **Status:** PLANNED · **Branch:** `codex/t0045-research-sources` · **Depends on:** T0044.
+- **Plan:** §5.3–5.4.
+- **Allowed areas:** `download_pdf`, `download_html` and `store` steps; content-addressed storage; `GET /api/research/papers/[pvId]/pdf` with license-based delivery per G1; tests.
+- **Acceptance:** One stored object per hash, reused by a second user. HTML absence is non-fatal. Delivery follows G1.
+
+### T0046 — PDF layer builder
+
+- **Status:** PLANNED · **Branch:** `codex/t0046-pdf-layer` · **Depends on:** T0045.
+- **Plan:** §5.6 (PDF-only builder), §9.1 (`document_builds`, `document_pages`, `document_elements`, `element_relations`), §11.1 parser controls.
+- **Allowed areas:** One migration; `src/lib/document/{pdf-layer,pdf-structure,build-store}.ts`; the `build_pdf` step; tests.
+- **Requirements:** Server pdf.js runs with eval disabled and enforced limits. Builds are deterministic, and every element has exact PDF spans. Builds are inserted in one transaction.
+- **Acceptance:** The sample paper builds deterministically, malformed PDFs fail cleanly, and the migration is verified.
+
+### T0047 — Chunker and full-text search
+
+- **Status:** PLANNED · **Branch:** `codex/t0047-chunker` · **Depends on:** T0046.
+- **Plan:** §6.2, §9.1 (`chunk_sets`, `chunks`, `chunk_elements`).
+- **Allowed areas:** One migration; `src/lib/retrieval/chunker.ts`; the `chunk` step; tests.
+- **Acceptance:** Equations, tables and captions stay intact. Every chunk has provenance, and a chunk set publishes only when provenance is complete. Counts fall within the T0039 estimate ±30%.
+
+### T0048 — Embeddings, index versions and atomic publish
+
+- **Status:** PLANNED · **Branch:** `codex/t0048-embeddings-index` · **Depends on:** T0047.
+- **Plan:** §6.3, §9.1 (`embedding_spaces`, `index_versions`, `chunk_embeddings`), §5.4 `validate`/`publish`.
+- **Allowed areas:**
+  - One migration (enables `vector`).
+  - A focused `embedText()` beside the Gemini client.
+  - A usage-reservation kind for embeddings with its own limits.
+  - The `embed`, `validate` and `publish` steps, and tests.
+- **Acceptance:** Embedding resumes after partial failure. Nothing publishes with missing vectors. A paper is not askable until publish (plan Scenario 14).
+
+### T0049 — Hybrid retrieval
+
+- **Status:** PLANNED · **Branch:** `codex/t0049-retrieval` · **Depends on:** T0048.
+- **Plan:** §6.4–6.6, §8.1, §8.6.
+- **Allowed areas:** `src/lib/retrieval/{search,fuse,route-query,config}.ts`; SQL search functions; tests.
+- **Acceptance:** Search is exact, scoped dense search plus two full-text searches and label lookup, fused with RRF and deduplicated by element. Unauthorized scopes are refused. p95 is under 100 ms at 500 chunks on the disposable project.
+
+### T0050 — Evidence assembly, grounded answers and citation validation
+
+- **Status:** PLANNED · **Branch:** `codex/t0050-grounded-answers` · **Depends on:** T0040 (can start with fixture evidence).
+- **Plan:** §8.2–8.5.
+- **Allowed areas:** `src/lib/retrieval/evidence.ts`, `src/lib/research/{answer,citations}.ts`, tests.
+- **Acceptance:**
+  - Unknown IDs, non-verbatim quotes, note IDs in paper claims, unauthorized items, and numbers or LaTeX absent from evidence are all rejected or downgraded as specified.
+  - At least three live answers are recorded, with AI quality kept separate from software checks.
+
+### T0051 — Conversations and the ask route
+
+- **Status:** PLANNED · **Branch:** `codex/t0051-research-conversations` · **Depends on:** T0049, T0050.
+- **Plan:** §8.7, §9.3, §10.
+- **Allowed areas:** One migration (conversations, messages, citations); store module; conversation and message routes with NDJSON streaming; `src/proxy.ts` matcher entries; tests.
+- **Acceptance:**
+  - A retry with the same `requestId` makes no second AI call.
+  - Another user's conversation returns 404.
+  - A paper that isn't ready returns 409.
+  - Cancellation is recorded.
+
+### T0052 — Research PDF viewer
+
+- **Status:** PLANNED · **Branch:** `codex/t0052-research-viewer` · **Depends on:** T0040.
+- **Plan:** §7.1–7.2, §5.3 (hash check).
+- **Allowed areas:** `src/components/research/` viewer components, which share the existing pdf.js loader without changing the T0016/T0037 viewer behavior; tests.
+- **Requirements:** URL loading with a SHA-256 check, virtualized pages, zoom, rotation, a text layer, overlays, and a `scrollToAnchor` flash highlight.
+- **Acceptance:** In the preview, a 30-page paper scrolls smoothly and a citation jump lands correctly at three zoom levels. A 375 px layout is usable.
+
+### T0053 — Research workspace page
+
+- **Status:** PLANNED · **Branch:** `codex/t0053-research-workspace` · **Depends on:** T0051, T0052.
+- **Plan:** §3.1, §8.4, §10.2.
+- **Allowed areas:** One research page behind `RESEARCH_WORKSPACE_ENABLED`; arXiv submit with progress; viewer plus chat panel reusing `split-reader`; block-type rendering; citation chips; "location not found" and insufficient-evidence states; tests.
+- **Acceptance:** A real paper goes from submission to a cited answer to a citation jump in the preview (plan Scenarios 1 and 9).
+
+### T0054 — Phase 1 evaluation and gate report
+
+- **Status:** PLANNED · **Branch:** `codex/t0054-research-eval` · **Depends on:** T0041, T0049, T0050.
+- **Plan:** §12.3–12.6.
+- **Allowed areas:** `scripts/eval/` with an embedding cache, and `docs/evaluation/T0054-baseline.md`.
+- **Acceptance:** Retrieval metrics for experiments E1–E3 on dev and test, a generation sample with an owner audit, and a go/no-go against the Phase 1 exit gate (gold-in-pack ≥ 0.75, citation support ≥ 0.85).
+
 ## Future work — Not MVP
 
-Do not implement without new tickets: paper recommendations, Semantic Scholar search, OpenAlex integration, vector similarity search, cross-paper RAG, user mastery graphs, adaptive curricula, spaced repetition (T0036's single delayed re-check is the only authorized exception), social features, collaborative annotation, mobile applications, autonomous agents, fine-tuning, or citation graph visualization.
+Do not implement without new tickets: paper recommendations, Semantic Scholar search, OpenAlex integration, vector similarity search and paper-scoped RAG outside Milestone 16 tickets, cross-paper RAG (allowed only through Milestone 16 Phase 6 tickets, which are written after Phase 3 completes), user mastery graphs, adaptive curricula, spaced repetition (T0036's single delayed re-check is the only authorized exception), social features, collaborative annotation, mobile applications, autonomous agents, fine-tuning, or citation graph visualization.
