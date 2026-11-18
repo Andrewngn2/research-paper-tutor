@@ -522,7 +522,7 @@ The architecture, data model, contracts and full ticket cards are in [`docs/prop
 
 ### T0044 — Paper submission, version resolution and status
 
-- **Status:** PLANNED · **Branch:** `codex/t0044-research-submit` · **Depends on:** T0043.
+- **Status:** VERIFY — implemented on `codex/t0044-research-submit` (from `codex/milestone-16-integration` @ `5c2192e`); pending owner review and merge. · **Branch:** `codex/t0044-research-submit` · **Depends on:** T0043.
 - **Plan:** §5.1–5.2, §10.
 - **Allowed areas:** `POST/GET /api/research/papers`, `GET /api/research/papers/[pvId]`, `GET /api/research/ingestions/[id]`; the `resolve` step; extracting the arXiv fetch helpers into `src/lib/ingestion/arxiv-fetch.ts` without changing `/api/arxiv` behavior; per-version license capture; tests.
 - **Acceptance:**

@@ -677,6 +677,60 @@ export const IngestionStatusSchema = z
 export type IngestionStatus = z.infer<typeof IngestionStatusSchema>;
 
 // ---------------------------------------------------------------------------------------------------------------
+// Paper submission and library routes (T0044; §5.2, §10, §10.1)
+// ---------------------------------------------------------------------------------------------------------------
+
+/** `POST /api/research/papers`: an arXiv URL (abs, pdf, html; arxiv.org or export.arxiv.org) or bare ID. */
+export const PaperSubmitRequestSchema = z.strictObject({ input: z.string().trim().min(1).max(500) });
+export type PaperSubmitRequest = z.infer<typeof PaperSubmitRequestSchema>;
+
+/** A job as a submitter sees it; status and progress come from `GET /api/research/ingestions/{id}`. */
+export const IngestionJobRefSchema = z.strictObject({ id: UuidSchema, status: IngestionJobStatusSchema, step: IngestionStepSchema });
+export type IngestionJobRef = z.infer<typeof IngestionJobRefSchema>;
+
+/**
+ * The submit response (§10.1): 200 with no job when the version is already processed (or is final, such as a
+ * withdrawn version), 202 with the job otherwise. `paperVersion` is null until the version is resolved.
+ */
+export const PaperSubmissionSchema = z
+  .strictObject({
+    paperVersion: PaperVersionSummarySchema.nullable(),
+    paper: z.strictObject({ arxivId: ArxivIdSchema }),
+    job: IngestionJobRefSchema.nullable(),
+  })
+  .refine((value) => value.paperVersion !== null || value.job !== null, { message: "An unresolved submission has a job.", path: ["job"] })
+  .refine((value) => value.paperVersion === null || value.paperVersion.arxivId === value.paper.arxivId, { message: "The version belongs to the paper.", path: ["paperVersion"] });
+export type PaperSubmission = z.infer<typeof PaperSubmissionSchema>;
+
+/** `GET /api/research/papers/{pvId}`: one version in the caller's library, with its CC0 arXiv metadata. */
+export const PaperVersionDetailSchema = z.strictObject({
+  paperVersion: PaperVersionSummarySchema,
+  authors: z.array(z.string().min(1)),
+  abstract: z.string(),
+  categories: z.array(z.string().min(1)),
+  /** The license of this exact version as arXiv shows it; null when none was recognized (treat as most restrictive). */
+  licenseUrl: z.string().nullable(),
+  submittedAt: z.string().nullable(),
+  /** The highest version this app has seen; a higher number than `paperVersion.version` means a newer version exists. */
+  latestKnownVersion: ArxivVersionSchema.nullable(),
+  newerVersionAvailable: z.boolean(),
+  /** The caller's active ingestion job for this version, if any. */
+  job: IngestionJobRefSchema.nullable(),
+});
+export type PaperVersionDetail = z.infer<typeof PaperVersionDetailSchema>;
+
+/** `GET /api/research/papers?cursor=`: one newest-first page of the caller's library. */
+export const LibraryPageResponseSchema = z.strictObject({
+  items: z.array(z.strictObject({
+    paperVersion: PaperVersionSummarySchema,
+    addedAt: z.string().min(1),
+    lastOpenedAt: z.string().min(1).nullable(),
+  })),
+  nextCursor: z.string().min(1).nullable(),
+});
+export type LibraryPageResponse = z.infer<typeof LibraryPageResponseSchema>;
+
+// ---------------------------------------------------------------------------------------------------------------
 // Message stream events (§8.7)
 // ---------------------------------------------------------------------------------------------------------------
 

@@ -3,12 +3,13 @@ import { createHmac } from "node:crypto";
 import test from "node:test";
 import { createClient } from "@supabase/supabase-js";
 import {
-  INGESTION_RUN_PATH, INGESTION_SIGNATURE_HEADER, INGESTION_STEP_HANDLERS, IngestionStepError, MAX_LEASE_SECONDS,
+  INGESTION_RUN_PATH, INGESTION_SIGNATURE_HEADER, IngestionStepError, MAX_LEASE_SECONDS,
   MIN_LEASE_SECONDS, MIN_STEP_BUDGET_MS, claimIngestionStep, completeIngestionStep, enqueueIngestionJob, failIngestionStep,
   getIngestionJobForUser, ingestionJobFromRow, ingestionRunUrl, isConfiguredSecret, kickIngestionJob, leaseSecondsFor,
   listDueIngestionJobs, parseRunRequest, runSteps, signIngestionRun, verifyCronAuthorization, verifyIngestionRunSignature,
   type StepHandlers,
 } from "../src/lib/ingestion/jobs.ts";
+import { INGESTION_STEP_HANDLERS } from "../src/lib/ingestion/steps.ts";
 import type { IngestionStep } from "../src/lib/research/contracts.ts";
 
 const userA = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -259,12 +260,13 @@ test("an idle job (leased elsewhere, final, or no handler for its step) makes on
   }
 });
 
-test("the shipped registry has no steps, so running it touches no job", async () => {
-  assert.deepEqual(Object.keys(INGESTION_STEP_HANDLERS), []);
-  const { client, requests } = fakeClient(unexpected);
-  const result = await runSteps(client, jobId, INGESTION_STEP_HANDLERS, { deadline: Date.now() + 300_000 });
+test("the shipped registry offers only resolve, so a job at a later step is not claimed (T0044)", async () => {
+  assert.deepEqual(Object.keys(INGESTION_STEP_HANDLERS), ["resolve"]);
+  const db = fakeJobDatabase({ step: "download_pdf" });
+  const result = await runSteps(db.client, jobId, INGESTION_STEP_HANDLERS, { deadline: Date.now() + 300_000 });
   assert.equal(result.outcome, "idle");
-  assert.equal(requests.length, 0);
+  assert.deepEqual(db.requests.map((request) => [request.path, request.body["p_steps"]]), [["claim_ingestion_step", ["resolve"]]]);
+  assert.equal(db.state.job.attempts, 0);
 });
 
 test("step failures are recorded with the outcome the step chose", async () => {

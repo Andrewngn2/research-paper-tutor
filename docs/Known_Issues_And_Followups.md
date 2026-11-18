@@ -1,6 +1,6 @@
 # Known Issues and Follow-ups
 
-Last updated: 2026-11-17 (America/Los_Angeles).
+Last updated: 2026-11-18 (America/Los_Angeles).
 
 ## Observed implementation issues
 
@@ -50,6 +50,10 @@ No application defect remains from T0001 verification. Development-tooling audit
 | F039 | An ingestion `retry` always uses an attempt, including one that waits for a Retry-After or quota reset (`fail_ingestion_step` in `20261117130000_ingestion_jobs.sql`). A step that waits on the Gemini embedding quota (plan §5.4 `embed`: "`next_attempt_at` = reset time") could reach 5 attempts and go dead while nothing is wrong with the paper. A non-counting `defer` outcome would fix it | T0048 (embeddings), or T0044 if arXiv 429s prove common | Open; T0043. Today's 429 path counts attempts and backs off at least as long as the header asks |
 | F040 | Old jobs are never pruned. Plan §9.4 prunes succeeded jobs after 30 days and keeps dead jobs 90 days; T0043 adds no pruning (the attempt-retention migration's `pg_cron` pattern would fit) | A maintenance ticket before multi-user use | Open; T0043 |
 | F041 | The run route's signature is an HMAC of the job ID only (plan §5.4), so a captured signature can re-kick that job indefinitely. Impact is low: a kick only starts a claim, which the lease and due time gate, and the HMAC secret stays server-side. Add an expiry to the signed payload if the route ever does more than kick | T0070 (security review) | Open; T0043 |
+| F042 | Per-version license and withdrawal state are read from the version-exact abstract page (`export.arxiv.org/abs/<id>vN`), because the Atom export API carries no license (observed live on 2026-11-18). This depends on arXiv's page markup (`og:url`, `.full-text`, `.abs-license`): a changed page makes `resolve` retry until dead (version mismatch) or store `license_url = null` (no link found), and the stored metadata is then immutable. OAI-PMH `arXivRaw` has a license, but only one per record, not per version | T0045 (delivery depends on the license) or T0054 (monitoring) | Open; T0044. Null is treated as the most restrictive license |
+| F043 | A submission creates the shared `papers` row before arXiv confirms the ID, so a well-formed but nonexistent ID (for example `2612.99999`) leaves a `papers` row with no versions and a failed job. No user data is in it | The pruning ticket for F040 | Open; T0044 |
+| F044 | Merge window: an account that attaches to a "latest" job after that job's `resolve` step copied its waiting accounts to the surviving `vN` job, but before it completed, is not attached to the survivor. Its status poll still adds the version to its library and reports readable/askable from the version, but `GET /api/research/papers/{pvId}` shows `job: null` for it | Future reliability | Open; T0044. Low impact for a single-user product |
+| F045 | The per-account limit (20 new ingestion requests per rolling day, `MAX_INGESTION_REQUESTS_PER_DAY`) is a soft check that is not atomic with the enqueue, and it counts request rows, including the rows a merge copies | T0070 (security review) | Open; T0044 |
 
 These entries are reminders for existing ticket decisions, not authorization to implement them early.
 
