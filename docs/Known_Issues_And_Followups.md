@@ -1,6 +1,6 @@
 # Known Issues and Follow-ups
 
-Last updated: 2026-11-04 (America/Los_Angeles).
+Last updated: 2026-11-17 (America/Los_Angeles).
 
 ## Observed implementation issues
 
@@ -45,6 +45,8 @@ No application defect remains from T0001 verification. Development-tooling audit
 | F034 | If the attempts or workspace delete fails after the stored PDF was removed, the kept row still has `pdf_path`, so the paper shows `hasPdf` and its PDF fails to open until the delete is retried (`src/lib/paper-deletion.ts`) | Future polish | Open; T0079 review. Retrying the delete completes it |
 | F035 | `question_attempts` has no foreign key or existence check, so an attempt graded in another tab after its paper was deleted is saved as an orphan and the paper reappears in Results | Future data-integrity ticket | Open; T0079 review. The deleting tab is protected because `busy` covers grading and saving |
 | F036 | Paper deletion removes only account-owned attempts; unclaimed legacy browser-profile attempts for that paper (`owner_user_id` null) remain and would reappear in Results if claimed later | Owner decision | Open; T0079 review |
+| F037 | **Owner direction (2026-11-17, T0042 review): guides and paper data are shared; personalized questions belong to the user.** For one arXiv version, the paper data, section guides and beginner lessons should be generated once and shared by every account that has that version. Generated questions, answers, grades, attempts, notes and progress stay private to each account. Today `paper_generation_versions` stores guides and questions per account (`user_id` + workspace), so this changes the learning-flow storage. Shared guides must contain no account data and must be keyed by paper version, section and prompt/model version. Uploaded PDFs stay private (plan §5.7), so their guides stay private too | Plan T0058 (learning-flow bridge) or a new ticket | Open; not in Milestone 16 Phase 1. T0042's shared tables already follow this split |
+| F038 | LaTeX e-print storage is undecided. `source_files.kind` allows `eprint`, but the `paper-sources` bucket accepts only PDF and HTML, so no e-print can be stored yet. arXiv's terms caution against storing e-prints on your own servers unless the license allows it. The plan uses e-prints only as an optional Phase 4 fallback for equations when HTML is missing | Plan Phase 4 equation fallback | Deferred by the owner on 2026-11-17; keep the schema as is and decide when that ticket is written |
 
 These entries are reminders for existing ticket decisions, not authorization to implement them early.
 
