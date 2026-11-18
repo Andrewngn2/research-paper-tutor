@@ -506,7 +506,7 @@ The architecture, data model, contracts and full ticket cards are in [`docs/prop
 
 ### T0042 — Shared paper identity, private library and source bucket
 
-- **Status:** PLANNED · **Branch:** `codex/t0042-research-paper-tables` · **Depends on:** T0040.
+- **Status:** VERIFY — implemented on codex/t0042-research-paper-tables; verified on a local PostgreSQL 18 with stub Supabase schemas; awaiting owner schema review before any hosted project. · **Branch:** `codex/t0042-research-paper-tables` · **Depends on:** T0040.
 - **Plan:** §9.1 (`papers`, `paper_versions`, `source_files`), §9.3 (`library_items`), §9.5, §8.6.
 - **Allowed areas:** One migration, the `paper-sources` bucket and its restrictive policy, `src/lib/research/papers-store.ts`, tests and verification.
 - **Requirements:** RLS on, service role only. Unique keys on arXiv ID and (paper, version). `authorizePaperScope` returns only versions in the caller's library.
