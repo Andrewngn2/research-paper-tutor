@@ -42,6 +42,34 @@ export function readAiUsageLimits(environment: Record<string, string | undefined
   };
 }
 
+/**
+ * Embedding limits (T0048): their own budget, separate from generation calls, counted in embedded items (each batch
+ * item is one request against Gemini's quota, T0039 §8) in project-wide windows. No account is charged: embedding
+ * work is shared per paper version, and accounts are already bounded by the ingestion limit (10 new papers per day).
+ */
+export type EmbeddingUsageLimits = {
+  /** Items per clock minute. Any rolling 60 s spans at most two clock minutes, so 50 keeps the project at ≤ 100/min. */
+  minute: number;
+  /** Items per Pacific day. The free tier's daily embedding limit is unpublished; read it in AI Studio. */
+  day: number;
+};
+
+export const DEFAULT_EMBEDDING_USAGE_LIMITS: Readonly<EmbeddingUsageLimits> = Object.freeze({ minute: 50, day: 1_000 });
+
+/**
+ * `AI_EMBED_MINUTE_LIMIT` and `AI_EMBED_DAY_LIMIT`, or the defaults when unset. A set value that is not a positive
+ * integer in range, or `AI_USAGE_PAUSED=true`, throws {@link AiUsageUnavailableError}.
+ */
+export function readEmbeddingUsageLimits(environment: Record<string, string | undefined>): EmbeddingUsageLimits {
+  if (environment.AI_USAGE_PAUSED === "true") throw new AiUsageUnavailableError();
+  const read = (value: string | undefined, fallback: number, maximum: number) =>
+    value === undefined || value.trim() === "" ? fallback : positiveInteger(value.trim(), maximum);
+  return {
+    minute: read(environment.AI_EMBED_MINUTE_LIMIT, DEFAULT_EMBEDDING_USAGE_LIMITS.minute, 10_000),
+    day: read(environment.AI_EMBED_DAY_LIMIT, DEFAULT_EMBEDDING_USAGE_LIMITS.day, 1_000_000),
+  };
+}
+
 export function parseReservationResult(value: unknown): void {
   if (value === 0) return;
   if (typeof value === "number" && Number.isSafeInteger(value) && value > 0 && value <= 90_000) {

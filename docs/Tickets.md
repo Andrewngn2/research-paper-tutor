@@ -555,7 +555,7 @@ The architecture, data model, contracts and full ticket cards are in [`docs/prop
 
 ### T0048 — Embeddings, index versions and atomic publish
 
-- **Status:** PLANNED · **Branch:** `codex/t0048-embeddings-index` · **Depends on:** T0047.
+- **Status:** VERIFY — implemented on `codex/t0048-embeddings-index`; pending review and integration on `codex/milestone-16-integration`, and the owner's hosted pgvector and preview checks (`docs/verification/T0048.md`). · **Branch:** `codex/t0048-embeddings-index` · **Depends on:** T0047.
 - **Plan:** §6.3, §9.1 (`embedding_spaces`, `index_versions`, `chunk_embeddings`), §5.4 `validate`/`publish`.
 - **Allowed areas:**
   - One migration (enables `vector`).

@@ -159,19 +159,27 @@ export async function completeIngestionStep(client: SupabaseClient, jobId: strin
   return optionalJob(data);
 }
 
-export const FailureOutcomeSchema = z.enum(["retry", "failed", "dead"]);
+/**
+ * `retry`, `failed` and `dead` are failures. `defer` (T0048, F039) is not: the step is waiting for a quota or a reset
+ * (for example the embedding budget), so the job waits until `retryAt` and the attempt is given back.
+ */
+export const FailureOutcomeSchema = z.enum(["retry", "failed", "dead", "defer"]);
 export type FailureOutcome = z.infer<typeof FailureOutcomeSchema>;
 export const StepFailureSchema = z.strictObject({
   outcome: FailureOutcomeSchema,
   code: ErrorCodeSchema,
-  /** For `retry`: the earliest next attempt, for example from Retry-After. The database caps it at one day. */
+  /**
+   * For `retry`: the earliest next attempt, for example from Retry-After. For `defer`: required, when to try again.
+   * The database caps both at one day.
+   */
   retryAt: z.iso.datetime({ offset: true }).optional(),
-});
+}).refine((failure) => failure.outcome !== "defer" || failure.retryAt !== undefined, { message: "defer needs retryAt.", path: ["retryAt"] });
 export type StepFailure = z.infer<typeof StepFailureSchema>;
 
 /**
  * Records a failed attempt of the leased step: `retry` backs off for least(2^attempts × 30 s, 1 h) and goes dead at
- * max attempts; `failed` and `dead` are final. Returns null when the token no longer holds the lease (fencing).
+ * max attempts; `failed` and `dead` are final; `defer` queues the job until `retryAt` without using an attempt
+ * (migration `20261118140000_embeddings_index.sql`). Returns null when the token no longer holds the lease (fencing).
  */
 export async function failIngestionStep(client: SupabaseClient, jobId: string, token: string, failure: StepFailure): Promise<IngestionJob | null> {
   const value = StepFailureSchema.parse(failure);
@@ -246,6 +254,8 @@ export type RunOutcome =
   | "succeeded"
   /** The step was recorded as failed with this outcome. */
   | "retry" | "failed" | "dead"
+  /** The step is waiting for a quota or a reset; the job resumes at its next attempt time, from a poll or the sweep. */
+  | "defer"
   /** Another worker holds the lease now; this worker's result was discarded. */
   | "lease_lost"
   /** The budget ran low with the job still active; continue it in a fresh invocation. */

@@ -18,6 +18,12 @@
  * returned unchanged, a building or failed one is replaced; the build must be ready; a chunk without provenance is
  * rejected like the SQL trigger rejects it, with 23514). `order` compares numbers numerically.
  *
+ * T0048 adds `embedding_spaces` (seeded with `gemini-embedding-2@768`), `index_versions`, `chunk_embeddings` and the
+ * functions `ensure_index_version`, `list_missing_chunk_embeddings`, `insert_chunk_embeddings`, `validate_index_version`,
+ * `publish_index_version` (compare-and-set; the ready check mirrors the trigger and answers 23514) and
+ * `reserve_embedding_usage` (every call recorded; answers come from `embedReservations.respond`, default 0), and the
+ * `defer` outcome of `fail_ingestion_step`. Embeddings are stored as number arrays.
+ *
  * The SQL itself is verified on a real PostgreSQL (docs/verification/T0042.md, T0043.md, T0044.md); this fake only
  * lets the route logic run end to end without a database. Not a test file (the runner loads tests/*.test.mts).
  */
@@ -36,6 +42,7 @@ type Tables = {
   papers: Row[]; paper_versions: Row[]; source_files: Row[]; library_items: Row[]; ingestion_jobs: Row[]; ingestion_job_requests: Row[];
   document_builds: Row[]; document_pages: Row[]; document_elements: Row[]; element_relations: Row[];
   chunk_sets: Row[]; chunks: Row[]; chunk_elements: Row[];
+  embedding_spaces: Row[]; index_versions: Row[]; chunk_embeddings: Row[];
 };
 
 const json = (value: unknown, status = 200, headers: Record<string, string> = {}) =>
@@ -114,11 +121,17 @@ export function fakeResearchDb() {
     papers: [], paper_versions: [], source_files: [], library_items: [], ingestion_jobs: [], ingestion_job_requests: [],
     document_builds: [], document_pages: [], document_elements: [], element_relations: [],
     chunk_sets: [], chunks: [], chunk_elements: [],
+    embedding_spaces: [{ id: "gemini-embedding-2@768", provider: "gemini", model: "gemini-embedding-2", dimensions: 768, normalized: true, status: "active" }],
+    index_versions: [], chunk_embeddings: [],
   };
   /** Set to make the next insert_document_build calls fail like a database error. */
   const buildFault: { remaining: number } = { remaining: 0 };
   /** Set to make the next insert_chunk_set calls fail like a database error (a statement timeout unless `code` is set). */
   const chunkFault: { remaining: number; code?: string } = { remaining: 0 };
+  /** Set to make the next insert_chunk_embeddings calls fail like a database error (a statement timeout unless `code` is set). */
+  const embeddingFault: { remaining: number; code?: string } = { remaining: 0 };
+  /** reserve_embedding_usage: every call's item count, and the answer (0 = reserved, n = retry after n seconds). */
+  const embedReservations: { calls: number[]; respond: (items: number) => number } = { calls: [], respond: () => 0 };
   const requests: Recorded[] = [];
   const gateCalls: string[] = [];
 
@@ -180,6 +193,34 @@ export function fakeResearchDb() {
       tables.ingestion_job_requests.push({ job_id: jobId, user_id: userId, created_at: nowIso() });
     }
   }
+
+  const indexById = (id: unknown) => tables.index_versions.find((row) => row["id"] === id);
+  const embeddable = (setId: unknown) => tables.chunks.filter((chunk) => chunk["chunk_set_id"] === setId && chunk["level"] === "child" && chunk["kind"] !== "reference");
+  const embeddingOf = (chunkId: unknown, spaceId: unknown) => tables.chunk_embeddings.find((row) => row["chunk_id"] === chunkId && row["embedding_space_id"] === spaceId);
+  const missingOf = (index: Row) => embeddable(index["chunk_set_id"]).filter((chunk) => !embeddingOf(chunk["id"], index["embedding_space_id"]));
+
+  /** Mirrors index_version_problems() for what the fake stores (provenance is checked when a set is stored). */
+  function indexProblems(index: Row): string[] {
+    const set = tables.chunk_sets.find((row) => row["id"] === index["chunk_set_id"]);
+    const problems: string[] = [];
+    if (set?.["status"] !== "ready") problems.push(`the chunk set is ${String(set?.["status"])}`);
+    const children = tables.chunks.filter((chunk) => chunk["chunk_set_id"] === index["chunk_set_id"] && chunk["level"] === "child");
+    if (set && set["chunk_count"] !== children.length) problems.push("chunk_count differs");
+    const inChild = new Set(tables.chunk_elements.filter((row) => children.some((chunk) => chunk["id"] === row["chunk_id"])).map((row) => row["element_id"]));
+    for (const element of tables.document_elements) {
+      if (element["build_id"] !== index["build_id"] || ["title", "heading", "other"].includes(String(element["kind"])) || !/[A-Za-z0-9]/.test(String(element["text"]))) continue;
+      if (!inChild.has(element["id"])) problems.push(`element ${String(element["id"])} is in no child chunk`);
+    }
+    if (embeddable(index["chunk_set_id"]).length === 0) problems.push("the set has no embeddable child chunks");
+    for (const chunk of missingOf(index)) problems.push(`child ${String(chunk["ordinal"])} has no embedding`);
+    for (const chunk of embeddable(index["chunk_set_id"])) {
+      const stored = embeddingOf(chunk["id"], index["embedding_space_id"]);
+      if (stored && (stored["embedding"] as unknown[]).length !== 768) problems.push(`child ${String(chunk["ordinal"])} has the wrong dimensions`);
+    }
+    return problems;
+  }
+
+  const rejected = (code: string, message: string) => json({ code, message, details: null, hint: null }, 400);
 
   const rpc: Record<string, (body: Row) => Response> = {
     get_or_create_paper: (body) => json(getOrCreatePaper(String(body["p_arxiv_id"]))),
@@ -269,6 +310,15 @@ export function fakeResearchDb() {
       if (!job || job["status"] !== "running" || job["lease_token"] !== body["p_token"]) return json([]);
       const outcome = body["p_outcome"];
       const attempts = Number(job["attempts"]);
+      if (outcome === "defer") {
+        if (typeof body["p_retry_at"] !== "string") return json({ message: "fail_ingestion_step: defer needs p_retry_at" }, 400);
+        const at = Math.min(Math.max(Date.parse(body["p_retry_at"]), Date.now()), Date.now() + 86_400_000);
+        Object.assign(job, {
+          status: "queued", attempts: Math.max(attempts - 1, 0), next_attempt_at: new Date(at).toISOString(),
+          lease_token: null, lease_expires_at: null, last_error_code: body["p_error_code"], updated_at: nowIso(),
+        });
+        return json([{ ...job }]);
+      }
       const retry = outcome === "retry" && attempts < Number(job["max_attempts"]);
       const backoff = Date.now() + Math.min(2 ** attempts * 30_000, 3_600_000);
       const retryAt = typeof body["p_retry_at"] === "string" ? Math.min(Date.parse(body["p_retry_at"]), Date.now() + 86_400_000) : 0;
@@ -357,6 +407,91 @@ export function fakeResearchDb() {
         }
       }
       return json([{ chunk_set_id: id, status: "ready", created: true, chunk_count: children.length }]);
+    },
+    ensure_index_version: (body) => {
+      const set = tables.chunk_sets.find((row) => row["id"] === body["p_chunk_set_id"] && row["status"] === "ready");
+      if (!set) return rejected("23503", "the chunk set is not a ready chunk set");
+      if (!tables.embedding_spaces.some((space) => space["id"] === body["p_embedding_space_id"] && space["status"] === "active")) {
+        return rejected("23503", "the embedding space is not an active space");
+      }
+      let index = tables.index_versions.find((row) => row["chunk_set_id"] === set["id"] && row["embedding_space_id"] === body["p_embedding_space_id"]);
+      const created = !index;
+      if (!index) {
+        const build = tables.document_builds.find((row) => row["id"] === set["build_id"]);
+        index = {
+          id: randomUUID(), chunk_set_id: set["id"], embedding_space_id: body["p_embedding_space_id"], build_id: set["build_id"],
+          paper_version_id: build?.["paper_version_id"], status: "building", embedded_count: null, created_at: nowIso(), published_at: null, retired_at: null,
+        };
+        tables.index_versions.push(index);
+      } else if (index["status"] === "failed") {
+        index["status"] = "building";
+      }
+      const all = embeddable(set["id"]);
+      return json([{ index_version_id: index["id"], status: index["status"], created, embeddable_count: all.length, embedded_count: all.length - missingOf(index).length }]);
+    },
+    list_missing_chunk_embeddings: (body) => {
+      const index = indexById(body["p_index_version_id"]);
+      if (!index) return json([]);
+      const limit = Math.min(Math.max(Number(body["p_limit"]), 1), 100);
+      return json(missingOf(index).sort((a, b) => Number(a["ordinal"]) - Number(b["ordinal"])).slice(0, limit)
+        .map((chunk) => ({ chunk_id: chunk["id"], ordinal: chunk["ordinal"], context_header: chunk["context_header"], text: chunk["text"] })));
+    },
+    insert_chunk_embeddings: (body) => {
+      if (embeddingFault.remaining > 0) {
+        embeddingFault.remaining -= 1;
+        return json({ code: embeddingFault.code ?? "57014", message: "fake embedding store failure", details: null, hint: null }, 500);
+      }
+      const items = body["p_embeddings"];
+      if (!Array.isArray(items) || items.length === 0 || items.length > 100) return rejected("22023", "p_embeddings must be an array of 1 to 100 items");
+      const index = indexById(body["p_index_version_id"]);
+      if (!index) return rejected("23503", "no such index version");
+      if (index["status"] !== "building") return rejected("23514", `the index version is ${String(index["status"])}, not building`);
+      for (const item of items as Row[]) {
+        const embedding = item["embedding"];
+        if (!Array.isArray(embedding) || embedding.length !== 768 || embedding.some((x) => typeof x !== "number")) return rejected("22023", "each item needs an embedding of 768 numbers");
+        if (!embeddable(index["chunk_set_id"]).some((chunk) => chunk["id"] === item["chunkId"])) return rejected("23503", "a chunk is not an embeddable chunk of the set");
+      }
+      let inserted = 0;
+      for (const item of items as Row[]) {
+        if (embeddingOf(item["chunkId"], index["embedding_space_id"])) continue;
+        tables.chunk_embeddings.push({ chunk_id: item["chunkId"], embedding_space_id: index["embedding_space_id"], embedding: item["embedding"], created_at: nowIso() });
+        inserted += 1;
+      }
+      return json([{ inserted, missing: missingOf(index).length }]);
+    },
+    validate_index_version: (body) => {
+      const index = indexById(body["p_index_version_id"]);
+      if (!index) return rejected("23503", "no such index version");
+      const problems = indexProblems(index);
+      if (index["status"] === "building") index["status"] = problems.length === 0 ? "validating" : "failed";
+      const pages = tables.document_pages.filter((page) => page["build_id"] === index["build_id"]).length;
+      return json([{ status: index["status"], problem_count: problems.length, problems: problems.slice(0, 20), page_count: pages, pages_covered: pages }]);
+    },
+    publish_index_version: (body) => {
+      const index = indexById(body["p_index_version_id"]);
+      if (!index) return rejected("23503", "no such index version");
+      const version = versionById(index["paper_version_id"]);
+      if (!version) return rejected("23503", "no such paper version");
+      const active = version["active_index_version_id"] ?? null;
+      const answer = (state: string, previous: unknown = null) =>
+        json([{ state, paper_version_id: version["id"], active_index_version_id: version["active_index_version_id"] ?? null, previous_index_version_id: previous }]);
+      if (active === index["id"]) return answer("already_active");
+      if (index["status"] === "ready" || index["status"] === "retired") return answer("superseded");
+      if (index["status"] !== "validating") return answer("not_validated");
+      if (active !== (body["p_expected_active"] ?? null)) return answer("conflict");
+      const problems = indexProblems(index);
+      if (problems.length > 0) return rejected("23514", `the index version is incomplete: ${problems[0]}`);
+      Object.assign(index, { status: "ready", published_at: nowIso(), embedded_count: embeddable(index["chunk_set_id"]).length });
+      Object.assign(version, { active_index_version_id: index["id"], active_build_id: index["build_id"], status: "ready" });
+      const previous = active === null ? undefined : indexById(active);
+      if (previous && previous["status"] === "ready") Object.assign(previous, { status: "retired", retired_at: nowIso() });
+      return answer("published", active);
+    },
+    reserve_embedding_usage: (body) => {
+      const items = Number(body["p_items"]);
+      if (!Number.isInteger(items) || items < 1 || items > Math.min(100, Number(body["p_minute_limit"]))) return rejected("22023", "Invalid embedding usage reservation");
+      embedReservations.calls.push(items);
+      return json(embedReservations.respond(items));
     },
     acquire_arxiv_request: (body) => { gateCalls.push(`acquire:${String(body["p_token"])}`); return json(true); },
     release_arxiv_request: (body) => { gateCalls.push(`release:${String(body["p_pause_ms"])}`); return json(null); },
@@ -476,7 +611,7 @@ export function fakeResearchDb() {
     },
   });
 
-  return { client, tables, requests, gateCalls, jobById, objects, storageCalls, storageFault, buildFault, chunkFault };
+  return { client, tables, requests, gateCalls, jobById, objects, storageCalls, storageFault, buildFault, chunkFault, embeddingFault, embedReservations };
 }
 
 // ---------------------------------------------------------------------------------------------------------------
