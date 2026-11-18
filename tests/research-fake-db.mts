@@ -9,6 +9,10 @@
  * private `paper-sources` bucket: upload with `x-upsert: false` (an existing path answers like Supabase, 400 with
  * statusCode "409"), HEAD for `exists()`, and signed URLs. The bucket's size and MIME limits are enforced.
  *
+ * T0046 adds object downloads (GET; a missing object answers 400 with statusCode "404", like Supabase), the
+ * document tables, and `insert_document_build` (one build per (version, builder version, PDF source); a ready or
+ * retired build is returned unchanged, a building or failed one is replaced).
+ *
  * The SQL itself is verified on a real PostgreSQL (docs/verification/T0042.md, T0043.md, T0044.md); this fake only
  * lets the route logic run end to end without a database. Not a test file (the runner loads tests/*.test.mts).
  */
@@ -25,6 +29,7 @@ const BUCKET_LIMITS: Readonly<Record<string, { maxBytes: number; types: readonly
 };
 type Tables = {
   papers: Row[]; paper_versions: Row[]; source_files: Row[]; library_items: Row[]; ingestion_jobs: Row[]; ingestion_job_requests: Row[];
+  document_builds: Row[]; document_pages: Row[]; document_elements: Row[]; element_relations: Row[];
 };
 
 const json = (value: unknown, status = 200, headers: Record<string, string> = {}) =>
@@ -99,7 +104,12 @@ function project(row: Row, select: string | null): Row {
 }
 
 export function fakeResearchDb() {
-  const tables: Tables = { papers: [], paper_versions: [], source_files: [], library_items: [], ingestion_jobs: [], ingestion_job_requests: [] };
+  const tables: Tables = {
+    papers: [], paper_versions: [], source_files: [], library_items: [], ingestion_jobs: [], ingestion_job_requests: [],
+    document_builds: [], document_pages: [], document_elements: [], element_relations: [],
+  };
+  /** Set to make the next insert_document_build calls fail like a database error. */
+  const buildFault: { remaining: number } = { remaining: 0 };
   const requests: Recorded[] = [];
   const gateCalls: string[] = [];
 
@@ -253,6 +263,38 @@ export function fakeResearchDb() {
       });
       return json([{ ...job }]);
     },
+    insert_document_build: (body) => {
+      if (buildFault.remaining > 0) {
+        buildFault.remaining -= 1;
+        return json({ code: "57014", message: "canceling statement due to statement timeout", details: null, hint: null }, 500);
+      }
+      const source = tables.source_files.find((file) => file["id"] === body["p_pdf_source_id"] && file["paper_version_id"] === body["p_paper_version_id"] && file["kind"] === "pdf");
+      if (!source) return json({ code: "23503", message: "the PDF source is not this version's PDF", details: null, hint: null }, 409);
+      const pages = body["p_pages"];
+      const elements = body["p_elements"];
+      if (!Array.isArray(pages) || pages.length === 0 || !Array.isArray(elements)) return json({ code: "22023", message: "bad build", details: null, hint: null }, 400);
+      const sameKey = (build: Row) => build["paper_version_id"] === body["p_paper_version_id"] && build["builder_version"] === body["p_builder_version"] && build["pdf_source_id"] === body["p_pdf_source_id"];
+      const existing = tables.document_builds.find(sameKey);
+      if (existing && (existing["status"] === "ready" || existing["status"] === "retired")) return json([{ build_id: existing["id"], status: existing["status"], created: false }]);
+      if (existing) {
+        const id = existing["id"];
+        tables.document_builds = tables.document_builds.filter((build) => build !== existing);
+        for (const table of ["document_pages", "document_elements", "element_relations"] as const) tables[table] = tables[table].filter((row) => row["build_id"] !== id);
+      }
+      const id = randomUUID();
+      tables.document_builds.push({
+        id, paper_version_id: body["p_paper_version_id"], pdf_source_id: body["p_pdf_source_id"], html_source_id: null,
+        builder_version: body["p_builder_version"], extractor_version: body["p_extractor_version"], status: "ready", quality: body["p_quality"], created_at: nowIso(),
+      });
+      for (const page of pages as Row[]) {
+        const text = String(page["text"]);
+        if (text.includes("\u0000")) return json({ code: "22P05", message: "unsupported Unicode escape sequence", details: null, hint: null }, 400);
+        tables.document_pages.push({ build_id: id, page_number: page["page"], view_box: page["viewBox"], rotation: page["rotation"], text, line_boxes: page["lineBoxes"] });
+      }
+      for (const element of elements as Row[]) tables.document_elements.push({ build_id: id, ...element });
+      for (const relation of (body["p_relations"] ?? []) as Row[]) tables.element_relations.push({ build_id: id, ...relation });
+      return json([{ build_id: id, status: "ready", created: true }]);
+    },
     acquire_arxiv_request: (body) => { gateCalls.push(`acquire:${String(body["p_token"])}`); return json(true); },
     release_arxiv_request: (body) => { gateCalls.push(`release:${String(body["p_pause_ms"])}`); return json(null); },
   };
@@ -320,6 +362,11 @@ export function fakeResearchDb() {
     }
     if (!route.startsWith("object/") || !(bucket in BUCKET_LIMITS)) return json({ statusCode: "400", error: "invalid", message: `fake: unexpected storage ${request.method} ${route}` }, 400);
     if (request.method === "HEAD") return new Response(null, { status: objects.has(key) ? 200 : 400 });
+    if (request.method === "GET" && !sign) {
+      const object = objects.get(key);
+      if (!object) return json({ statusCode: "404", error: "not_found", message: "Object not found" }, 400);
+      return new Response(object.bytes.slice(), { headers: { "content-type": object.contentType } });
+    }
     if (request.method === "POST" && sign) {
       const body: unknown = JSON.parse(await request.text());
       call.expiresIn = typeof body === "object" && body !== null && "expiresIn" in body ? body.expiresIn : undefined;
@@ -362,7 +409,7 @@ export function fakeResearchDb() {
     },
   });
 
-  return { client, tables, requests, gateCalls, jobById, objects, storageCalls, storageFault };
+  return { client, tables, requests, gateCalls, jobById, objects, storageCalls, storageFault, buildFault };
 }
 
 // ---------------------------------------------------------------------------------------------------------------
