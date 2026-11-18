@@ -3,16 +3,14 @@ import "server-only";
 import { reserveAiCall } from "../ai-usage";
 import { callWithReservation } from "../ai-usage-policy";
 import { getGeminiModelId } from "../gemini";
-import { GeminiConfigurationError, GeminiInvalidResponseError, GeminiProviderError } from "../gemini-errors";
-import { InvalidResearchAnswerError, answerWithEvidence, extractGeneratedText, type GroundedAnswer, type GroundedAnswerInput, type ResearchAnswerRequestBody } from "./answer";
+import { GeminiConfigurationError, GeminiInvalidResponseError } from "../gemini-errors";
+import { InvalidResearchAnswerError, answerWithEvidence, type GroundedAnswer, type GroundedAnswerInput, type ResearchAnswerRequestBody } from "./answer";
+import { requestResearchAnswerText } from "./gemini-research-request";
 
 /**
  * Gemini calls for the research workspace (plan §17.1: research functions live here and import the shared config
  * helpers, so `src/lib/gemini.ts` stays untouched). Server-only; the API key never leaves the server.
  */
-
-const GEMINI_API_ROOT = "https://generativelanguage.googleapis.com/v1beta";
-const RESEARCH_ANSWER_TIMEOUT_MS = 45_000;
 
 function getApiKey(): string {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
@@ -27,23 +25,12 @@ function getApiKey(): string {
  */
 export async function generateResearchAnswer(input: GroundedAnswerInput, userId: string): Promise<GroundedAnswer> {
   const apiKey = getApiKey();
-  const url = `${GEMINI_API_ROOT}/models/${encodeURIComponent(getGeminiModelId())}:generateContent`;
-  const generate = async (body: ResearchAnswerRequestBody): Promise<string | null> => {
-    const timeout = AbortSignal.timeout(RESEARCH_ANSWER_TIMEOUT_MS);
-    const response = await callWithReservation(() => reserveAiCall(userId), () => fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-      body: JSON.stringify(body),
-      cache: "no-store",
-      signal: input.signal ? AbortSignal.any([input.signal, timeout]) : timeout,
-    }));
-    if (!response.ok) {
-      console.error("Research answer provider request failed", response.status);
-      throw new GeminiProviderError(response.status);
-    }
-    const payload: unknown = await response.json();
-    return extractGeneratedText(payload);
-  };
+  const model = getGeminiModelId();
+  // The request itself is shared with the T0054 evaluation harness; each call is reserved against the caller's usage.
+  const generate = (body: ResearchAnswerRequestBody): Promise<string | null> => requestResearchAnswerText({
+    apiKey, model, body, signal: input.signal,
+    send: (url, init) => callWithReservation(() => reserveAiCall(userId), () => fetch(url, init)),
+  });
 
   let answer: GroundedAnswer;
   try {
