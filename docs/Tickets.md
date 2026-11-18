@@ -490,7 +490,7 @@ The architecture, data model, contracts and full ticket cards are in [`docs/prop
 
 ### T0040 — Shared research contracts
 
-- **Status:** VERIFY — implemented on `codex/t0040-research-contracts`; pending review and integration. · **Branch:** `codex/t0040-research-contracts` · **Depends on:** T0039.
+- **Status:** VERIFY — implemented on `codex/t0040-research-contracts`; reviewed and integrated on `codex/milestone-16-integration`; pending owner review and merge to `main`. · **Branch:** `codex/t0040-research-contracts` · **Depends on:** T0039.
 - **Plan:** §5.6, §7.2–7.4, §8.2, §8.4, §16 (T0040 card).
 - **Allowed areas:** `src/lib/research/contracts.ts`; `src/lib/anchors/{coords,page-text,normalize}.ts`; fixtures under `fixtures/research/contracts/`; tests.
 - **Requirements:** Zod schemas and inferred types for paper references, the canonical document, text and region anchors, evidence packs, answers, citations, ingestion status, stream events, benchmark items and the API error shape. Pure coordinate, page-text and normalization functions.
@@ -498,7 +498,7 @@ The architecture, data model, contracts and full ticket cards are in [`docs/prop
 
 ### T0041 — Retrieval benchmark v0
 
-- **Status:** VERIFY — drafted on codex/t0041-research-benchmark; awaiting owner verification of every item. · **Branch:** `codex/t0041-research-benchmark` · **Depends on:** T0040.
+- **Status:** VERIFY — drafted on codex/t0041-research-benchmark; integrated on `codex/milestone-16-integration`; awaiting owner verification of every item. · **Branch:** `codex/t0041-research-benchmark` · **Depends on:** T0040.
 - **Plan:** §12.1–12.2.
 - **Allowed areas:** `fixtures/research/benchmark/`, its README with licenses and provenance, and a validation test.
 - **Requirements:** About 200 items (at least 100 if starting with 6 papers) across the plan's categories. Gold answers are given as page-text spans. Dev/test split. The owner verifies every item.
@@ -506,7 +506,7 @@ The architecture, data model, contracts and full ticket cards are in [`docs/prop
 
 ### T0042 — Shared paper identity, private library and source bucket
 
-- **Status:** VERIFY — implemented on codex/t0042-research-paper-tables; verified on a local PostgreSQL 18 with stub Supabase schemas; schema approved by the owner on 2026-11-17 (decisions in `docs/verification/T0042.md`), so the DB lane continues. The disposable hosted-project check and any production apply are still pending. · **Branch:** `codex/t0042-research-paper-tables` · **Depends on:** T0040.
+- **Status:** VERIFY — implemented on codex/t0042-research-paper-tables; verified on a local PostgreSQL 18 with stub Supabase schemas; schema approved by the owner on 2026-11-17 (decisions in `docs/verification/T0042.md`), so the DB lane continues; integrated on `codex/milestone-16-integration`. The disposable hosted-project check and any production apply are still pending. · **Branch:** `codex/t0042-research-paper-tables` · **Depends on:** T0040.
 - **Plan:** §9.1 (`papers`, `paper_versions`, `source_files`), §9.3 (`library_items`), §9.5, §8.6.
 - **Allowed areas:** One migration, the `paper-sources` bucket and its restrictive policy, `src/lib/research/papers-store.ts`, tests and verification.
 - **Requirements:** RLS on, service role only. Unique keys on arXiv ID and (paper, version). `authorizePaperScope` returns only versions in the caller's library.
@@ -514,7 +514,7 @@ The architecture, data model, contracts and full ticket cards are in [`docs/prop
 
 ### T0043 — Ingestion job runner
 
-- **Status:** VERIFY — implemented on `codex/t0043-ingestion-jobs`; verified on a throwaway local PostgreSQL (`docs/verification/T0043.md`). The Vercel preview `after()` hand-off check awaits the owner; pending review and integration. · **Branch:** `codex/t0043-ingestion-jobs` · **Depends on:** T0042.
+- **Status:** VERIFY — implemented on `codex/t0043-ingestion-jobs`; verified on a throwaway local PostgreSQL (`docs/verification/T0043.md`). Reviewed and integrated on `codex/milestone-16-integration` (database checks rerun independently on 2026-11-18). The Vercel preview `after()` hand-off check awaits the owner. · **Branch:** `codex/t0043-ingestion-jobs` · **Depends on:** T0042.
 - **Plan:** §5.4, §9.2, ADR-09.
 - **Allowed areas:** One migration (jobs, job requests, claim/complete/fail functions), `src/lib/ingestion/jobs.ts`, an HMAC-authenticated internal run route, a daily Vercel cron sweep, tests and verification.
 - **Requirements:** Leased idempotent steps with fencing tokens, backoff, dead-lettering and time-budget hand-off via `after()`.
@@ -573,7 +573,7 @@ The architecture, data model, contracts and full ticket cards are in [`docs/prop
 
 ### T0050 — Evidence assembly, grounded answers and citation validation
 
-- **Status:** VERIFY — implemented on codex/t0050-grounded-answers; pending review and integration. · **Branch:** `codex/t0050-grounded-answers` · **Depends on:** T0040 (can start with fixture evidence).
+- **Status:** VERIFY — implemented on codex/t0050-grounded-answers; reviewed and integrated on `codex/milestone-16-integration`; pending owner review and merge to `main`. · **Branch:** `codex/t0050-grounded-answers` · **Depends on:** T0040 (can start with fixture evidence).
 - **Plan:** §8.2–8.5.
 - **Allowed areas:** `src/lib/retrieval/evidence.ts`, `src/lib/research/{answer,citations}.ts`, tests.
 - **Acceptance:**
@@ -593,7 +593,7 @@ The architecture, data model, contracts and full ticket cards are in [`docs/prop
 
 ### T0052 — Research PDF viewer
 
-- **Status:** VERIFY — implemented on codex/t0052-research-viewer; pending review and integration. · **Branch:** `codex/t0052-research-viewer` · **Depends on:** T0040.
+- **Status:** VERIFY — implemented on codex/t0052-research-viewer; reviewed and integrated on `codex/milestone-16-integration`; the phone touch test awaits the owner. · **Branch:** `codex/t0052-research-viewer` · **Depends on:** T0040.
 - **Plan:** §7.1–7.2, §5.3 (hash check).
 - **Allowed areas:** `src/components/research/` viewer components, which share the existing pdf.js loader without changing the T0016/T0037 viewer behavior; tests.
 - **Requirements:** URL loading with a SHA-256 check, virtualized pages, zoom, rotation, a text layer, overlays, and a `scrollToAnchor` flash highlight.
