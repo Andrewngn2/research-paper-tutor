@@ -643,6 +643,8 @@ export const IngestionJobStatusSchema = z.enum(["queued", "running", "succeeded"
 export const IngestionStepSchema = z.enum([
   "resolve", "download_pdf", "download_html", "store", "build_pdf", "build_html", "align", "chunk", "embed", "validate", "publish",
 ]);
+export type IngestionJobStatus = z.infer<typeof IngestionJobStatusSchema>;
+export type IngestionStep = z.infer<typeof IngestionStepSchema>;
 
 /**
  * `GET /api/research/ingestions/{id}` (§10.1). Progress counters fill in as steps run. Invariants: `askable` implies
