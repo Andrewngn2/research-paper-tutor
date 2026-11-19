@@ -625,7 +625,7 @@ The architecture, data model, contracts and full ticket cards are in [`docs/prop
 
 ### T0055 — LaTeXML structure layer
 
-- **Status:** PLANNED · **Branch:** `codex/t0055-html-layer` · **Depends on:** T0046.
+- **Status:** VERIFY — implemented on `codex/t0055-html-layer` on 2026-11-18 (`src/lib/document/html-layer.ts`, five trimmed CC BY fixtures, see `docs/verification/T0055.md`; follow-ups F083–F088); pending review · **Branch:** `codex/t0055-html-layer` · **Depends on:** T0046.
 - **Plan:** §5.5 (parser evaluation), §5.6 ("HTML builder + aligner"), §11.1 parser controls, §16 Phase 2 table.
 - **Allowed areas:** `src/lib/document/html-layer.ts` (and a small helper file if needed); contracts changes in `src/lib/research/contracts.ts` only when an HTML element cannot be expressed; trimmed CC BY LaTeXML fixtures under `fixtures/research/html/` with a README recording source, license and SHA-256; tests; `docs/verification/T0055.md`.
 - **Do not touch:** migrations, the ingestion steps and pipeline (the layer is not wired in until T0056 can give its elements PDF locations), the PDF builder, the chunker, the viewer, the learning flow's HTML parser (`src/lib/arxiv-parsers.ts`, `src/lib/arxiv-ingestion.ts`).
