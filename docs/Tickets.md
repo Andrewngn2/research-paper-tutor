@@ -457,7 +457,7 @@ The architecture, data model, contracts and full ticket cards are in [`docs/prop
 - **G6 — Math rendering:** show LaTeX as code in Phase 1. T0059 decides on KaTeX.
 - **G7 — Browser automation:** no Playwright for now; use preview-based manual verification.
 
-**Build order:** T0038 → T0039 → T0040, then lanes per plan §17. Phase 1 ends at T0054's evaluation gate, and later phases (T0055–T0078) are ticketed after that gate. Every ticket uses the standard checks (`npm run lint`, `npm run typecheck`, `npm test`, `npm run build`). Migration tickets also apply to a disposable Supabase project, run their verification SQL and a down script, and need owner approval before production.
+**Build order:** T0038 → T0039 → T0040, then lanes per plan §17. Phase 1 ends at T0054's evaluation gate, and later phases (T0055–T0078) are ticketed after that gate; on 2026-11-18 the owner chose to ticket and start Phase 2 before the gate numbers (see "Phase 2" below). Every ticket uses the standard checks (`npm run lint`, `npm run typecheck`, `npm test`, `npm run build`). Migration tickets also apply to a disposable Supabase project, run their verification SQL and a down script, and need owner approval before production.
 
 ### T0038 — Research-assistant planning decision and scope update
 
@@ -612,6 +612,51 @@ The architecture, data model, contracts and full ticket cards are in [`docs/prop
 - **Plan:** §12.3–12.6.
 - **Allowed areas:** `scripts/eval/` with an embedding cache, and `docs/evaluation/T0054-baseline.md`.
 - **Acceptance:** Retrieval metrics for experiments E1–E3 on dev and test, a generation sample with an owner audit, and a go/no-go against the Phase 1 exit gate (gold-in-pack ≥ 0.75, citation support ≥ 0.85).
+
+### Phase 2 (ticketed 2026-11-18)
+
+**Owner decisions, 2026-11-18:**
+- **Start before the gate:** Phase 2 starts before T0054's gate numbers exist. Phase 2 work that a gate result would change (T0057's rebuild rollout and anything in plan Phase 4 that adopts on a measured rule) waits for those numbers.
+- **Figures:** no model-written figure descriptions at ingestion. A figure's searchable text is its caption (and, from T0055, any text LaTeXML gives inside the figure). Questions about what a figure shows use the on-demand region question (T0037), whose answer is labeled as coming from the image. If stored descriptions are ever wanted, they are a separate, labeled kind that is never cited as paper evidence.
+- **Not adopted:** RAG-Anything, LightRAG, MinerU and Docling as the pipeline. A separate MinerU/Docling/GROBID parsing service stays the deferred fallback for papers without arXiv HTML (plan §5.5), decided only on measured PDF-only results.
+- **Tables (recommended default, for T0066):** a row-serialized table chunk keeps each cell as an exact span; repeated header labels and separators are layout, never cited text.
+
+**Order:** T0055 → T0056 → T0057 → T0058. T0059 is independent and may run in parallel (G5).
+
+### T0055 — LaTeXML structure layer
+
+- **Status:** PLANNED · **Branch:** `codex/t0055-html-layer` · **Depends on:** T0046.
+- **Plan:** §5.5 (parser evaluation), §5.6 ("HTML builder + aligner"), §11.1 parser controls, §16 Phase 2 table.
+- **Allowed areas:** `src/lib/document/html-layer.ts` (and a small helper file if needed); contracts changes in `src/lib/research/contracts.ts` only when an HTML element cannot be expressed; trimmed CC BY LaTeXML fixtures under `fixtures/research/html/` with a README recording source, license and SHA-256; tests; `docs/verification/T0055.md`.
+- **Do not touch:** migrations, the ingestion steps and pipeline (the layer is not wired in until T0056 can give its elements PDF locations), the PDF builder, the chunker, the viewer, the learning flow's HTML parser (`src/lib/arxiv-parsers.ts`, `src/lib/arxiv-ingestion.ts`).
+- **Requirements:** A pure, deterministic function from one LaTeXML HTML document to structural elements: title, abstract, headings with section paths, paragraphs, list items, equations (`latex` from `alttext` byte-for-byte, `label` from `ltx_tag`), tables with cells (`TableAttrs`, header/rowSpan/colSpan) and captions, figures and captions (`FigureAttrs`), footnotes, theorem-like blocks, algorithms, and bibliography entries (`ReferenceAttrs.bibKey`). `htmlRef` from element ids. `refers_to`, `caption_of` and `cites` relations from intra-document anchors. Untrusted input: sanitize, no script execution, enforced size and element limits, clear failure on non-LaTeXML or malformed HTML. Elements carry `source: "html"` and no PDF location until T0056. No figure image analysis.
+- **Acceptance:** Fixture HTML from at least three CC BY papers (including one with tables and one equation-heavy) gives deterministic elements; LaTeX is preserved byte-for-byte; every table cell and caption is present; malformed and oversized input fail cleanly; lint, typecheck, tests and build pass.
+
+### T0056 — HTML↔PDF alignment
+
+- **Status:** PLANNED · **Branch:** `codex/t0056-align` · **Depends on:** T0055, T0039.
+- **Plan:** §5.6 (alignment, quality gate), §16 Phase 2 table.
+- **Acceptance (summary):** text coverage ≥ 0.85 on the benchmark papers that have HTML; no element marked `aligned` with confidence < 0.9; equation and caption regions; quality metrics recorded on the build.
+
+### T0057 — Build v2 rollout and re-resolution
+
+- **Status:** PLANNED · **Branch:** `codex/t0057-build-v2` · **Depends on:** T0056, and T0054's gate numbers.
+- **Acceptance (summary):** `builder_version` bump, lazy rebuild on open, chunk-set and index rebuild; old messages' citations still navigate; no silent element remap (spans compared).
+
+### T0058 — Learning-flow bridge
+
+- **Status:** PLANNED · **Branch:** `codex/t0058-learning-bridge` · **Depends on:** T0057.
+- **Acceptance (summary):** new arXiv imports derive `paper_workspaces.sections` from the canonical build; the stored PDF enables T0037 figure questions for arXiv papers; old imports are unaffected.
+
+### T0059 — Math rendering
+
+- **Status:** PLANNED · **Branch:** `codex/t0059-math-rendering` · **Depends on:** T0053.
+- **Plan:** §11 (LLM output → frontend row), G6, §16 Phase 2 table.
+- **Decision already made:** G6 accepted the plan default: adopt KaTeX with one exact pinned version and safe options (`trust: false`, `strict`, `maxSize`, `maxExpand`, `throwOnError: false` showing the source on failure). KaTeX is the only dependency this ticket may add.
+- **Allowed areas:** one math-rendering component and helper under `src/components/` and `src/lib/`; the research workspace message rendering and equation previews that today show LaTeX as code; KaTeX's CSS and fonts; tests; `docs/verification/T0059.md`.
+- **Do not touch:** the learning flow's pages, the AI prompts and schemas, retrieval, ingestion, migrations.
+- **Requirements:** Render LaTeX the answer or evidence marks as math; everything else stays React text (no `dangerouslySetInnerHTML` of model text outside KaTeX's output). The verbatim LaTeX stays visible on demand (copy or toggle) and to screen readers. A crafted-LaTeX XSS test suite (`\href`, `\url`, `\htmlClass`, `\includegraphics`, macro bombs, huge sizes) passes. Rendering failures fall back to the code display.
+- **Acceptance:** No XSS via crafted LaTeX (tests); verbatim LaTeX visible on demand; math renders in the workspace in the local preview with the flag on; lint, typecheck, tests and build pass.
 
 ## Future work — Not MVP
 
