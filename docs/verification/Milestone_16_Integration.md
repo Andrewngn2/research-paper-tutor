@@ -70,9 +70,9 @@ One disposable Supabase project and one Vercel preview can cover all of these. N
    - T0051 live ask, replay, cancel, logs;
    - T0053 Scenarios 1 and 9, the flag-off 404, arXiv-mode cross-origin loading, keyboard and VoiceOver.
 5. **Phone:** T0052 touch test.
+6. **Benchmark:** verify the 196 T0041 items (`fixtures/research/benchmark/README.md`), then run the T0054 live commands in `docs/evaluation/T0054-baseline.md` and fill both audit CSVs.
 7. **T0059 math:** one real signed-in answer with math (also after reload), VoiceOver reading a formula, and a phone.
 8. **T0055 element rules:** review F083–F088 (header rows, inline math as glyphs, SVG text, aligned-equation LaTeX, parse time, dropped reference links).
-6. **Benchmark:** verify the 196 T0041 items (`fixtures/research/benchmark/README.md`), then run the T0054 live commands in `docs/evaluation/T0054-baseline.md` and fill both audit CSVs.
 
 ## Owner actions
 
