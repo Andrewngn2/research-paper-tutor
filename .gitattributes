@@ -1,0 +1,2 @@
+# Verbatim byte slices of arXiv LaTeXML pages; their SHA-256 is checked by tests, so whitespace must stay as published.
+fixtures/research/html/*.html -whitespace

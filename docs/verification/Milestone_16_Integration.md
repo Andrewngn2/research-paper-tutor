@@ -2,6 +2,8 @@
 
 ## Handoff / current status
 
+**Phase 2 (2026-11-18):** the owner chose to start Phase 2 before the T0054 gate numbers. T0055 and T0059 are integrated (see the merge table; 709 tests pass on the merged tree). T0056 (alignment) is next; T0057 waits for the gate numbers. The owner's figure decision and the Phase 2 cards are in `docs/Tickets.md`.
+
 All Phase 1 tickets are merged into `codex/milestone-16-integration` (G5). Nothing is merged to `main`, pushed, deployed, or applied to any Supabase project. Every ticket was implemented by an agent in its own worktree, then reviewed, re-checked independently and merged here on 2026-11-17 and 2026-11-18. T0039 is accepted by the owner. T0042's schema is approved by the owner. T0054 is IN_PROGRESS: its harness is ready, and the live run waits for the owner.
 
 ## Merge order
@@ -24,10 +26,14 @@ All Phase 1 tickets are merged into `codex/milestone-16-integration` (G5). Nothi
 | T0051 conversations | `codex/t0051-research-conversations` | `c768963` |
 | T0053 workspace page | `codex/t0053-research-workspace` | `7e27009` |
 | T0054 evaluation harness | `codex/t0054-research-eval` | `8808251` |
+| T0059 math rendering (Phase 2) | `codex/t0059-math-rendering` | `31eb206` |
+| T0055 LaTeXML structure layer (Phase 2) | `codex/t0055-html-layer` | `b54cbb9` |
 
 ## Conflicts and how each was resolved
 
 - **Follow-up numbers at T0054.** T0053 and T0054 both added F076–F078 in parallel. T0053's F076–F079 were kept; T0054's rows became F080–F082, and the three references in `docs/evaluation/T0054-baseline.md` were renumbered to match.
+- **Follow-up numbers at T0055.** T0055 (F083–F088) and T0059 (F090–F094) were given separate ranges in advance; the only conflict was both appending rows at the same place, resolved by keeping all rows in number order.
+- **Whitespace check.** The T0055 HTML fixtures are verbatim byte slices of arXiv pages whose SHA-256 the tests check, so their trailing spaces stay. `.gitattributes` marks `fixtures/research/html/*.html -whitespace`, and `git diff --check main...HEAD` is clean again.
 - No code conflicts occurred; the database lane was strictly sequential (one migration owner at a time, plan §17).
 
 ## Software checks (final tree, 2026-11-18)
@@ -64,6 +70,8 @@ One disposable Supabase project and one Vercel preview can cover all of these. N
    - T0051 live ask, replay, cancel, logs;
    - T0053 Scenarios 1 and 9, the flag-off 404, arXiv-mode cross-origin loading, keyboard and VoiceOver.
 5. **Phone:** T0052 touch test.
+7. **T0059 math:** one real signed-in answer with math (also after reload), VoiceOver reading a formula, and a phone.
+8. **T0055 element rules:** review F083–F088 (header rows, inline math as glyphs, SVG text, aligned-equation LaTeX, parse time, dropped reference links).
 6. **Benchmark:** verify the 196 T0041 items (`fixtures/research/benchmark/README.md`), then run the T0054 live commands in `docs/evaluation/T0054-baseline.md` and fill both audit CSVs.
 
 ## Owner actions

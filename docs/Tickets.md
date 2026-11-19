@@ -625,7 +625,7 @@ The architecture, data model, contracts and full ticket cards are in [`docs/prop
 
 ### T0055 — LaTeXML structure layer
 
-- **Status:** VERIFY — implemented on `codex/t0055-html-layer` on 2026-11-18 (`src/lib/document/html-layer.ts`, five trimmed CC BY fixtures, see `docs/verification/T0055.md`; follow-ups F083–F088); pending review · **Branch:** `codex/t0055-html-layer` · **Depends on:** T0046.
+- **Status:** VERIFY — implemented on `codex/t0055-html-layer` on 2026-11-18 (`src/lib/document/html-layer.ts`, five trimmed CC BY fixtures, see `docs/verification/T0055.md`; follow-ups F083–F088); reviewed, checks rerun independently and integrated on `codex/milestone-16-integration` (`b54cbb9`) on 2026-11-18; pending owner review of the element rules (F083–F088) and merge to `main` · **Branch:** `codex/t0055-html-layer` · **Depends on:** T0046.
 - **Plan:** §5.5 (parser evaluation), §5.6 ("HTML builder + aligner"), §11.1 parser controls, §16 Phase 2 table.
 - **Allowed areas:** `src/lib/document/html-layer.ts` (and a small helper file if needed); contracts changes in `src/lib/research/contracts.ts` only when an HTML element cannot be expressed; trimmed CC BY LaTeXML fixtures under `fixtures/research/html/` with a README recording source, license and SHA-256; tests; `docs/verification/T0055.md`.
 - **Do not touch:** migrations, the ingestion steps and pipeline (the layer is not wired in until T0056 can give its elements PDF locations), the PDF builder, the chunker, the viewer, the learning flow's HTML parser (`src/lib/arxiv-parsers.ts`, `src/lib/arxiv-ingestion.ts`).
@@ -635,8 +635,17 @@ The architecture, data model, contracts and full ticket cards are in [`docs/prop
 ### T0056 — HTML↔PDF alignment
 
 - **Status:** PLANNED · **Branch:** `codex/t0056-align` · **Depends on:** T0055, T0039.
-- **Plan:** §5.6 (alignment, quality gate), §16 Phase 2 table.
-- **Acceptance (summary):** text coverage ≥ 0.85 on the benchmark papers that have HTML; no element marked `aligned` with confidence < 0.9; equation and caption regions; quality metrics recorded on the build.
+- **Plan:** §5.6 ("HTML builder + aligner", quality gate, "When extraction is imperfect"), §16 Phase 2 table; T0039's prototype aligner in `scripts/spikes/research/measure-pdf.mjs` and its results in `docs/verification/T0039.md`.
+- **Allowed areas:** `src/lib/document/align.ts` and a pure combiner (for example `src/lib/document/build-v2.ts`) that turns one PDF structure plus one HTML layer into one element list; contracts changes only if an aligned element cannot be expressed; an alignment fixture or report script under `scripts/` that runs on local cached files; tests; `docs/verification/T0056.md`.
+- **Do not touch:** migrations (the `document_elements` columns for `source`, `location_status` and `location_confidence` and `document_builds.quality` already exist), the ingestion steps and pipeline (wiring and the `builder_version` bump are T0057), the HTML layer's element rules except a bug fix, the PDF builder, the chunker, the viewer.
+- **Requirements:**
+  - Locate each HTML text element in the PDF page text with a monotone cursor: exact normalized substring first, then rare 8-gram anchors chained by longest increasing subsequence and extended to boundaries. A score ≥ 0.9 is `aligned`, 0.6–0.9 `approximate`, lower `unlocated`.
+  - Aligned elements get exact `pdfSpans` into the immutable stored page text, and boxes from the PDF lines they cover.
+  - Equations get a region between their neighbors' spans, refined by the PDF equation-number line when present (`approximate`). Captions align as text. Figure and table regions are inferred between the caption and neighboring blocks.
+  - Build quality: `{textCoverage, alignedParagraphs, locatedEquations, locatedCaptions}`. If `textCoverage < 0.85`, the combined build keeps the PDF-only paragraphs and attaches HTML equations, tables and figures as `unlocated` elements with their LaTeX and cells.
+  - Deterministic, no I/O in the library, bounded time and memory per paper.
+  - The UI rule stays: nothing below `approximate` draws a box.
+- **Acceptance:** text coverage ≥ 0.85 on the benchmark papers with HTML; no element marked `aligned` with confidence < 0.9; a hand check of at least 10 aligned elements, 5 equations and 5 captions per two papers against the PDF; deterministic output; lint, typecheck, tests and build pass.
 
 ### T0057 — Build v2 rollout and re-resolution
 
