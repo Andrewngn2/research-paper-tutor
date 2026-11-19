@@ -1,6 +1,9 @@
 "use client";
 
+import { useState } from "react";
+import { hasMath } from "../../lib/math-render";
 import { chipLabel, chipText, type AnswerView, type CitationChip } from "./answer-view";
+import MathText from "./math-text";
 import styles from "./research-workspace.module.css";
 
 export type JumpChip = Extract<CitationChip, { kind: "jump" }>;
@@ -20,20 +23,24 @@ function quoteLocation(chip: CitationChip): string {
 
 /**
  * One answer: labeled blocks (plan R10), citation chips, and the quotes behind them. Model text is rendered as
- * plain React text only (§11.1); nothing is parsed as HTML or auto-linked.
+ * plain React text (§11.1); nothing is parsed as HTML or auto-linked. Only its delimited math goes through KaTeX
+ * (T0059), and "Show LaTeX source" switches every formula back to its verbatim source.
  */
 export default function ResearchAnswer({ view, onJump }: { view: AnswerView; onJump: (chip: JumpChip) => void }) {
+  const [showSource, setShowSource] = useState(false);
   const chips = view.blocks.flatMap((block) => block.chips);
+  const math = view.blocks.some((block) => hasMath(block.text)) || (view.notAddressed !== null && hasMath(view.notAddressed));
   return (
     <div className={styles.answer} data-outcome={view.outcome}>
       {view.heading && <p className={styles.answerHeading}>{view.heading}</p>}
       {view.warning && <p className={styles.warning}>{view.warning}</p>}
-      {view.notAddressed && <p className={styles.notAddressed}><strong>Not in the paper:</strong> {view.notAddressed}</p>}
+      {math && <button type="button" className={styles.mathToggle} aria-pressed={showSource} onClick={() => setShowSource((shown) => !shown)}>Show LaTeX source</button>}
+      {view.notAddressed && <p className={styles.notAddressed}><strong>Not in the paper:</strong> <MathText text={view.notAddressed} showSource={showSource} /></p>}
       {view.blocks.map((block) => (
         <div key={block.key} className={styles.block} data-kind={block.kind}>
           <p className={styles.blockLabel}>{block.label}</p>
           <p className={styles.blockText}>
-            {block.text}
+            <MathText text={block.text} showSource={showSource} />
             {block.chips.length > 0 && <span className={styles.chips}>{block.chips.map((chip) => <Chip key={chip.key} chip={chip} onJump={onJump} />)}</span>}
           </p>
           {block.notes.map((note) => <p key={note} className={styles.blockNote}>{note}</p>)}

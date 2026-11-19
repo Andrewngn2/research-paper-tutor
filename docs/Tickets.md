@@ -650,7 +650,7 @@ The architecture, data model, contracts and full ticket cards are in [`docs/prop
 
 ### T0059 — Math rendering
 
-- **Status:** PLANNED · **Branch:** `codex/t0059-math-rendering` · **Depends on:** T0053.
+- **Status:** VERIFY — implemented on `codex/t0059-math-rendering` (KaTeX 0.19.1, pinned; renders delimited math in research answers, "Show LaTeX source" toggle, crafted-LaTeX test suite; checked in the local preview with a component harness, see `docs/verification/T0059.md`); pending review · **Branch:** `codex/t0059-math-rendering` · **Depends on:** T0053.
 - **Plan:** §11 (LLM output → frontend row), G6, §16 Phase 2 table.
 - **Decision already made:** G6 accepted the plan default: adopt KaTeX with one exact pinned version and safe options (`trust: false`, `strict`, `maxSize`, `maxExpand`, `throwOnError: false` showing the source on failure). KaTeX is the only dependency this ticket may add.
 - **Allowed areas:** one math-rendering component and helper under `src/components/` and `src/lib/`; the research workspace message rendering and equation previews that today show LaTeX as code; KaTeX's CSS and fonts; tests; `docs/verification/T0059.md`.
