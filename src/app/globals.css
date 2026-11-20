@@ -400,6 +400,32 @@ html:has(.landing[data-motion='off']) { scroll-behavior: auto; }
 .data-notice h2 { font-size: 20px; margin: 32px 0 8px; }
 .data-notice p { margin: 12px 0; color: var(--muted); }
 .data-notice a { text-decoration: underline; }
+/* Public guides and explainers: one readable column, sized for long-form text. */
+.footer-nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 28px; font-size: 11px; color: var(--muted); }
+.footer-nav a { transition: color 180ms ease; }
+.footer-nav a:hover { color: var(--text); }
+.content-page { width: min(100% - 40px, 720px); margin: 72px auto 96px; line-height: 1.7; color: var(--text); }
+.content-page h1 { font-size: clamp(32px, 6vw, 56px); line-height: 1.08; margin: 0 0 24px; }
+.content-page .content-lede { font-size: 19px; line-height: 1.6; color: var(--text); margin: 0 0 32px; }
+.content-page h2 { font-size: 22px; line-height: 1.3; margin: 48px 0 10px; }
+.content-page h3 { font-size: 17px; line-height: 1.4; margin: 28px 0 6px; }
+.content-page p, .content-page li { color: var(--muted); }
+.content-page p { margin: 12px 0; }
+.content-page :is(ul, ol) { margin: 12px 0; padding-left: 1.3em; }
+.content-page li { margin: 8px 0; }
+.content-page li::marker { color: var(--accent); }
+.content-page strong { color: var(--text); font-weight: 600; }
+.content-page :is(p, li) a { text-decoration: underline; text-underline-offset: 3px; color: var(--text); }
+.content-page code { font-size: .92em; padding: 1px 5px; border-radius: 3px; background: var(--surface); color: var(--text); }
+.content-cta { margin-top: 64px; padding: 28px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+.content-cta h2 { margin-top: 0; }
+.content-cta .button { margin-top: 12px; }
+.content-related { margin-top: 48px; }
+.content-related ul { list-style: none; padding: 0; }
+@media (max-width: 800px) {
+  .content-page { margin-top: 40px; }
+  .content-page .content-lede { font-size: 17px; }
+}
 
 /* Workspace theme tokens: the signed-in dashboard and account pages (the landing page stays dark). */
 .dashboard, .auth-page {
@@ -657,7 +683,7 @@ html:has(.landing), html:has(.landing) body { background: #0f0f0f; }
 :root { --font-display: var(--font-pixel), var(--font-sans), system-ui, sans-serif; }
 .landing h1,
 .story-title, .question-line, .finale-title, .story-step h3, .concept-track span,
-.auth-card h1, .auth-story h2, .data-notice h1 {
+.auth-card h1, .auth-story h2, .data-notice h1, .content-page h1 {
   font-family: var(--font-display); font-weight: 500; letter-spacing: -.01em;
 }
 .landing h1 { line-height: 1; }
