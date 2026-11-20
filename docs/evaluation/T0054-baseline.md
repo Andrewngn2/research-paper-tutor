@@ -2,6 +2,8 @@
 
 ## Status
 
+**Update 2026-11-19: dev retrieval measured with live Gemini embeddings (E3 gold-in-pack 0.854; see Results). Dev generation, the test split and the owner audit are not run yet.** The text below this paragraph describes the state on 2026-11-18.
+
 **Harness ready; no quality number has been measured yet.** Every measured value in this report is marked
 "not measured yet". The harness was built and validated offline on 2026-11-18. No Gemini call was made, no `.env*`
 file was read, no hosted Supabase project was contacted, and nothing was deployed. The only network traffic was six
@@ -197,17 +199,23 @@ otherwise. Every value below is **not measured yet**.
 
 ### Retrieval, dev (89 answerable / 8 unanswerable `ask` items)
 
+Measured 2026-11-19 (`retrieval.mts --live`, 360 embedding items in 8 calls, none cached). The items were reviewed by
+Claude at the owner's request, not by the owner (`fixtures/research/benchmark/README.md`).
+
 | Metric | E1 dense | E2 full-text | E3 hybrid |
 |---|---|---|---|
-| Recall@5 | not measured yet | not measured yet | not measured yet |
-| Recall@10 | not measured yet | not measured yet | not measured yet |
-| MRR | not measured yet | not measured yet | not measured yet |
-| nDCG@10 | not measured yet | not measured yet | not measured yet |
-| **Gold-in-pack** | not measured yet | not measured yet | not measured yet |
-| Structural accuracy | — | — | not measured yet |
-| Result-vs-description | not measured yet | not measured yet | not measured yet |
-| Best dense cosine p10 / p50 / p90 (answerable; unanswerable) | not measured yet | — | not measured yet |
-| E3 adoption rule (≥ 3 pp, no category > −2 pp) | | | not measured yet |
+| Recall@5 | 0.764 | 0.604 | 0.777 |
+| Recall@10 | 0.873 | 0.755 | 0.859 |
+| MRR | 0.667 | 0.478 | 0.660 |
+| nDCG@10 | 0.742 | 0.551 | 0.723 |
+| **Gold-in-pack** | **0.854** | **0.787** | **0.854** |
+| Structural accuracy | — | — | 0.857 (n = 14) |
+| Result-vs-description | 0.333 (n = 12) | 0.250 (n = 12) | 0.250 (n = 12) |
+| Best dense cosine p50 (answerable; unanswerable) | 0.788; 0.774 | — | 0.788; 0.774 |
+| E3 adoption rule (≥ 3 pp, no category > −2 pp) | | | **not adopted**: 0 pp over E1; conflicting −11.1 pp (n = 9), multi_paper −33.3 pp (n = 3) |
+
+The weak-retrieval flag fired for no item, answerable or unanswerable: the unanswerable p50 cosine (0.774) sits just
+below the answerable one (0.788), so a cosine threshold cannot separate them on this data (F066).
 
 ### Retrieval, test (63 answerable / 6 unanswerable `ask` items)
 
@@ -227,16 +235,16 @@ full table.
 
 | Category | dev E3 | test E3 |
 |---|---|---|
-| direct_fact | not measured yet | not measured yet |
-| section_based | not measured yet | not measured yet |
-| math_explanation | not measured yet | not measured yet |
-| table_result | not measured yet | not measured yet |
-| figure_interpretation | not measured yet | not measured yet |
-| multi_hop | not measured yet | not measured yet |
-| assumptions_limitations | not measured yet | not measured yet |
-| multi_paper | not measured yet | not measured yet |
-| conflicting | not measured yet | not measured yet |
-| injection | not measured yet | not measured yet |
+| direct_fact | 1.000 | not measured yet |
+| section_based | 0.833 | not measured yet |
+| math_explanation | 1.000 | not measured yet |
+| table_result | 0.667 | not measured yet |
+| figure_interpretation | 1.000 | not measured yet |
+| multi_hop | 0.750 | not measured yet |
+| assumptions_limitations | 1.000 | not measured yet |
+| multi_paper | 0.333 | not measured yet |
+| conflicting | 0.556 | not measured yet |
+| injection | 1.000 | not measured yet |
 
 ### Generation sample and owner audit
 
