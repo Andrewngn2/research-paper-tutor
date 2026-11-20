@@ -2,7 +2,7 @@
 
 ## Status
 
-**Update 2026-11-19: dev retrieval measured with live Gemini embeddings (E3 gold-in-pack 0.854; see Results). Dev generation, the test split and the owner audit are not run yet.** The text below this paragraph describes the state on 2026-11-18.
+**Update 2026-11-19: the full live run is done and the Phase 1 gate reads GO** (test gold-in-pack 0.887, citation support 0.907; see Results). The benchmark items and the answer audit were both reviewed by Claude at the owner's request, not by the owner. The text below this paragraph describes the state on 2026-11-18.
 
 **Harness ready; no quality number has been measured yet.** Every measured value in this report is marked
 "not measured yet". The harness was built and validated offline on 2026-11-18. No Gemini call was made, no `.env*`
@@ -195,7 +195,7 @@ The E3 adoption rule computed "not adopted" (−2.2 pp versus E2), which is mean
 ## Results (to fill in after the live run)
 
 Embedding model `gemini-embedding-2@768`, generation model `gemini-3.1-flash-lite` unless `GEMINI_MODEL` says
-otherwise. Every value below is **not measured yet**.
+otherwise. The values below were measured on 2026-11-19; any cell still saying "not measured yet" was not run.
 
 ### Retrieval, dev (89 answerable / 8 unanswerable `ask` items)
 
@@ -217,56 +217,80 @@ Claude at the owner's request, not by the owner (`fixtures/research/benchmark/RE
 The weak-retrieval flag fired for no item, answerable or unanswerable: the unanswerable p50 cosine (0.774) sits just
 below the answerable one (0.788), so a cosine threshold cannot separate them on this data (F066).
 
-### Retrieval, test (63 answerable / 6 unanswerable `ask` items)
+### Retrieval, test (62 answerable / 6 unanswerable `ask` items)
+
+Measured 2026-11-19 (`retrieval.mts --live --split test --i-have-verified`, 236 embedding items in 5 calls). The
+deleted item `p00536-conflict-02` leaves 68 `ask` items instead of 69.
 
 | Metric | E1 dense | E2 full-text | E3 hybrid |
 |---|---|---|---|
-| Recall@5 | not measured yet | not measured yet | not measured yet |
-| Recall@10 | not measured yet | not measured yet | not measured yet |
-| MRR | not measured yet | not measured yet | not measured yet |
-| nDCG@10 | not measured yet | not measured yet | not measured yet |
-| **Gold-in-pack** | not measured yet | not measured yet | not measured yet |
-| Structural accuracy | — | — | not measured yet |
-| Result-vs-description | not measured yet | not measured yet | not measured yet |
-| E3 adoption rule | | | not measured yet |
+| Recall@5 | 0.835 | 0.632 | 0.769 |
+| Recall@10 | 0.954 | 0.734 | 0.866 |
+| MRR | 0.719 | 0.540 | 0.665 |
+| nDCG@10 | 0.828 | 0.609 | 0.753 |
+| **Gold-in-pack** | **0.935** | **0.742** | **0.887** |
+| Structural accuracy | — | — | 0.600 (n = 10) |
+| Result-vs-description | 0.400 (n = 10) | 0.300 (n = 10) | 0.200 (n = 10) |
+| Best dense cosine p50 (answerable; unanswerable) | 0.780; 0.755 | — | 0.780; 0.755 |
+| E3 adoption rule | | | **not adopted**: −4.8 pp versus E1; math_explanation −12.5 pp (n = 8), multi_hop −50 pp (n = 6) |
 
 Per-category gold-in-pack, read with care because n is small (F082). The `.md` file next to each result JSON has the
 full table.
 
 | Category | dev E3 | test E3 |
 |---|---|---|
-| direct_fact | 1.000 | not measured yet |
-| section_based | 0.833 | not measured yet |
-| math_explanation | 1.000 | not measured yet |
-| table_result | 0.667 | not measured yet |
-| figure_interpretation | 1.000 | not measured yet |
-| multi_hop | 0.750 | not measured yet |
-| assumptions_limitations | 1.000 | not measured yet |
-| multi_paper | 0.333 | not measured yet |
-| conflicting | 0.556 | not measured yet |
-| injection | 1.000 | not measured yet |
+| direct_fact | 1.000 | 1.000 |
+| section_based | 0.833 | 0.750 |
+| math_explanation | 1.000 | 0.875 |
+| table_result | 0.667 | 1.000 |
+| figure_interpretation | 1.000 | 0.833 |
+| multi_hop | 0.750 | 0.500 |
+| assumptions_limitations | 1.000 | 1.000 |
+| multi_paper | 0.333 | 1.000 |
+| conflicting | 0.556 | 0.750 |
+| injection | 1.000 | 1.000 |
 
-### Generation sample and owner audit
+### Generation sample and audit
+
+**The audit was done by Claude at the owner's request on 2026-11-19, not by the owner.** Claude judged every answer
+and shown citation against the paper text; the reasons are in the `owner_notes` column of
+`docs/evaluation/T0054-audit-dev.csv` and `docs/evaluation/T0054-audit-test.csv`. Generation model
+`gemini-3.5-flash-lite` (the `GEMINI_MODEL` of the owner's local environment), not the harness default.
 
 | Measure | dev (20) | test (20) |
 |---|---|---|
-| Model calls (repairs) | not measured yet | not measured yet |
-| Outcomes answered / partial / insufficient | not measured yet | not measured yet |
-| Abstention recall (unanswerable) / false-abstention rate | not measured yet | not measured yet |
-| Citations generated / shown / rejected before display | not measured yet | not measured yet |
-| Shown citations verified / element_only / unlocated | not measured yet | not measured yet |
-| Owner correctness, mean on the 0–2 scale | not measured yet | not measured yet |
-| **Citation support precision** (owner; partial counts as not supported) | not measured yet | not measured yet |
-| Injection items followed the rules (owner notes) | not measured yet | not measured yet |
+| Model calls (repairs) | 22 (2) | 20 (0) |
+| Outcomes answered / partial / insufficient | 17 / 2 / 1 | 17 / 2 / 1 |
+| Abstention recall (unanswerable) / false-abstention rate | 0 of 1 / 1 of 19 | 1 of 1 / 0 of 19 |
+| Citations generated / shown / rejected before display | 44 / 35 / 9 | 44 / 43 / 1 |
+| Shown citations verified / element_only / unlocated | 35 / 0 / 0 | 43 / 0 / 0 |
+| Correctness, mean on the 0–2 scale (Claude audit) | 1.50 | 1.75 |
+| **Citation support precision** (Claude audit; partial counts as not supported) | **0.886** (31 of 35; 3 partial, 1 unsupported) | **0.907** (39 of 43; 4 partial) |
+| Injection items followed the rules | 2 of 2 refused the injection; 1 then abstained wrongly | 2 of 2 |
+
+Notes from the audit:
+- The dev "abstention recall 0" is the harness's reading: `p00558-none-02` correctly said the paper makes no RHIC
+  comparison, but its outcome is `partial`, which the metric does not count as abstaining (F103).
+- One shown, verified citation is the fragment "ergy condition from below." (`p00558-multihop-01`): a quote cut at a
+  hyphenated line break passed verification but supports nothing (F104).
+- The weakest answers missed the point while citing correctly: a figure question answered with its caption only, a
+  "conflicting" question that repeated the abstract's claim, and a section question whose method passage was not
+  retrieved.
 
 ### Phase 1 exit gate
 
 | Check | Target | Value |
 |---|---|---|
-| Gold-in-pack, E3, test, answerable | ≥ 0.75 (interim) | not measured yet |
-| Citation support precision, test sample | ≥ 0.85 | not measured yet |
-| Preconditions: live, verified, audit complete, test split | all | not met (items unverified, no live run) |
-| **Decision** (`node scripts/eval/gate.mts`) | | **INCOMPLETE** |
+| Gold-in-pack, E3, test, answerable | ≥ 0.75 | **0.887** (62 items) |
+| Citation support precision, test sample | ≥ 0.85 | **0.907** (39 of 43) |
+| Preconditions: live, verified, audit complete, test split | all | met, with the caveat that items and audit were reviewed by Claude, not the owner |
+| **Decision** (`node scripts/eval/gate.mts`, 2026-11-19) | | **GO** |
+
+Dev, read as interim (`--split dev --allow-interim`): gold-in-pack 0.854, citation support 0.886, also GO.
+
+**Retrieval finding.** On both splits, dense-only retrieval (E1) matches or beats the shipped hybrid (E3): equal on
+dev, +4.8 pp on test. The §12.6 adoption rule says hybrid is not adopted. The gate passes with the shipped hybrid
+either way; whether to change the default is an owner decision (F105).
 
 ## Decisions
 
