@@ -4,6 +4,7 @@ import { Pixelify_Sans } from "next/font/google";
 import type { ReactNode } from "react";
 import "./globals.css";
 import { THEME_BOOTSTRAP_SCRIPT } from "../lib/theme";
+import { SITE_DESCRIPTION, SITE_TITLE, SITE_URL } from "../lib/site";
 
 /** Body and interface text: Geist, a calm neo-grotesk (OFL, bundled in public/fonts). */
 const geist = localFont({
@@ -21,9 +22,22 @@ const pixel = Pixelify_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "HUGRPT",
-  description:
-    "HUGRPT helps undergraduates read research papers with guidance, check their understanding, and learn from feedback.",
+  metadataBase: new URL(SITE_URL),
+  title: SITE_TITLE,
+  description: SITE_DESCRIPTION,
+  applicationName: "HUGRPT",
+  openGraph: {
+    type: "website",
+    siteName: "HUGRPT",
+    locale: "en_US",
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+  },
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

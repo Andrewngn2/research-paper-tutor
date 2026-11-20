@@ -4,6 +4,7 @@ import Link from "next/link";
 export const metadata: Metadata = {
   title: "Paper data handling | HUGRPT",
   description: "How HUGRPT handles PDFs, arXiv imports, saved papers, AI requests, answers, and saved attempts.",
+  alternates: { canonical: "/data-handling" },
 };
 
 export default function DataHandlingPage() {
