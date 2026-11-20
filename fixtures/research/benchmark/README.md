@@ -168,3 +168,22 @@ const [file, page, quote] = process.argv.slice(1);
 const text = JSON.parse(readFileSync(`fixtures/research/benchmark/pages/${file}.json`, "utf8")).pages[Number(page) - 1].text;
 console.log(findNormalized(text, quote));' 2609.00558v1 6 "takes 3 minutes on a MacBook"
 ```
+
+## Verification record (2026-11-19)
+
+At the owner's request, Claude (not the owner) reviewed every item against the four checks above, so `"verified": true`
+here means **Claude-reviewed on the owner's behalf**, not human-verified. A second model checking a model's drafts can
+miss errors both share, so treat the gate numbers with that in mind and spot-check items when a result looks surprising.
+
+- Each paper's items were reviewed against the full page text, and every `pdf_region` or figure-based judgment was
+  checked on a rendered page. Every fix and deletion was re-checked before it was applied.
+- 195 items remain (114 dev, 81 test): 136 kept unchanged, 59 fixed (`"annotator": "claude-review"`), 1 deleted
+  (`p00536-conflict-02`, whose two statements do not actually conflict).
+- Most fixes add a span the short answer relied on: a table header, a neighbouring row, or the sentence a span's
+  "it"/"this" refers to. Others correct a short answer, narrow an ambiguous question, drop a duplicate span, or replace
+  an "unanswerable" question that the paper partly answers (`p00536-none-03`). `mp-test-01` was narrowed because the
+  shift-detection paper also uses 150, 5000 and 10000 repetitions.
+- Inconsistencies found in the papers themselves (kept as `conflicting` items where useful): in `2609.00512v1` the text
+  gives the κ∥ 80% frequencies of Figure 5 reversed between CsMgX₃ and CsCdX₃ (`p00512-figure-01` was narrowed to κ⊥),
+  and the Figure 2 caption swaps panels (a) and (b); in `2609.00622v1` the Figure 3(d) legend varies ε_R/t_c rather
+  than φ.

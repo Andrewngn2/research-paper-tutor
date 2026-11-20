@@ -57,6 +57,19 @@ Two of them change objects that already exist in production:
 - `20261118140000_embeddings_index` widens the `ai_usage_windows.window_kind` check (adds `embed_minute`, `embed_day`) and replaces `fail_ingestion_step` (adds `defer`).
 - `20261118120000_document_builds` adds a unique constraint to `source_files` and the deferred FK on `paper_versions.active_build_id`; both tables are new in this milestone.
 
+## Hosted disposable-project results (2026-11-19, in progress)
+
+Project `m16-disposable`, ref `bgqgvjfwqqbageztlaoa` (us-west-1, Free), reached only through a Supabase MCP pinned to that ref. Production was not contacted. PostgreSQL 17.12, pgvector 0.8.2 in `extensions`.
+
+- **Starting state:** public schema, Storage buckets and `auth.users` were all empty before any write.
+- **Migrations:** all 17 applied through the MCP, unmodified, one transaction each. `paper_folders` was recorded before `saved_generation_versions`, `arxiv_paper_ingestion` and `content_flags` (a parallel-call collision rolled those three back, and they were then re-applied in order). `paper_folders` depends only on `paper_workspaces`, so the resulting schema is unchanged. MCP migration versions are apply timestamps, not the file timestamps.
+- **Schema fidelity:** a per-object fingerprint of the public schema (function bodies and settings, columns and defaults, constraints except PostgreSQL 18's NOT NULL rows, indexes, triggers, comments, RLS flags, grants to PUBLIC/anon/authenticated/service_role, seed rows, buckets, storage policies, the cron job) matches a local PostgreSQL 18 build of the same files. The only difference is that the vector column prints as `vector(768)` on hosted and `extensions.vector(768)` with the local stub.
+- **verify.sql:** T0042 run in full, every expected result met. T0043, T0046, T0047, T0048, T0049 and T0051 run unchanged with each query's JSON result hashed: 46 of 48 hashes equal the local build; the two others (T0048 query 8, T0049 query 5) differ only in that same schema-qualified display.
+- **behavior.sql:** T0044 and T0045 passed in full on hosted (run unchanged without the psql meta-commands; each in one transaction that was rolled back, and the tables were empty afterwards). The owner approved the rest, but the Supabase MCP declined every script that contains a `delete` or `drop`, even one that only drops its own probe function: T0042 (twice) and T0049 were declined, so T0043, T0046, T0047, T0048 and T0051 were not attempted. In T0049, four inline `\gset` endings would need to become plain `;`.
+- **Dashboard SQL editor is not usable for these scripts:** pasting T0042 there failed with 42P01 on its own probe table, and a four-line test (`begin; create table …; select to_regclass(…); rollback;`) failed the same way, although the same lines work through the MCP. The editor does not run a multi-statement script in order in one session. Nothing from either run remained in the database.
+- **Owner decision (2026-11-19):** accept the risk and move on; problems found later get fixed then. The checks below are skipped by that decision, not passed. Revisit at least the T0048/T0049 pgvector behavior and T0049 latency before the production apply.
+- **Skipped (not run):** the remaining seven behavior scripts above, the `concurrency.sh` scripts and T0049 `latency.sql` (they need direct psql access; no `~/.pgpass` exists), and `down.sql` with re-apply. A psql connection to the disposable project would unblock all of these.
+
 ## Checks still waiting for a human
 
 One disposable Supabase project and one Vercel preview can cover all of these. Never production.
@@ -71,7 +84,7 @@ One disposable Supabase project and one Vercel preview can cover all of these. N
    - T0051 live ask, replay, cancel, logs;
    - T0053 Scenarios 1 and 9, the flag-off 404, arXiv-mode cross-origin loading, keyboard and VoiceOver.
 5. **Phone:** T0052 touch test.
-6. **Benchmark:** verify the 196 T0041 items (`fixtures/research/benchmark/README.md`), then run the T0054 live commands in `docs/evaluation/T0054-baseline.md` and fill both audit CSVs.
+6. **Benchmark:** the T0041 items were reviewed by Claude at the owner's request on 2026-11-19, not by the owner (195 remain: 136 kept, 59 fixed, 1 deleted; see the verification record in `fixtures/research/benchmark/README.md`). Next, run the T0054 live commands in `docs/evaluation/T0054-baseline.md` and fill both audit CSVs.
 7. **T0059 math:** one real signed-in answer with math (also after reload), VoiceOver reading a formula, and a phone.
 8. **T0056:** review F095–F102 and the fixed confidences for inferred regions; after T0057, look at equation and figure boxes in the viewer.
 9. **T0055 element rules:** review F083–F088 (header rows, inline math as glyphs, SVG text, aligned-equation LaTeX, parse time, dropped reference links).
