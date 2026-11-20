@@ -21,7 +21,7 @@ import { UsageError, parseArgs } from "../scripts/eval/lib/common.ts";
 import { buildFromElementFixture, chunkBuild, loadCorpus } from "../scripts/eval/lib/corpus.ts";
 import { bagOfWordsVector, ensureEmbeddings, fakeEmbedder, type BatchEmbedder } from "../scripts/eval/lib/embedders.ts";
 import { elementRangeOnPages, evidenceItemRanges, type CorpusLookup } from "../scripts/eval/lib/evaluate.ts";
-import { EVAL_DEFAULT_GEMINI_MODEL, cachedGenerate, fakeGenerator, GenerationCacheValueSchema, type Generator } from "../scripts/eval/lib/generate.ts";
+import { EVAL_DEFAULT_GEMINI_MODEL, cachedGenerate, fakeGenerator, GenerationCacheValueSchema, summarizeGeneration, type GenerationRecord, type Generator } from "../scripts/eval/lib/generate.ts";
 import {
   allAtK, coveredAtRanks, e3AdoptionRule, goldInPack, ndcgAtK, phaseOneGate, recallAtK, reciprocalRank, resultVsDescription, spanCoverage, summarize,
   type ExperimentSummary, type GateCitationInput, type GateRetrievalInput, type ItemOutcome, type PageRange,
@@ -394,4 +394,24 @@ test("generations are cached for live generators; a 429 stops the run; the fake 
   const answer = ResearchAnswerSchema.parse(JSON.parse(text ?? ""));
   assert.equal(answer.blocks[0].type, "paper_claim");
   assert.ok(answer.blocks[0].type === "paper_claim" && pack.items[0].text.includes(answer.blocks[0].citations[0].quote), "quotes are copied from the evidence");
+});
+
+test("abstention: strict recall counts insufficient_evidence; a partial answer naming what is missing is counted separately (F103)", () => {
+  const record = (id: string, expectAbstention: boolean, outcome: GenerationRecord["outcome"], notAddressed?: string): GenerationRecord => ({
+    id, category: expectAbstention ? "unanswerable" : "direct_fact", question: "Q?", shortAnswer: "A.", expectAbstention, verified: true,
+    packItems: 8, weakRetrieval: false, outcome, calls: 1, repair: "none", warning: null,
+    citations: { generated: 0, shown: 0, verified: 0, elementOnly: 0, unlocated: 0, rejected: 0 },
+    downgradedClaims: 0, supportUnverifiedBlocks: 0, generationMs: 10, goldOverlap: [[]],
+    message: { id: "00000000-0000-4000-8000-000000000003", outcome, blocks: [{ type: "uncertainty", text: "Not covered." }], ...(notAddressed ? { notAddressed } : {}) },
+  });
+  const { abstention } = summarizeGeneration([
+    record("u1", true, "insufficient_evidence"),
+    record("u2", true, "partial", "The paper makes no comparison with measured data."),
+    record("u3", true, "partial"),
+    record("u4", true, "answered"),
+    record("a1", false, "partial", "Part of the question is not covered."),
+  ]);
+  assert.deepEqual([abstention.unanswerable, abstention.abstained, abstention.recall], [4, 1, 0.25], "strict reading unchanged");
+  assert.deepEqual([abstention.flaggedPartial, abstention.recallIncludingFlagged], [1, 0.5]);
+  assert.equal(abstention.falseAbstentions, 0, "a partial answer on an answerable item is never a false abstention");
 });

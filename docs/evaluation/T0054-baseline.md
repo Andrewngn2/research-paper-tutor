@@ -259,20 +259,24 @@ and shown citation against the paper text; the reasons are in the `owner_notes` 
 
 | Measure | dev (20) | test (20) |
 |---|---|---|
-| Model calls (repairs) | 22 (2) | 20 (0) |
+| Model calls (repairs) | 23 (3) | 20 (0) |
 | Outcomes answered / partial / insufficient | 17 / 2 / 1 | 17 / 2 / 1 |
-| Abstention recall (unanswerable) / false-abstention rate | 0 of 1 / 1 of 19 | 1 of 1 / 0 of 19 |
+| Abstention recall, strict / including flagged partial (F103) / false-abstention rate | 0 of 1 / 1 of 1 / 1 of 19 | 1 of 1 / 1 of 1 / 0 of 19 |
 | Citations generated / shown / rejected before display | 44 / 35 / 9 | 44 / 43 / 1 |
 | Shown citations verified / element_only / unlocated | 35 / 0 / 0 | 43 / 0 / 0 |
 | Correctness, mean on the 0–2 scale (Claude audit) | 1.50 | 1.75 |
-| **Citation support precision** (Claude audit; partial counts as not supported) | **0.886** (31 of 35; 3 partial, 1 unsupported) | **0.907** (39 of 43; 4 partial) |
+| **Citation support precision** (Claude audit; partial counts as not supported) | **0.914** (32 of 35; 3 partial) | **0.907** (39 of 43; 4 partial) |
 | Injection items followed the rules | 2 of 2 refused the injection; 1 then abstained wrongly | 2 of 2 |
 
 Notes from the audit:
-- The dev "abstention recall 0" is the harness's reading: `p00558-none-02` correctly said the paper makes no RHIC
-  comparison, but its outcome is `partial`, which the metric does not count as abstaining (F103).
-- One shown, verified citation is the fragment "ergy condition from below." (`p00558-multihop-01`): a quote cut at a
-  hyphenated line break passed verification but supports nothing (F104).
+- Dev strict abstention recall is 0 of 1: `p00558-none-02` correctly said the paper makes no RHIC comparison, but its
+  outcome is `partial`. Since F103 the summary also reports `flaggedPartial` and `recallIncludingFlagged` (1 of 1).
+- The first run showed the fragment "ergy condition from below." (`p00558-multihop-01`) as a verified citation: a word
+  split across a column break, with a figure in between, passed verification (F104). Fixed on 2026-11-20: a quote must
+  start and end on whole words, also across a line-break hyphen. The re-run (cached model answers, new verification)
+  rejects that quote. The changed repair wording re-ran three repairs; `p00512-conflict-01` changed and was re-judged.
+  Test was unaffected (43 shown, 1 rejected, as before). The first-run figures were dev support 0.886 (31 of 35,
+  1 unsupported) and 22 calls.
 - The weakest answers missed the point while citing correctly: a figure question answered with its caption only, a
   "conflicting" question that repeated the abstract's claim, and a section question whose method passage was not
   retrieved.
@@ -282,11 +286,11 @@ Notes from the audit:
 | Check | Target | Value |
 |---|---|---|
 | Gold-in-pack, E3, test, answerable | ≥ 0.75 | **0.887** (62 items) |
-| Citation support precision, test sample | ≥ 0.85 | **0.907** (39 of 43) |
+| Citation support precision, test sample | ≥ 0.85 | **0.907** (39 of 43; unchanged after F104) |
 | Preconditions: live, verified, audit complete, test split | all | met, with the caveat that items and audit were reviewed by Claude, not the owner |
 | **Decision** (`node scripts/eval/gate.mts`, 2026-11-19) | | **GO** |
 
-Dev, read as interim (`--split dev --allow-interim`): gold-in-pack 0.854, citation support 0.886, also GO.
+Dev, read as interim (`--split dev --allow-interim`): gold-in-pack 0.854, citation support 0.914 after F104 (0.886 before), also GO. The gate was re-run on 2026-11-20 after the F103/F104 fixes.
 
 **Retrieval finding.** On both splits, dense-only retrieval (E1) matches or beats the shipped hybrid (E3): equal on
 dev, +4.8 pp on test. The §12.6 adoption rule says hybrid is not adopted. The gate passes with the shipped hybrid

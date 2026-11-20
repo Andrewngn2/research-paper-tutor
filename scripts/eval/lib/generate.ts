@@ -199,7 +199,13 @@ export type GenerationSummary = {
   modelCalls: number;
   repairs: number;
   outcomes: Record<string, number>;
-  abstention: { unanswerable: number; abstained: number; recall: number | null; answerable: number; falseAbstentions: number; falseAbstentionRate: number | null; precision: number | null };
+  abstention: {
+    unanswerable: number; abstained: number; recall: number | null; answerable: number; falseAbstentions: number; falseAbstentionRate: number | null; precision: number | null;
+    /** Unanswerable items answered `partial` with a `notAddressed` note: they say what the paper does not cover (F103). */
+    flaggedPartial: number;
+    /** (abstained + flaggedPartial) / unanswerable. `recall` stays the strict reading. */
+    recallIncludingFlagged: number | null;
+  };
   citations: { generated: number; shown: number; verified: number; elementOnly: number; unlocated: number; rejected: number; rejectedBeforeDisplayRate: number | null };
   shownCitationsOverlappingGold: number | null;
   downgradedClaims: number;
@@ -213,6 +219,7 @@ export function summarizeGeneration(records: readonly GenerationRecord[]): Gener
   const answerable = records.filter((record) => !record.expectAbstention);
   const correctAbstentions = unanswerable.filter(abstained).length;
   const falseAbstentions = answerable.filter(abstained).length;
+  const flaggedPartial = unanswerable.filter((record) => record.outcome === "partial" && record.message.notAddressed !== undefined).length;
   const sum = (pick: (record: GenerationRecord) => number) => records.reduce((total, record) => total + pick(record), 0);
   const generated = sum((record) => record.citations.generated);
   const overlaps = records.flatMap((record) => record.message.blocks.flatMap((block, blockIndex) => (block.type === "paper_claim" || block.type === "interpretation"
@@ -230,6 +237,7 @@ export function summarizeGeneration(records: readonly GenerationRecord[]): Gener
       unanswerable: unanswerable.length, abstained: correctAbstentions, recall: unanswerable.length === 0 ? null : correctAbstentions / unanswerable.length,
       answerable: answerable.length, falseAbstentions, falseAbstentionRate: answerable.length === 0 ? null : falseAbstentions / answerable.length,
       precision: correctAbstentions + falseAbstentions === 0 ? null : correctAbstentions / (correctAbstentions + falseAbstentions),
+      flaggedPartial, recallIncludingFlagged: unanswerable.length === 0 ? null : (correctAbstentions + flaggedPartial) / unanswerable.length,
     },
     citations: {
       generated, shown: sum((record) => record.citations.shown), verified: sum((record) => record.citations.verified),

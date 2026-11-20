@@ -8,8 +8,10 @@
  *    in `docs/verification/T0050.md`).
  * 3. Authorized: the item's paper version is in the authorized set, else `rejected:unauthorized` plus a security
  *    event for the caller to log.
- * 4. Verbatim: `normForMatch(quote)` is a non-empty substring of `normForMatch(item.text)`, else
- *    `rejected:quote_not_found`.
+ * 4. Verbatim: `normForMatch(quote)` is a non-empty substring of `normForMatch(item.text)` at an occurrence that starts
+ *    and ends on whole words of the source text, else `rejected:quote_not_found`. A line-break hyphen ("resam-
+ *    pling") joins one word, and so does a hyphen at the end of the previous text element when the item's element
+ *    starts with a lowercase letter (a word split across a column or page break, F104).
  * 5. Locate: the quote is found in the page text of the item's elements (`pdfSpans`) and every page segment gets
  *    quads from the line boxes it overlaps → `verified` with a `PdfTextAnchor`; else the elements whose text holds
  *    the quote (or, failing that, every located element of the item) → `element_only`; else `unlocated`.
@@ -19,7 +21,7 @@
  * `supportUnverified` when a number or LaTeX fragment in its text is not in the cited evidence (§8.5 step 6).
  * `user_note_ref` keeps only `U` IDs present in the pack; with none left it becomes an uncited `interpretation`.
  */
-import { findNormalized, normForMatch, normForMatchWithMap } from "../anchors/normalize.ts";
+import { findNormalized, normForMatch, normForMatchWithMap, type TextRange } from "../anchors/normalize.ts";
 import {
   ANCHOR_CONTEXT_CHARS, AnswerMessageSchema, CitationShapeSchema,
   type AnswerMessage, type CanonicalDocument, type CitationResult, type DocumentElement, type DocumentPage, type EvidenceItem,
@@ -179,9 +181,43 @@ export function checkCitation(citation: GeneratedCitation, lookup: CitationLooku
   if (!lookup.authorized.has(item.paperVersionId)) {
     return { result: rejected(citation, "unauthorized"), securityEvent: { type: "unauthorized_evidence", evidenceId: item.id, paperVersionId: item.paperVersionId } };
   }
-  const needle = normForMatch(citation.quote);
-  if (!needle || !normForMatch(item.text).includes(needle)) return { result: rejected(citation, "quote_not_found") };
-  return { result: locateCitation(citation.quote, item, item.buildId ? lookup.documents.get(item.buildId) : undefined), item };
+  const document = item.buildId ? lookup.documents.get(item.buildId) : undefined;
+  const occurrences = findNormalized(item.text, citation.quote);
+  if (!occurrences.some((range) => onWholeWords(item, range, document))) return { result: rejected(citation, "quote_not_found") };
+  return { result: locateCitation(citation.quote, item, document), item };
+}
+
+const WORD_CHARACTER = /[\p{L}\p{N}]/u;
+/** Text just before a quote that ends in a line-break hyphen: "resam- " before "pling". */
+const HYPHEN_BREAK_BEFORE = /\p{L}-\s+$/u;
+/** Text just after a quote that continues the word across a hyphen: "- pling", or a hyphen that ends the item. */
+const HYPHEN_BREAK_AFTER = /^-(?:\s+\p{L}|\s*$)/u;
+const ENDS_WITH_HYPHENATED_WORD = /\p{L}-\s*$/u;
+const STARTS_LOWERCASE = /^\s*\p{Ll}/u;
+/** Kinds the reading flow passes over between two halves of a paragraph (a figure or table placed at a column break). */
+const FLOW_INTERRUPTIONS: ReadonlySet<DocumentElement["kind"]> = new Set(["figure", "figure_caption", "table", "table_caption", "footnote", "other"]);
+
+/** Whether the quote occurrence at `range` of `item.text` begins and ends on word boundaries (§8.5 step 4, F104). */
+function onWholeWords(item: EvidenceItem, range: TextRange, document: CanonicalDocument | undefined): boolean {
+  const before = item.text.slice(0, range.start);
+  const after = item.text.slice(range.end);
+  if (WORD_CHARACTER.test(before.slice(-1)) || HYPHEN_BREAK_BEFORE.test(before)) return false;
+  if (WORD_CHARACTER.test(after.charAt(0)) || HYPHEN_BREAK_AFTER.test(after)) return false;
+  return before.trim() !== "" || !startsWithWordTail(item, document);
+}
+
+/**
+ * Whether the item begins with the tail of a word hyphenated at the end of the previous text element in reading
+ * order, skipping figures, tables, captions and footnotes placed between the two halves of the paragraph.
+ */
+function startsWithWordTail(item: EvidenceItem, document: CanonicalDocument | undefined): boolean {
+  if (!document || !STARTS_LOWERCASE.test(item.text)) return false;
+  const first = document.elements.find((element) => element.id === item.elementIds[0]);
+  if (!first || !normForMatch(item.text).startsWith(normForMatch(first.text).slice(0, 16))) return false;
+  const previous = document.elements
+    .filter((element) => element.ordinal < first.ordinal && !FLOW_INTERRUPTIONS.has(element.kind))
+    .reduce<DocumentElement | undefined>((best, element) => (best && best.ordinal > element.ordinal ? best : element), undefined);
+  return previous !== undefined && ENDS_WITH_HYPHENATED_WORD.test(previous.text);
 }
 
 // ---------------------------------------------------------------------------------------------------------------

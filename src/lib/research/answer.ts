@@ -111,7 +111,7 @@ const REJECTION_TEXT: Record<CitationRejection["reason"], string> = {
   malformed: "the citation was malformed (the quote must be 12 to 400 characters and the id S0, E<n>)",
   unknown_id: "the evidence id is not a paper evidence item in this message",
   unauthorized: "the evidence id cannot be cited",
-  quote_not_found: "the quote is not an exact copy of that item's text",
+  quote_not_found: "the quote is not an exact copy of that item's text that starts and ends on whole words",
 };
 
 function repairText(repair: RepairRequest): string {

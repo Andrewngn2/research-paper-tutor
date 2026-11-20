@@ -163,7 +163,7 @@ test("more than half of the claims downgraded triggers one repair with the rejec
   assert.equal(result.message.outcome, "answered");
   const repairText = requests[1].contents[0].parts[0].text;
   assert.ok(repairText.includes("- block 1, citation E9: the evidence id is not a paper evidence item in this message."));
-  assert.ok(repairText.includes("- block 2, citation E1: the quote is not an exact copy of that item's text."));
+  assert.ok(repairText.includes("- block 2, citation E1: the quote is not an exact copy of that item's text that starts and ends on whole words."));
   assert.equal(repairText.includes("ten percent"), false, "the model's rejected text is not echoed back");
 });
 

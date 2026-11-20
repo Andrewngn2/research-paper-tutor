@@ -102,6 +102,38 @@ test("step 4: fabricated or paraphrased quotes are rejected; normalization diffe
   assert.equal(check("E1", "filter whose resampling threshold is 0.10").status, "verified");
 });
 
+test("step 4: a quote must start and end on whole words, also across a line-break hyphen (F104)", () => {
+  const check = (evidenceId: string, quote: string) => checkCitation({ evidenceId, quote }, lookup(askPack)).result;
+  // E4 is "We did not test adaptive thresholds."
+  assert.equal(check("E4", "esholds and nothing else").reason, "quote_not_found", "not in the item at all");
+  assert.equal(check("E4", "did not test adaptive thresh").reason, "quote_not_found", "ends inside a word");
+  assert.equal(check("E4", "e did not test adaptive").reason, "quote_not_found", "starts inside a word");
+  assert.equal(check("E4", "We did not test adaptive thresholds").status, "verified");
+  // E1 holds "toy ﬁlter whose resam- pling threshold": the hyphenated word is one word.
+  assert.equal(check("E1", "pling threshold is 0.10 of the particle count").reason, "quote_not_found", "starts after a line-break hyphen");
+  assert.equal(check("E1", "We describe a toy filter whose resam").reason, "quote_not_found", "ends before a line-break hyphen");
+  assert.equal(check("E1", "resampling threshold is 0.10 of the particle count").status, "verified");
+});
+
+test("step 4: an element that continues a word split by a hyphen in the previous text element cannot be quoted from its start (F104)", () => {
+  // Reading order: a paragraph ending "the en-", a figure caption, then the paragraph "ergy condition from below."
+  const elements = document.elements.map((element) => {
+    if (element.id === "el_000009") return { ...element, kind: "paragraph" as const, text: "The violation is not seen for the dominant en-" };
+    if (element.id === "el_000010") return { ...element, kind: "figure_caption" as const, text: "FIG. 1. A synthetic figure." };
+    if (element.id === "el_000011") return { ...element, text: "ergy condition from below." };
+    if (element.id === "el_000012") return { ...element, text: "the energy condition holds from below." };
+    return element;
+  });
+  const split: CanonicalDocument = { ...document, elements };
+  const item = (id: string, elementId: string, text: string): EvidenceItem => ({ ...askPack.items[1], id, elementIds: [elementId], text });
+  const pack: EvidencePack = { ...askPack, items: [item("E1", "el_000011", "ergy condition from below."), item("E2", "el_000012", "the energy condition holds from below.")] };
+  const check = (evidenceId: string, quote: string) => checkCitation({ evidenceId, quote }, lookup(pack, [split])).result;
+  assert.equal(check("E1", "ergy condition from below.").reason, "quote_not_found", "starts with the tail of en-ergy");
+  assert.notEqual(check("E1", "condition from below.").status, "rejected", "starting on the next whole word is fine");
+  // el_000012 follows el_000011, which ends with a full stop, so its lowercase start is a whole word.
+  assert.notEqual(check("E2", "the energy condition holds").status, "rejected");
+});
+
 test("step 5: a quote crossing a line is verified with one quad per line box and context from page text", () => {
   const result = locateCitation("resampling threshold is 0.10 of the particle count", askPack.items[0], document);
   assert.equal(result.status, "verified");
