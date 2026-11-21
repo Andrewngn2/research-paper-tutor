@@ -647,15 +647,78 @@ The architecture, data model, contracts and full ticket cards are in [`docs/prop
   - The UI rule stays: nothing below `approximate` draws a box.
 - **Acceptance:** text coverage ≥ 0.85 on the benchmark papers with HTML; no element marked `aligned` with confidence < 0.9; a hand check of at least 10 aligned elements, 5 equations and 5 captions per two papers against the PDF; deterministic output; lint, typecheck, tests and build pass.
 
-### T0057 — Build v2 rollout and re-resolution
+### T0057 — Build v2 rollout and re-resolution (split 2026-11-20 into T0057a and T0057b)
 
-- **Status:** PLANNED · **Branch:** `codex/t0057-build-v2` · **Depends on:** T0056, and T0054's gate numbers.
-- **Acceptance (summary):** `builder_version` bump, lazy rebuild on open, chunk-set and index rebuild; old messages' citations still navigate; no silent element remap (spans compared).
+**Order:** T0057a → T0057b. Both hold the DB lane in turn (plan §17.1); only T0057a adds a migration.
 
-### T0058 — Learning-flow bridge
+### T0057a — Build v2 wiring and lazy rebuild
 
-- **Status:** PLANNED · **Branch:** `codex/t0058-learning-bridge` · **Depends on:** T0057.
-- **Acceptance (summary):** new arXiv imports derive `paper_workspaces.sections` from the canonical build; the stored PDF enables T0037 figure questions for arXiv papers; old imports are unaffected.
+- **Status:** PLANNED · **Branch:** `codex/t0057a-build-v2` · **Depends on:** T0056; T0054 gate (GO, 2026-11-20).
+- **Plan:** §5.4 step table, §5.6 (HTML builder + aligner, quality gate), §9.1 `document_builds`, §14.4 (lazy rebuilds), §16 Phase 2 row, §17.1.
+- **Allowed areas:**
+  - One migration: `ingestion_jobs.kind` (`submit` | `rebuild`, default `submit`); `enqueue_rebuild_job()`; `insert_document_build` replaced with an added `p_html_source_id uuid default null` that must be this version's `html` source. `docs/verification/T0057a/{verify,behavior,down}.sql`.
+  - `src/lib/ingestion/{build-pdf,chunk,embed,publish,resolve,steps}.ts`, a new `src/lib/ingestion/rebuild.ts`; `src/lib/document/build-store.ts`, a new `src/lib/document/builder-version.ts`.
+  - `src/lib/document/html-layer.ts` and `build-v2.ts`: only the inline-math addition below and bug fixes; `align.ts` bug fixes only.
+  - `src/lib/research/submission.ts`, `src/app/api/research/papers/[pvId]/route.ts` (the open trigger plus `after()`); the evidence text the answer model receives (`src/lib/research/answer.ts` `evidenceBlock`) only to pass inline LaTeX.
+  - `scripts/eval/` (a `--builder doc-v2` option); tests; `.env.example`; `docs/verification/T0057a.md`.
+- **Do not touch:** the learning flow, `paper_workspaces`, `src/lib/arxiv-*.ts` (T0058); viewer, workspace and answer-view components; chunker rules and `CHUNKER_VERSION`; `publish_index_version`; the answer prompt rules; stored `messages.answer` and `message_citations` rows; contracts except additive fields with a contract-change note; production.
+- **Requirements:**
+  - One builder-version source of truth: the target for a version is `doc-v2` when it has an `html` source and `doc-v1` otherwise. `build_pdf`, `chunk`, `embed`, `validate` and `publish` resolve the build through it; the pipeline key carries the target.
+  - `build_pdf` with HTML: load the stored HTML and check its SHA-256; run `buildHtmlLayer` within the step deadline (F087), then the PDF layer, then `buildV2`; store a `doc-v2` build with `html_source_id` and the §5.6 quality fields. If the HTML layer fails, store a `doc-v2` build from the doc-v1 elements with the warning `html_unusable:<code>`; non-fatal, never loops.
+  - **Inline math keeps its LaTeX** (needed by T0058a and the answer model, F107): doc-v2 text elements carry additive `attrs.inlineMath` spans (UTF-16 offsets into `text` plus `latex` from `alttext`, byte-for-byte). Element `text` stays the PDF-aligned glyph text, so spans, quotes and anchors are unchanged. The evidence given to the answer model includes the inline LaTeX.
+  - Lazy rebuild on open: `GET /api/research/papers/{pvId}` enqueues a `kind = 'rebuild'` job at `build_pdf` only when the version is `ready`, its active build is `doc-v1`, an `html` source exists, no job with the doc-v2 pipeline key ever finished, fewer than `REBUILD_MAX_ACTIVE` (1) rebuilds are active, fewer than `REBUILD_MAX_PER_DAY` (10) ran project-wide today, and `RESEARCH_REBUILD_ENABLED=true`. A rebuild job writes no requester row (no user ingestion-limit charge) and runs through `after()`.
+  - While a rebuild runs, the old build and index stay active and askable; the switch happens only at publish (compare-and-set). A failed rebuild leaves the paper on doc-v1 with no user-facing error. Embeddings go through the existing quota-aware `embed` step.
+  - Old builds are kept (`retired`); old citations keep navigating by their stored `pdf_text` anchors.
+  - Deterministic; nothing below `approximate` draws a box (unchanged).
+- **Acceptance:**
+  - Unit tests: target-version selection; doc-v2 storage with an HTML source; the HTML-failure path; every downstream step finds the doc-v2 build; inline-math spans (offsets, byte-for-byte LaTeX, text unchanged); every refusal reason of the rebuild trigger.
+  - Local PostgreSQL (as earlier DB tickets): `verify.sql`, `behavior.sql`, `down.sql` and re-apply. `behavior.sql` covers the enqueue conditions and caps with no request row, a foreign HTML source rejected, publish switching doc-v1 → doc-v2 while retiring and keeping v1, and a cited retired build that cannot be deleted.
+  - The T0054 retrieval harness on doc-v2 builds of the six benchmark papers: gold-in-pack ≥ 0.75 and no drop > 0.02 from doc-v1; count HTML/PDF duplicate chunks (F102).
+  - Lint, typecheck, tests and build pass.
+- **Manual verification (disposable Supabase project only):** apply the migration; on a doc-v1 paper with HTML, ask a question with verified citations; set the flag and open the paper (one rebuild job, still askable); after publish, `active_build_id` is doc-v2, v1 is `retired`, old chips still jump and flash at three zoom levels; a new answer about an equation uses LaTeX evidence; reopening enqueues nothing; a paper without HTML gets no job.
+
+### T0057b — Citation re-resolution across builds
+
+- **Status:** PLANNED · **Branch:** `codex/t0057b-re-resolution` · **Depends on:** T0057a (real doc-v2 builds and stored doc-v1 citations to test against).
+- **Plan:** §7.6, §16 Phase 2 row ("no citation regressions after rebuild").
+- **Allowed areas:** a new pure `src/lib/document/re-resolve.ts`; a read-only `scripts/research/re-resolution-report.mts`; tests; `docs/verification/T0057b.md`. No migration.
+- **Do not touch:** stored `messages.answer` and `message_citations` rows (never rewritten); everything T0057a owns except bug fixes; the viewer.
+- **Requirements:** a pure function from a stored citation, the source build's pages and elements and the target build's pages and elements to a result:
+  - `same_spans` when the target page text at the anchor's segments equals `anchor.exact` (§7.6 rule 1); new element IDs are the target elements whose `pdfSpans` overlap the segments;
+  - `recovered` when the page `text_sha256` changed and §7.6 rule 2 finds a unique best ≥ 0.9 on the page ±1 with the runner-up < 0.7;
+  - otherwise `needs_review` with no element IDs. No silent remap: unequal spans never return element IDs.
+  - Computed on demand, not persisted.
+- **Acceptance:** unit tests for `same_spans`, `recovered` and `needs_review`, including that a span mismatch never returns element IDs; the report on the disposable project classifies every stored citation with zero element IDs for unequal spans; lint, typecheck, tests and build pass.
+
+### T0058 — Learning-flow bridge (split 2026-11-20 into T0058a and T0058b)
+
+**Order:** T0058a → T0058b. **Owner decisions, 2026-11-20:** a lesson import may wait up to 2 minutes for the research build, and the wait must be made clear to the user; build-based sections split at the top two heading levels; figure questions are allowed on arXiv papers of any license (the PDF loads from arXiv when it may not be stored; the crop goes to Gemini and is not stored).
+
+### T0058a — Lesson sections from the canonical build
+
+- **Status:** PLANNED · **Branch:** `codex/t0058a-learning-sections` · **Depends on:** T0057a.
+- **Plan:** §5.7, §9.3 (`library_items.workspace_id`), §9.6 (`paper_workspaces.paper_version_id`), §16 Phase 2 table.
+- **Allowed areas:** one migration adding `paper_workspaces.paper_version_id` with `docs/verification/T0058a/{down,verify,behavior}.sql`; a pure section mapper and a server import helper under `src/lib/learning-bridge/`; `src/app/api/arxiv/route.ts`; `src/lib/paper-workspaces-store.ts` and `src/lib/paper-workspaces.ts`; a new `extractionMethod` value in `src/lib/research-paper.ts` and its label in `paper-details-panel.tsx`; the arXiv import form and its progress text; tests; `docs/verification/T0058a.md`.
+- **Do not touch:** research pipeline internals (step handlers, `jobs.ts`, build and align libraries, the HTML layer, chunker and embeddings: T0055–T0057a); `contracts.ts` except consuming it; existing migrations; PDF uploads; `parseArxivHtml`, `parseArxivSource` and `arxiv-ingestion.ts` except calling them as the fallback; the research workspace UI.
+- **Requirements:**
+  - **Migration** (changes a production table; owner approval before the production apply): `paper_version_id uuid null references public.paper_versions(id) on delete set null`; a unique partial index on `(user_id, paper_version_id) where paper_version_id is not null`; a column comment. Metadata-only change; RLS and grants unchanged. Down script drops the index and the column; sections, progress and ids are never touched.
+  - **Server flag** `LEARNING_BRIDGE_ENABLED`, default off; off means today's import exactly.
+  - **Import (flag on):** validate the input; ensure the paper version and library item through `submitPaper`; if there is no ready build of the current target version, run the steps before `chunk` inline with the exported handlers, waiting at most 120 s; read the ready build (not the published one) and map it only if it passes the gate (doc-v2, `quality.textCoverage ≥ 0.85`, at least one body heading, at least 500 body characters); otherwise fall back to today's parser (build not ready, failed, below the gate, no HTML, ingestion limit reached, any research error), still recording `paper_version_id` when known. After the response, `after()` continues the job. Route `maxDuration` 300, overall timeout 270 s.
+  - **Clear waiting (owner decision):** before the import starts, the form says that preparing the paper's structure can take up to about 2 minutes; while it runs, a `building` stage shows plain progress text with elapsed time and that it can take up to 2 minutes; if it falls back, the result says the paper was imported with the standard reader. No silent long wait.
+  - **Dedupe:** an existing workspace for this `paper_version_id`, or an old import with the same arXiv id and version in its metadata, is returned with `duplicate: true`; a unique-index conflict loads the existing row. Link `library_items.workspace_id` to the new workspace.
+  - **Mapping** (pure, deterministic, ordinal order): drop `title` and `author_block`; abstract elements become one "Abstract" section; headings at depth ≤ 2 start a section and deeper headings become a plain line; paragraphs, list items, theorems, algorithms and footnotes use their text with inline math restored as `$…$` LaTeX from T0057a's `attrs.inlineMath`; equations become `\[latex\] (label)`; tables become caption plus ` | `-separated rows; captions become `Figure N: …`; reference entries go to "References", dropping `source='pdf'` duplicates when HTML entries exist (F095); unlocated elements are kept. The result goes through `normalizeResearchPaper` (stable unique ids, plain-symbol titles per F106, back matter skipped by the outline). Store `parser_version = 'arxiv-build-v1'` and `extractionMethod = 'arxiv_build'`.
+  - **Old imports unaffected:** no backfill; sections, ids, progress and caches unchanged; `paper_version_id` stays null.
+- **Acceptance:** unit tests for the mapper on T0056 combined-build fixtures from three CC BY papers (byte-identical repeat output), the gate and every fallback branch, dedupe against an old import and a version link, and flag off giving today's output; local PostgreSQL `verify.sql`, `behavior.sql` (unknown `paper_version_id` refused; one user cannot link a version twice while two users can; old rows unchanged), down and re-apply; on the disposable project a live import of one HTML paper and one without HTML, each generating, answering and grading a checkpoint and running synthesis; lint, typecheck, tests and build pass.
+- **Manual verification:** with the flag on, import an HTML paper (the up-to-2-minute notice shows before and during; sections follow the headings; math renders); re-import it (same workspace); open an old arXiv import (progress unchanged); import a paper without HTML (today's sections, with the fallback note).
+
+### T0058b — Figure questions for arXiv workspaces
+
+- **Status:** PLANNED · **Branch:** `codex/t0058b-arxiv-figures` · **Depends on:** T0058a.
+- **Allowed areas:** `src/app/api/papers/[paperId]/pdf/route.ts`; `src/lib/paper-workspaces-store.ts` (the summary's `hasPdf` and `pdfSource`); the saved-paper opening in `paper-upload.tsx`; an attribution and license line in the lesson reader; tests; `docs/verification/T0058b.md`.
+- **Do not touch:** `pdf-delivery.ts` license rules (F046 stands); `/api/ask/figure`; the research viewer; migrations.
+- **Requirements:** a workspace with `paper_version_id` reports `hasPdf` (`pdf_path` stays null; upload rules unchanged). The PDF route calls `getPaperPdfDelivery`: `stored` redirects (307) to the signed `paper-sources` URL; `arxiv` redirects (307) to `arxiv.org/pdf/<id>vN` (allowed for any license, owner decision); `PDF_NOT_READY` and `PDF_UNAVAILABLE` show the existing PDF error with the region tool off. The reader shows title, authors, the arXiv abs link and the license name. Deleting the workspace never deletes shared source files.
+- **Acceptance:** tests for stored, arxiv, not ready and unavailable, and for unchanged upload behavior; on the disposable project one CC BY paper from storage and one arXiv-licensed paper from arXiv each answer a region question labeled as coming from the image; lint, typecheck, tests and build pass.
+- **Manual verification:** open each paper, draw a region over a figure, ask, and check in the network tab where the PDF came from.
 
 ### T0059 — Math rendering
 
