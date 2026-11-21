@@ -461,7 +461,7 @@ The architecture, data model, contracts and full ticket cards are in [`docs/prop
 
 ### T0038 — Research-assistant planning decision and scope update
 
-- **Status:** VERIFY — docs only; G2/G3 amended to the owner's 2026-11-17 decisions. Integrated on `codex/milestone-16-integration` (G5); pending owner review and merge to `main`.
+- **Status:** COMPLETE — accepted by the owner on 2026-11-20 with the open checks listed in `docs/verification/Milestone_16_Integration.md`; merged to `main` by fast-forward through `codex/milestone-16-integration`. Production migration and deployment await separate owner approval.
 - **Branch:** `codex/t0038-research-assistant-plan`
 - **Allowed areas:** The plan document, this milestone section, the "Future work — Not MVP" list, a scope addendum in `docs/MVP_Technical_Design.md`, and this ticket's verification record.
 - **Requirements:** Record G0–G7 as accepted, add T0039–T0054, and amend the exclusions only as the decisions allow.
@@ -471,7 +471,7 @@ The architecture, data model, contracts and full ticket cards are in [`docs/prop
 
 ### T0039 — Parser, alignment and text-layer spike
 
-- **Status:** VERIFY — ACCEPT by the owner on 2026-11-17 (report, ADR-01 go, G1 go, contract changes). Integrated on `codex/milestone-16-integration`; COMPLETE when merged to `main`. Ran before T0038's merge and the beta-readiness hold at the owner's request ("RAG foundation first").
+- **Status:** COMPLETE — accepted by the owner on 2026-11-20 with the open checks listed in `docs/verification/Milestone_16_Integration.md`; merged to `main` by fast-forward through `codex/milestone-16-integration`. Production migration and deployment await separate owner approval.
 - **Branch:** `codex/t0039-research-spike`
 - **Plan:** §5.5, §5.6, §7.3, §16 (T0039 card).
 - **Allowed areas:** Throwaway scripts under `scripts/spikes/research/`, a browser harness page used only in local preview, and `docs/evaluation/T0039-spike.md`. App code must not import any of it.
@@ -490,7 +490,7 @@ The architecture, data model, contracts and full ticket cards are in [`docs/prop
 
 ### T0040 — Shared research contracts
 
-- **Status:** VERIFY — implemented on `codex/t0040-research-contracts`; reviewed and integrated on `codex/milestone-16-integration`; pending owner review and merge to `main`. · **Branch:** `codex/t0040-research-contracts` · **Depends on:** T0039.
+- **Status:** COMPLETE — accepted by the owner on 2026-11-20 with the open checks listed in `docs/verification/Milestone_16_Integration.md`; merged to `main` by fast-forward through `codex/milestone-16-integration`. Production migration and deployment await separate owner approval. · **Branch:** `codex/t0040-research-contracts` · **Depends on:** T0039.
 - **Plan:** §5.6, §7.2–7.4, §8.2, §8.4, §16 (T0040 card).
 - **Allowed areas:** `src/lib/research/contracts.ts`; `src/lib/anchors/{coords,page-text,normalize}.ts`; fixtures under `fixtures/research/contracts/`; tests.
 - **Requirements:** Zod schemas and inferred types for paper references, the canonical document, text and region anchors, evidence packs, answers, citations, ingestion status, stream events, benchmark items and the API error shape. Pure coordinate, page-text and normalization functions.
@@ -498,7 +498,7 @@ The architecture, data model, contracts and full ticket cards are in [`docs/prop
 
 ### T0041 — Retrieval benchmark v0
 
-- **Status:** VERIFY — drafted on codex/t0041-research-benchmark; integrated on `codex/milestone-16-integration`; awaiting owner verification of every item. · **Branch:** `codex/t0041-research-benchmark` · **Depends on:** T0040.
+- **Status:** COMPLETE — accepted by the owner on 2026-11-20 with the open checks listed in `docs/verification/Milestone_16_Integration.md`; merged to `main` by fast-forward through `codex/milestone-16-integration`. Production migration and deployment await separate owner approval. · **Branch:** `codex/t0041-research-benchmark` · **Depends on:** T0040.
 - **Plan:** §12.1–12.2.
 - **Allowed areas:** `fixtures/research/benchmark/`, its README with licenses and provenance, and a validation test.
 - **Requirements:** About 200 items (at least 100 if starting with 6 papers) across the plan's categories. Gold answers are given as page-text spans. Dev/test split. The owner verifies every item.
@@ -506,7 +506,7 @@ The architecture, data model, contracts and full ticket cards are in [`docs/prop
 
 ### T0042 — Shared paper identity, private library and source bucket
 
-- **Status:** VERIFY — implemented on codex/t0042-research-paper-tables; verified on a local PostgreSQL 18 with stub Supabase schemas; schema approved by the owner on 2026-11-17 (decisions in `docs/verification/T0042.md`), so the DB lane continues; integrated on `codex/milestone-16-integration`. The disposable hosted-project check and any production apply are still pending. · **Branch:** `codex/t0042-research-paper-tables` · **Depends on:** T0040.
+- **Status:** COMPLETE — accepted by the owner on 2026-11-20 with the open checks listed in `docs/verification/Milestone_16_Integration.md`; merged to `main` by fast-forward through `codex/milestone-16-integration`. Production migration and deployment await separate owner approval. · **Branch:** `codex/t0042-research-paper-tables` · **Depends on:** T0040.
 - **Plan:** §9.1 (`papers`, `paper_versions`, `source_files`), §9.3 (`library_items`), §9.5, §8.6.
 - **Allowed areas:** One migration, the `paper-sources` bucket and its restrictive policy, `src/lib/research/papers-store.ts`, tests and verification.
 - **Requirements:** RLS on, service role only. Unique keys on arXiv ID and (paper, version). `authorizePaperScope` returns only versions in the caller's library.
@@ -514,7 +514,7 @@ The architecture, data model, contracts and full ticket cards are in [`docs/prop
 
 ### T0043 — Ingestion job runner
 
-- **Status:** VERIFY — implemented on `codex/t0043-ingestion-jobs`; verified on a throwaway local PostgreSQL (`docs/verification/T0043.md`). Reviewed and integrated on `codex/milestone-16-integration` (database checks rerun independently on 2026-11-18). The Vercel preview `after()` hand-off check awaits the owner. · **Branch:** `codex/t0043-ingestion-jobs` · **Depends on:** T0042.
+- **Status:** COMPLETE — accepted by the owner on 2026-11-20 with the open checks listed in `docs/verification/Milestone_16_Integration.md`; merged to `main` by fast-forward through `codex/milestone-16-integration`. Production migration and deployment await separate owner approval. · **Branch:** `codex/t0043-ingestion-jobs` · **Depends on:** T0042.
 - **Plan:** §5.4, §9.2, ADR-09.
 - **Allowed areas:** One migration (jobs, job requests, claim/complete/fail functions), `src/lib/ingestion/jobs.ts`, an HMAC-authenticated internal run route, a daily Vercel cron sweep, tests and verification.
 - **Requirements:** Leased idempotent steps with fencing tokens, backoff, dead-lettering and time-budget hand-off via `after()`.
@@ -522,7 +522,7 @@ The architecture, data model, contracts and full ticket cards are in [`docs/prop
 
 ### T0044 — Paper submission, version resolution and status
 
-- **Status:** VERIFY — implemented on `codex/t0044-research-submit` (from `codex/milestone-16-integration` @ `5c2192e`); reviewed and integrated on `codex/milestone-16-integration` (database checks rerun independently on 2026-11-18); pending owner review, the hosted disposable-project check and merge to `main`. · **Branch:** `codex/t0044-research-submit` · **Depends on:** T0043.
+- **Status:** COMPLETE — accepted by the owner on 2026-11-20 with the open checks listed in `docs/verification/Milestone_16_Integration.md`; merged to `main` by fast-forward through `codex/milestone-16-integration`. Production migration and deployment await separate owner approval. · **Branch:** `codex/t0044-research-submit` · **Depends on:** T0043.
 - **Plan:** §5.1–5.2, §10.
 - **Allowed areas:** `POST/GET /api/research/papers`, `GET /api/research/papers/[pvId]`, `GET /api/research/ingestions/[id]`; the `resolve` step; extracting the arXiv fetch helpers into `src/lib/ingestion/arxiv-fetch.ts` without changing `/api/arxiv` behavior; per-version license capture; tests.
 - **Acceptance:**
@@ -533,14 +533,14 @@ The architecture, data model, contracts and full ticket cards are in [`docs/prop
 
 ### T0045 — Source download and storage
 
-- **Status:** VERIFY — implemented on `codex/t0045-research-sources` (from `codex/milestone-16-integration` @ `3bc24c6`); no migration; reviewed and integrated on `codex/milestone-16-integration` (database checks rerun independently on 2026-11-18); pending owner review, the hosted disposable-project Storage check and merge to `main`. · **Branch:** `codex/t0045-research-sources` · **Depends on:** T0044.
+- **Status:** COMPLETE — accepted by the owner on 2026-11-20 with the open checks listed in `docs/verification/Milestone_16_Integration.md`; merged to `main` by fast-forward through `codex/milestone-16-integration`. Production migration and deployment await separate owner approval. · **Branch:** `codex/t0045-research-sources` · **Depends on:** T0044.
 - **Plan:** §5.3–5.4.
 - **Allowed areas:** `download_pdf`, `download_html` and `store` steps; content-addressed storage; `GET /api/research/papers/[pvId]/pdf` with license-based delivery per G1; tests.
 - **Acceptance:** One stored object per hash, reused by a second user. HTML absence is non-fatal. Delivery follows G1.
 
 ### T0046 — PDF layer builder
 
-- **Status:** VERIFY — implemented on `codex/t0046-pdf-layer` (from `codex/milestone-16-integration` @ `635e78b`); verified on a throwaway local PostgreSQL (`docs/verification/T0046.md`); reviewed and integrated on `codex/milestone-16-integration` (database checks rerun independently on 2026-11-18); pending owner review, the owner's Vercel preview check and merge to `main`. · **Branch:** `codex/t0046-pdf-layer` · **Depends on:** T0045.
+- **Status:** COMPLETE — accepted by the owner on 2026-11-20 with the open checks listed in `docs/verification/Milestone_16_Integration.md`; merged to `main` by fast-forward through `codex/milestone-16-integration`. Production migration and deployment await separate owner approval. · **Branch:** `codex/t0046-pdf-layer` · **Depends on:** T0045.
 - **Plan:** §5.6 (PDF-only builder), §9.1 (`document_builds`, `document_pages`, `document_elements`, `element_relations`), §11.1 parser controls.
 - **Allowed areas:** One migration; `src/lib/document/{pdf-layer,pdf-structure,build-store}.ts`; the `build_pdf` step; tests.
 - **Requirements:** Server pdf.js runs with eval disabled and enforced limits. Builds are deterministic, and every element has exact PDF spans. Builds are inserted in one transaction.
@@ -548,14 +548,14 @@ The architecture, data model, contracts and full ticket cards are in [`docs/prop
 
 ### T0047 — Chunker and full-text search
 
-- **Status:** VERIFY — implemented on `codex/t0047-chunker` (from `codex/milestone-16-integration` @ `e672011`); verified on a throwaway local PostgreSQL (`docs/verification/T0047.md`); reviewed and integrated on `codex/milestone-16-integration` (database checks rerun independently on a UTF-8 cluster on 2026-11-18); pending owner review, the owner's Vercel preview check and merge to `main`. · **Branch:** `codex/t0047-chunker` · **Depends on:** T0046.
+- **Status:** COMPLETE — accepted by the owner on 2026-11-20 with the open checks listed in `docs/verification/Milestone_16_Integration.md`; merged to `main` by fast-forward through `codex/milestone-16-integration`. Production migration and deployment await separate owner approval. · **Branch:** `codex/t0047-chunker` · **Depends on:** T0046.
 - **Plan:** §6.2, §9.1 (`chunk_sets`, `chunks`, `chunk_elements`).
 - **Allowed areas:** One migration; `src/lib/retrieval/chunker.ts`; the `chunk` step; tests.
 - **Acceptance:** Equations, tables and captions stay intact. Every chunk has provenance, and a chunk set publishes only when provenance is complete. Counts fall within the T0039 estimate ±30%.
 
 ### T0048 — Embeddings, index versions and atomic publish
 
-- **Status:** VERIFY — implemented on `codex/t0048-embeddings-index`; reviewed and integrated on `codex/milestone-16-integration` (database checks rerun independently with the stub `vector` type on 2026-11-18); pending owner review, the owner's hosted pgvector and preview checks, and merge to `main` (`docs/verification/T0048.md`). · **Branch:** `codex/t0048-embeddings-index` · **Depends on:** T0047.
+- **Status:** COMPLETE — accepted by the owner on 2026-11-20 with the open checks listed in `docs/verification/Milestone_16_Integration.md`; merged to `main` by fast-forward through `codex/milestone-16-integration`. Production migration and deployment await separate owner approval. · **Branch:** `codex/t0048-embeddings-index` · **Depends on:** T0047.
 - **Plan:** §6.3, §9.1 (`embedding_spaces`, `index_versions`, `chunk_embeddings`), §5.4 `validate`/`publish`.
 - **Allowed areas:**
   - One migration (enables `vector`).
@@ -566,14 +566,14 @@ The architecture, data model, contracts and full ticket cards are in [`docs/prop
 
 ### T0049 — Hybrid retrieval
 
-- **Status:** VERIFY — implemented on `codex/t0049-retrieval`; local database checks ran on a stub `vector` type with a SQL `<=>`; reviewed and integrated on `codex/milestone-16-integration` (database checks rerun independently on 2026-11-18); pending owner review, the owner's hosted pgvector and p95 checks, and merge to `main` (`docs/verification/T0049.md`). · **Branch:** `codex/t0049-retrieval` · **Depends on:** T0048.
+- **Status:** COMPLETE — accepted by the owner on 2026-11-20 with the open checks listed in `docs/verification/Milestone_16_Integration.md`; merged to `main` by fast-forward through `codex/milestone-16-integration`. Production migration and deployment await separate owner approval. · **Branch:** `codex/t0049-retrieval` · **Depends on:** T0048.
 - **Plan:** §6.4–6.6, §8.1, §8.6.
 - **Allowed areas:** `src/lib/retrieval/{search,fuse,route-query,config}.ts`; SQL search functions; tests.
 - **Acceptance:** Search is exact, scoped dense search plus two full-text searches and label lookup, fused with RRF and deduplicated by element. Unauthorized scopes are refused. p95 is under 100 ms at 500 chunks on the disposable project.
 
 ### T0050 — Evidence assembly, grounded answers and citation validation
 
-- **Status:** VERIFY — implemented on codex/t0050-grounded-answers; reviewed and integrated on `codex/milestone-16-integration`; pending owner review and merge to `main`. · **Branch:** `codex/t0050-grounded-answers` · **Depends on:** T0040 (can start with fixture evidence).
+- **Status:** COMPLETE — accepted by the owner on 2026-11-20 with the open checks listed in `docs/verification/Milestone_16_Integration.md`; merged to `main` by fast-forward through `codex/milestone-16-integration`. Production migration and deployment await separate owner approval. · **Branch:** `codex/t0050-grounded-answers` · **Depends on:** T0040 (can start with fixture evidence).
 - **Plan:** §8.2–8.5.
 - **Allowed areas:** `src/lib/retrieval/evidence.ts`, `src/lib/research/{answer,citations}.ts`, tests.
 - **Acceptance:**
@@ -582,7 +582,7 @@ The architecture, data model, contracts and full ticket cards are in [`docs/prop
 
 ### T0051 — Conversations and the ask route
 
-- **Status:** VERIFY — implemented on `codex/t0051-research-conversations` (from `codex/milestone-16-integration` @ `ef522a4`); database checks ran on a throwaway local PostgreSQL 18.6 with stub Supabase schemas and the stub `vector` type (`docs/verification/T0051.md`); no live Gemini call was made. Reviewed and integrated on `codex/milestone-16-integration` (database checks rerun independently on 2026-11-18). Pending owner review, the owner's disposable-project and live-key checks (plan Scenarios 3, 4, 10 and 12), owner approval of the migration for production, and merge to `main`. · **Branch:** `codex/t0051-research-conversations` · **Depends on:** T0049, T0050.
+- **Status:** COMPLETE — accepted by the owner on 2026-11-20 with the open checks listed in `docs/verification/Milestone_16_Integration.md`; merged to `main` by fast-forward through `codex/milestone-16-integration`. Production migration and deployment await separate owner approval. · **Branch:** `codex/t0051-research-conversations` · **Depends on:** T0049, T0050.
 - **Plan:** §8.7, §9.3, §10.
 - **Allowed areas:** One migration (conversations, messages, citations); store module; conversation and message routes with NDJSON streaming; `src/proxy.ts` matcher entries; tests.
 - **Acceptance:**
@@ -593,7 +593,7 @@ The architecture, data model, contracts and full ticket cards are in [`docs/prop
 
 ### T0052 — Research PDF viewer
 
-- **Status:** VERIFY — implemented on codex/t0052-research-viewer; reviewed and integrated on `codex/milestone-16-integration`; the phone touch test awaits the owner. · **Branch:** `codex/t0052-research-viewer` · **Depends on:** T0040.
+- **Status:** COMPLETE — accepted by the owner on 2026-11-20 with the open checks listed in `docs/verification/Milestone_16_Integration.md`; merged to `main` by fast-forward through `codex/milestone-16-integration`. Production migration and deployment await separate owner approval. · **Branch:** `codex/t0052-research-viewer` · **Depends on:** T0040.
 - **Plan:** §7.1–7.2, §5.3 (hash check).
 - **Allowed areas:** `src/components/research/` viewer components, which share the existing pdf.js loader without changing the T0016/T0037 viewer behavior; tests.
 - **Requirements:** URL loading with a SHA-256 check, virtualized pages, zoom, rotation, a text layer, overlays, and a `scrollToAnchor` flash highlight.
@@ -601,14 +601,14 @@ The architecture, data model, contracts and full ticket cards are in [`docs/prop
 
 ### T0053 — Research workspace page
 
-- **Status:** VERIFY — implemented on `codex/t0053-research-workspace`; preview-checked with fixture data; reviewed and integrated on `codex/milestone-16-integration` on 2026-11-18; Scenarios 1 and 9 on a disposable project await the owner (`docs/verification/T0053.md`). · **Branch:** `codex/t0053-research-workspace` · **Depends on:** T0051, T0052.
+- **Status:** COMPLETE — accepted by the owner on 2026-11-20 with the open checks listed in `docs/verification/Milestone_16_Integration.md`; merged to `main` by fast-forward through `codex/milestone-16-integration`. Production migration and deployment await separate owner approval. · **Branch:** `codex/t0053-research-workspace` · **Depends on:** T0051, T0052.
 - **Plan:** §3.1, §8.4, §10.2.
 - **Allowed areas:** One research page behind `RESEARCH_WORKSPACE_ENABLED`; arXiv submit with progress; viewer plus chat panel reusing `split-reader`; block-type rendering; citation chips; "location not found" and insufficient-evidence states; tests.
 - **Acceptance:** A real paper goes from submission to a cited answer to a citation jump in the preview (plan Scenarios 1 and 9).
 
 ### T0054 — Phase 1 evaluation and gate report
 
-- **Status:** VERIFY — live run done 2026-11-19/20 on both splits: test gold-in-pack 0.887, citation support 0.907, Phase 1 gate GO (`docs/evaluation/T0054-baseline.md`). The benchmark items and the answer audits were reviewed by Claude at the owner's request, not by the owner; F103–F105 recorded, F103 and F104 fixed.
+- **Status:** COMPLETE — accepted by the owner on 2026-11-20 with the open checks listed in `docs/verification/Milestone_16_Integration.md`; merged to `main` by fast-forward through `codex/milestone-16-integration`. Production migration and deployment await separate owner approval.
 - **Plan:** §12.3–12.6.
 - **Allowed areas:** `scripts/eval/` with an embedding cache, and `docs/evaluation/T0054-baseline.md`.
 - **Acceptance:** Retrieval metrics for experiments E1–E3 on dev and test, a generation sample with an owner audit, and a go/no-go against the Phase 1 exit gate (gold-in-pack ≥ 0.75, citation support ≥ 0.85).
@@ -625,7 +625,7 @@ The architecture, data model, contracts and full ticket cards are in [`docs/prop
 
 ### T0055 — LaTeXML structure layer
 
-- **Status:** VERIFY — implemented on `codex/t0055-html-layer` on 2026-11-18 (`src/lib/document/html-layer.ts`, five trimmed CC BY fixtures, see `docs/verification/T0055.md`; follow-ups F083–F088); reviewed, checks rerun independently and integrated on `codex/milestone-16-integration` (`b54cbb9`) on 2026-11-18; pending owner review of the element rules (F083–F088) and merge to `main` · **Branch:** `codex/t0055-html-layer` · **Depends on:** T0046.
+- **Status:** COMPLETE — accepted by the owner on 2026-11-20 with the open checks listed in `docs/verification/Milestone_16_Integration.md`; merged to `main` by fast-forward through `codex/milestone-16-integration`. Production migration and deployment await separate owner approval. · **Branch:** `codex/t0055-html-layer` · **Depends on:** T0046.
 - **Plan:** §5.5 (parser evaluation), §5.6 ("HTML builder + aligner"), §11.1 parser controls, §16 Phase 2 table.
 - **Allowed areas:** `src/lib/document/html-layer.ts` (and a small helper file if needed); contracts changes in `src/lib/research/contracts.ts` only when an HTML element cannot be expressed; trimmed CC BY LaTeXML fixtures under `fixtures/research/html/` with a README recording source, license and SHA-256; tests; `docs/verification/T0055.md`.
 - **Do not touch:** migrations, the ingestion steps and pipeline (the layer is not wired in until T0056 can give its elements PDF locations), the PDF builder, the chunker, the viewer, the learning flow's HTML parser (`src/lib/arxiv-parsers.ts`, `src/lib/arxiv-ingestion.ts`).
@@ -634,7 +634,7 @@ The architecture, data model, contracts and full ticket cards are in [`docs/prop
 
 ### T0056 — HTML↔PDF alignment
 
-- **Status:** VERIFY — implemented on `codex/t0056-align` on 2026-11-18 (`src/lib/document/align.ts`, `src/lib/document/build-v2.ts`, `scripts/eval/align-report.mts`; text coverage 0.994–1.000 on all six benchmark papers, see `docs/verification/T0056.md`; follow-ups F095–F102); reviewed (alignment report rerun independently: same coverage and build hashes on all six papers; 701 aligned text elements spot-checked by word overlap) and integrated on `codex/milestone-16-integration` (`7176659`) on 2026-11-18; pending owner review (F095–F102, the fixed region confidences) and merge to `main` · **Branch:** `codex/t0056-align` · **Depends on:** T0055, T0039.
+- **Status:** COMPLETE — accepted by the owner on 2026-11-20 with the open checks listed in `docs/verification/Milestone_16_Integration.md`; merged to `main` by fast-forward through `codex/milestone-16-integration`. Production migration and deployment await separate owner approval. · **Branch:** `codex/t0056-align` · **Depends on:** T0055, T0039.
 - **Plan:** §5.6 ("HTML builder + aligner", quality gate, "When extraction is imperfect"), §16 Phase 2 table; T0039's prototype aligner in `scripts/spikes/research/measure-pdf.mjs` and its results in `docs/verification/T0039.md`.
 - **Allowed areas:** `src/lib/document/align.ts` and a pure combiner (for example `src/lib/document/build-v2.ts`) that turns one PDF structure plus one HTML layer into one element list; contracts changes only if an aligned element cannot be expressed; an alignment fixture or report script under `scripts/` that runs on local cached files; tests; `docs/verification/T0056.md`.
 - **Do not touch:** migrations (the `document_elements` columns for `source`, `location_status` and `location_confidence` and `document_builds.quality` already exist), the ingestion steps and pipeline (wiring and the `builder_version` bump are T0057), the HTML layer's element rules except a bug fix, the PDF builder, the chunker, the viewer.
@@ -659,7 +659,7 @@ The architecture, data model, contracts and full ticket cards are in [`docs/prop
 
 ### T0059 — Math rendering
 
-- **Status:** VERIFY — implemented on `codex/t0059-math-rendering` (KaTeX 0.19.1, pinned; renders delimited math in research answers, "Show LaTeX source" toggle, crafted-LaTeX test suite; checked in the local preview with a component harness, see `docs/verification/T0059.md`); reviewed, checks rerun independently and integrated on `codex/milestone-16-integration` (`31eb206`) on 2026-11-18; pending owner review (signed-in answer with math, VoiceOver, phone) and merge to `main` · **Branch:** `codex/t0059-math-rendering` · **Depends on:** T0053.
+- **Status:** COMPLETE — accepted by the owner on 2026-11-20 with the open checks listed in `docs/verification/Milestone_16_Integration.md`; merged to `main` by fast-forward through `codex/milestone-16-integration`. Production migration and deployment await separate owner approval. · **Branch:** `codex/t0059-math-rendering` · **Depends on:** T0053.
 - **Plan:** §11 (LLM output → frontend row), G6, §16 Phase 2 table.
 - **Decision already made:** G6 accepted the plan default: adopt KaTeX with one exact pinned version and safe options (`trust: false`, `strict`, `maxSize`, `maxExpand`, `throwOnError: false` showing the source on failure). KaTeX is the only dependency this ticket may add.
 - **Allowed areas:** one math-rendering component and helper under `src/components/` and `src/lib/`; the research workspace message rendering and equation previews that today show LaTeX as code; KaTeX's CSS and fonts; tests; `docs/verification/T0059.md`.
