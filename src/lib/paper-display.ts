@@ -1,4 +1,5 @@
 /** Display-only helpers for saved paper names and timestamps. They never change stored data. */
+import { plainTitle } from "./math-segments.ts";
 
 export type PaperDisplayName = { title: string; detail: string | null };
 
@@ -8,9 +9,20 @@ const ARXIV_SUFFIX = /^(.+?)\s+—\s+((?:\d{4}\.\d{4,5}|[a-z][a-z.-]*(?:\.[A-Z]{
 export function paperDisplayName(filename: string): PaperDisplayName {
   const trimmed = filename.trim();
   const arxiv = trimmed.match(ARXIV_SUFFIX);
-  if (arxiv) return { title: arxiv[1], detail: `arXiv:${arxiv[2]}` };
+  if (arxiv) return { title: plainTitle(arxiv[1]), detail: `arXiv:${arxiv[2]}` };
   const withoutExtension = trimmed.replace(/\.pdf$/i, "");
-  return { title: withoutExtension || trimmed, detail: /\.pdf$/i.test(trimmed) ? "Uploaded PDF" : null };
+  return { title: plainTitle(withoutExtension || trimmed), detail: /\.pdf$/i.test(trimmed) ? "Uploaded PDF" : null };
+}
+
+/**
+ * Saved section titles with their math as plain symbols (F106). Papers imported before the fix keep LaTeX such as
+ * `iso-\mu/T` in stored titles; ids and content are unchanged, so progress and grading still match.
+ */
+export function withPlainSectionTitles<T extends { title: string }>(sections: readonly T[]): T[] {
+  return sections.map((section) => {
+    const title = plainTitle(section.title);
+    return title && title !== section.title ? { ...section, title } : section;
+  });
 }
 
 const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [

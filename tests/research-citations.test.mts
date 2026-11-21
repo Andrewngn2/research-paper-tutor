@@ -239,6 +239,32 @@ test("step 6: LaTeX must match the cited LaTeX after whitespace normalization", 
   assert.deepEqual(latexFragments("a $x$ b $$y_1$$ c \\(z\\) d \\[q\\] e `k_2` f `code`"), ["x", "y_1", "z", "q", "k_2"]);
 });
 
+test("step 6: LaTeX commands are read as the symbols PDF text prints when the cited item has no LaTeX (F107)", () => {
+  const glyphItem = { ...askPack.items[0], text: "observing that x = μ/T and x c = π/ √ 2 is the critical point value, with ϵ 0 = log ρ 0", latex: undefined };
+  const evidence = [{ quote: "observing that x = μ/T and x c = π/ √ 2 is the critical point value", item: glyphItem }];
+  assert.equal(supportVerified("The paper defines $x = \\mu/T$.", evidence), true, "Greek command read as its letter");
+  assert.equal(supportVerified("The critical value is $x_c = \\pi/ \\sqrt{2}$.", evidence), true, "structural commands dropped");
+  assert.equal(supportVerified("It uses $\\epsilon_0 = \\log \\rho_0$.", evidence), true, "function names kept, ϵ folds to ε");
+  assert.equal(supportVerified("The critical value is $x_c = \\pi/ \\sqrt{3}$.", evidence), false, "a changed number still fails");
+  assert.equal(supportVerified("The paper defines $x = \\alpha/T$.", evidence), false, "a different letter still fails");
+  assert.equal(supportVerified("It diverges as $\\infty$.", evidence), false, "nothing left to match");
+  const latexItem = { ...glyphItem, latex: "x_c = \\pi/\\sqrt{2}" };
+  assert.equal(supportVerified("The value is $x_c = \\frac{\\pi}{\\sqrt{2}}$.", [{ quote: evidence[0].quote, item: latexItem }]), false, "an item with LaTeX still needs a LaTeX match");
+});
+
+test("step 4: a quote whose math the model wrote as LaTeX resolves to the paper's exact text (F107)", () => {
+  const source = "observing that \nx   =   μ/T   and   x c   =   π/ √ 2 is the critical point value.";
+  const item = { ...askPack.items[0], text: `For every initial condition, ${source} The rest follows.`, latex: undefined, buildId: undefined };
+  const pack = { ...askPack, items: [item] };
+  const latexQuote = String.raw`observing that $x$ = $\mu/T$ and $x_c$ = $\pi/ \sqrt{2}$ is the critical point value.`;
+  const { result } = checkCitation({ evidenceId: item.id, quote: latexQuote }, lookup(pack));
+  assert.notEqual(result.status, "rejected");
+  assert.equal(result.quote, source.slice(0, -1), "the shown quote is the paper's text, not the model's LaTeX (the match ends at the last letter)");
+  for (const wrong of [String.raw`observing that $x = \alpha/T$ and`, String.raw`that $x$ = $\mu/T$ and $x_c$ = $\pi/ \sqrt{3}$ is the`, String.raw`bserving that $x$ = $\mu/T$`]) {
+    assert.equal(checkCitation({ evidenceId: item.id, quote: wrong }, lookup(pack)).result.status, "rejected", wrong);
+  }
+});
+
 test("numberKey unifies equal decimals and thousands separators", () => {
   assert.equal(numberKey("0.10"), numberKey("0.1"));
   assert.equal(numberKey("1,000"), numberKey("1000"));

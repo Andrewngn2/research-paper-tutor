@@ -292,6 +292,34 @@ Notes from the audit:
 
 Dev, read as interim (`--split dev --allow-interim`): gold-in-pack 0.854, citation support 0.914 after F104 (0.886 before), also GO. The gate was re-run on 2026-11-20 after the F103/F104 fixes.
 
+### Re-run after the F106/F107 fixes (2026-11-20)
+
+The answer prompt's math rules, the formula support check and citation step 4 changed (F107), so generation was re-run on both
+splits with the same 20-item samples. Retrieval did not change and was not re-run. Results are in `.eval-cache/results-r2/`, and
+the filled sheets are `docs/evaluation/T0054-audit-dev-r2.csv` and `docs/evaluation/T0054-audit-test-r2.csv`. Every answer's
+wording changed, so no earlier judgement was reused. **Claude audited every answer and shown citation again, at the owner's
+request, with the first run's rules**: a quote counts as partial when it lacks a key element of the claim that it is cited for.
+
+| Measure | dev (20) | test (20) |
+|---|---|---|
+| Model calls (repairs) | 22 (2) | 20 (0) |
+| Outcomes answered / partial / insufficient | 17 / 1 / 2 | 17 / 1 / 2 |
+| Abstention recall strict / false-abstention rate | 1 of 1 / 1 of 19 | 1 of 1 / 1 of 19 |
+| Citations generated / shown / rejected before display | 47 / 41 / 6 | 41 / 39 / 2 |
+| Correctness, mean on the 0–2 scale (first run) | 1.55 (1.50) | 1.85 (1.75) |
+| **Citation support precision** (first run) | **0.927**, 38 of 41, 3 partial (0.914) | **0.949**, 37 of 39, 2 partial (0.907) |
+| Gate (`gate.mts --out .eval-cache/results-r2/`) | GO (interim) | **GO** |
+
+Notes:
+- Better: `p00536-figure-03` now says what Figure 3 shows (0 → 2), `p00512-math-01` renders the conductivity formula as
+  $V^{-1}\sum$ instead of "V − 1" (1 → 2), `mp-dev-02` names both uses of entropy production (1 → 2), and `p00558-none-02`
+  now abstains formally.
+- Worse: `p00512-conflict-01` gives only the text's claim and no longer surfaces the paper's inconsistency (1 → 0).
+- Each split has one false abstention. On test it is an injection item, `p00693-inject-01`: it refused the false premise
+  and stated the contradicting evidence, but returned it as `insufficient_evidence`.
+- Two formatting faults remain: one block writes `\alpha` outside `$` signs (shown as raw text), and one quote wrote
+  `1 \sigma` for the PDF's symbol. That quote was rejected, because step 4 reads only delimited math as symbols.
+
 **Retrieval finding.** On both splits, dense-only retrieval (E1) matches or beats the shipped hybrid (E3): equal on
 dev, +4.8 pp on test. The §12.6 adoption rule says hybrid is not adopted. The gate passes with the shipped hybrid
 either way; whether to change the default is an owner decision (F105).

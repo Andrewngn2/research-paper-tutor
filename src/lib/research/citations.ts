@@ -22,6 +22,8 @@
  * `user_note_ref` keeps only `U` IDs present in the pack; with none left it becomes an uncited `interpretation`.
  */
 import { findNormalized, normForMatch, normForMatchWithMap, type TextRange } from "../anchors/normalize.ts";
+import { latexGlyphText } from "../latex-glyphs.ts";
+import { segmentMath } from "../math-segments.ts";
 import {
   ANCHOR_CONTEXT_CHARS, AnswerMessageSchema, CitationShapeSchema,
   type AnswerMessage, type CanonicalDocument, type CitationResult, type DocumentElement, type DocumentPage, type EvidenceItem,
@@ -182,9 +184,22 @@ export function checkCitation(citation: GeneratedCitation, lookup: CitationLooku
     return { result: rejected(citation, "unauthorized"), securityEvent: { type: "unauthorized_evidence", evidenceId: item.id, paperVersionId: item.paperVersionId } };
   }
   const document = item.buildId ? lookup.documents.get(item.buildId) : undefined;
-  const occurrences = findNormalized(item.text, citation.quote);
-  if (!occurrences.some((range) => onWholeWords(item, range, document))) return { result: rejected(citation, "quote_not_found") };
-  return { result: locateCitation(citation.quote, item, document), item };
+  if (findNormalized(item.text, citation.quote).some((range) => onWholeWords(item, range, document))) {
+    return { result: locateCitation(citation.quote, item, document), item };
+  }
+  // F107: the model may write a quote's math as LaTeX. Read it as the symbols PDF text prints and, on a whole-word
+  // match, use the paper's exact text at that place, so a shown quote is always a copy of the paper.
+  const glyphQuote = glyphReading(citation.quote);
+  const range = glyphQuote === null ? undefined : findNormalized(item.text, glyphQuote).find((candidate) => onWholeWords(item, candidate, document));
+  if (!range) return { result: rejected(citation, "quote_not_found") };
+  return { result: locateCitation(item.text.slice(range.start, range.end), item, document), item };
+}
+
+/** The quote with each delimited formula read by {@link latexGlyphText}, or `null` when it has no formula. */
+function glyphReading(quote: string): string | null {
+  const segments = segmentMath(quote);
+  if (!segments.some((segment) => segment.kind === "math")) return null;
+  return segments.map((segment) => (segment.kind === "math" ? ` ${latexGlyphText(segment.latex)} ` : segment.text)).join("");
 }
 
 const WORD_CHARACTER = /[\p{L}\p{N}]/u;
@@ -258,13 +273,19 @@ function evidenceNumbers(text: string): Set<string> {
 
 type SupportEvidence = { quote: string; item: EvidenceItem };
 
+/** The letters and digits PDF text would show for a LaTeX fragment (F107). */
+function glyphLetters(fragment: string): string {
+  return normForMatch(latexGlyphText(fragment));
+}
+
 function latexSupported(fragment: string, evidence: SupportEvidence[]): boolean {
   const normalized = normalizeLatex(fragment);
   if (evidence.some(({ item }) => item.latex !== undefined && normalizeLatex(item.latex).includes(normalized))) return true;
   // A fragment without commands (`$N$`, `$w_t$`) may also match the PDF text, whose math letters normForMatch folds.
-  if (/\\[a-zA-Z]/.test(fragment)) return false;
-  const letters = normForMatch(fragment);
-  return letters.length > 0 && evidence.some(({ quote, item }) => normForMatch(`${quote} ${item.text}`).includes(letters));
+  // With commands, it may match only items without LaTeX (PDF glyph text), read as the symbols that text prints.
+  const hasCommands = /\\[a-zA-Z]/.test(fragment);
+  const letters = hasCommands ? glyphLetters(fragment) : normForMatch(fragment);
+  return letters.length > 0 && evidence.some(({ quote, item }) => (!hasCommands || item.latex === undefined) && normForMatch(`${quote} ${item.text}`).includes(letters));
 }
 
 /**

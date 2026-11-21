@@ -82,10 +82,10 @@ One disposable Supabase project and one Vercel preview can cover all of these. N
    - T0046 server pdf.js;
    - T0047/T0048 a full ingestion of a CC BY paper to `askable`;
    - T0051 live ask, replay, cancel, logs;
-   - T0053 Scenarios 1 and 9, the flag-off 404, arXiv-mode cross-origin loading, keyboard and VoiceOver.
-5. **Phone:** T0052 touch test.
+   - T0053 Scenarios 1 and 9, the flag-off 404, arXiv-mode cross-origin loading, keyboard and VoiceOver. (Scenario 9 steps 1–3, 5, 7, 8 and the keyboard path passed locally on 2026-11-20; see T0053.)
+5. **Phone:** T0052 touch test. A 375 px touch-emulation pass and an accessibility-tree read were done by Claude on 2026-11-20 (local, see T0052/T0053/T0059); a real iOS/Android device and VoiceOver's speech are still for a human.
 6. **Benchmark:** the T0041 items were reviewed by Claude at the owner's request on 2026-11-19, not by the owner (195 remain: 136 kept, 59 fixed, 1 deleted; see the verification record in `fixtures/research/benchmark/README.md`). The T0054 live run and both audits were then done by Claude (gate GO; see `docs/evaluation/T0054-baseline.md`). The owner may spot-check `docs/evaluation/T0054-audit-test.csv`.
-7. **T0059 math:** one real signed-in answer with math (also after reload), VoiceOver reading a formula, and a phone.
+7. **T0059 math:** done locally by Claude on 2026-11-20: a real answer rendered two KaTeX formulas, the source toggle worked, and the stored answer rendered the same after reload. The model wrote math in words until asked for LaTeX (F107). VoiceOver's speech and a real phone remain.
 8. **T0056:** review F095–F102 and the fixed confidences for inferred regions; after T0057, look at equation and figure boxes in the viewer.
 9. **T0055 element rules:** review F083–F088 (header rows, inline math as glyphs, SVG text, aligned-equation LaTeX, parse time, dropped reference links).
 

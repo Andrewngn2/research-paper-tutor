@@ -2,11 +2,13 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { mathToPlainText } from "../../lib/math-segments";
 import type { ApiError, IngestionStatus, PaperPdfDelivery, PaperVersionDetail } from "../../lib/research/contracts";
 import { SplitReader, useWideContainer } from "../split-reader";
 import { ingestionFraction, ingestionStatusText, isJobFinished, readinessText, shouldStopPolling } from "./ingestion-view";
 import PdfDocumentViewer, { type PdfDocumentViewerHandle, type ScrollToAnchorResult, type ViewerStatus } from "./pdf-document-viewer";
 import type { JumpChip } from "./research-answer";
+import MathText from "./math-text";
 import ResearchChat from "./research-chat";
 import { isAbortError, pollUntil } from "./polling";
 import { NETWORK_ERROR, ResearchRequestError, fetchIngestion, fetchPaper, fetchPdfDelivery, submitPaper } from "./research-api";
@@ -42,7 +44,7 @@ function Attribution({ delivery }: { delivery: PaperPdfDelivery }) {
   const licenseName = license.name ?? LICENSE_NAMES[license.kind];
   return (
     <p className={styles.attribution}>
-      “{attribution.title}”{attribution.authors.length > 0 ? ` by ${attribution.authors.join(", ")}` : ""}, <a href={attribution.absUrl} target="_blank" rel="noopener noreferrer">arXiv:{versioned}</a>.
+      “<MathText text={attribution.title} />”{attribution.authors.length > 0 ? ` by ${attribution.authors.join(", ")}` : ""}, <a href={attribution.absUrl} target="_blank" rel="noopener noreferrer">arXiv:{versioned}</a>.
       {" "}License: {license.url ? <a href={license.url} target="_blank" rel="noopener noreferrer">{licenseName}</a> : licenseName}.
       {" "}{delivery.delivery === "stored" ? "Shown from this app's stored copy, which the license allows." : "Loaded directly from arxiv.org."}
     </p>
@@ -198,7 +200,7 @@ export default function ResearchWorkspace({ paperVersionId }: { paperVersionId: 
           ref={viewerRef}
           url={delivery.delivery.url}
           expectedSha256={delivery.delivery.sha256}
-          label={version.title}
+          label={mathToPlainText(version.title)}
           onStatusChange={setViewerStatus}
         />
       </div>}
@@ -214,7 +216,7 @@ export default function ResearchWorkspace({ paperVersionId }: { paperVersionId: 
     <main id="main-content" tabIndex={-1} className={styles.page}>
       <header className={styles.paperHeader}>
         <p className={styles.eyebrow}><Link className={styles.textButton} href="/dashboard/research">Research papers</Link></p>
-        <h1 className={styles.title}>{version.title}</h1>
+        <h1 className={styles.title}><MathText text={version.title} /></h1>
         <p className={styles.meta}>
           {loaded.authors.length > 0 && <>{loaded.authors.join(", ")} · </>}
           <a href={`https://arxiv.org/abs/${version.arxivId}v${version.version}`} target="_blank" rel="noopener noreferrer">arXiv:{version.arxivId}v{version.version}</a>

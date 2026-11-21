@@ -13,6 +13,7 @@ import { SavedAttemptSchema, attemptGradeOfRecord, findAttemptForAnswer, type Sa
 import { CheckpointChallengeResponseSchema } from "../lib/grade-challenge";
 import { CheckpointRubricEvidence, GradeChallenge, challengeErrorMessage, challengeView } from "./grade-challenge";
 import { groupAttemptsByPaper, summarizePaperAttempts } from "../lib/paper-results";
+import { plainTitle } from "../lib/math-segments";
 import { paperDisplayName } from "../lib/paper-display";
 import { createAuthBrowserClient } from "../lib/supabase-auth";
 import { emptySectionProgress, emptyWorkspaceAnswer, MAX_ORIGINAL_PDF_BYTES, PAPER_PDF_BUCKET, type WorkspaceAnswer, type PaperWorkspace } from "../lib/paper-workspaces";
@@ -692,7 +693,8 @@ export default function PaperUpload() {
   }, [view.name]);
 
   const activityCalendar = buildActivityCalendar(savedAttempts);
-  const paperTitle = paper?.metadata?.title ?? paper?.filename ?? selectedFile?.name ?? null;
+  const rawTitle = paper?.metadata?.title ?? paper?.filename ?? selectedFile?.name ?? null;
+  const paperTitle = rawTitle === null ? null : plainTitle(rawTitle);
   const saveProblem = workspace.saveStatus === "failed" || workspace.saveStatus === "conflict";
   const saveLabel = workspace.saveStatus === "saved" ? "All changes saved to your account" : workspace.saveStatus === "saving" ? "Saving your progress…" : workspace.saveStatus === "conflict" ? "Conflicting saved versions" : workspace.saveStatus === "failed" ? "Save failed" : "";
 

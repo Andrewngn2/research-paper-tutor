@@ -6,7 +6,7 @@ import { normalizeArxivInput, parseArxivUrl } from "../src/lib/arxiv-url.ts";
 import { parseArxivHtml, parseArxivMetadata } from "../src/lib/arxiv-parsers.ts";
 import { readArxivSourceFiles, parseArxivSource } from "../src/lib/arxiv-source.ts";
 import { ArxivError, createArxivIngestor, type ArxivStage } from "../src/lib/arxiv-ingestion.ts";
-import { ResearchPaperMetadataSchema, researchPaperFromPdf } from "../src/lib/research-paper.ts";
+import { ResearchPaperMetadataSchema, normalizeResearchPaper, researchPaperFromPdf } from "../src/lib/research-paper.ts";
 import { SelectedSectionSchema } from "../src/lib/questions.ts";
 
 const identifier = "2401.12345v2";
@@ -171,4 +171,12 @@ test("mid-request cancellation stops fallback and allows later retry", async () 
   let count = 0;
   const ingest = createArxivIngestor({ gate: async (fn) => fn(), fetch: async () => { count++; controller.abort(); throw new Error("aborted"); } });
   await assert.rejects(ingest(`https://arxiv.org/abs/${identifier}`, controller.signal)); assert.equal(count, 1);
+});
+
+test("section titles show math as plain symbols; ids and paper text keep the source heading (F106)", () => {
+  const metadata = { title: "Iso-$μ/T$ entropy", authors: ["A"], abstract: "x", categories: [], urls: [], extractionMethod: "arxiv_html" as const, fullTextAvailable: true, warnings: [] };
+  const paper = normalizeResearchPaper(metadata, [{ title: "II A case for an iso-\\mu/T", content: "Body with \\mu/T kept." }, { title: "III Results at $x_c = \\pi/\\sqrt{2}$", content: "More." }]);
+  assert.deepEqual(paper.sections.map((section) => section.title), ["II A case for an iso-μ/T", "III Results at x c = π/ 2"]);
+  assert.equal(paper.sections[0].id, "section-1-ii-a-case-for-an-iso-mu-t", "id unchanged");
+  assert.ok(paper.text.startsWith("II A case for an iso-\\mu/T\nBody with \\mu/T kept."), "text unchanged");
 });
