@@ -1,0 +1,39 @@
+{
+  "outcome": "answered",
+  "blocks": [
+    {
+      "type": "paper_claim",
+      "text": "The resampling threshold is 0.10 of the particle count.",
+      "citations": [
+        {
+          "evidenceId": "E1",
+          "quote": "resampling threshold is 0.10 of the particle count"
+        }
+      ]
+    },
+    {
+      "type": "paper_claim",
+      "text": "With that threshold, run A kept an effective size of 0.42.",
+      "citations": [
+        {
+          "evidenceId": "E2",
+          "quote": "run A kept an effective size of 0.42"
+        },
+        {
+          "evidenceId": "E9",
+          "quote": "an invented quote that is not in the pack"
+        }
+      ]
+    },
+    {
+      "type": "interpretation",
+      "text": "Because 0.42 is above 0.10, run A would not have triggered resampling under this rule.",
+      "citations": []
+    },
+    {
+      "type": "background",
+      "text": "Effective sample size is a common diagnostic for weight degeneracy in particle filters."
+    }
+  ],
+  "notAddressed": "The paper does not evaluate adaptive thresholds."
+}

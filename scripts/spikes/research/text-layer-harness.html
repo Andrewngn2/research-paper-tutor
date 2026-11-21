@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>T0039 text-layer harness</title>
+  <link rel="stylesheet" href="/pdfjs/web/pdf_viewer.css">
+  <style>
+    body { font: 14px/1.4 system-ui, sans-serif; margin: 16px; background: #fff; color: #111; }
+    #layer-host { position: relative; width: 612px; height: 792px; overflow: hidden; opacity: 0.01; }
+    pre { white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+  <h1>T0039 text-layer harness (local preview only)</h1>
+  <p>Query: <code>?source=local</code> (all papers in expected.json) or <code>?source=arxiv&amp;ids=2609.00559v1</code>; optional <code>maxPages</code>.</p>
+  <pre id="status">Starting…</pre>
+  <pre id="result"></pre>
+  <div id="layer-host" class="pdfViewer"><div class="page"><div id="layer" class="textLayer"></div></div></div>
+  <script type="module">
+    import * as pdfjs from "/pdfjs/build/pdf.mjs";
+    import { buildPageText, compact } from "/page-text.mjs";
+
+    pdfjs.GlobalWorkerOptions.workerSrc = "/pdfjs/build/pdf.worker.mjs";
+    const params = new URLSearchParams(location.search);
+    const source = params.get("source") ?? "local";
+    const maxPages = Number(params.get("maxPages") ?? "1000");
+    const status = document.getElementById("status");
+    const layerElement = document.getElementById("layer");
+
+    async function sha256(text) {
+      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+      return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+    }
+
+    /** Deterministic pseudo-random numbers so reruns sample the same positions. */
+    function random(seed) {
+      let state = seed >>> 0;
+      return () => { state = (state * 1664525 + 1013904223) >>> 0; return state / 2 ** 32; };
+    }
+
+    /** DOM boundary point → page-text offset, through textDivs index (plan §7.3). */
+    function toOffset(node, offset, divIndex, itemStarts) {
+      const element = node.nodeType === Node.TEXT_NODE ? node.parentElement : node;
+      const index = divIndex.get(element);
+      return index === undefined ? null : itemStarts[index] + offset;
+    }
+
+    async function measurePage(pdfDocument, number, expectedPage, rng) {
+      const page = await pdfDocument.getPage(number);
+      const viewport = page.getViewport({ scale: 1 });
+      const content = await page.getTextContent();
+      const { text, itemStarts } = buildPageText(content.items);
+      const textItems = content.items.filter((item) => typeof item.str === "string");
+      layerElement.replaceChildren();
+      const layer = new pdfjs.TextLayer({ textContentSource: content, container: layerElement, viewport });
+      await layer.render();
+      const divs = layer.textDivs;
+      const divIndex = new Map(divs.map((div, index) => [div, index]));
+      let textMismatches = 0;
+      for (let index = 0; index < Math.min(divs.length, textItems.length); index += 1) if (divs[index].textContent !== textItems[index].str) textMismatches += 1;
+      const candidates = divs.map((div, index) => ({ div, index })).filter(({ div, index }) => div.isConnected && div.firstChild && textItems[index].str.length > 0);
+      let singleTried = 0, singleOk = 0, rangeTried = 0, rangeOk = 0, selectionOk = 0;
+      const failures = [];
+      for (let sample = 0; sample < 40 && candidates.length; sample += 1) {
+        const { div, index } = candidates[Math.floor(rng() * candidates.length)];
+        const offset = Math.floor(rng() * div.firstChild.length);
+        const range = new Range();
+        range.setStart(div.firstChild, offset);
+        range.setEnd(div.firstChild, offset + 1);
+        const start = toOffset(range.startContainer, range.startOffset, divIndex, itemStarts);
+        singleTried += 1;
+        if (start !== null && text[start] === range.toString()) singleOk += 1;
+        else if (failures.length < 3) failures.push({ kind: "single", page: number, index, offset, got: text[start], want: range.toString() });
+      }
+      for (let sample = 0; sample < 20 && candidates.length > 1; sample += 1) {
+        let a = candidates[Math.floor(rng() * candidates.length)];
+        let b = candidates[Math.floor(rng() * candidates.length)];
+        if (a.index > b.index) [a, b] = [b, a];
+        if (a.index === b.index) continue;
+        const range = new Range();
+        range.setStart(a.div.firstChild, Math.floor(rng() * a.div.firstChild.length));
+        range.setEnd(b.div.firstChild, Math.floor(rng() * b.div.firstChild.length));
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        const selected = selection.getRangeAt(0);
+        const start = toOffset(selected.startContainer, selected.startOffset, divIndex, itemStarts);
+        const end = toOffset(selected.endContainer, selected.endOffset, divIndex, itemStarts);
+        rangeTried += 1;
+        const ok = start !== null && end !== null && compact(text.slice(start, end)) === compact(selected.toString());
+        if (ok) rangeOk += 1;
+        else if (failures.length < 3) failures.push({ kind: "range", page: number, from: a.index, to: b.index });
+        if (ok && selection.toString().length > 0) selectionOk += 1;
+        selection.removeAllRanges();
+      }
+      const hash = await sha256(text);
+      page.cleanup();
+      return {
+        page: number, items: textItems.length, divs: divs.length, textMismatches,
+        hashMatches: expectedPage ? hash === expectedPage.sha256 : null, chars: text.length,
+        singleTried, singleOk, rangeTried, rangeOk, selectionOk, failures,
+      };
+    }
+
+    async function measurePaper(id, url, expectedPapers) {
+      const started = performance.now();
+      const task = pdfjs.getDocument({ url, verbosity: 0 });
+      const pdfDocument = await task.promise;
+      const openMs = Math.round(performance.now() - started);
+      const expected = expectedPapers.get(id);
+      const rng = random(id.split("").reduce((sum, character) => sum + character.charCodeAt(0), 0));
+      const pages = [];
+      for (let number = 1; number <= Math.min(pdfDocument.numPages, maxPages); number += 1) {
+        status.textContent = `${id}: page ${number}/${pdfDocument.numPages}`;
+        pages.push(await measurePage(pdfDocument, number, expected?.pages[number - 1], rng));
+      }
+      await task.destroy();
+      const sum = (key) => pages.reduce((total, page) => total + page[key], 0);
+      return {
+        id, url, openMs, pages: pages.length,
+        divCountEqualPages: pages.filter((page) => page.divs === page.items).length,
+        textMismatches: sum("textMismatches"),
+        hashMatchedPages: pages.filter((page) => page.hashMatches === true).length,
+        hashMismatchedPages: pages.filter((page) => page.hashMatches === false).map((page) => page.page),
+        singleOk: `${sum("singleOk")}/${sum("singleTried")}`, rangeOk: `${sum("rangeOk")}/${sum("rangeTried")}`, selectionOk: sum("selectionOk"),
+        failures: pages.flatMap((page) => page.failures).slice(0, 5),
+      };
+    }
+
+    try {
+      const expectedJson = await (await fetch("/expected.json")).json();
+      const expectedPapers = new Map(expectedJson.papers.map((paper) => [paper.id, paper]));
+      const ids = source === "arxiv" ? (params.get("ids") ?? "").split(",").filter(Boolean) : [...expectedPapers.keys()];
+      const results = [];
+      for (const id of ids) {
+        const url = source === "arxiv" ? `https://arxiv.org/pdf/${id}` : `/papers/${id}.pdf`;
+        try { results.push(await measurePaper(id, url, expectedPapers)); }
+        catch (error) { results.push({ id, url, error: error instanceof Error ? error.message : String(error) }); }
+      }
+      const output = { source, pdfjsVersion: pdfjs.version, serverPdfjsVersion: expectedJson.pdfjsVersion, userAgent: navigator.userAgent, results };
+      window.__harnessResult = output;
+      document.getElementById("result").textContent = JSON.stringify(output, null, 2);
+      status.textContent = "Done";
+    } catch (error) {
+      status.textContent = `Failed: ${error instanceof Error ? error.message : String(error)}`;
+    }
+  </script>
+</body>
+</html>

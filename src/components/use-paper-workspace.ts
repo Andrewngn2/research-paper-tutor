@@ -91,7 +91,11 @@ export function usePaperWorkspace() {
     if (!current) return true;
     if (current.conflict) return false;
     const snapshot = JSON.stringify(current.progress);
-    if (snapshot === current.saved) return true;
+    // Nothing new to send: an update that changed nothing still marked the paper "saving", so settle it.
+    if (snapshot === current.saved) {
+      if (mounted.current) setSaveStatus("saved");
+      return true;
+    }
     setSaveStatus("saving");
     keepRecovery();
     const operation = (async () => {

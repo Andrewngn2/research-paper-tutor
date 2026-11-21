@@ -6,6 +6,7 @@ import {
   DEFAULT_RECT, FIGURE_IMAGE_MIN_SIDE, cropPixels, fitWithin, inspectPngBase64, isUsableRect, keyboardRectChange, rectFromPoints,
   type FigurePoint, type FigureRect,
 } from "../lib/figure-questions";
+import { loadPdfjs } from "../lib/pdfjs-browser";
 import type { FigureCrop } from "./reader-questions";
 import styles from "./paper-upload.module.css";
 
@@ -63,11 +64,7 @@ export default function PdfViewer({ file, pageNumber, onPageChange, figureAsk }:
 
     async function openDocument() {
       try {
-        const pdfjs = await import("pdfjs-dist");
-        pdfjs.GlobalWorkerOptions.workerSrc = new URL(
-          "pdfjs-dist/build/pdf.worker.min.mjs",
-          import.meta.url,
-        ).toString();
+        const pdfjs = await loadPdfjs();
         const bytes = await file.arrayBuffer();
         if (cancelled) return;
         loadingTask = pdfjs.getDocument({ data: new Uint8Array(bytes), verbosity: 0 });

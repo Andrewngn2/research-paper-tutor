@@ -4,6 +4,7 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import Link from "next/link";
 import { z } from "zod";
 import { GenerationHistorySchema } from "../lib/generation-cache";
+import { plainTitle } from "../lib/math-segments";
 import { paperDisplayName } from "../lib/paper-display";
 import {
   SUMMARY_TEXT, buildPaperSummary, paperSummaryMarkdown, synthesisStatusLine, weakSpotsEmptyText,
@@ -103,7 +104,7 @@ export default function PaperSummary({ paperId, livePaper, attempts, onRetryAtte
     );
   }
 
-  const title = paper.metadata?.title ?? paperDisplayName(paper.filename).title;
+  const title = paper.metadata?.title ? plainTitle(paper.metadata.title) : paperDisplayName(paper.filename).title;
   const model = buildPaperSummary({ title, paperId: paper.id, sections: paper.sections, progress: paper.progress, guides, attempts, now: new Date() });
   const lessonErrors = model.keyTerms.some(({ status }) => status === "error");
 

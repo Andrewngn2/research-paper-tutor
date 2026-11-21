@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<!-- Trimmed excerpt of https://arxiv.org/html/2609.00622v1 (CC BY 4.0, https://creativecommons.org/licenses/by/4.0/). Element markup is copied verbatim from the arXiv HTML; see fixtures/research/html/README.md. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Feedback-Enhanced Quantum Metrology and Clock Precision under Thermodynamic Uncertainty</title>
+</head>
+<body>
+<div class="ltx_page_main">
+<div class="ltx_page_content">
+<article class="ltx_document ltx_authors_1line">
+<h1 class="ltx_title ltx_title_document">Feedback-Enhanced Quantum Metrology and Clock Precision under Thermodynamic Uncertainty</h1>
+<div class="ltx_authors">
+<span class="ltx_creator ltx_role_author">
+<span class="ltx_personname">Jincheng Lu
+</span><span class="ltx_author_notes"><span class="ltx_author_notes_content">
+<span class="ltx_contact ltx_role_email"><span class="ltx_contact_name">Email: </span><a href="mailto:jinchenglu@usts.edu.cn">jinchenglu@usts.edu.cn</a>
+</span>
+<span class="ltx_contact ltx_role_affiliation"><span class="ltx_contact_name">Affiliation: </span>Key Laboratory of Intelligent Optoelectronic Devices and Chips of Jiangsu Higher Education Institutions, School of Physical Science and Technology, Suzhou University of Science and Technology, Suzhou, 215009, China
+</span>
+<span class="ltx_contact ltx_role_affiliation"><span class="ltx_contact_name">Affiliation: </span>Advanced Technology Research Institute of Taihu Photon Center, School of Physical Science and Technology, Suzhou University of Science and Technology, Suzhou, 215009, China
+</span></span></span></span>
+<span class="ltx_author_before">  </span><span class="ltx_creator ltx_role_author">
+<span class="ltx_personname">Chen Wang
+</span><span class="ltx_author_notes"><span class="ltx_author_notes_content">
+<span class="ltx_contact ltx_role_email"><span class="ltx_contact_name">Email: </span><a href="mailto:wangchen@zjnu.cn">wangchen@zjnu.cn</a>
+</span>
+<span class="ltx_contact ltx_role_affiliation"><span class="ltx_contact_name">Affiliation: </span>Department of Physics, Zhejiang Normal University, Jinhua, Zhejiang 321004, China
+</span></span></span></span></div>
+<div id="abstract1" class="ltx_abstract"><h6 class="ltx_title ltx_title_abstract">Abstract</h6>
+    
+<p id="abstract1.1" class="ltx_p">Feedback can convert continuously monitored quantum jumps into a
+thermodynamic resource. We formulate full counting statistics for open
+quantum systems under unital jump feedback by incorporating
+the feedback maps into the tilted generator. The resulting trajectory
+ensemble determines both current fluctuations and the Fisher information
+of the measurement record. We show that feedback can enhance
+reservoir-parameter estimation and clock precision without necessarily
+changing average thermodynamic currents. This enhanced precision is not
+bounded by reservoir entropy production alone. By embedding the reduced
+dynamics in an enlarged measurement-feedback process, we derive a
+feedback-modified thermodynamic uncertainty relation in which the
+information entropy production of the feedback apparatus supplies the
+missing cost. A charge-monitored double quantum dot illustrates the
+framework: jump-conditioned feedback improves thermometry and
+chemical-potential sensing, and stabilizes a quantum clock defined by
+output-current ticks.</p>
+  
+</div>
+<figure id="S0.F1" class="ltx_figure"><img src="2609.00622v1/Figure1.png" id="S0.F1.g1" class="ltx_graphics ltx_centering ltx_img_landscape" style="aspect-ratio:476/302;" width="476" height="302" alt="Refer to caption">
+<figcaption class="ltx_caption ltx_centering"><span class="ltx_tag ltx_tag_figure">Figure 1: </span>Schematic of the quantum-jump feedback control setup.
+An open quantum system (center) exchanges energy and/or particles
+with a thermal reservoir, generating stochastic quantum jumps. A monitor continuously detects each jump and records its
+type and occurrence time. Conditioned on the detected jump type,
+a feedback controller immediately applies a unital operation
+<math id="S0.F1.m2" class="ltx_Math" alttext="\mathcal{F}_{k}" display="inline" intent=":literal"><semantics><msub><mi class="ltx_font_mathcaligraphic">ℱ</mi><mi>k</mi></msub><annotation encoding="application/x-tex">\mathcal{F}_{k}</annotation></semantics></math> to the system. The monitor and controller together form the feedback loop.</figcaption>
+</figure>
+<div id="p5" class="ltx_para">
+<p id="p5.1" class="ltx_p"><em id="p5.1.1" class="ltx_emph ltx_font_italic">Full counting measurement under feedback.</em>
+We consider an open quantum system weakly coupled to thermal reservoirs and continuously monitored via its dissipative jumps, as illustrated in Fig. <a href="#S0.F1" title="Figure 1 ‣ Feedback-Enhanced Quantum Metrology and Clock Precision under Thermodynamic Uncertainty" class="ltx_ref"><span class="ltx_text ltx_ref_tag">1</span></a>.
+The monitoring process generally resolves the system-reservoir exchanges into a time-ordered record of jump events. Given a quantum feedback protocol, each detected jump event is mapped immediately to modulate a control process within the evolving trajectory, which is embedded with the fluctuation.</p>
+</div>
+<div id="p6" class="ltx_para">
+<p id="p6.1" class="ltx_p">Within the quantum-trajectory description, the monitored dynamics over an
+infinitesimal time interval <math id="p6.m1" class="ltx_Math" alttext="dt" display="inline" intent=":literal"><semantics><mrow><mi>d</mi><mo lspace="0em" rspace="0em">​</mo><mi>t</mi></mrow><annotation encoding="application/x-tex">dt</annotation></semantics></math> is decomposed into jump and no-jump
+branches. A jump of the channel <math id="p6.m2" class="ltx_Math" alttext="k\geq 1" display="inline" intent=":literal"><semantics><mrow><mi>k</mi><mo>≥</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">k\geq 1</annotation></semantics></math> could be described by the Kraus operator
+<math id="p6.m3" class="ltx_Math" alttext="M_{k}=L_{k}\sqrt{dt}" display="inline" intent=":literal"><semantics><mrow><msub><mi>M</mi><mi>k</mi></msub><mo>=</mo><mrow><msub><mi>L</mi><mi>k</mi></msub><mo lspace="0em" rspace="0em">​</mo><msqrt><mrow><mi>d</mi><mo lspace="0em" rspace="0em">​</mo><mi>t</mi></mrow></msqrt></mrow></mrow><annotation encoding="application/x-tex">M_{k}=L_{k}\sqrt{dt}</annotation></semantics></math>, while the no-jump evolution is generated by
+<math id="p6.m4" class="ltx_Math" alttext="M_{0}=\mathbb{I}-iH_{\rm eff}\,dt" display="inline" intent=":literal"><semantics><mrow><msub><mi>M</mi><mn>0</mn></msub><mo>=</mo><mrow><mi>𝕀</mi><mo>−</mo><mrow><mi>i</mi><mo lspace="0em" rspace="0em">​</mo><msub><mi>H</mi><mi>eff</mi></msub><mo lspace="0em" rspace="0em">​</mo><mi>d</mi><mo lspace="0em" rspace="0em">​</mo><mi>t</mi></mrow></mrow></mrow><annotation encoding="application/x-tex">M_{0}=\mathbb{I}-iH_{\rm eff}\,dt</annotation></semantics></math>, with the effective non-Hermitian
+Hamiltonian <math id="p6.m5" class="ltx_Math" alttext="H_{\rm eff}=H-\frac{i}{2}\sum_{k}L_{k}^{\dagger}L_{k}" display="inline" intent=":literal"><semantics><mrow><msub><mi>H</mi><mi>eff</mi></msub><mo>=</mo><mrow><mi>H</mi><mo>−</mo><mrow><mfrac><mi>i</mi><mn>2</mn></mfrac><mo lspace="0em" rspace="0em">​</mo><mrow><msub><mo>∑</mo><mi>k</mi></msub><mrow><msubsup><mi>L</mi><mi>k</mi><mo>†</mo></msubsup><mo lspace="0em" rspace="0em">​</mo><msub><mi>L</mi><mi>k</mi></msub></mrow></mrow></mrow></mrow></mrow><annotation encoding="application/x-tex">H_{\rm eff}=H-\frac{i}{2}\sum_{k}L_{k}^{\dagger}L_{k}</annotation></semantics></math>.
+When jump-conditioned feedback is active, each detected jump of the channel <math id="p6.m6" class="ltx_Math" alttext="k" display="inline" intent=":literal"><semantics><mi>k</mi><annotation encoding="application/x-tex">k</annotation></semantics></math>
+is immediately followed by a completely positive, trace-preserving map
+<math id="p6.m7" class="ltx_Math" alttext="\mathcal{F}_{k}" display="inline" intent=":literal"><semantics><msub><mi class="ltx_font_mathcaligraphic">ℱ</mi><mi>k</mi></msub><annotation encoding="application/x-tex">\mathcal{F}_{k}</annotation></semantics></math>. The unconditional state then evolves as <math id="p6.m8" class="ltx_Math" alttext="\rho_{t+dt}=M_{0}\rho_{t}M_{0}^{\dagger}+\sum_{k\geq 1}\mathcal{F}_{k}\bigl[M_{k}\rho_{t}M_{k}^{\dagger}\bigr]" display="inline" intent=":literal"><semantics><mrow><msub><mi>ρ</mi><mrow><mi>t</mi><mo>+</mo><mrow><mi>d</mi><mo lspace="0em" rspace="0em">​</mo><mi>t</mi></mrow></mrow></msub><mo>=</mo><mrow><mrow><msub><mi>M</mi><mn>0</mn></msub><mo lspace="0em" rspace="0em">​</mo><msub><mi>ρ</mi><mi>t</mi></msub><mo lspace="0em" rspace="0em">​</mo><msubsup><mi>M</mi><mn>0</mn><mo>†</mo></msubsup></mrow><mo rspace="0.055em">+</mo><mrow><msub><mo>∑</mo><mrow><mi>k</mi><mo>≥</mo><mn>1</mn></mrow></msub><mrow><msub><mi class="ltx_font_mathcaligraphic">ℱ</mi><mi>k</mi></msub><mo lspace="0em" rspace="0em">​</mo><mrow><mo maxsize="1.200em" minsize="1.200em">[</mo><mrow><msub><mi>M</mi><mi>k</mi></msub><mo lspace="0em" rspace="0em">​</mo><msub><mi>ρ</mi><mi>t</mi></msub><mo lspace="0em" rspace="0em">​</mo><msubsup><mi>M</mi><mi>k</mi><mo>†</mo></msubsup></mrow><mo maxsize="1.200em" minsize="1.200em">]</mo></mrow></mrow></mrow></mrow></mrow><annotation encoding="application/x-tex">\rho_{t+dt}=M_{0}\rho_{t}M_{0}^{\dagger}+\sum_{k\geq 1}\mathcal{F}_{k}\bigl[M_{k}\rho_{t}M_{k}^{\dagger}\bigr]</annotation></semantics></math>. Taking the continuum limit <math id="p6.m9" class="ltx_Math" alttext="dt\to 0" display="inline" intent=":literal"><semantics><mrow><mrow><mi>d</mi><mo lspace="0em" rspace="0em">​</mo><mi>t</mi></mrow><mo stretchy="false">→</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">dt\to 0</annotation></semantics></math> yields the feedback master equation <cite class="ltx_cite ltx_citemacro_cite">[<a href="#bib.bib21" title="" class="ltx_ref">21</a>, <a href="#bib.bib22" title="" class="ltx_ref">22</a>]</cite></p>
+<table id="S0.EGx1" class="ltx_equationgroup ltx_eqn_eqnarray ltx_eqn_table">
+
+<tbody id="S0.Ex1"><tr class="ltx_equation ltx_eqn_row ltx_align_baseline">
+<td class="ltx_eqn_cell ltx_eqn_center_padleft"></td>
+<td class="ltx_td ltx_align_right ltx_eqn_cell"><math id="S0.E1.m1" class="ltx_Math" alttext="\displaystyle\dot{\rho}_{t}" display="inline" intent=":literal"><semantics><msub><mover accent="true"><mi>ρ</mi><mo>˙</mo></mover><mi>t</mi></msub><annotation encoding="application/x-tex">\displaystyle\dot{\rho}_{t}</annotation></semantics></math></td>
+<td class="ltx_td ltx_eqn_cell"></td>
+<td class="ltx_td ltx_align_left ltx_eqn_cell"><math id="S0.E1.m2" class="ltx_Math" alttext="\displaystyle\equiv\mathcal{L}^{(\mathrm{fb})}[\rho_{t}]" display="inline" intent=":literal"><semantics><mrow><mphantom></mphantom><mo>≡</mo><mrow><msup><mi class="ltx_font_mathcaligraphic">ℒ</mi><mrow><mo stretchy="false">(</mo><mi>fb</mi><mo stretchy="false">)</mo></mrow></msup><mo lspace="0em" rspace="0em">​</mo><mrow><mo stretchy="false">[</mo><msub><mi>ρ</mi><mi>t</mi></msub><mo stretchy="false">]</mo></mrow></mrow></mrow><annotation encoding="application/x-tex">\displaystyle\equiv\mathcal{L}^{(\mathrm{fb})}[\rho_{t}]</annotation></semantics></math></td>
+<td class="ltx_eqn_cell ltx_eqn_center_padright"></td>
+<td rowspan="2" class="ltx_eqn_cell ltx_eqn_eqno ltx_align_middle ltx_align_right"><span class="ltx_tag ltx_tag_equation ltx_align_right">(1)</span></td></tr>
+<tr class="ltx_eqn_row ltx_align_baseline">
+<td class="ltx_eqn_cell ltx_eqn_center_padleft"></td>
+<td class="ltx_td ltx_eqn_cell"></td>
+<td class="ltx_td ltx_eqn_cell"></td>
+<td class="ltx_td ltx_align_left ltx_eqn_cell"><math id="S0.Ex1.m1" class="ltx_Math" alttext="\displaystyle=i[\rho_{t},H]+\sum_{k\geq 1}\Bigl(\mathcal{F}_{k}[L_{k}\rho_{t}L_{k}^{\dagger}]-\frac{1}{2}\{L_{k}^{\dagger}L_{k},\rho_{t}\}\Bigr)." display="inline" intent=":literal"><semantics><mrow><mrow><mphantom></mphantom><mo>=</mo><mrow><mrow><mi>i</mi><mo>⁡</mo><mrow><mo stretchy="false">[</mo><mrow><msub><mi>ρ</mi><mi>t</mi></msub><mo>,</mo><mi>H</mi></mrow><mo stretchy="false">]</mo></mrow></mrow><mo>+</mo><mrow><mstyle displaystyle="true"><munder><mo movablelimits="false">∑</mo><mrow><mi>k</mi><mo>≥</mo><mn>1</mn></mrow></munder></mstyle><mrow><mo maxsize="1.600em" minsize="1.600em">(</mo><mrow><mrow><msub><mi class="ltx_font_mathcaligraphic">ℱ</mi><mi>k</mi></msub><mo lspace="0em" rspace="0em">​</mo><mrow><mo stretchy="false">[</mo><mrow><msub><mi>L</mi><mi>k</mi></msub><mo lspace="0em" rspace="0em">​</mo><msub><mi>ρ</mi><mi>t</mi></msub><mo lspace="0em" rspace="0em">​</mo><msubsup><mi>L</mi><mi>k</mi><mo>†</mo></msubsup></mrow><mo stretchy="false">]</mo></mrow></mrow><mo>−</mo><mrow><mstyle displaystyle="true"><mfrac><mn>1</mn><mn>2</mn></mfrac></mstyle><mo lspace="0em" rspace="0em">​</mo><mrow><mo stretchy="false">{</mo><mrow><msubsup><mi>L</mi><mi>k</mi><mo>†</mo></msubsup><mo lspace="0em" rspace="0em">​</mo><msub><mi>L</mi><mi>k</mi></msub></mrow><mo>,</mo><msub><mi>ρ</mi><mi>t</mi></msub><mo stretchy="false">}</mo></mrow></mrow></mrow><mo maxsize="1.600em" minsize="1.600em">)</mo></mrow></mrow></mrow></mrow><mo lspace="0em">.</mo></mrow><annotation encoding="application/x-tex">\displaystyle=i[\rho_{t},H]+\sum_{k\geq 1}\Bigl(\mathcal{F}_{k}[L_{k}\rho_{t}L_{k}^{\dagger}]-\frac{1}{2}\{L_{k}^{\dagger}L_{k},\rho_{t}\}\Bigr).</annotation></semantics></math></td>
+<td class="ltx_eqn_cell ltx_eqn_center_padright"></td></tr></tbody>
+</table>
+<p id="p6.2" class="ltx_p">Equation (<a href="#S0.Ex1" title="In Feedback-Enhanced Quantum Metrology and Clock Precision under Thermodynamic Uncertainty" class="ltx_ref"><span class="ltx_text ltx_ref_tag">1</span></a>) is the jump-conditioned version of the Markovian
+feedback master equation developed within the quantum-trajectory and
+continuous-measurement formalisms <cite class="ltx_cite ltx_citemacro_cite">[<a href="#bib.bib23" title="" class="ltx_ref">23</a>, <a href="#bib.bib6" title="" class="ltx_ref">6</a>]</cite>,
+and it is regarded as a standard starting point for feedback-controlled
+quantum thermodynamics <cite class="ltx_cite ltx_citemacro_cite">[<a href="#bib.bib24" title="" class="ltx_ref">24</a>, <a href="#bib.bib25" title="" class="ltx_ref">25</a>, <a href="#bib.bib26" title="" class="ltx_ref">26</a>]</cite> and counting-statistics
+measurement <cite class="ltx_cite ltx_citemacro_cite">[<a href="#bib.bib5" title="" class="ltx_ref">5</a>]</cite>.</p>
+</div>
+<div id="p7" class="ltx_para">
+<p id="p7.1" class="ltx_p">For each reservoir-induced dissipative channel <math id="p7.m1" class="ltx_Math" alttext="k" display="inline" intent=":literal"><semantics><mi>k</mi><annotation encoding="application/x-tex">k</annotation></semantics></math>, there exists a reverse channel
+<math id="p7.m2" class="ltx_Math" alttext="k^{*}" display="inline" intent=":literal"><semantics><msup><mi>k</mi><mo>∗</mo></msup><annotation encoding="application/x-tex">k^{*}</annotation></semantics></math>.
+And the corresponding environmental entropy increments is known to satisfy
+<math id="p7.m3" class="ltx_Math" alttext="\Delta s_{k^{*}}=-\Delta s_{k}" display="inline" intent=":literal"><semantics><mrow><mrow><mi mathvariant="normal">Δ</mi><mo lspace="0em" rspace="0em">​</mo><msub><mi>s</mi><msup><mi>k</mi><mo>∗</mo></msup></msub></mrow><mo>=</mo><mrow><mo>−</mo><mrow><mi mathvariant="normal">Δ</mi><mo lspace="0em" rspace="0em">​</mo><msub><mi>s</mi><mi>k</mi></msub></mrow></mrow></mrow><annotation encoding="application/x-tex">\Delta s_{k^{*}}=-\Delta s_{k}</annotation></semantics></math>,
+once bare jump operators fulfill local-detailed-balance relation <cite class="ltx_cite ltx_citemacro_cite">[<a href="#bib.bib5" title="" class="ltx_ref">5</a>]</cite>.
+Specifically, for an electronic reservoir, this
+entropy increment is fixed by the exchanged energy and particle number
+according to the chosen current convention. In what follows, we focus on
+unital feedback maps, <math id="p7.m4" class="ltx_Math" alttext="\mathcal{F}_{k}[\mathbb{I}]=\mathbb{I}" display="inline" intent=":literal"><semantics><mrow><mrow><msub><mi class="ltx_font_mathcaligraphic">ℱ</mi><mi>k</mi></msub><mo lspace="0em" rspace="0em">​</mo><mrow><mo stretchy="false">[</mo><mi>𝕀</mi><mo stretchy="false">]</mo></mrow></mrow><mo>=</mo><mi>𝕀</mi></mrow><annotation encoding="application/x-tex">\mathcal{F}_{k}[\mathbb{I}]=\mathbb{I}</annotation></semantics></math>, which
+include unitary feedback operations and nonselective
+measurements. In finite dimensions, such completely positive, trace-preserving unital maps do not decrease the von Neumann entropy. This property is useful for interpreting the feedback operation as an
+information-thermodynamic control resource.
+The consideration of energetic and
+informational cost of the controller will be accounted for separately below.</p>
+</div>
+<div id="p8" class="ltx_para">
+<p id="p8.1" class="ltx_p">Though Eq. (<a href="#S0.Ex1" title="In Feedback-Enhanced Quantum Metrology and Clock Precision under Thermodynamic Uncertainty" class="ltx_ref"><span class="ltx_text ltx_ref_tag">1</span></a>) describes the feedback-modified dynamics, the precision of transport, sensing, and clock ticks are actually encoded
+in the fluctuations of trajectory observables. We therefore introduce the
+full counting statistics, i.e., a representative approach to characterize fluctuations, of time-integrated jump currents.
+A monitored trajectory over a time interval <math id="p8.m1" class="ltx_Math" alttext="\tau" display="inline" intent=":literal"><semantics><mi>τ</mi><annotation encoding="application/x-tex">\tau</annotation></semantics></math> is specified by a sequence of jump types <math id="p8.m2" class="ltx_Math" alttext="k_{i}" display="inline" intent=":literal"><semantics><msub><mi>k</mi><mi>i</mi></msub><annotation encoding="application/x-tex">k_{i}</annotation></semantics></math> and their occurrence times
+<math id="p8.m3" class="ltx_Math" alttext="t_{i}" display="inline" intent=":literal"><semantics><msub><mi>t</mi><mi>i</mi></msub><annotation encoding="application/x-tex">t_{i}</annotation></semantics></math>, denoted by <math id="p8.m4" class="ltx_Math" alttext="\Gamma=\{(t_{1},k_{1}),\dots,(t_{N},k_{N})\}" display="inline" intent=":literal"><semantics><mrow><mi mathvariant="normal">Γ</mi><mo>=</mo><mrow><mo stretchy="false">{</mo><mrow><mo stretchy="false">(</mo><msub><mi>t</mi><mn>1</mn></msub><mo>,</mo><msub><mi>k</mi><mn>1</mn></msub><mo stretchy="false">)</mo></mrow><mo>,</mo><mi mathvariant="normal">…</mi><mo>,</mo><mrow><mo stretchy="false">(</mo><msub><mi>t</mi><mi>N</mi></msub><mo>,</mo><msub><mi>k</mi><mi>N</mi></msub><mo stretchy="false">)</mo></mrow><mo stretchy="false">}</mo></mrow></mrow><annotation encoding="application/x-tex">\Gamma=\{(t_{1},k_{1}),\dots,(t_{N},k_{N})\}</annotation></semantics></math> <cite class="ltx_cite ltx_citemacro_cite">[<a href="#bib.bib5" title="" class="ltx_ref">5</a>]</cite>.
+For a current with increments <math id="p8.m5" class="ltx_Math" alttext="c_{k}" display="inline" intent=":literal"><semantics><msub><mi>c</mi><mi>k</mi></msub><annotation encoding="application/x-tex">c_{k}</annotation></semantics></math> satisfying <math id="p8.m6" class="ltx_Math" alttext="c_{k^{*}}=-c_{k}" display="inline" intent=":literal"><semantics><mrow><msub><mi>c</mi><msup><mi>k</mi><mo>∗</mo></msup></msub><mo>=</mo><mrow><mo>−</mo><msub><mi>c</mi><mi>k</mi></msub></mrow></mrow><annotation encoding="application/x-tex">c_{k^{*}}=-c_{k}</annotation></semantics></math>, the
+integrated current is <math id="p8.m7" class="ltx_Math" alttext="J(\Gamma)=\sum_{i=1}^{N}c_{k_{i}}" display="inline" intent=":literal"><semantics><mrow><mrow><mi>J</mi><mo>⁡</mo><mrow><mo stretchy="false">(</mo><mi mathvariant="normal">Γ</mi><mo stretchy="false">)</mo></mrow></mrow><mo rspace="0.111em">=</mo><mrow><msubsup><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>N</mi></msubsup><msub><mi>c</mi><msub><mi>k</mi><mi>i</mi></msub></msub></mrow></mrow><annotation encoding="application/x-tex">J(\Gamma)=\sum_{i=1}^{N}c_{k_{i}}</annotation></semantics></math> and its
+moment-generating function is <math id="p8.m8" class="ltx_Math" alttext="Z(\chi)=\langle\exp{(i\chi J)}\rangle" display="inline" intent=":literal"><semantics><mrow><mrow><mi>Z</mi><mo>⁡</mo><mrow><mo stretchy="false">(</mo><mi>χ</mi><mo stretchy="false">)</mo></mrow></mrow><mo>=</mo><mrow><mo stretchy="false">⟨</mo><mrow><mi>exp</mi><mo>⁡</mo><mrow><mo stretchy="false">(</mo><mrow><mi>i</mi><mo lspace="0em" rspace="0em">​</mo><mi>χ</mi><mo lspace="0em" rspace="0em">​</mo><mi>J</mi></mrow><mo stretchy="false">)</mo></mrow></mrow><mo stretchy="false">⟩</mo></mrow></mrow><annotation encoding="application/x-tex">Z(\chi)=\langle\exp{(i\chi J)}\rangle</annotation></semantics></math>.
+In the continuous-time limit, <math id="p8.m9" class="ltx_Math" alttext="Z(\chi)" display="inline" intent=":literal"><semantics><mrow><mi>Z</mi><mo>⁡</mo><mrow><mo stretchy="false">(</mo><mi>χ</mi><mo stretchy="false">)</mo></mrow></mrow><annotation encoding="application/x-tex">Z(\chi)</annotation></semantics></math> can be generated from the tilted
+feedback master equation <cite class="ltx_cite ltx_citemacro_cite">[<a href="#bib.bib22" title="" class="ltx_ref">22</a>]</cite>
+<math id="p8.m10" class="ltx_Math" alttext="\dot{\rho}_{t,\chi}=\mathcal{L}_{\chi}^{(\mathrm{fb})}[\rho_{t,\chi}]" display="inline" intent=":literal"><semantics><mrow><msub><mover accent="true"><mi>ρ</mi><mo>˙</mo></mover><mrow><mi>t</mi><mo>,</mo><mi>χ</mi></mrow></msub><mo>=</mo><mrow><msubsup><mi class="ltx_font_mathcaligraphic">ℒ</mi><mi>χ</mi><mrow><mo stretchy="false">(</mo><mi>fb</mi><mo stretchy="false">)</mo></mrow></msubsup><mo lspace="0em" rspace="0em">​</mo><mrow><mo stretchy="false">[</mo><msub><mi>ρ</mi><mrow><mi>t</mi><mo>,</mo><mi>χ</mi></mrow></msub><mo stretchy="false">]</mo></mrow></mrow></mrow><annotation encoding="application/x-tex">\dot{\rho}_{t,\chi}=\mathcal{L}_{\chi}^{(\mathrm{fb})}[\rho_{t,\chi}]</annotation></semantics></math>, i.e.,</p>
+<table id="S0.E2" class="ltx_equation ltx_eqn_table">
+
+<tbody><tr class="ltx_equation ltx_eqn_row ltx_align_baseline">
+<td class="ltx_eqn_cell ltx_eqn_center_padleft"></td>
+<td class="ltx_eqn_cell ltx_align_center"><math id="S0.E2.m1" class="ltx_Math" alttext="\dot{\rho}_{t,\chi}=\mathcal{L}^{(\mathrm{fb})}[\rho_{t,\chi}]+\sum_{k\geq 1}\bigl(e^{i\chi c_{k}}-1\bigr)\,\mathcal{F}_{k}\bigl[L_{k}\rho_{t,\chi}L_{k}^{\dagger}\bigr]," display="block" intent=":literal"><semantics><mrow><mrow><msub><mover accent="true"><mi>ρ</mi><mo>˙</mo></mover><mrow><mi>t</mi><mo>,</mo><mi>χ</mi></mrow></msub><mo>=</mo><mrow><mrow><msup><mi class="ltx_font_mathcaligraphic">ℒ</mi><mrow><mo stretchy="false">(</mo><mi>fb</mi><mo stretchy="false">)</mo></mrow></msup><mo lspace="0em" rspace="0em">​</mo><mrow><mo stretchy="false">[</mo><msub><mi>ρ</mi><mrow><mi>t</mi><mo>,</mo><mi>χ</mi></mrow></msub><mo stretchy="false">]</mo></mrow></mrow><mo rspace="0.055em">+</mo><mrow><munder><mo movablelimits="false" rspace="0em">∑</mo><mrow><mi>k</mi><mo>≥</mo><mn>1</mn></mrow></munder><mrow><mrow><mo maxsize="1.200em" minsize="1.200em">(</mo><mrow><msup><mi>e</mi><mrow><mi>i</mi><mo lspace="0em" rspace="0em">​</mo><mi>χ</mi><mo lspace="0em" rspace="0em">​</mo><msub><mi>c</mi><mi>k</mi></msub></mrow></msup><mo>−</mo><mn>1</mn></mrow><mo maxsize="1.200em" minsize="1.200em">)</mo></mrow><mo lspace="0.170em" rspace="0em">​</mo><msub><mi class="ltx_font_mathcaligraphic">ℱ</mi><mi>k</mi></msub><mo lspace="0em" rspace="0em">​</mo><mrow><mo maxsize="1.200em" minsize="1.200em">[</mo><mrow><msub><mi>L</mi><mi>k</mi></msub><mo lspace="0em" rspace="0em">​</mo><msub><mi>ρ</mi><mrow><mi>t</mi><mo>,</mo><mi>χ</mi></mrow></msub><mo lspace="0em" rspace="0em">​</mo><msubsup><mi>L</mi><mi>k</mi><mo>†</mo></msubsup></mrow><mo maxsize="1.200em" minsize="1.200em">]</mo></mrow></mrow></mrow></mrow></mrow><mo>,</mo></mrow><annotation encoding="application/x-tex">\dot{\rho}_{t,\chi}=\mathcal{L}^{(\mathrm{fb})}[\rho_{t,\chi}]+\sum_{k\geq 1}\bigl(e^{i\chi c_{k}}-1\bigr)\,\mathcal{F}_{k}\bigl[L_{k}\rho_{t,\chi}L_{k}^{\dagger}\bigr],</annotation></semantics></math></td>
+<td class="ltx_eqn_cell ltx_eqn_center_padright"></td>
+<td rowspan="1" class="ltx_eqn_cell ltx_eqn_eqno ltx_align_middle ltx_align_right"><span class="ltx_tag ltx_tag_equation ltx_align_right">(2)</span></td></tr></tbody>
+</table>
+<p id="p8.2" class="ltx_p">where <math id="p8.m11" class="ltx_Math" alttext="\mathcal{L}^{(\mathrm{fb})}[\cdot]" display="inline" intent=":literal"><semantics><mrow><msup><mi class="ltx_font_mathcaligraphic">ℒ</mi><mrow><mo stretchy="false">(</mo><mi>fb</mi><mo stretchy="false">)</mo></mrow></msup><mo lspace="0em" rspace="0em">​</mo><mrow><mo stretchy="false">[</mo><mo lspace="0em" rspace="0em">⋅</mo><mo stretchy="false">]</mo></mrow></mrow><annotation encoding="application/x-tex">\mathcal{L}^{(\mathrm{fb})}[\cdot]</annotation></semantics></math> is the feedback Liouvillian operator. The generating function is reexpressed as
+<math id="p8.m12" class="ltx_Math" alttext="Z(\chi)=\operatorname{tr}[\rho_{\tau,\chi}]" display="inline" intent=":literal"><semantics><mrow><mrow><mi>Z</mi><mo>⁡</mo><mrow><mo stretchy="false">(</mo><mi>χ</mi><mo stretchy="false">)</mo></mrow></mrow><mo>=</mo><mrow><mi>tr</mi><mo>⁡</mo><mrow><mo stretchy="false">[</mo><msub><mi>ρ</mi><mrow><mi>τ</mi><mo>,</mo><mi>χ</mi></mrow></msub><mo stretchy="false">]</mo></mrow></mrow></mrow><annotation encoding="application/x-tex">Z(\chi)=\operatorname{tr}[\rho_{\tau,\chi}]</annotation></semantics></math>, and in the long-time
+limit <math id="p8.m13" class="ltx_Math" alttext="Z(\chi)\asymp e^{\tau\lambda_{\mathrm{fb}}(\chi)}" display="inline" intent=":literal"><semantics><mrow><mrow><mi>Z</mi><mo>⁡</mo><mrow><mo stretchy="false">(</mo><mi>χ</mi><mo stretchy="false">)</mo></mrow></mrow><mo>≍</mo><msup><mi>e</mi><mrow><mi>τ</mi><mo lspace="0em" rspace="0em">​</mo><msub><mi>λ</mi><mi>fb</mi></msub><mo lspace="0em" rspace="0em">​</mo><mrow><mo stretchy="false">(</mo><mi>χ</mi><mo stretchy="false">)</mo></mrow></mrow></msup></mrow><annotation encoding="application/x-tex">Z(\chi)\asymp e^{\tau\lambda_{\mathrm{fb}}(\chi)}</annotation></semantics></math>, where
+<math id="p8.m14" class="ltx_Math" alttext="\lambda_{\mathrm{fb}}(\chi)" display="inline" intent=":literal"><semantics><mrow><msub><mi>λ</mi><mi>fb</mi></msub><mo lspace="0em" rspace="0em">​</mo><mrow><mo stretchy="false">(</mo><mi>χ</mi><mo stretchy="false">)</mo></mrow></mrow><annotation encoding="application/x-tex">\lambda_{\mathrm{fb}}(\chi)</annotation></semantics></math> is the eigenvalue of
+<math id="p8.m15" class="ltx_Math" alttext="\mathcal{L}_{\chi}^{(\mathrm{fb})}" display="inline" intent=":literal"><semantics><msubsup><mi class="ltx_font_mathcaligraphic">ℒ</mi><mi>χ</mi><mrow><mo stretchy="false">(</mo><mi>fb</mi><mo stretchy="false">)</mo></mrow></msubsup><annotation encoding="application/x-tex">\mathcal{L}_{\chi}^{(\mathrm{fb})}</annotation></semantics></math> with the largest real part.</p>
+</div>
+<section id="bib" class="ltx_bibliography">
+<h2 class="ltx_title ltx_title_bibliography">References</h2>
+<ul class="ltx_biblist">
+<li id="bib.bib5" class="ltx_bibitem"><span class="ltx_tag ltx_role_refnum ltx_tag_bibitem">[5]</span>
+<span class="ltx_bibblock">G. T. Landi, M. J. Kewming,
+M. T. Mitchison, and P. P. Potts, Current fluctuations in open quantum systems:
+Bridging the gap between quantum continuous measurements and full counting
+statistics, <a href="https://doi.org/10.1103/PRXQuantum.5.020201" title="" class="ltx_ref ltx_href">PRX Quantum <span class="ltx_text ltx_font_bold">5</span>, 020201 (2024)</a>. 
+</span></li>
+<li id="bib.bib6" class="ltx_bibitem"><span class="ltx_tag ltx_role_refnum ltx_tag_bibitem">[6]</span>
+<span class="ltx_bibblock">H. M. Wiseman and G. J. Milburn, <em id="bib.bib6.1" class="ltx_emph ltx_font_italic">Quantum Measurement and
+Control</em> (Cambridge University Press, 2009). 
+</span></li>
+<li id="bib.bib21" class="ltx_bibitem"><span class="ltx_tag ltx_role_refnum ltx_tag_bibitem">[21]</span>
+<span class="ltx_bibblock">G. Lindblad, On the generators of
+quantum dynamical semigroups, <a href="https://doi.org/10.1007/BF01608499" title="" class="ltx_ref ltx_href">Communications in Mathematical
+Physics <span class="ltx_text ltx_font_bold">48</span>, 119
+(1976)</a>. 
+</span></li>
+<li id="bib.bib22" class="ltx_bibitem"><span class="ltx_tag ltx_role_refnum ltx_tag_bibitem">[22]</span>
+<span class="ltx_bibblock">G. T. Landi and M. Paternostro, Irreversible entropy
+production: From classical to quantum, <a href="https://doi.org/10.1103/RevModPhys.93.035008" title="" class="ltx_ref ltx_href">Rev. Mod. Phys. <span class="ltx_text ltx_font_bold">93</span>, 035008 (2021)</a>. 
+</span></li>
+<li id="bib.bib23" class="ltx_bibitem"><span class="ltx_tag ltx_role_refnum ltx_tag_bibitem">[23]</span>
+<span class="ltx_bibblock">H. Carmichael, <em id="bib.bib23.1" class="ltx_emph ltx_font_italic">An open systems
+approach to quantum optics: lectures presented at the Université Libre de
+Bruxelles October 28 to November 4, 1991</em> (Springer, 1993). 
+</span></li>
+<li id="bib.bib24" class="ltx_bibitem"><span class="ltx_tag ltx_role_refnum ltx_tag_bibitem">[24]</span>
+<span class="ltx_bibblock">A. J. B. Rosal, P. P. Potts, and G. T. Landi, Deterministic equations for
+feedback control of open quantum systems, <a href="https://doi.org/10.1103/pg2p-h529" title="" class="ltx_ref ltx_href">Phys. Rev. Lett. <span class="ltx_text ltx_font_bold">137</span>, 050401 (2026a)</a>. 
+</span></li>
+<li id="bib.bib25" class="ltx_bibitem"><span class="ltx_tag ltx_role_refnum ltx_tag_bibitem">[25]</span>
+<span class="ltx_bibblock">A. J. B. Rosal, P. P. Potts, and G. T. Landi, Deterministic equations for
+feedback control of open quantum systems. ii. properties of the memory
+function, <a href="https://doi.org/10.1103/1bty-2tnq" title="" class="ltx_ref ltx_href">Phys. Rev. A <span class="ltx_text ltx_font_bold">114</span>, 012215 (2026b)</a>. 
+</span></li>
+<li id="bib.bib26" class="ltx_bibitem"><span class="ltx_tag ltx_role_refnum ltx_tag_bibitem">[26]</span>
+<span class="ltx_bibblock">A. J. B. Rosal, G. Fiusa, P. P. Potts, and G. T. Landi, Deterministic equations for feedback
+control of open quantum systems. iii. full counting statistics for jump-based
+feedback, <a href="https://doi.org/10.1103/8bhb-rbjt" title="" class="ltx_ref ltx_href">Phys. Rev. A <span class="ltx_text ltx_font_bold">114</span>, 012216 (2026c)</a>. 
+</span></li>
+</ul>
+</section>
+</article>
+</div>
+</div>
+</body>
+</html>

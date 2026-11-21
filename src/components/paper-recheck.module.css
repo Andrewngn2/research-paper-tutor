@@ -4,7 +4,7 @@
 
 .comparison { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 12px; }
 .column { display: grid; align-content: start; gap: 6px; min-width: 0; padding: 14px 16px; border: 1px solid var(--ws-line); border-radius: 10px; background: var(--ws-bg); }
-.column h4 { margin: 0; color: var(--ws-text-3); font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.column h4 { margin: 0; color: var(--ws-text-3); font-size: 12px; font-weight: 600; }
 .columnScore { margin: 0; color: var(--ws-text-2); font-size: 13px; }
 .columnScore strong { color: var(--ws-text); font-size: 16px; }
 .answerText { margin: 0; color: var(--ws-text); font-size: 14px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -17,7 +17,7 @@
 .home a:focus-visible, .results a:focus-visible { outline: 2px solid var(--ws-highlight); outline-offset: 2px; }
 
 .results { display: grid; gap: 16px; margin-bottom: 32px; }
-.results > h2 { margin: 0; color: var(--ws-text); font-size: 18px; font-weight: 550; }
+.results > h2 { margin: 0; color: var(--ws-text); font-family: var(--font-display); font-size: 24px; font-weight: 400; }
 .resultRow { display: grid; gap: 8px; padding-top: 16px; border-top: 1px solid var(--ws-line); }
 .resultRow h3 { margin: 0; font-size: 16px; font-weight: 550; }
 .resultRow h3 a { color: var(--ws-text); }

@@ -1,0 +1,52 @@
+# Runs the same checks as a local release check (lint, typecheck, unit tests, production build) on every push and on
+# pull requests from forks. Pull requests from branches in this repository are covered by the push run on the same
+# commit, so the check is not run twice (the repository is private and Actions minutes are metered).
+#
+# No secrets are used: the unit tests stub every network call, and the build does not need Supabase or Gemini keys.
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # A newer push to the same branch cancels the run it replaces.
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Lint, typecheck, test, build
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v5
+
+      - name: Set up Node 24 (package.json requires >=24 <25)
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install exactly what package-lock.json lists
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Production build
+        run: npm run build

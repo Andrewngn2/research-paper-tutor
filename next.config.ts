@@ -7,6 +7,9 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["pdfjs-dist"],
   outputFileTracingIncludes: {
     "/api/arxiv": ["./node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs"],
+    // The routes that run ingestion steps; build_pdf (T0046) parses PDFs on the server.
+    "/api/research/papers": ["./node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs"],
+    "/api/internal/ingestion/run": ["./node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs"],
   },
 };
 

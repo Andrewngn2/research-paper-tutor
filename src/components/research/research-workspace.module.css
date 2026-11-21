@@ -1,0 +1,213 @@
+/*
+ * Research workspace (T0053), in the workspace design system: serif titles, ink for the next step, highlighter for
+ * "where you are". The paper page is the PDF beside a conversation with the tutor; the home page is one composer.
+ * Colors come from the --ws-* tokens in app/workspace.css.
+ */
+.page { min-width: 0; padding: 32px clamp(24px, 4vw, 56px) 64px; }
+.page:focus { outline: none; }
+.narrow { max-width: 760px; }
+
+.breadcrumb { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; color: var(--ws-text-3); font-size: 12px; }
+.breadcrumb a { color: var(--ws-text-2); }
+.breadcrumb a:hover { color: var(--ws-text); text-decoration: underline; text-underline-offset: 3px; }
+.title { max-width: 34ch; margin: 0; color: var(--ws-text); font-family: var(--font-display); font-size: clamp(30px, 3.4vw, 44px); font-weight: 400; line-height: 1.1; letter-spacing: -.015em; overflow-wrap: anywhere; text-wrap: balance; }
+.lede { max-width: 60ch; margin: 14px 0 0; color: var(--ws-text-2); font-size: 17px; line-height: 1.6; }
+.sectionTitle { margin: 0 0 12px; color: var(--ws-text); font-size: 15px; font-weight: 600; }
+.meta { margin: 8px 0 0; color: var(--ws-text-3); font-size: 13px; line-height: 1.55; overflow-wrap: anywhere; }
+.meta a, .note a, .attribution a { color: inherit; text-decoration: underline; text-decoration-color: var(--ws-line-strong); text-underline-offset: 3px; }
+.meta a:hover, .note a:hover, .attribution a:hover { text-decoration-color: currentColor; }
+.visuallyHidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; border: 0; clip-path: inset(50%); white-space: nowrap; }
+
+/* ---------- Buttons and fields ---------- */
+.primary {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 8px 20px;
+  border: 1px solid var(--ws-ink); border-radius: 10px; background: var(--ws-ink); color: var(--ws-ink-contrast);
+  font: inherit; font-size: 14px; font-weight: 500; line-height: 1.2; white-space: nowrap; cursor: pointer; transition: background-color 140ms ease;
+}
+.primary:hover:not(:disabled) { border-color: var(--ws-ink-hover); background: var(--ws-ink-hover); }
+.secondary {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 36px; padding: 6px 14px;
+  border: 1px solid var(--ws-line-strong); border-radius: 10px; background: var(--ws-surface); color: var(--ws-text);
+  font: inherit; font-size: 14px; font-weight: 500; line-height: 1.2; cursor: pointer;
+}
+.secondary:hover:not(:disabled) { border-color: var(--ws-text-3); background: var(--ws-hover); }
+.primary:disabled, .secondary:disabled { cursor: not-allowed; opacity: .5; }
+.textButton { min-height: 32px; padding: 0; border: 0; background: none; color: var(--ws-text-2); font: inherit; font-size: 14px; font-weight: 500; text-decoration: underline; text-decoration-color: var(--ws-line-strong); text-underline-offset: 4px; cursor: pointer; }
+.textButton:hover:not(:disabled) { color: var(--ws-text); text-decoration-color: currentColor; }
+.textButton:disabled { cursor: not-allowed; opacity: .5; }
+
+/* Home composer: the same one-box shape as the workspace home. */
+.submitRow {
+  display: flex; align-items: center; gap: 8px; margin-top: 28px; padding: 6px; border: 1px solid var(--ws-line-strong); border-radius: var(--ws-radius-l);
+  background: var(--ws-surface); box-shadow: var(--ws-shadow); transition: border-color 140ms ease, box-shadow 160ms ease;
+}
+.submitRow:hover { border-color: var(--ws-text-3); }
+.submitRow:focus-within { border-color: var(--ws-highlight); box-shadow: 0 0 0 3px var(--ws-mark-soft), var(--ws-shadow); }
+.submitRow:has(.input[aria-invalid="true"]) { border-color: var(--ws-danger); }
+.input { flex: 1; min-width: 0; min-height: 48px; padding: 0 12px; border: 0; background: transparent; color: var(--ws-text); font: inherit; font-size: 17px; }
+.input:focus-visible { outline: none; }
+.input::placeholder, .textarea::placeholder { color: var(--ws-text-3); }
+.label { display: block; color: var(--ws-text-2); font-size: 13px; font-weight: 500; }
+.hint { max-width: 72ch; margin: 10px 0 0; color: var(--ws-text-3); font-size: 13px; line-height: 1.55; }
+
+/* ---------- Status: a left rule, never a box ---------- */
+.error, .warning, .notice, .working {
+  margin: 12px 0; padding: 2px 0 2px 14px; border-left: 2px solid var(--ws-danger); color: var(--ws-danger-text); font-size: 14px; line-height: 1.6; overflow-wrap: anywhere;
+}
+.warning { border-left-color: var(--ws-warn); color: var(--ws-warn-text); }
+.notice, .working { border-left-color: var(--ws-highlight); color: var(--ws-text-2); }
+.error .secondary, .warning .secondary, .notice .secondary { margin-top: 8px; }
+.working::before {
+  content: ""; display: inline-block; width: 11px; height: 11px; margin-right: 9px; border: 1.5px solid currentColor; border-right-color: transparent;
+  border-radius: 50%; vertical-align: -1px; animation: research-spin 800ms linear infinite;
+}
+@keyframes research-spin { to { transform: rotate(360deg); } }
+.progress { width: 100%; max-width: 360px; height: 3px; margin-top: 8px; border-radius: 3px; background: var(--ws-line); overflow: hidden; }
+.progress > span { display: block; height: 100%; background: var(--ws-highlight); transition: width 300ms ease; }
+
+/* ---------- Home: your research papers ---------- */
+.homeSection { margin-top: 48px; }
+.library { display: grid; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--ws-line); }
+.libraryItem { border-bottom: 1px solid var(--ws-line); }
+.libraryLink { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 16px; margin: 0 -12px; padding: 14px 12px; border-radius: var(--ws-radius-m); color: inherit; text-decoration: none; transition: background-color 120ms ease; }
+.libraryLink:hover { background: var(--ws-hover); }
+.libraryTitle { color: var(--ws-text); font-family: var(--font-display); font-size: 18px; line-height: 1.35; overflow-wrap: anywhere; }
+.libraryMeta { color: var(--ws-text-3); font-family: var(--font-mono), ui-monospace, monospace; font-size: 12px; }
+.badge { display: inline-flex; align-items: center; gap: 7px; align-self: start; padding: 2px 10px; border: 1px solid var(--ws-line-strong); border-radius: 999px; color: var(--ws-text-2); font-size: 12px; white-space: nowrap; }
+.badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--ws-text-3); }
+.badge[data-state="askable"]::before { background: var(--ws-highlight); box-shadow: 0 0 0 3px var(--ws-mark-soft); }
+.badge[data-state="failed"] { border-color: color-mix(in srgb, var(--ws-danger) 40%, var(--ws-line)); color: var(--ws-danger-text); }
+.badge[data-state="failed"]::before { background: var(--ws-danger); }
+
+/* ---------- Paper workspace ---------- */
+.paperHeader { position: relative; margin: -32px 0 20px; padding: 18px 0 16px; background: var(--ws-bg); box-shadow: 0 0 0 100vmax var(--ws-bg); clip-path: inset(0 -100vmax); }
+.paperHeader::after { content: ""; position: absolute; right: -100vmax; bottom: 0; left: -100vmax; height: 1px; background: var(--ws-line); }
+.paperHeader .title { font-size: clamp(26px, 2.6vw, 34px); }
+.split { min-width: 0; }
+.viewerPanel { display: flex; flex: 1 1 auto; flex-direction: column; gap: 8px; min-height: 0; }
+.viewerFrame { flex: 1 1 0; min-height: 0; }
+.split[data-layout="stacked"] .viewerPanel { margin-top: 24px; scroll-margin-top: 72px; }
+.split[data-layout="stacked"] .viewerPanel[data-pdf="ready"] { height: min(78svh, 820px); }
+.placeholder { display: grid; flex: 1 1 auto; place-items: center; min-height: 240px; padding: 24px; border: 1px dashed var(--ws-line-strong); border-radius: var(--ws-radius-l); color: var(--ws-text-3); font-size: 14px; text-align: center; }
+.attribution { margin: 0; color: var(--ws-text-3); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+
+/* ---------- The conversation with the tutor ---------- */
+.chat { display: flex; flex-direction: column; min-width: 0; overflow: hidden; border: 1px solid var(--ws-line-strong); border-radius: var(--ws-radius-l); background: var(--ws-surface); box-shadow: var(--ws-shadow); }
+.split[data-layout="wide"] .chat { position: sticky; top: 24px; height: calc(100vh - 48px); }
+.chatHeader { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 14px; border-bottom: 1px solid var(--ws-line); }
+.chatHeader .sectionTitle { margin: 0 auto 0 0; }
+.select { min-height: 34px; max-width: 100%; padding: 4px 8px; border: 1px solid var(--ws-line); border-radius: 8px; background: var(--ws-bg); color: var(--ws-text); font: inherit; font-size: 13px; }
+.entries { display: flex; flex-direction: column; gap: 26px; min-height: 0; padding: 20px 16px 12px; scrollbar-width: thin; }
+.split[data-layout="wide"] .entries { flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain; }
+.empty { display: grid; gap: 12px; margin: 0; color: var(--ws-text-2); font-size: 14px; line-height: 1.6; }
+.empty p { margin: 0; }
+.suggestions { display: flex; flex-wrap: wrap; gap: 8px; }
+.suggestion { min-height: 34px; padding: 6px 12px; border: 1px solid var(--ws-line-strong); border-radius: 999px; background: var(--ws-bg); color: var(--ws-text-2); font: inherit; font-size: 13px; text-align: left; cursor: pointer; transition: border-color 120ms ease, color 120ms ease; }
+.suggestion:hover { border-color: var(--ws-text-3); color: var(--ws-text); }
+.entry { display: flex; flex-direction: column; gap: 12px; }
+.question { align-self: flex-end; max-width: 85%; margin: 0; padding: 9px 14px; border-radius: 14px 14px 4px 14px; background: var(--ws-selected); color: var(--ws-text); font-size: 14.5px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.agentTurn { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 12px; align-items: start; }
+.agentBody { display: grid; gap: 10px; min-width: 0; }
+.agentBody > :is(.error, .notice, .warning) { margin: 0; }
+.thinking { margin: 4px 0 0; font-size: 14px; }
+
+/* The tutor's steps while it answers: search, read, write, check. */
+.steps { display: grid; gap: 8px; margin: 2px 0 0; padding: 0; list-style: none; color: var(--ws-text-3); font-size: 13px; }
+.steps li { display: flex; align-items: center; gap: 10px; }
+.stepDot { width: 9px; height: 9px; flex-shrink: 0; border: 1px solid var(--ws-line-strong); border-radius: 50%; }
+.steps li[data-state="done"] { color: var(--ws-text-2); }
+.steps li[data-state="done"] .stepDot { border-color: color-mix(in srgb, var(--ws-highlight) 55%, var(--ws-line-strong)); background: color-mix(in srgb, var(--ws-highlight) 55%, var(--ws-bg)); }
+.steps li[data-state="current"] { color: var(--ws-text); }
+.steps li[data-state="current"] .stepDot { border-color: var(--ws-highlight); background: var(--ws-highlight); box-shadow: 0 0 0 3px var(--ws-mark-soft); animation: step-pulse 1.4s ease-in-out infinite; }
+@keyframes step-pulse { 50% { box-shadow: 0 0 0 5px transparent; } }
+
+/* An answer: labeled blocks, each kind drawn differently (plan R10), with citation chips. */
+.answer { display: flex; flex-direction: column; gap: 10px; }
+.answerHeading { margin: 0; color: var(--ws-text); font-size: 15px; font-weight: 600; }
+.answer[data-outcome="insufficient_evidence"] .answerHeading { color: var(--ws-warn-text); }
+.answer > :is(.warning) { margin: 0; }
+.notAddressed { margin: 0; color: var(--ws-text-2); font-size: 14px; line-height: 1.6; }
+.related { margin: 0; padding-left: 18px; color: var(--ws-text-2); font-size: 14px; line-height: 1.6; }
+/* Answers read as plain text, like a chat reply. Each kind keeps its small label (plan R10) and its own voice: the
+   paper's claims in the reading serif, interpretation in italics, background and uncertainty quieter. No boxes. */
+.block { margin: 0; padding: 0; }
+.block + .block { margin-top: 4px; }
+.block[data-kind="interpretation"] .blockText { font-style: italic; }
+.block[data-kind="background"] .blockText { color: var(--ws-text-2); }
+.block[data-kind="uncertainty"] .blockText { color: var(--ws-warn-text); }
+.blockLabel { margin: 0 0 2px; color: var(--ws-text-3); font-size: 12px; font-weight: 500; }
+.blockText { margin: 0; font-size: 15.5px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
+.block[data-kind="paper_claim"] .blockText { font-family: var(--font-display); font-size: 17px; line-height: 1.65; }
+.blockNote { margin: 6px 0 0; color: var(--ws-warn-text); font-size: 13px; line-height: 1.5; }
+.chips { display: inline-flex; flex-wrap: wrap; gap: 6px; margin-left: 6px; vertical-align: 1px; white-space: normal; }
+.chip { display: inline-flex; align-items: center; min-height: 26px; padding: 1px 9px; border: 1px solid var(--ws-line-strong); border-radius: 6px; background: var(--ws-surface); color: var(--ws-text); font-family: var(--font-mono), ui-monospace, monospace; font-size: 11.5px; line-height: 1.2; white-space: nowrap; }
+button.chip { cursor: pointer; transition: border-color 120ms ease, background-color 120ms ease; }
+button.chip:hover { border-color: var(--ws-highlight); background: var(--ws-mark-soft); }
+button.chip:focus-visible { outline: 2px solid var(--ws-highlight); outline-offset: 2px; }
+.chip[data-kind="unlocated"] { border-style: dashed; background: transparent; color: var(--ws-text-3); }
+/* Math (T0059): KaTeX output, its verbatim source on demand, and the code fallback. */
+.math { white-space: normal; overflow-wrap: normal; }
+.math[data-display] { display: block; max-width: 100%; overflow-x: auto; overflow-y: hidden; }
+.math[data-display] :global(.katex-display) { margin: .5em 0; }
+.mathSource { padding: 1px 4px; border-radius: 4px; background: var(--ws-sunken); font-family: var(--font-mono), ui-monospace, monospace; font-size: .9em; white-space: pre-wrap; overflow-wrap: anywhere; }
+.mathSource[data-display] { display: block; margin: .4em 0; padding: 6px 8px; }
+.mathToggle { align-self: flex-start; min-height: 30px; padding: 2px 10px; border: 1px solid var(--ws-line-strong); border-radius: 999px; background: transparent; color: var(--ws-text-2); font: inherit; font-size: 12px; cursor: pointer; }
+.mathToggle:hover { background: var(--ws-hover); }
+.mathToggle[aria-pressed="true"] { border-color: var(--ws-highlight); background: var(--ws-mark-soft); color: var(--ws-text); }
+.mathToggle:focus-visible { outline: 2px solid var(--ws-highlight); outline-offset: 2px; }
+.quotes { color: var(--ws-text-3); font-size: 13px; }
+.quotes summary { display: flex; align-items: center; min-height: 32px; width: fit-content; cursor: pointer; }
+.quotes summary:hover { color: var(--ws-text); }
+.quotes ol { margin: 4px 0 0; padding-left: 22px; line-height: 1.55; }
+.quotes li + li { margin-top: 6px; }
+.quotes q { color: var(--ws-text); font-family: var(--font-display); font-size: 14.5px; }
+
+/* Composer: docked at the foot of the conversation. */
+.askForm { display: grid; gap: 6px; margin: 4px 12px 8px; padding: 10px 10px 8px 14px; border: 1px solid var(--ws-line-strong); border-radius: 12px; background: var(--ws-bg); transition: border-color 140ms ease, box-shadow 160ms ease; }
+.askForm:focus-within { border-color: var(--ws-highlight); box-shadow: 0 0 0 3px var(--ws-mark-soft); }
+.askForm > .error { margin: 0; }
+.textarea { width: 100%; min-height: 24px; max-height: 30vh; padding: 2px 0; border: 0; background: transparent; color: var(--ws-text); font: inherit; font-size: 15px; line-height: 1.5; resize: none; field-sizing: content; }
+.textarea:focus-visible { outline: none; }
+.textarea:disabled { opacity: .6; }
+.askActions { display: flex; align-items: center; gap: 10px; }
+.counter { margin-right: auto; color: var(--ws-text-3); font-family: var(--font-mono), ui-monospace, monospace; font-size: 11px; font-variant-numeric: tabular-nums; }
+.askActions .secondary { min-height: 32px; padding: 4px 12px; font-size: 13px; }
+.send { display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 8px; background: var(--ws-ink); color: var(--ws-ink-contrast); cursor: pointer; transition: background-color 120ms ease, transform 100ms ease, opacity 120ms ease; }
+.send svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.send:hover:not(:disabled) { background: var(--ws-ink-hover); }
+.send:active:not(:disabled) { transform: scale(.94); }
+.send:disabled { cursor: not-allowed; opacity: .35; }
+.note { margin: 0 14px 12px; color: var(--ws-text-3); font-size: 12px; line-height: 1.55; }
+
+@media (max-width: 860px) {
+  .paperHeader { margin-top: -24px; }
+}
+@media (max-width: 640px) {
+  .page { padding: 24px 16px 48px; }
+  .submitRow { flex-direction: column; align-items: stretch; }
+  .submitRow .primary { width: 100%; }
+  .question { max-width: 92%; }
+  .counter { font-size: 0; }
+  .send { width: 40px; height: 40px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .working::before { animation: none; border-right-color: currentColor; opacity: .5; }
+  .progress > span { transition: none; }
+  .steps li[data-state="current"] .stepDot { animation: none; }
+}
+
+/* While asking, the arrow crossfades into a spinner: both blur and shrink through the swap, so it reads as one icon
+   turning into another rather than a jump cut. */
+.send { position: relative; }
+.send > svg, .sendSpin { transition: opacity 160ms ease, filter 160ms ease, transform 160ms cubic-bezier(.22, 1, .36, 1); }
+.sendSpin { position: absolute; inset: 0; display: grid; place-items: center; opacity: 0; filter: blur(4px); transform: scale(.6); pointer-events: none; }
+.sendSpin > i { width: 14px; height: 14px; border: 1.5px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: send-spin 800ms linear infinite; }
+.send[data-pending] > svg { opacity: 0; filter: blur(4px); transform: scale(.6); }
+.send[data-pending] .sendSpin { opacity: 1; filter: none; transform: none; }
+.send[data-pending]:disabled { opacity: 1; cursor: progress; }
+@keyframes send-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .sendSpin > i { animation: none; } }
+
+/* "Show all" while a loaded conversation replays; it floats at the top of the thread. */
+.skipReplay { position: sticky; z-index: 2; top: 0; align-self: flex-end; min-height: 28px; margin-bottom: -20px; padding: 2px 10px; border: 1px solid var(--ws-line-strong); border-radius: 999px; background: var(--ws-surface); color: var(--ws-text-2); font: inherit; font-size: 12px; cursor: pointer; }
+.skipReplay:hover { color: var(--ws-text); border-color: var(--ws-text-3); }

@@ -1,8 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import type { PaperWorkspace } from "../lib/paper-workspaces";
 import type { PaperLearningResults } from "../lib/paper-results";
+import { plainTitle } from "../lib/math-segments";
+import type { LearningStage } from "../lib/learning-flow";
 import { formatRelativeTime, paperDisplayName } from "../lib/paper-display";
 import styles from "./paper-upload.module.css";
 
@@ -23,10 +25,57 @@ type Props = {
   attemptsError: string | null;
   pdfUrl: string | null;
   onResume: () => void;
+  /** The paper's sections as a map: each one marked done, started or not yet, with the open one highlighted. */
+  sectionMap?: SectionMap;
 };
 
+export type SectionMap = {
+  sections: { id: string; title: string }[];
+  currentIndex: number;
+  stages: Record<string, LearningStage | undefined>;
+  onSelect: (sectionId: string) => void;
+  disabled: boolean;
+};
+
+const DONE_STAGES: readonly LearningStage[] = ["FEEDBACK", "REVIEW", "NEXT_SECTION"];
+
+function sectionState(stage: LearningStage | undefined): "done" | "started" | undefined {
+  if (!stage) return undefined;
+  if (DONE_STAGES.includes(stage)) return "done";
+  return stage === "PREVIEW" ? undefined : "started";
+}
+
+/** The right rail's first block: every section as a node on one line. Click one to open it. */
+function SectionMapList({ map }: { map: SectionMap }) {
+  const done = map.sections.filter(({ id }) => sectionState(map.stages[id]) === "done").length;
+  return (
+    <nav className={styles.sectionMap} aria-labelledby="section-map-heading">
+      <div className={styles.sectionMapHead}>
+        <h2 id="section-map-heading" className={styles.detailsLabel}>Sections</h2>
+        <span className={styles.sectionMapCount}>{done} of {map.sections.length} done</span>
+      </div>
+      <ol>
+        {map.sections.map((section, index) => {
+          const state = sectionState(map.stages[section.id]);
+          const current = index === map.currentIndex;
+          return (
+            <li key={section.id} data-state={state} data-current={current || undefined} style={{ "--i": Math.min(index, 16) } as CSSProperties}>
+              <button type="button" disabled={map.disabled} aria-current={current ? "step" : undefined} onClick={() => map.onSelect(section.id)}>
+                <span className={styles.sectionMapNode} aria-hidden="true" />
+                <span className={styles.sectionMapTitle}>{section.title}</span>
+                {state === "done" && <span className={styles.visuallyHidden}>, done</span>}
+                {state === "started" && <span className={styles.visuallyHidden}>, started</span>}
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
+  );
+}
+
 /** Right sidebar: facts about the open paper and the student's saved learning context. Shows only data the app has. */
-export default function PaperDetailsPanel({ paper, sectionLabel, stageLabel, results, attemptsLoading, attemptsError, pdfUrl, onResume }: Props) {
+export default function PaperDetailsPanel({ paper, sectionLabel, stageLabel, results, attemptsLoading, attemptsError, pdfUrl, onResume, sectionMap }: Props) {
   const [abstractOpen, setAbstractOpen] = useState(false);
   const [allAuthors, setAllAuthors] = useState(false);
 
@@ -41,15 +90,16 @@ export default function PaperDetailsPanel({ paper, sectionLabel, stageLabel, res
 
   const metadata = paper.metadata;
   const name = paperDisplayName(paper.filename);
-  const title = metadata?.title ?? name.title;
+  const title = metadata?.title ? plainTitle(metadata.title) : name.title;
   const authors = metadata?.authors ?? [];
   const shownAuthors = allAuthors ? authors : authors.slice(0, AUTHOR_PREVIEW);
   const published = metadata?.publishedAt ? new Date(metadata.publishedAt).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" }) : null;
 
   return (
-    <aside className={styles.detailsSidebar} aria-labelledby="paper-details-heading">
-      <section aria-labelledby="paper-details-heading">
-        <h2 id="paper-details-heading" className={styles.detailsLabel}>About this paper</h2>
+    <aside className={styles.detailsSidebar} aria-label="This paper">
+      {sectionMap && sectionMap.sections.length > 0 && <SectionMapList map={sectionMap} />}
+      <details className={styles.detailsAbout}>
+        <summary><h2 id="paper-details-heading" className={styles.detailsLabel}>About this paper</h2></summary>
         <p className={styles.detailsTitle}>{title}</p>
         {metadata?.abstract && (
           <>
@@ -69,7 +119,7 @@ export default function PaperDetailsPanel({ paper, sectionLabel, stageLabel, res
             {metadata.categories.map((category) => <li key={category}>{category}</li>)}
           </ul>
         )}
-      </section>
+      </details>
 
       <section className={styles.detailsSection} aria-labelledby="learning-context-heading">
         <h2 id="learning-context-heading" className={styles.detailsLabel}>Your saved work</h2><p className={styles.sidebarNote}>Lesson recaps distinguish practice with help from independent answers. Attempt counts do not measure understanding.</p>
@@ -97,8 +147,8 @@ export default function PaperDetailsPanel({ paper, sectionLabel, stageLabel, res
       <section className={styles.detailsSection} aria-label="Quick actions">
         <div className={styles.quickActions}>
           <button type="button" className={styles.generateButton} onClick={onResume}>Resume learning</button>
-          {metadata?.sourceUrl && <a className={styles.retryGrade} href={metadata.sourceUrl} target="_blank" rel="noopener noreferrer">View on arXiv ↗</a>}
-          {pdfUrl && <a className={styles.retryGrade} href={pdfUrl} target="_blank" rel="noopener noreferrer">Open original PDF ↗</a>}
+          {metadata?.sourceUrl && <a className={styles.retryGrade} href={metadata.sourceUrl} target="_blank" rel="noopener noreferrer">View on arXiv</a>}
+          {pdfUrl && <a className={styles.retryGrade} href={pdfUrl} target="_blank" rel="noopener noreferrer">Open original PDF</a>}
         </div>
       </section>
     </aside>

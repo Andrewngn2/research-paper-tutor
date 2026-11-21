@@ -1,0 +1,103 @@
+{
+  "items": [
+    {
+      "id": "E1",
+      "kind": "paper_text",
+      "origin": "paper",
+      "paperVersionId": "11111111-1111-4111-8111-111111111111",
+      "buildId": "22222222-2222-4222-8222-222222222222",
+      "elementIds": [
+        "el_000002"
+      ],
+      "sectionPath": [],
+      "pages": [
+        1
+      ],
+      "text": "We describe a toy ﬁlter whose resam- pling threshold is 0 . 10 of the particle count.",
+      "retrieval": {
+        "sources": [
+          "dense",
+          "fts"
+        ],
+        "fusedRank": 1
+      }
+    },
+    {
+      "id": "E2",
+      "kind": "paper_text",
+      "origin": "paper",
+      "paperVersionId": "11111111-1111-4111-8111-111111111111",
+      "buildId": "22222222-2222-4222-8222-222222222222",
+      "elementIds": [
+        "el_000011"
+      ],
+      "sectionPath": [
+        "3 Results"
+      ],
+      "pages": [
+        2
+      ],
+      "text": "With the threshold set to 0.10, run A kept an effective size of 0.42.",
+      "retrieval": {
+        "sources": [
+          "dense",
+          "fts"
+        ],
+        "fusedRank": 2
+      }
+    },
+    {
+      "id": "E3",
+      "kind": "table",
+      "origin": "paper",
+      "paperVersionId": "11111111-1111-4111-8111-111111111111",
+      "buildId": "22222222-2222-4222-8222-222222222222",
+      "elementIds": [
+        "el_000008",
+        "el_000009"
+      ],
+      "sectionPath": [
+        "2 Method"
+      ],
+      "pages": [
+        1
+      ],
+      "label": "Table 1",
+      "text": "Table 1: Effective size per run. Run: A; ESS: 0.42",
+      "retrieval": {
+        "sources": [
+          "structural"
+        ],
+        "fusedRank": 3
+      }
+    },
+    {
+      "id": "E4",
+      "kind": "paper_text",
+      "origin": "paper",
+      "paperVersionId": "11111111-1111-4111-8111-111111111111",
+      "buildId": "22222222-2222-4222-8222-222222222222",
+      "elementIds": [
+        "el_000012"
+      ],
+      "sectionPath": [
+        "3 Results"
+      ],
+      "pages": [
+        2
+      ],
+      "text": "We did not test adaptive thresholds.",
+      "retrieval": {
+        "sources": [
+          "dense"
+        ],
+        "fusedRank": 4
+      }
+    }
+  ],
+  "tokenEstimate": 74,
+  "truncated": false,
+  "indexVersionIds": [
+    "33333333-3333-4333-8333-333333333333"
+  ]
+}

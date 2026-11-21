@@ -1,0 +1,25 @@
+diff --git a/src/app/api/t0046-smoke/route.ts b/src/app/api/t0046-smoke/route.ts
+new file mode 100644
+index 0000000..4763f9c
+--- /dev/null
++++ b/src/app/api/t0046-smoke/route.ts
+@@ -0,0 +1,19 @@
++// TEMPORARY T0046 smoke route: never commit. Proves the server bundle runs pdf.js and the builder.
++import { createHash } from "node:crypto";
++import { extractPdfLayer } from "../../../lib/document/pdf-layer";
++import { buildPdfStructure } from "../../../lib/document/pdf-structure";
++
++export const runtime = "nodejs";
++
++export async function POST(request: Request) {
++  const bytes = new Uint8Array(await request.arrayBuffer());
++  const started = Date.now();
++  try {
++    const layer = await extractPdfLayer(bytes);
++    const structure = buildPdfStructure(layer.pages);
++    const digest = createHash("sha256").update(JSON.stringify({ pages: layer.pages, elements: structure.elements })).digest("hex");
++    return Response.json({ extractorVersion: layer.extractorVersion, pages: layer.pages.length, elements: structure.elements.length, digest, ms: Date.now() - started });
++  } catch (error) {
++    return Response.json({ error: error instanceof Error ? `${error.name}: ${error.message}` : "unknown" }, { status: 422 });
++  }
++}

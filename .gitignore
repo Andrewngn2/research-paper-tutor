@@ -19,3 +19,6 @@ supabase/.temp/
 
 # Local database backups (contain user data; never commit)
 backups/
+
+# T0054 evaluation harness caches (downloaded PDFs, builds, embeddings, results, the throwaway eval database)
+.eval-cache/

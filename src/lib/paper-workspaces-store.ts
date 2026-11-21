@@ -13,6 +13,7 @@ import {
 import { preserveServerChallenges } from "./synthesis-challenge";
 import { WorkspaceError } from "./paper-workspaces-http";
 import { originalPdfPath as pdfPath } from "./paper-deletion";
+import { withPlainSectionTitles } from "./paper-display";
 import { resolveLearningSection } from "./section-outline";
 import { SynthesisRecheckSchema } from "./synthesis";
 import { preserveClosedRecheck, summarizeRecheck } from "./synthesis-recheck";
@@ -42,7 +43,9 @@ function listSummaryFromRow(value: unknown, now: Date) {
 
 function workspaceFromRow(value: unknown): PaperWorkspace {
   const row = workspaceRow.parse(value);
-  return PaperWorkspaceSchema.parse({ ...summaryFromRow(row), text: row.extracted_text, sections: row.sections, progress: row.progress, metadata: row.paper_metadata ?? undefined });
+  const workspace = PaperWorkspaceSchema.parse({ ...summaryFromRow(row), text: row.extracted_text, sections: row.sections, progress: row.progress, metadata: row.paper_metadata ?? undefined });
+  // Older imports stored LaTeX in section titles; show them as plain symbols (F106). Ids and content are unchanged.
+  return { ...workspace, sections: withPlainSectionTitles(workspace.sections) };
 }
 
 export function assertPaperId(value: string): string {

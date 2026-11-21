@@ -1,4 +1,4 @@
-/** Appearance preference for the signed-in workspace and account pages. "system" follows the OS setting. */
+/** Appearance preference for the signed-in workspace and account pages. "system" means no saved choice, which shows the default dark theme. */
 export type ThemePreference = "system" | "light" | "dark";
 
 export const THEME_STORAGE_KEY = "rpt-theme";

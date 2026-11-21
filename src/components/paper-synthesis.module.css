@@ -1,7 +1,7 @@
-.synthesis { display: grid; gap: 18px; max-width: 760px; padding: 24px; border: 1px solid var(--ws-line); border-top: 3px solid var(--ws-highlight); border-radius: 14px; background: var(--ws-surface); }
+.synthesis { display: grid; gap: 18px; max-width: 760px; padding: 24px; border: 1px solid var(--ws-line); box-shadow: var(--ws-shadow); border-radius: 14px; background: var(--ws-surface); }
 .header { display: grid; gap: 6px; }
 .titleRow { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.header h3 { margin: 0; color: var(--ws-text); font-size: 20px; font-weight: 550; letter-spacing: -.02em; line-height: 1.25; }
+.header h3 { margin: 0; color: var(--ws-text); font-family: var(--font-display); font-size: 26px; font-weight: 400; letter-spacing: -.01em; line-height: 1.25; }
 .header p, .gate { margin: 0; color: var(--ws-text-2); font-size: 14px; line-height: 1.6; }
 .gate strong { color: var(--ws-text); }
 .badge { padding: 2px 8px; border: 1px solid var(--ws-line-strong); border-radius: 999px; color: var(--ws-text-2); font-size: 12px; font-weight: 600; }
@@ -10,7 +10,7 @@
 .parts { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--ws-line); }
 .part { display: grid; gap: 10px; padding: 18px 0; border-bottom: 1px solid var(--ws-line); }
 .prompt { display: grid; gap: 2px; color: var(--ws-text); font-size: 15px; line-height: 1.5; }
-.partLabel { color: var(--ws-text-3); font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.partLabel { color: var(--ws-text-3); font-size: 12px; font-weight: 600; }
 .answer { width: 100%; min-height: 96px; padding: 10px 12px; border: 1px solid var(--ws-line-strong); border-radius: 10px; background: var(--ws-bg); color: var(--ws-text); font: inherit; font-size: 14px; line-height: 1.6; resize: vertical; }
 .answer:disabled { opacity: .7; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
@@ -26,7 +26,7 @@
 .grade[data-stale] { opacity: .75; }
 .grade p, .grade ul { margin: 0; }
 .grade ul { padding-left: 20px; }
-.grade h5 { margin: 0 0 2px; color: var(--ws-text-2); font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.grade h5 { margin: 0 0 2px; color: var(--ws-text-2); font-size: 12px; font-weight: 600; }
 .score strong { font-size: 16px; }
 .staleNote { color: var(--ws-warn-text); font-size: 13px; }
 .quotes { display: grid; gap: 8px; }

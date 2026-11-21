@@ -1,0 +1,7 @@
+# STUB for local verification only: NOT pgvector. A text-backed type that accepts the vector(n) syntax, stores the
+# literal, enforces n through a length-coercion cast, and provides vector_dims(). No distance operators, no indexes.
+comment = 'stub vector type for local verification only (not pgvector)'
+default_version = '0.8.2'
+relocatable = false
+schema = extensions
+trusted = false

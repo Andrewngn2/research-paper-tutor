@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import LandingExperience from "../components/landing-experience";
+import "./landing.css";
 import { buildStructuredData } from "../lib/site";
 
 export const metadata: Metadata = {

@@ -1,0 +1,21 @@
+{
+  "id": "E1",
+  "kind": "paper_text",
+  "origin": "paper",
+  "paperVersionId": "11111111-1111-4111-8111-111111111111",
+  "elementIds": [
+    "el_000002"
+  ],
+  "sectionPath": [],
+  "pages": [
+    1
+  ],
+  "text": "We describe a toy ﬁlter whose resam- pling threshold is 0 . 10 of the particle count.",
+  "retrieval": {
+    "sources": [
+      "dense",
+      "fts"
+    ],
+    "fusedRank": 1
+  }
+}

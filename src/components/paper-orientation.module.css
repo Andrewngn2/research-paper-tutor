@@ -1,11 +1,11 @@
 /* "Before you read" orientation card. Colours come from the workspace --ws-* tokens (light and dark). */
-.card { display: grid; gap: 18px; max-width: 760px; padding: 24px; border: 1px solid var(--ws-line); border-top: 3px solid var(--ws-highlight); border-radius: 14px; background: var(--ws-surface); color: var(--ws-text); font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
+.card { display: grid; gap: 18px; max-width: 760px; padding: 24px; border: 1px solid var(--ws-line); box-shadow: var(--ws-shadow); border-radius: 14px; background: var(--ws-surface); color: var(--ws-text); font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
 .card p, .card h3, .card h4, .card dl, .card dd, .card figure, .card blockquote { margin: 0; }
 
 .header { display: grid; gap: 6px; }
-.header h3 { font-size: 20px; font-weight: 550; letter-spacing: -.02em; line-height: 1.25; }
+.header h3 { font-family: var(--font-display); font-size: 26px; font-weight: 400; letter-spacing: -.01em; line-height: 1.25; }
 .header p:not(.kicker) { color: var(--ws-text-2); }
-.kicker { color: var(--ws-highlight); font-size: 12px; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; }
+.kicker { color: var(--ws-text-3); font-size: 13px; font-weight: 500; }
 
 .block { display: grid; gap: 8px; padding-top: 14px; border-top: 1px solid var(--ws-line); }
 .block h4 { font-size: 15px; font-weight: 600; letter-spacing: -.01em; line-height: 1.35; }

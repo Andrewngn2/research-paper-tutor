@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent } from "react";
 import { buildFolderTree, wouldCreateCycle, type FolderNode, type PaperFolder } from "../lib/paper-folders";
-import { paperDisplayName } from "../lib/paper-display";
+import { formatRelativeTime, paperDisplayName } from "../lib/paper-display";
 import type { PaperSummary } from "../lib/paper-workspaces";
 import { usePaperFolders } from "./use-paper-folders";
 import { DocumentIcon, paperHref } from "./paper-library-sidebar";
@@ -157,7 +157,10 @@ export default function FolderTree({ papers, activePaperId, onViewPaper }: Props
           <Link href={paperHref(paperId)} className={styles.treeLabel} aria-current={current ? "page" : undefined} title={paper.filename}
             draggable onDragStart={(event) => dragStart(event, { kind: "paper", id: paperId })} onDragEnd={dragEnd}>
             <DocumentIcon />
-            <span className={styles.treeName}>{name.title}</span>
+            <span className={styles.treeText}>
+              <span className={styles.treeName}>{name.title}</span>
+              <span className={styles.treeMeta}>{formatRelativeTime(paper.updatedAt)}</span>
+            </span>
           </Link>
           <button type="button" className={styles.treeMore} aria-label={`Actions for ${name.title}`} aria-expanded={menu?.kind === "paper" && menu.id === paperId} onClick={() => setMenu(menu?.id === paperId ? null : { kind: "paper", id: paperId })}>⋯</button>
         </div>
@@ -205,7 +208,7 @@ export default function FolderTree({ papers, activePaperId, onViewPaper }: Props
             {editing?.mode === "create" && editing.parentId === folder.id && editRow(depth + 1)}
             {node.children.map((child) => folderRow(child, depth + 1))}
             {node.paperIds.map((paperId) => paperRow(paperId, depth + 1))}
-            {count === 0 && !(editing?.mode === "create" && editing.parentId === folder.id) && <li className={styles.treeEmpty} style={{ "--depth": depth + 1 } as CSSProperties}>Empty — drag papers here</li>}
+            {count === 0 && !(editing?.mode === "create" && editing.parentId === folder.id) && <li className={styles.treeEmpty} style={{ "--depth": depth + 1 } as CSSProperties}>Drag papers here</li>}
           </ul>
         )}
       </li>
@@ -216,7 +219,7 @@ export default function FolderTree({ papers, activePaperId, onViewPaper }: Props
     <section className={styles.tree} aria-labelledby="files-heading">
       <div className={styles.treeHeader} data-drop={dropTarget === "root" || undefined}
         onDragOver={(event) => dragOver(event, "root")} onDragLeave={() => setDropTarget(null)} onDrop={(event) => drop(event, null)}>
-        <p className={styles.sidebarLabel} id="files-heading">Files</p>
+        <p className={styles.sidebarLabel} id="files-heading">Papers</p>
         <button type="button" className={styles.treeAdd} aria-label="New folder" title="New folder" disabled={tree.status !== "ready"} onClick={() => startCreate(null)}>
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.8 3.5h4.3l1.4 1.6h6.7v7.4H1.8zM8 7v4M6 9h4" /></svg>
         </button>
@@ -230,7 +233,7 @@ export default function FolderTree({ papers, activePaperId, onViewPaper }: Props
       </ul>
       {dragging && <div className={styles.treeRootDrop} data-drop={dropTarget === "root-bottom" || undefined}
         onDragOver={(event) => dragOver(event, "root-bottom")} onDragLeave={() => setDropTarget(null)} onDrop={(event) => drop(event, null)}>Drop here to unfile</div>}
-      {papers.length === 0 && tree.folders.length === 0 && tree.status === "ready" && <p className={styles.sidebarNote}>Create a folder, then drag papers into it.</p>}
+      {papers.length === 0 && tree.folders.length === 0 && tree.status === "ready" && <p className={styles.sidebarNote}>Papers you open appear here. Drag them into folders to group them.</p>}
     </section>
   );
 }

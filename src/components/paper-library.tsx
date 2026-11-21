@@ -39,7 +39,7 @@ export default function PaperLibrary({ papers, attempts, attemptsReady, loading,
       {!loading && !error && papers.length === 0 && (
         <div className={styles.emptyState}>
           <p>No papers yet.</p>
-          <Link className={styles.generateButton} href="/dashboard">Explore your first paper <span className={styles.arrowIcon} aria-hidden="true">→</span></Link>
+          <Link className={styles.generateButton} href="/dashboard">Explore your first paper</Link>
         </div>
       )}
       {normalized && matches.length === 0 && <p className={styles.sidebarNote} role="status">No papers match “{query.trim()}”.</p>}

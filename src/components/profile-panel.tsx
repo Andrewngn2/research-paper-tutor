@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import type { ActivityCalendar } from "../lib/activity";
 import { createAuthBrowserClient } from "../lib/supabase-auth";
 import ActivityTracker from "./activity-tracker";
+import CountUp from "./motion/count-up";
 import styles from "./paper-upload.module.css";
 
 type Props = {
@@ -29,12 +30,13 @@ export default function ProfilePanel({ calendar, papersSaved, attemptsLoading, a
   }, []);
 
   const ready = !attemptsLoading && !attemptsError;
-  const stats = [
+  const plural = (count: number) => ` day${count === 1 ? "" : "s"}`;
+  const stats: { label: string; value: number | null; suffix?: string }[] = [
     { label: "Answers", value: calendar.total },
     { label: "Active days", value: calendar.activeDays },
-    { label: "Current streak", value: `${calendar.currentStreak} day${calendar.currentStreak === 1 ? "" : "s"}` },
-    { label: "Longest streak", value: `${calendar.longestStreak} day${calendar.longestStreak === 1 ? "" : "s"}` },
-    { label: "Average score", value: calendar.averageScorePercent === null ? "—" : `${calendar.averageScorePercent}%` },
+    { label: "Current streak", value: calendar.currentStreak, suffix: plural(calendar.currentStreak) },
+    { label: "Longest streak", value: calendar.longestStreak, suffix: plural(calendar.longestStreak) },
+    { label: "Average score", value: calendar.averageScorePercent, suffix: "%" },
     { label: "Papers saved", value: papersSaved },
   ];
 
@@ -51,12 +53,12 @@ export default function ProfilePanel({ calendar, papersSaved, attemptsLoading, a
         {stats.map((stat) => (
           <div key={stat.label}>
             <dt>{stat.label}</dt>
-            <dd>{ready ? stat.value : "…"}</dd>
+            <dd>{!ready ? "…" : stat.value === null ? "—" : <CountUp to={stat.value} suffix={stat.suffix} />}</dd>
           </div>
         ))}
       </dl>
       <ActivityTracker calendar={calendar} loading={attemptsLoading} error={attemptsError} size="large" headingId="profile-activity-heading" />
-      <p className={styles.profileNote}>Answers are kept for 90 days, so activity covers the last 13 weeks.</p>
+      <p className={styles.profileNote}>Answers are kept for 90 days, so days before then show as empty.</p>
       <nav className={styles.profileLinks} aria-label="Account">
         <Link className={styles.textButton} href="/login?mode=reset">Change password</Link>
         <Link className={styles.textButton} href="/data-handling">Data and privacy</Link>

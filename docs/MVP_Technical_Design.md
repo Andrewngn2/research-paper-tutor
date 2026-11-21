@@ -86,6 +86,16 @@ Evaluate AI quality separately: grounding, useful understanding, answerability, 
 
 A single public/open sample paper should be selected by T0003, committed at `fixtures/papers/sample-paper.pdf`, and documented with its source and reuse terms. Do not add a parser, download a paper, or build a fixture suite in the planning or skeleton work. Expand fixtures only when a later ticket needs them.
 
+## Milestone 16 scope exception (owner decision, 2026-11-06)
+
+The owner approved a research workspace on top of the learning flow; see [`proposals/Research_Assistant_Architecture_Plan.md`](proposals/Research_Assistant_Architecture_Plan.md) and Milestone 16 in `Tickets.md`. Only Milestone 16 tickets may use these exceptions to the exclusions above:
+
+- **Paper-scoped retrieval:** semantic search with `pgvector` and Postgres full-text search, inside the existing Supabase database. No separate vector database.
+- **Background ingestion:** a Postgres job table with leased, idempotent steps, run in the existing Next.js functions. No queue product, separate worker service or orchestration framework.
+- **Embeddings:** an embedding call through the existing Gemini integration and usage-reservation path. No additional AI provider without a later decision.
+
+Cross-paper RAG stays excluded until Milestone 16 Phase 3 completes and its Phase 6 tickets are written. The learning flow, its stages and its AI functions are unchanged. Application code still owns progression, and the model still has no tools.
+
 ## Implementation and review
 
 Follow the one-ticket workflow in `README.md` and `AGENTS.md`. Ticket scope, dependencies, and acceptance criteria are in `docs/Tickets.md`. Implementation reports go through acceptance review before merge and the repository state is updated after merge. Architectural changes require an explicit ticket or planning decision.

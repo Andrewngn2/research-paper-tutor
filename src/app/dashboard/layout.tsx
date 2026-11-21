@@ -1,14 +1,11 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import PaperUpload from "../../components/paper-upload";
-import UsageMeter from "../../components/usage-meter";
-import AuthNav from "../../components/auth-nav";
-import BrandLogo from "../../components/brand-logo";
 import BetaInviteOnly from "../../components/beta-invite-only";
 import { betaFeedbackUrl } from "../../lib/beta-access";
 import { getAuthStatus } from "../../lib/required-auth";
+import { isResearchWorkspaceEnabled } from "../../lib/research/workspace-flag";
 
 export const dynamic = "force-dynamic";
 
@@ -26,20 +23,12 @@ export default async function DashboardLayout({ children }: { children: ReactNod
     redirect(authStatus === "unavailable" ? "/login?next=%2Fdashboard&auth=unavailable" : "/login?next=%2Fdashboard");
   }
   const feedbackUrl = betaFeedbackUrl(process.env.BETA_FEEDBACK_URL);
+  const researchEnabled = isResearchWorkspaceEnabled(process.env);
   return (
     <div className="dashboard">
       <a className="skip-link" href="#main-content">Skip to content</a>
-      <header className="dashboard-topbar">
-        <Link className="wordmark" href="/dashboard" aria-label="HUGRPT workspace">
-          <BrandLogo variant="mark" decorative />
-        </Link>
-        <nav className="dashboard-topbar-nav" aria-label="Account">
-          {feedbackUrl && <a className="beta-feedback-link" href={feedbackUrl} target="_blank" rel="noopener noreferrer">Send feedback</a>}
-          <UsageMeter />
-          <AuthNav variant="menu" />
-        </nav>
-      </header>
-      <PaperUpload />
+      {/* The sidebar holds navigation, the AI allowance and the account menu, so there is no separate top bar. */}
+      <PaperUpload feedbackUrl={feedbackUrl} researchEnabled={researchEnabled} />
       {children}
     </div>
   );
