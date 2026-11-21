@@ -1,0 +1,19 @@
+# HUGRPT
+
+> HUGRPT (https://hugrpt.com) is a web app that helps undergraduates read research papers. A student brings a paper, reads it section by section with a short guide, answers comprehension questions drawn from the paper's own text, and gets feedback graded against a rubric.
+
+The home page is public. The reading workspace requires an account.
+
+## What it does
+
+- Import a paper from an arXiv link or ID, or upload a PDF.
+- Get a short guide to each section: its goal, key ideas, and terms.
+- Read the original pages or text beside the guide and questions.
+- Answer questions in your own words, with a hint when you need one.
+- Get rubric-based feedback that names what you got and what you missed.
+- Pick up where you left off: papers, drafts, and results are saved to your account.
+
+## Pages
+
+- [Home](https://hugrpt.com/): what HUGRPT is and how it works.
+- [Paper data handling](https://hugrpt.com/data-handling): how PDFs, arXiv imports, AI requests, answers, and saved attempts are handled.

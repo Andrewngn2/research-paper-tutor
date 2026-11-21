@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import PaperUpload from "../../components/paper-upload";
 import UsageMeter from "../../components/usage-meter";
@@ -11,6 +12,9 @@ import { getAuthStatus } from "../../lib/required-auth";
 import { isResearchWorkspaceEnabled } from "../../lib/research/workspace-flag";
 
 export const dynamic = "force-dynamic";
+
+/** The workspace is private to each signed-in account, so search engines should not index it. */
+export const metadata: Metadata = { robots: { index: false, follow: false } };
 
 /**
  * Every /dashboard page shares one workspace instance. Next.js keeps a layout mounted across its child pages, so

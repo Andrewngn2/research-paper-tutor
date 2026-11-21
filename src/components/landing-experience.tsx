@@ -7,6 +7,7 @@ import BrandLogo from "./brand-logo";
 import PaperHelixScene from "./paper-helix-scene";
 import DescentOrbScene from "./descent-orb-scene";
 import DotDoor from "./dot-door";
+import GuideLinks from "./guide-links";
 import { PAPER_HELIX_ATTRIBUTION } from "../lib/paper-helix-images";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
@@ -310,6 +311,7 @@ export default function LandingExperience() {
 
       <footer className="site-footer section-shell">
         <Link className="wordmark" href="/" aria-label="HUGRPT home"><BrandLogo decorative /></Link>
+        <GuideLinks />
         <a onClick={navigateToSection} href="#home" className="text-link">Back to top <span>↑</span></a>
       </footer>
 

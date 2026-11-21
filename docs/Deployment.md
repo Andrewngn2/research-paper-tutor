@@ -18,6 +18,20 @@ This section supersedes the 2026-10-21 table below, which is kept as history.
   - The redirect allowlist includes `/auth/confirm` and `/auth/confirm?flow=recovery` on both `hugrpt.com` and `hugrpt.vercel.app`, plus older entries pending cleanup.
   - **Dashboard pitfall:** saving redirect URLs on the URL Configuration page can show, and on 2026-11-17 apparently re-saved, a stale Site URL. After changing either setting, reload the page and confirm both before trusting them.
 
+## Search discoverability
+
+The app serves `/robots.txt`, `/sitemap.xml`, `/llms.txt`, and a link-preview image at `/opengraph-image`. Every page declares `https://hugrpt.com` as its canonical address, so `www.hugrpt.com` and `hugrpt.vercel.app` are not indexed as duplicates. The home page carries schema.org JSON-LD. Three static guide pages (`/how-to-read-a-research-paper`, `/how-to-understand-an-arxiv-paper` and `/how-it-works`) carry schema.org `Article` markup and are listed in the sitemap. Add a guide by adding an entry to `CONTENT_PAGES` and a matching route. `/dashboard`, `/api/`, and `/auth/` are disallowed for crawlers, and the dashboard layout also sends `noindex`. The shared values live in `src/lib/site.ts`.
+
+Owner steps after this is deployed. Code cannot do these.
+
+1. In [Google Search Console](https://search.google.com/search-console), add a **Domain** property for `hugrpt.com`. Copy the TXT record it gives you into Cloudflare DNS for `@`, then click Verify. A Domain property covers `www` and all paths.
+2. Under **Sitemaps**, submit the full address `https://hugrpt.com/sitemap.xml`. A Domain property rejects a bare `sitemap.xml`. "Couldn't fetch" right after submitting is normal.
+3. Under **URL Inspection**, enter `https://hugrpt.com/` and choose **Request indexing**.
+4. In [Bing Webmaster Tools](https://www.bing.com/webmasters), import the site from Search Console. Bing's index also feeds several AI answer engines.
+5. Check the link preview with a social-card debugger, such as the LinkedIn Post Inspector.
+
+A Google Business Profile is meant for businesses with a physical location or service area. HUGRPT is web-only, so it is not eligible.
+
 ## Deployment record
 
 T0019 changes the intended host to Vercel. The first Git push unexpectedly became the new project's first Production deployment, even though Production branch tracking is `main`. Vercel documents that a new project's first deployment is marked Production. This deployment is restricted to Vercel team members while acceptance checks remain open. It is **not** a release of the reviewed `main` revision.
