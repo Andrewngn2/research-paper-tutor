@@ -64,6 +64,15 @@ test("the model sees paper aliases, never version, build or element IDs", () => 
   }
 });
 
+test("the math rule asks for LaTeX, never words, including when an item has no <latex> (F107)", () => {
+  assert.ok(RESEARCH_SYSTEM_INSTRUCTION.includes("never in words"));
+  assert.ok(RESEARCH_SYSTEM_INSTRUCTION.includes("When it has none, write the symbols it shows as LaTeX"));
+  assert.ok(RESEARCH_SYSTEM_INSTRUCTION.includes("copy it verbatim; never rewrite or simplify it"));
+  assert.ok(RESEARCH_SYSTEM_INSTRUCTION.includes("In block text, write every formula"));
+  assert.ok(RESEARCH_SYSTEM_INSTRUCTION.includes("Inside the JSON strings, write each LaTeX backslash as two: \\\\mu"));
+  assert.ok(RESEARCH_SYSTEM_INSTRUCTION.includes("with every symbol exactly as the item prints it (μ, π and √ stay as they are; never add $ or LaTeX)"));
+});
+
 test("rules live in systemInstruction; the request uses the T0040 schema and the depth limits", () => {
   const body = buildResearchAnswerRequest({ question: "q", pack: askPack, depth: "brief" });
   assert.equal(body.systemInstruction.parts[0].text, RESEARCH_SYSTEM_INSTRUCTION);
@@ -74,6 +83,21 @@ test("rules live in systemInstruction; the request uses the T0040 schema and the
   assert.equal(body.generationConfig.maxOutputTokens, DEPTH_LIMITS.brief.maxOutputTokens);
   assert.ok(body.contents[0].parts[0].text.includes("Use at most 4 blocks."));
   assert.ok(buildResearchUserText({ question: "q", pack: askPack, weakRetrieval: true }).includes("only weak matches"));
+});
+
+test("parseResearchAnswer rejects LaTeX broken by a single JSON backslash (F107)", () => {
+  // Gemini's JSON mode allows only valid escapes after a backslash, so a single-backslash `\mu` can come out as `\r`
+  // + "ho" (a carriage return), and `\frac` as a form feed + "rac". Those answers are invalid output, never guessed at.
+  const wrap = (text: string) => `{"outcome":"answered","blocks":[{"type":"background","text":${text}}]}`;
+  for (const broken of [String.raw`"the ratio $x = \rho/T$"`, String.raw`"density $\r_0$"`, String.raw`"value $\frac{\\pi}{2}$"`, String.raw`"angle $\theta$"`, String.raw`"$\beta$"`, String.raw`"$\nu \\neq 0$"`, String.raw`"$a \neq b$"`]) {
+    assert.throws(() => parseResearchAnswer(wrap(broken)), InvalidResearchAnswerError, broken);
+  }
+  const fine = String.raw`"escaped $\\mu/T$, $\\frac{\\pi}{\\sqrt{2}}$, $\\nu$.\nThe next line, and \nnot this one.\r\nCRLF stays."`;
+  assert.equal(parseResearchAnswer(wrap(fine)).blocks[0].text, String.raw`escaped $\mu/T$, $\frac{\pi}{\sqrt{2}}$, $\nu$.` + "\nThe next line, and \nnot this one.\r\nCRLF stays.");
+});
+
+test("the invalid-output repair asks for doubled LaTeX backslashes", () => {
+  assert.ok(buildResearchUserText({ question: "q", pack: askPack }, { kind: "invalid_output" }).includes("write each LaTeX backslash as two"));
 });
 
 test("parseResearchAnswer validates the model output", async () => {

@@ -47,7 +47,7 @@ Evidence
 - Evidence items may disagree. Never merge or resolve a disagreement: describe it and cite each side.
 
 Blocks
-- paper_claim: what the paper says. Give 1 to 3 citations. Each citation has evidenceId (an S0 or E id from this message, never a U id) and quote: an exact, contiguous copy of 12 to 400 characters of that item's text. Never paraphrase, shorten with ellipses, join or reorder quotes, and never quote from <latex>.
+- paper_claim: what the paper says. Give 1 to 3 citations. Each citation has evidenceId (an S0 or E id from this message, never a U id) and quote: an exact, contiguous copy of 12 to 400 characters of that item's text, with every symbol exactly as the item prints it (μ, π and √ stay as they are; never add $ or LaTeX). Never paraphrase, shorten with ellipses, join or reorder quotes, and never quote from <latex>.
 - interpretation: your own reasoning from the evidence, such as an inference or comparison the paper does not state. Cite the evidence it builds on, with the same quote rules.
 - background: general knowledge that is not in the evidence. It has no citations and is never presented as a finding of the paper.
 - user_note_ref: refers to the reader's note; noteIds lists U ids only.
@@ -55,7 +55,9 @@ Blocks
 
 Numbers and math
 - Every number in a paper_claim or interpretation must appear in the evidence it cites; copy numbers exactly.
-- Write math as LaTeX between $ signs, copied verbatim from an item's <latex> when it has one; never rewrite or simplify it. Do not invent derivation steps: say the step is not shown in the paper.
+- In block text, write every formula, symbol and variable as LaTeX between $ signs, never in words: $\\mu/T$, not "mu/T" or "mu divided by T". When an item has <latex>, copy it verbatim; never rewrite or simplify it. When it has none, write the symbols it shows as LaTeX, adding nothing.
+- Inside the JSON strings, write each LaTeX backslash as two: \\\\mu, \\\\frac, \\\\sqrt. A single backslash breaks the command.
+- Do not invent derivation steps: say the step is not shown in the paper.
 - Do not write evidence ids or page numbers in block text; citations carry them.
 
 Outcome
@@ -116,7 +118,7 @@ const REJECTION_TEXT: Record<CitationRejection["reason"], string> = {
 
 function repairText(repair: RepairRequest): string {
   if (repair.kind === "invalid_output") {
-    return "Your previous output did not match the required JSON structure. Return the complete answer again, following the schema exactly.";
+    return "Your previous output did not match the required JSON structure, or a LaTeX command was broken by a single backslash. Return the complete answer again, following the schema exactly, and write each LaTeX backslash as two inside JSON strings (\\\\mu, \\\\frac).";
   }
   const lines = repair.rejections.map(({ blockIndex, evidenceId, reason }) => {
     const id = EvidenceIdSchema.safeParse(evidenceId).success ? evidenceId : "an invalid id";
@@ -189,7 +191,23 @@ export class InvalidResearchAnswerError extends Error {
   }
 }
 
-/** Parses model text as JSON and validates it with {@link ResearchAnswerSchema}. */
+/**
+ * Signs that a single JSON backslash broke a LaTeX command (F107). Gemini's JSON mode allows only valid escapes after
+ * a backslash, so `\mu` can come out as a carriage return + "ho" and `\frac` as a form feed + "rac". Answer text never
+ * needs a backspace, form feed, vertical tab, lone carriage return or a tab before a letter, and a line break inside
+ * one `$…$` formula that starts `nu`, `neq` and similar is a broken `\n…` command. The answer is then invalid output
+ * (one repair call), because the intended command cannot be recovered.
+ */
+const BROKEN_CONTROL = /[\u0008\u000b\u000c]|\r(?!\n)|\t(?=[A-Za-z])/;
+const BROKEN_N_COMMAND = /\$[^$\n]*\n(?:u|abla|eq|eg|otin|exists|mid|leq|geq|ewline|onumber)(?![a-zA-Z])[^$\n]*\$/;
+
+function hasBrokenLatex(value: unknown): boolean {
+  if (typeof value === "string") return BROKEN_CONTROL.test(value) || BROKEN_N_COMMAND.test(value);
+  if (Array.isArray(value)) return value.some(hasBrokenLatex);
+  return typeof value === "object" && value !== null && Object.values(value).some(hasBrokenLatex);
+}
+
+/** Parses model text as JSON and validates it with {@link ResearchAnswerSchema}; LaTeX broken by JSON escaping is invalid. */
 export function parseResearchAnswer(raw: string): ResearchAnswer {
   let json: unknown;
   try {
@@ -199,6 +217,7 @@ export function parseResearchAnswer(raw: string): ResearchAnswer {
   }
   const parsed = ResearchAnswerSchema.safeParse(json);
   if (!parsed.success) throw new InvalidResearchAnswerError(`The answer does not match the schema: ${parsed.error.issues.map((issue) => issue.path.join(".") || "(root)").join(", ")}.`);
+  if (hasBrokenLatex(parsed.data)) throw new InvalidResearchAnswerError("The answer contains LaTeX broken by a single JSON backslash.");
   return parsed.data;
 }
 

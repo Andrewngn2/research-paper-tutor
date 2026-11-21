@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
+import { mathToPlainText } from "../../lib/math-segments";
 import type { IngestionStatus, LibraryPageResponse } from "../../lib/research/contracts";
 import { ingestionStatusText, isJobFinished, paperStatusText } from "./ingestion-view";
 import { isAbortError, pollUntil } from "./polling";
@@ -172,7 +173,7 @@ export default function ResearchHome() {
             {library.items.map((item) => (
               <li key={item.paperVersion.id} className={styles.libraryItem}>
                 <Link className={styles.libraryLink} href={researchPaperHref(item.paperVersion.id)}>
-                  <span className={styles.libraryTitle}>{item.paperVersion.title}</span>
+                  <span className={styles.libraryTitle}>{mathToPlainText(item.paperVersion.title)}</span>
                   <span className={styles.badge} data-state={badgeState(item)}>{paperStatusText(item.paperVersion)}</span>
                   <span className={styles.libraryMeta}>arXiv {item.paperVersion.arxivId}v{item.paperVersion.version}</span>
                 </Link>

@@ -3,6 +3,7 @@
 import { useState, type CSSProperties } from "react";
 import type { PaperWorkspace } from "../lib/paper-workspaces";
 import type { PaperLearningResults } from "../lib/paper-results";
+import { plainTitle } from "../lib/math-segments";
 import type { LearningStage } from "../lib/learning-flow";
 import { formatRelativeTime, paperDisplayName } from "../lib/paper-display";
 import styles from "./paper-upload.module.css";
@@ -89,7 +90,7 @@ export default function PaperDetailsPanel({ paper, sectionLabel, stageLabel, res
 
   const metadata = paper.metadata;
   const name = paperDisplayName(paper.filename);
-  const title = metadata?.title ?? name.title;
+  const title = metadata?.title ? plainTitle(metadata.title) : name.title;
   const authors = metadata?.authors ?? [];
   const shownAuthors = allAuthors ? authors : authors.slice(0, AUTHOR_PREVIEW);
   const published = metadata?.publishedAt ? new Date(metadata.publishedAt).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" }) : null;

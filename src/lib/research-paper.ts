@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { plainTitle } from "./math-segments.ts";
 import { splitIntoSections, type PaperSection } from "./paper-sections.ts";
 
 export const MAX_RESEARCH_TEXT = 1_000_000;
@@ -24,13 +25,15 @@ export type ResearchPaper = { metadata: ResearchPaperMetadata; sections: PaperSe
 /** A common contract for local PDFs and all arXiv extraction formats. */
 export function normalizeResearchPaper(metadata: ResearchPaperMetadata, sections: Pick<PaperSection, "title" | "content">[]): ResearchPaper {
   const source = ResearchPaperMetadataSchema.parse(metadata);
-  const normalized = sections.filter((section) => section.content.trim()).map((section, index) => ({
-    id: `section-${index + 1}-${section.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 70) || "text"}`,
+  // The id and the paper text keep the source heading; only the shown title becomes plain symbols (F106).
+  const kept = sections.filter((section) => section.content.trim()).map((section) => ({ raw: section.title, heading: section.title.trim().slice(0, 200) || "Full text", content: section.content.trim() }));
+  const normalized = kept.map(({ raw, heading, content }, index) => ({
+    id: `section-${index + 1}-${raw.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 70) || "text"}`,
     order: index + 1,
-    title: section.title.trim().slice(0, 200) || "Full text",
-    content: section.content.trim(),
+    title: plainTitle(heading).slice(0, 200) || "Full text",
+    content,
   }));
-  const text = normalized.map(({ title, content }) => `${title}\n${content}`).join("\n\n");
+  const text = kept.map(({ heading, content }) => `${heading}\n${content}`).join("\n\n");
   if (!normalized.length || normalized.length > 1000 || text.length > MAX_RESEARCH_TEXT) throw new Error("The paper is empty or exceeds the extraction limit.");
   return { metadata: source, sections: normalized, text };
 }

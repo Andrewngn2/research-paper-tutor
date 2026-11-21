@@ -13,6 +13,7 @@ import { SavedAttemptSchema, attemptGradeOfRecord, findAttemptForAnswer, type Sa
 import { CheckpointChallengeResponseSchema } from "../lib/grade-challenge";
 import { CheckpointRubricEvidence, GradeChallenge, challengeErrorMessage, challengeView } from "./grade-challenge";
 import { groupAttemptsByPaper, summarizePaperAttempts } from "../lib/paper-results";
+import { plainTitle } from "../lib/math-segments";
 import { paperDisplayName } from "../lib/paper-display";
 import { createAuthBrowserClient } from "../lib/supabase-auth";
 import { emptySectionProgress, emptyWorkspaceAnswer, MAX_ORIGINAL_PDF_BYTES, PAPER_PDF_BUCKET, type WorkspaceAnswer, type PaperWorkspace } from "../lib/paper-workspaces";
@@ -698,7 +699,8 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
   }, [view.name]);
 
   const activityCalendar = buildActivityCalendar(savedAttempts, new Date(), ACTIVITY_DISPLAY_WEEKS);
-  const paperTitle = paper?.metadata?.title ?? paper?.filename ?? selectedFile?.name ?? null;
+  const rawTitle = paper?.metadata?.title ?? paper?.filename ?? selectedFile?.name ?? null;
+  const paperTitle = rawTitle === null ? null : plainTitle(rawTitle);
   const saveProblem = workspace.saveStatus === "failed" || workspace.saveStatus === "conflict";
   // "Saved" pulses once only when a save actually lands (saving → saved), not when a paper first opens already saved.
   // Adjusting state during render on a change is React's pattern for deriving from a previous value.
