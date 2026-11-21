@@ -21,12 +21,14 @@ import { generationRecoveryKey, generationRecoveryPrefix, readPendingGeneration,
 import { notifyAiUsageChanged } from "../lib/usage-events";
 import { usePaperWorkspace, readApiResponse, requireSignedInResponse } from "./use-paper-workspace";
 import PdfViewer, { type FigureAskRenderer } from "./pdf-viewer";
-import WorkspaceNav, { paperHref, paperSummaryHref, workspaceView } from "./paper-library-sidebar";
+import WorkspaceNav, { paperHref, paperSummaryHref, useModifierLabel, workspaceView } from "./paper-library-sidebar";
 import PaperSummary from "./paper-summary";
 import PaperLibrary from "./paper-library";
 import ActivityTracker from "./activity-tracker";
+import CountUp from "./motion/count-up";
+import StreamText from "./motion/stream-text";
 import ProfilePanel from "./profile-panel";
-import { buildActivityCalendar } from "../lib/activity";
+import { ACTIVITY_DISPLAY_WEEKS, buildActivityCalendar } from "../lib/activity";
 import ContinueLearning from "./continue-learning";
 import PaperDetailsPanel from "./paper-details-panel";
 import styles from "./paper-upload.module.css";
@@ -63,7 +65,7 @@ const ARXIV_PROGRESS: Record<ArxivProgress, string> = {
  * The signed-in workspace. It lives in the dashboard layout so drafts, in-flight AI requests, and a selected PDF
  * survive moving between pages; the URL decides which page (home, library, paper, results) is shown.
  */
-export default function PaperUpload() {
+export default function PaperUpload({ feedbackUrl = null, researchEnabled = false }: { feedbackUrl?: string | null; researchEnabled?: boolean }) {
   const router = useRouter();
   const pathname = usePathname();
   const view = workspaceView(pathname);
@@ -131,6 +133,8 @@ export default function PaperUpload() {
   const gradingSession = useRef(0);
   const pendingOperations = useRef(new Map<string, PendingGeneration>());
   const id = useId();
+  const modKey = useModifierLabel();
+  const [streamingGrade, setStreamingGrade] = useState<string | null>(null);
   const fileInputId = `${id}-paper`;
   const descriptionId = `${id}-description`;
   const selectionId = `${id}-selection`;
@@ -358,6 +362,8 @@ export default function PaperUpload() {
       const parsed = AnswerGradeSchema.safeParse(result);
       if (!parsed.success || parsed.data.maxScore !== question.gradingRubric.length) throw new Error("The grading result could not be read. Try grading again.");
       updateAnswer(question.id, { grade: parsed.data, gradedAnswer: answerText, gradingError: null, isGrading: false });
+      // A grade that just arrived writes its feedback out; reopening saved feedback shows it at once.
+      setStreamingGrade(question.id);
       await saveCompletedAttempt(question, answerText, parsed.data);
     } catch (gradingError) {
       if (session !== gradingSession.current) return;
@@ -691,20 +697,28 @@ export default function PaperUpload() {
     arxivInputRef.current?.focus();
   }, [view.name]);
 
-  const activityCalendar = buildActivityCalendar(savedAttempts);
+  const activityCalendar = buildActivityCalendar(savedAttempts, new Date(), ACTIVITY_DISPLAY_WEEKS);
   const paperTitle = paper?.metadata?.title ?? paper?.filename ?? selectedFile?.name ?? null;
   const saveProblem = workspace.saveStatus === "failed" || workspace.saveStatus === "conflict";
+  // "Saved" pulses once only when a save actually lands (saving → saved), not when a paper first opens already saved.
+  // Adjusting state during render on a change is React's pattern for deriving from a previous value.
+  const [lastSaveStatus, setLastSaveStatus] = useState(workspace.saveStatus);
+  const [justSaved, setJustSaved] = useState(false);
+  if (workspace.saveStatus !== lastSaveStatus) {
+    setJustSaved(lastSaveStatus === "saving" && workspace.saveStatus === "saved");
+    setLastSaveStatus(workspace.saveStatus);
+  }
   const saveLabel = workspace.saveStatus === "saved" ? "All changes saved to your account" : workspace.saveStatus === "saving" ? "Saving your progress…" : workspace.saveStatus === "conflict" ? "Conflicting saved versions" : workspace.saveStatus === "failed" ? "Save failed" : "";
 
   function renderHome() {
     return (
       <>
         <header className={styles.workspaceGreeting}>
-          <ContourMark />
-          <h1>Your research workspace</h1>
+          <h1>Which paper are you reading?</h1>
+          <p>Paste an arXiv link. You read one section at a time: a short lesson first, then questions answered from the paper itself.</p>
         </header>
         <section id="explore-paper" tabIndex={-1} className={styles.arxivInput} aria-labelledby={`${id}-arxiv-heading`}>
-          <h2 id={`${id}-arxiv-heading`} className={styles.sectionTitle}>Explore a new paper</h2>
+          <h2 id={`${id}-arxiv-heading`} className={styles.visuallyHidden}>Explore a new paper</h2>
           <form noValidate onSubmit={(event) => { event.preventDefault(); void handleArxivImport(); }}>
             <label className={styles.visuallyHidden} htmlFor={`${id}-arxiv-url`}>arXiv link or ID</label>
             <div className={styles.arxivInputRow}>
@@ -807,18 +821,23 @@ export default function PaperUpload() {
     }
     return (
       <div ref={paperLayoutRef} className={styles.paperLayout} data-reading={splitActive ? "split" : undefined}>
-        <div className={styles.paperMain}>
-        <div className={styles.workspaceHeading}>
-          <nav className={styles.breadcrumb} aria-label="Breadcrumb"><Link href="/dashboard/papers">Library</Link><span aria-hidden="true">/</span></nav>
-          <div>
+        {/* One pinned bar across the paper: which paper, where you are in it, and whether your work is saved. */}
+        <header className={styles.paperBar}>
+          <div className={styles.paperBarTitle}>
+            <nav className={styles.breadcrumb} aria-label="Breadcrumb"><Link href="/dashboard/papers">Library</Link><span aria-hidden="true">/</span></nav>
             <h2 className={styles.paperHeading}>{paperTitle ?? "Untitled paper"}</h2>
-            {paper && <Link className={styles.textButton} href={paperSummaryHref(paper.id)}>Your paper summary</Link>}
-            {paper && <button type="button" className={styles.deletePaperButton} disabled={busy || deletingPaper} onClick={() => void deleteOpenPaper(paper.id, paperTitle ?? "this paper")}>{deletingPaper ? "Deleting paper…" : "Delete paper"}</button>}
           </div>
-        </div>
+          <div className={styles.paperBarMeta}>
+            {paper && !saveProblem && saveLabel && <span key={workspace.saveStatus} className={styles.saveStatus} data-state={workspace.saveStatus} data-pulse={justSaved || undefined} aria-live="polite" title={saveLabel}><strong>{workspace.saveStatus === "saving" ? "Saving…" : "Saved"}</strong></span>}
+            {selectedSection && <p className={styles.stagePill}><span aria-hidden="true" />{STAGE_LABELS[stage]}</p>}
+            {paper && <Link className={styles.textButton} href={paperSummaryHref(paper.id)}>Summary</Link>}
+            {paper && <button type="button" className={styles.deletePaperButton} disabled={busy || deletingPaper} onClick={() => void deleteOpenPaper(paper.id, paperTitle ?? "this paper")}>{deletingPaper ? "Deleting…" : "Delete"}</button>}
+          </div>
+        </header>
+        <div className={styles.paperMain}>
         {paperDeleteError && <p role="alert" className={styles.error}>{paperDeleteError}</p>}
-        {paper && (
-          <div className={saveProblem ? styles.saveProblem : styles.saveStatus} aria-live="polite">
+        {paper && (saveProblem || workspace.saveError) && (
+          <div className={styles.saveProblem} aria-live="polite">
             {saveLabel && <strong>{saveLabel}</strong>}
             {workspace.saveError && <p role="alert">{workspace.saveError}</p>}
             {workspace.saveStatus === "failed" && <button type="button" className={styles.retryGrade} onClick={() => void workspace.flush()}>Retry saving progress</button>}
@@ -1026,7 +1045,7 @@ export default function PaperUpload() {
                                   void gradeAnswer(question, answer.draft);
                                 }}
                               >
-                                <label htmlFor={`${id}-answer-${question.id}`}>Your response</label>
+                                <label htmlFor={`${id}-answer-${question.id}`}>Your answer</label>
                                 <textarea
                                   id={`${id}-answer-${question.id}`}
                                   value={answer.draft}
@@ -1037,10 +1056,17 @@ export default function PaperUpload() {
                                     transition({ type: "ANSWER_EDITED" });
                                     updateAnswer(question.id, { draft, grade: answer.gradedAnswer === draft ? answer.grade : null, gradingError: null });
                                   }}
+                                  onKeyDown={(event) => {
+                                    if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+                                      event.preventDefault();
+                                      event.currentTarget.form?.requestSubmit();
+                                    }
+                                  }}
                                   rows={5}
-                                  placeholder="Write your response in your own words…"
+                                  placeholder="Why do you think so? Write it the way you would explain it to a friend."
                                 />
                                 <div className={styles.answerActions}>
+                                  <span className={styles.kbdHint} aria-hidden="true"><kbd>{modKey}</kbd> <kbd>↵</kbd> submits</span>
                                   <button type="submit" className={styles.submitAnswer} disabled={answer.isGrading || isCurrentGrade}>{answer.isGrading ? "Grading answer…" : isCurrentGrade ? "Feedback saved for this answer" : answer.submitted === null ? "Submit and grade" : "Grade revised answer"}</button>
                                   <span role="status" aria-live="polite" className={answer.isGrading ? styles.thinkingInline : undefined}>
                                   {answer.isGrading && <OrbDots />}
@@ -1056,7 +1082,7 @@ export default function PaperUpload() {
                                 {isCurrentGrade && answer.grade && recordGrade && (
                                   <section className={styles.gradingFeedback} aria-label="Answer feedback">
                                     <h3>Feedback · {recordGrade.score} / {recordGrade.maxScore}{challenge ? " · re-graded after your challenge" : ""}</h3>
-                                    <AnswerGradeDetails grade={recordGrade} />
+                                    <AnswerGradeDetails key={`${question.id}:${answer.gradedAnswer}`} grade={recordGrade} stream={streamingGrade === question.id && !challenge} onStreamed={() => setStreamingGrade(null)} />
                                     {challenge && <details className={styles.questionHint}>
                                       <summary>Original grade · {answer.grade.score} / {answer.grade.maxScore}</summary>
                                       <AnswerGradeDetails grade={answer.grade} />
@@ -1104,7 +1130,7 @@ export default function PaperUpload() {
                         {paperResults && paperResults.conceptsNeedingReview.length > 0 && <p><strong>Worth revisiting:</strong> {paperResults.conceptsNeedingReview.join(", ")}</p>}
                         <div className={styles.completionActions}>
                           <button type="button" className={styles.generateButton} onClick={() => { if (paper) setSynthesisPaperId(paper.id); }}>{synthesisStarted ? "Continue paper synthesis" : "Start paper synthesis"}</button>
-                          <Link className={styles.generateButton} href="/dashboard/results">See your results <span className={styles.arrowIcon} aria-hidden="true">→</span></Link>
+                          <Link className={styles.retryGrade} href="/dashboard/results">See your results</Link>
                           {paper && <Link className={styles.retryGrade} href={paperSummaryHref(paper.id)}>Your paper summary</Link>}
                           <button type="button" className={styles.retryGrade} onClick={startAnotherPaper}>Start another paper</button>
                         </div>
@@ -1157,6 +1183,13 @@ export default function PaperUpload() {
           attemptsError={attemptsError}
           pdfUrl={pdfUrl}
           onResume={resumeLearning}
+          sectionMap={learningReady ? {
+            sections,
+            currentIndex: sectionIndex,
+            stages: Object.fromEntries(sections.map(({ id: sectionId }) => [sectionId, progress.sections[sectionId]?.stage])),
+            onSelect: selectSection,
+            disabled: busy || historyLoading,
+          } : undefined}
         />
       </div>
     );
@@ -1188,8 +1221,8 @@ export default function PaperUpload() {
               <article key={group.paperId} className={styles.resultsGroup} aria-labelledby={`results-${group.paperId}`}>
                 <h2 id={`results-${group.paperId}`} className={styles.resultsPaperTitle}><Link href={paperHref(group.paperId)}>{paperDisplayName(group.filename).title}</Link></h2>
                 <dl className={styles.resultsSummary}>
-                  <div><dt>Answered</dt><dd>{summary.questionsAnswered}</dd></div>
-                  <div><dt>Average</dt><dd>{summary.averageScorePercent}%</dd></div>
+                  <div><dt>Answered</dt><dd><CountUp to={summary.questionsAnswered} /></dd></div>
+                  <div><dt>Average</dt><dd><CountUp to={summary.averageScorePercent} suffix="%" /></dd></div>
                   <div><dt>Answered well</dt><dd>{summary.conceptsAnsweredWell.length ? summary.conceptsAnsweredWell.join(", ") : "None yet"}</dd></div>
                   <div><dt>Needs review</dt><dd>{summary.conceptsNeedingReview.length ? summary.conceptsNeedingReview.join(", ") : "None"}</dd></div>
                 </dl>
@@ -1221,20 +1254,24 @@ export default function PaperUpload() {
     );
   }
 
-  // The research workspace (T0053) is its own page; staying mounted keeps drafts and in-flight requests here.
-  if (view.name === "research") return null;
+  // The research workspace (T0053) renders its own page beside the sidebar. Staying mounted keeps drafts and
+  // in-flight requests here; only the sidebar shows, laid out as a column of the dashboard grid (`data-research-nav`).
+  const sidebar = <WorkspaceNav
+    view={view}
+    papers={workspace.papers}
+    loading={workspace.libraryLoading}
+    error={workspace.libraryError}
+    activePaperId={paper?.id ?? null}
+    onNewPaper={startAnotherPaper}
+    onRetry={() => void workspace.refreshLibrary()}
+    streak={{ count: activityCalendar.currentStreak, answeredToday: activityCalendar.answeredToday, loading: attemptsLoading }}
+    feedbackUrl={feedbackUrl}
+    researchEnabled={researchEnabled}
+  />;
+  if (view.name === "research") return <div className={styles.researchNav} data-research-nav="">{sidebar}</div>;
   return (
     <div className={styles.dashboardLayout}>
-      <WorkspaceNav
-        view={view}
-        papers={workspace.papers}
-        loading={workspace.libraryLoading}
-        error={workspace.libraryError}
-        activePaperId={paper?.id ?? null}
-        onNewPaper={startAnotherPaper}
-        onRetry={() => void workspace.refreshLibrary()}
-        streak={{ count: activityCalendar.currentStreak, answeredToday: activityCalendar.answeredToday, loading: attemptsLoading }}
-      />
+      {sidebar}
       <main id="main-content" tabIndex={-1} className={styles.dashboardMain}>
         <div key={view.name === "paper" || view.name === "summary" ? `${view.name}-${view.paperId}` : view.name} className={styles.viewEnter}>
           {notice && <p className={styles.saveNotice} role="status">{notice}</p>}
@@ -1295,33 +1332,21 @@ function researchSection(paper: PaperWorkspace) {
     ?? eligible.find((section) => !/front matter|reference|bibliography/i.test(section.title));
 }
 
-function AnswerGradeDetails({ grade }: { grade: AnswerGrade }) {
+/** The grade's feedback. A new grade's feedback writes itself out first; the concept lists follow once it has. */
+function AnswerGradeDetails({ grade, stream = false, onStreamed }: { grade: AnswerGrade; stream?: boolean; onStreamed?: () => void }) {
+  const [written, setWritten] = useState(!stream);
   return (<>
-    <p>{grade.feedback}</p>
-    <div className={styles.feedbackColumns}>
+    <StreamText text={grade.feedback} play={stream && !written} onDone={() => { setWritten(true); onStreamed?.(); }} />
+    {written && <div className={styles.feedbackColumns} data-settle="">
       <div><h4>Correct concepts</h4>{grade.correctConcepts.length ? <ul>{grade.correctConcepts.map((concept, index) => <li key={`correct-${index}`}>{concept}</li>)}</ul> : <p>None identified yet.</p>}</div>
       <div><h4>Missing concepts</h4>{grade.missingConcepts.length ? <ul>{grade.missingConcepts.map((concept, index) => <li key={`missing-${index}`}>{concept}</li>)}</ul> : <p>None identified.</p>}</div>
       <div><h4>Misconceptions</h4>{grade.misconceptions.length ? <ul>{grade.misconceptions.map((concept, index) => <li key={`misconception-${index}`}>{concept}</li>)}</ul> : <p>None identified.</p>}</div>
-    </div>
+    </div>}
   </>);
 }
 
 function GuideItem({ item }: { item: { text: string; sourceEvidence: string } }) {
   return <>{item.text}<details className={styles.guideEvidence}><summary>Source evidence</summary><blockquote>{item.sourceEvidence}</blockquote></details></>;
-}
-
-/** Abstract level-set contours with a descent path, echoing the landing page's gradient-descent motif. */
-function ContourMark() {
-  return (
-    <svg className={styles.contourMark} viewBox="0 0 240 120" aria-hidden="true" focusable="false">
-      <ellipse cx="170" cy="64" rx="66" ry="40" />
-      <ellipse cx="172" cy="64" rx="46" ry="27" />
-      <ellipse cx="174" cy="64" rx="27" ry="15" />
-      <ellipse cx="176" cy="64" rx="9" ry="5" />
-      <path className={styles.contourPath} d="M40 18 C 80 24, 110 38, 132 50 S 162 60, 176 64" />
-      <circle className={styles.contourPoint} cx="176" cy="64" r="2.5" />
-    </svg>
-  );
 }
 
 /** Three softly orbiting points shown only while an AI request (guide, questions, grading) is in flight. */

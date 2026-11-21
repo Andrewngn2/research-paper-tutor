@@ -24,8 +24,8 @@
 
 .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
 .primary, .secondary { min-height: 36px; padding: 6px 14px; border-radius: 8px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
-.primary { border: 1px solid var(--ws-highlight); background: var(--ws-highlight); color: var(--ws-highlight-contrast); }
-.primary:hover:not(:disabled) { background: var(--ws-highlight-hover); border-color: var(--ws-highlight-hover); }
+.primary { border: 1px solid var(--ws-ink); background: var(--ws-ink); color: var(--ws-ink-contrast); }
+.primary:hover:not(:disabled) { background: var(--ws-ink-hover); border-color: var(--ws-ink-hover); }
 .secondary { border: 1px solid var(--ws-line-strong); background: transparent; color: var(--ws-text); }
 .secondary:hover:not(:disabled) { background: var(--ws-hover); }
 .quiet { min-height: 32px; padding: 0; border: 0; background: none; color: var(--ws-danger-text); font: inherit; font-size: 13px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }

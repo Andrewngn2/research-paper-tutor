@@ -37,7 +37,7 @@ export default function ContinueLearning({ papers, attempts, attemptsReady }: Pr
                     {[formatRelativeTime(saved.updatedAt), attemptsReady && latest ? `${paperAttempts.length} answer${paperAttempts.length === 1 ? "" : "s"} · ${latest.section.title}` : null].filter(Boolean).join(" · ")}
                   </span>
                 </span>
-                <span className={styles.rowAction}>Resume <span className={styles.arrowIcon} aria-hidden="true">→</span></span>
+                <span className={styles.rowAction}>Resume</span>
               </Link>
             </li>
           );

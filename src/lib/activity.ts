@@ -19,6 +19,8 @@ export type ActivityCalendar = {
 
 /** Answers are kept for 90 days, so 13 weeks covers everything the server can return. */
 export const ACTIVITY_WEEKS = 13;
+/** The calendar shows a full year, GitHub-style. Days past the 90-day retention simply show as empty. */
+export const ACTIVITY_DISPLAY_WEEKS = 53;
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 

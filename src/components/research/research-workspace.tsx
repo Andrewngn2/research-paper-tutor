@@ -213,7 +213,7 @@ export default function ResearchWorkspace({ paperVersionId }: { paperVersionId: 
   return (
     <main id="main-content" tabIndex={-1} className={styles.page}>
       <header className={styles.paperHeader}>
-        <p className={styles.eyebrow}><Link className={styles.textButton} href="/dashboard/research">Research papers</Link></p>
+        <nav className={styles.breadcrumb} aria-label="Breadcrumb"><Link href="/dashboard/research">Research</Link><span aria-hidden="true">/</span></nav>
         <h1 className={styles.title}>{version.title}</h1>
         <p className={styles.meta}>
           {loaded.authors.length > 0 && <>{loaded.authors.join(", ")} · </>}
@@ -241,8 +241,9 @@ export default function ResearchWorkspace({ paperVersionId }: { paperVersionId: 
       <p className={styles.visuallyHidden} role="status" aria-live="polite">{jumpMessage ?? ""}</p>
       {jumpMessage && <p className={styles.warning}>{jumpMessage} <button type="button" className={styles.textButton} onClick={() => setJumpMessage(null)}>Dismiss</button></p>}
       <div ref={layoutRef} className={styles.split} data-layout={wide ? "wide" : "stacked"}>
-        <SplitReader pane={wide ? viewerPanel : null} dividerLabel="Resize the PDF and chat panels">
-          {wide ? chat : <>{viewerPanel}{chat}</>}
+        {/* The conversation sits in the middle, beside the sidebar; the PDF is on the right. */}
+        <SplitReader pane={wide ? viewerPanel : null} paneSide="end" storageKey="rpt.researchSplitWidth" dividerLabel="Resize the chat and PDF panels">
+          {wide ? chat : <>{chat}{viewerPanel}</>}
         </SplitReader>
       </div>
     </main>

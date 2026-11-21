@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import { animate } from "animejs";
+import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from "react";
+import { prefersReducedMotion } from "./motion/reduced-motion";
 import styles from "./learning-toolbar.module.css";
 
 type Mode = "guide" | "questions";
@@ -34,6 +36,41 @@ type Props = {
 export default function LearningToolbar({ sections, sectionIndex, onSelectSection, disabled, mode, onModeChange, originalOpen, originalId, onToggleOriginal, passageOpen, onTogglePassage, passageId, onOpenOutline, onOpenSynthesis, synthesisLabel, onOpenOrientation, menu }: Props) {
   const id = useId();
   const menuRef = useRef<HTMLDetailsElement>(null);
+  const modesRef = useRef<HTMLDivElement>(null);
+  const thumbRef = useRef<HTMLSpanElement>(null);
+  const thumbPlaced = useRef(false);
+
+  // The switch's thumb slides to the chosen mode, stretching about 12% while it travels (it reads as being pulled),
+  // then settles back to its size. It eases in and out because it moves across the control; it never bounces.
+  useLayoutEffect(() => {
+    const group = modesRef.current;
+    const thumb = thumbRef.current;
+    const target = group?.querySelector<HTMLElement>('button[aria-pressed="true"]');
+    if (!group || !thumb || !target) return;
+    const x = target.offsetLeft;
+    thumb.style.width = `${target.offsetWidth}px`;
+    if (!thumbPlaced.current || prefersReducedMotion()) {
+      thumb.style.transform = `translateX(${x}px)`;
+      thumbPlaced.current = true;
+      return;
+    }
+    animate(thumb, { translateX: x, scaleX: [1, 1.12, 1], duration: 260, ease: "inOutCubic" });
+  }, [mode]);
+
+  // The buttons share the toolbar's width on small screens, so keep the thumb under the chosen one when it resizes.
+  useEffect(() => {
+    const group = modesRef.current;
+    if (!group) return;
+    const observer = new ResizeObserver(() => {
+      const thumb = thumbRef.current;
+      const target = group.querySelector<HTMLElement>('button[aria-pressed="true"]');
+      if (!thumb || !target) return;
+      thumb.style.width = `${target.offsetWidth}px`;
+      thumb.style.transform = `translateX(${target.offsetLeft}px)`;
+    });
+    observer.observe(group);
+    return () => observer.disconnect();
+  }, []);
   const current = sections[sectionIndex];
   const previous = sectionIndex > 0 ? sections[sectionIndex - 1] : null;
   const next = sectionIndex >= 0 && sectionIndex < sections.length - 1 ? sections[sectionIndex + 1] : null;
@@ -54,6 +91,11 @@ export default function LearningToolbar({ sections, sectionIndex, onSelectSectio
   }, []);
 
   return <div className={styles.toolbar}>
+    {/* Where you are in the paper: one segment per section, the current one in highlighter. The "n of N" count says
+        the same thing to assistive technology. */}
+    <div className={styles.track} aria-hidden="true">
+      {sections.map((section, index) => <span key={section.id} data-state={index < sectionIndex ? "past" : index === sectionIndex ? "current" : undefined} />)}
+    </div>
     <div className={styles.section}>
       <button type="button" className={styles.iconButton} disabled={disabled || !previous} aria-label={previous ? `Previous section: ${previous.title}` : "No previous section"} onClick={() => previous && onSelectSection(previous.id)}>
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" /></svg>
@@ -71,7 +113,8 @@ export default function LearningToolbar({ sections, sectionIndex, onSelectSectio
       <span className={styles.count}>{Math.max(sectionIndex + 1, 1)} of {sections.length}</span>
     </div>
 
-    <div className={styles.modes} role="group" aria-label="Learning mode">
+    <div ref={modesRef} className={styles.modes} role="group" aria-label="Learning mode">
+      <span ref={thumbRef} className={styles.modeThumb} aria-hidden="true" />
       <button type="button" aria-pressed={mode === "guide"} onClick={() => onModeChange("guide")}>Lesson</button>
       <button type="button" aria-pressed={mode === "questions"} onClick={() => onModeChange("questions")}>Checkpoint</button>
     </div>
@@ -79,23 +122,23 @@ export default function LearningToolbar({ sections, sectionIndex, onSelectSectio
     <div className={styles.extras}>
       <button type="button" className={styles.textToggle} disabled={disabled} onClick={onOpenOutline}>
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h1M2.5 8h1M2.5 12h1M6 4h7.5M6 8h7.5M6 12h7.5" /></svg>
-        Outline
+        <span className={styles.label}>Outline</span>
       </button>
       {onOpenSynthesis && <button type="button" className={styles.textToggle} disabled={disabled} aria-label={synthesisLabel ? `Synthesis: ${synthesisLabel}` : "Synthesis"} onClick={onOpenSynthesis}>
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3.5h10M3 6.5h10M3 9.5h6M3 12.5h4M11 10.5l1.5 1.5 2.5-3" /></svg>
-        Synthesis
+        <span className={styles.label}>Synthesis</span>
       </button>}
       <button type="button" className={styles.textToggle} disabled={disabled} onClick={onOpenOrientation}>
         <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" /><path d="M8 7.5v4M8 4.8v.4" /></svg>
-        Before you read
+        <span className={styles.label}>Before you read</span>
       </button>
       {passageOpen !== undefined && onTogglePassage && <button type="button" className={styles.textToggle} aria-expanded={passageOpen} aria-controls={passageOpen ? passageId : undefined} onClick={onTogglePassage}>
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12v10H2zM8 3v10M4 6h2.5M4 8.5h2.5" /></svg>
-        Passage
+        <span className={styles.label}>Passage</span>
       </button>}
       <button type="button" className={styles.textToggle} aria-expanded={originalOpen} aria-controls={originalId} onClick={onToggleOriginal}>
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 1.5h5.5L12.5 4.5v10h-8.5zM9.5 1.5v3h3M6 8h4.5M6 10.5h4.5" /></svg>
-        {originalOpen ? "Hide original paper" : "Original paper"}
+        <span className={styles.label}>{originalOpen ? "Hide original paper" : "Original paper"}</span>
       </button>
       <details ref={menuRef} className={styles.menu}>
         <summary aria-label="Saved versions and regeneration"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="3.5" cy="8" r="1.2" /><circle cx="8" cy="8" r="1.2" /><circle cx="12.5" cy="8" r="1.2" /></svg></summary>

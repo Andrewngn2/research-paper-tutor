@@ -1,7 +1,8 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type Ref, type RefObject } from "react";
+import { animate, stagger } from "animejs";
+import { useEffect, useEffectEvent, useId, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 import { z } from "zod";
 import { FigureAnswerSchema, inspectPngBase64, toFigureHistoryEntry, type FigureAnswer, type FigureQuestionRequest } from "../lib/figure-questions";
 import { DailyUsageSchema, type DailyUsage } from "../lib/ai-usage-policy";
@@ -14,6 +15,12 @@ import { AI_USAGE_EVENT, notifyAiUsageChanged } from "../lib/usage-events";
 import { ContentFlag } from "./content-flag";
 import { formatResetTime } from "./usage-meter";
 import { readApiResponse } from "./use-paper-workspace";
+import AgentMark from "./agent-mark";
+import StreamText from "./motion/stream-text";
+import { useStreamReplay, type StreamPhase } from "./motion/use-stream-replay";
+import { useStickToBottom } from "./motion/use-stick-to-bottom";
+import ShinyText from "./motion/shiny-text";
+import { prefersReducedMotion } from "./motion/reduced-motion";
 import styles from "./reader-questions.module.css";
 
 type Context = ReaderQuestionRequest["context"];
@@ -22,7 +29,7 @@ export type FollowUpContext = { kind: "lesson-choice" | "checkpoint"; label: str
 export type ReaderQuestionTarget = { paperId: string; sectionId: string };
 type SaveEntry = (entry: ReaderQuestionEntry, target: ReaderQuestionTarget) => void;
 
-const RECENT_COUNT = 3;
+const RECENT_COUNT = 4;
 const HIGHLIGHT_CONTEXT: NonNullable<Context> = { kind: "highlight", label: "Highlighted passage" };
 /** Rough width of the floating button, so it never hangs past the passage's right edge. */
 const FLOAT_WIDTH = 136;
@@ -135,58 +142,119 @@ function submitOnShortcut(event: KeyboardEvent<HTMLTextAreaElement>, submit: () 
   if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) { event.preventDefault(); submit(); }
 }
 
-function AnswerView({ entry }: { entry: ReaderQuestionEntry }) {
+/** The chat box sends on Enter, as chats do; Shift+Enter adds a line. Never while an IME is composing a word. */
+function sendOnEnter(event: KeyboardEvent<HTMLTextAreaElement>, submit: () => void) {
+  if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+  event.preventDefault();
+  submit();
+}
+
+/** How fast a reloaded conversation replays, relative to a new answer. */
+const REPLAY_SPEED = 1.5;
+
+/**
+ * The tutor's answer. While `streaming`, the text writes itself out first; the sources and notes settle in after it,
+ * and `onFinished` fires once everything is shown.
+ */
+function AnswerView({ entry, streaming = false, speed = 1, onFinished }: { entry: ReaderQuestionEntry; streaming?: boolean; speed?: number; onFinished?: () => void }) {
   const { answer, figure } = entry;
+  const [textDone, setTextDone] = useState(!streaming);
+  const restRef = useRef<HTMLDivElement>(null);
+  const notifyFinished = useEffectEvent(() => onFinished?.());
+  // Once the text is out, the details settle in one after another, then the turn is finished.
+  useEffect(() => {
+    if (!streaming || !textDone) return;
+    const node = restRef.current;
+    const pieces = node ? node.querySelectorAll("[data-rise]") : [];
+    if (!node || pieces.length === 0 || prefersReducedMotion()) { notifyFinished(); return; }
+    const animation = animate(pieces, { opacity: [0, 1], translateY: [6, 0], duration: 320 / speed, delay: stagger(60 / speed), ease: "outCubic", onComplete: () => notifyFinished() });
+    return () => { animation.pause(); };
+  }, [streaming, textDone, speed]);
   const notCovered = figure ? "This section's text doesn't discuss that directly." : "This section doesn't cover that directly.";
   return <div className={styles.answer}>
     {answer.notInSection && <p className={styles.notice}>{answer.paperEvidence.length > 0 ? "This section only partly covers that." : notCovered}</p>}
-    <p>{answer.answer}</p>
-    {figure && <div className={styles.group}>
+    <StreamText className={styles.answerText} text={answer.answer} play={streaming} speed={speed} onDone={() => setTextDone(true)} />
+    {textDone && <div ref={restRef} className={styles.answerRest}>
+    {figure && <div className={styles.group} data-rise="">
       <p className={styles.kicker}>Read from the figure</p>
       <p>{figure.fromImage}</p>
     </div>}
-    {answer.paperEvidence.length > 0 && <div className={styles.group}>
-      <p className={styles.kicker}>From the paper</p>
-      {answer.paperEvidence.map((item, index) => <figure key={index} className={styles.evidence}>
-        <blockquote>{item.quote}</blockquote>
-        {item.explanation && <figcaption>{item.explanation}</figcaption>}
-      </figure>)}
+    {answer.paperEvidence.length > 0 && <div className={styles.sources} data-rise="">
+      <p className={styles.kicker}>{answer.paperEvidence.length === 1 ? "Source in the paper" : `${answer.paperEvidence.length} sources in the paper`}</p>
+      <ol>
+        {answer.paperEvidence.map((item, index) => <li key={index} className={styles.evidence}>
+          <span className={styles.sourceIndex} aria-hidden="true">{index + 1}</span>
+          <figure>
+            <blockquote>{item.quote}</blockquote>
+            {item.explanation && <figcaption>{item.explanation}</figcaption>}
+          </figure>
+        </li>)}
+      </ol>
     </div>}
-    {answer.background !== null && <div className={styles.background}>
-      <p className={styles.kicker}>General background — not from the paper</p>
+    {answer.background !== null && <div className={styles.background} data-rise="">
+      <p className={styles.kicker}>General background, not from the paper</p>
       <p>{answer.background}</p>
+    </div>}
     </div>}
   </div>;
 }
 
-function EntryView({ entry, articleRef }: { entry: ReaderQuestionEntry; articleRef?: Ref<HTMLElement> }) {
-  return <article ref={articleRef} tabIndex={articleRef ? -1 : undefined} className={styles.entry}>
-    <p className={styles.entryQuestion}>{entry.question}</p>
-    {entry.figure && <p className={styles.note}>{`Asked about a region of PDF page ${entry.figure.page}`}</p>}
-    {entry.context && <p className={styles.note}>{entry.context.kind === "lesson-choice" ? "Asked after a lesson question" : entry.context.kind === "checkpoint" ? "Asked after checkpoint feedback" : "Asked about highlighted text"}</p>}
-    {entry.selection && <blockquote className={styles.selection}>{entry.selection}</blockquote>}
-    <AnswerView entry={entry} />
+function contextNote(entry: ReaderQuestionEntry) {
+  if (entry.figure) return `About a region of PDF page ${entry.figure.page}`;
+  if (!entry.context) return null;
+  return entry.context.kind === "lesson-choice" ? "After a lesson question" : entry.context.kind === "checkpoint" ? "After checkpoint feedback" : null;
+}
+
+/** Your message: what you asked, with the highlighted text it was about. */
+function UserTurn({ question, selection, note }: { question: string; selection: string | null; note: string | null }) {
+  return <div className={styles.userTurn}>
+    {note && <p className={styles.turnNote}>{note}</p>}
+    {selection && <blockquote className={styles.selection}>{selection}</blockquote>}
+    <p className={styles.bubble}>{question}</p>
+  </div>;
+}
+
+/**
+ * One exchange: your question, then the tutor's answer with the paper's own words as numbered sources.
+ * `phase` comes from the conversation's replay: waiting turns are not drawn yet, the streaming one writes itself out.
+ */
+function EntryView({ entry, phase = "done", speed = 1, onFinished }: { entry: ReaderQuestionEntry; phase?: StreamPhase; speed?: number; onFinished?: () => void }) {
+  if (phase === "waiting") return null;
+  const streaming = phase === "streaming";
+  return <article className={styles.turn} data-streaming={streaming || undefined} aria-label={`Question: ${entry.question}`}>
+    <UserTurn question={entry.question} selection={entry.selection} note={contextNote(entry)} />
+    <div className={styles.agentTurn}>
+      <AgentMark />
+      <div className={styles.agentBody}>
+        <AnswerView entry={entry} streaming={streaming} speed={speed} onFinished={onFinished} />
+        {!streaming && <AnswerFlag entry={entry} />}
+      </div>
+    </div>
   </article>;
 }
 
-/** Kept outside the answer's article and any live region, so opening it doesn't re-announce the answer. */
+/** Kept apart from the answer text, so opening it doesn't re-announce the answer. */
 function AnswerFlag({ entry }: { entry: ReaderQuestionEntry }) {
-  return <div className={styles.flag}><ContentFlag itemKind="reader_answer" sourceId={entry.id} label="answer" /></div>;
+  return <div className={styles.flag} aria-live="off"><ContentFlag itemKind="reader_answer" sourceId={entry.id} label="answer" /></div>;
 }
 
-function History({ entries, firstRef }: { entries: ReaderQuestionEntry[]; firstRef?: Ref<HTMLElement> }) {
-  const id = useId();
-  const recent = entries.slice(0, RECENT_COUNT);
-  const earlier = entries.slice(RECENT_COUNT);
-  return <section className={styles.history} aria-labelledby={`${id}-history`}>
-    <h4 id={`${id}-history`} className={styles.title}>Your questions</h4>
-    <ol className={styles.entries}>{recent.map((entry, index) => <li key={entry.id}><EntryView entry={entry} articleRef={index === 0 ? firstRef : undefined} /><AnswerFlag entry={entry} /></li>)}</ol>
-    {earlier.length > 0 && <details className={styles.earlier}>
-      <summary>Show earlier questions ({earlier.length})</summary>
-      <ol className={styles.entries}>{earlier.map((entry) => <li key={entry.id}><EntryView entry={entry} /><AnswerFlag entry={entry} /></li>)}</ol>
-    </details>}
-  </section>;
+/** Shown while the tutor reads the section to answer. */
+function PendingTurn({ question, selection, sectionTitle }: { question: string; selection: string | null; sectionTitle: string }) {
+  return <div className={styles.turn}>
+    <UserTurn question={question} selection={selection} note={null} />
+    <div className={styles.agentTurn}>
+      <AgentMark />
+      <p className={styles.thinking} role="status"><ShinyText>{`Reading “${sectionTitle}”…`}</ShinyText></p>
+    </div>
+  </div>;
 }
+
+/** Starting points for an empty conversation. Choosing one fills the box; nothing is sent until you send it. */
+const SUGGESTIONS = [
+  "Summarize this section in two sentences.",
+  "Explain the hardest term here in plain words.",
+  "What evidence supports the main claim?",
+];
 
 type RememberedSelection = { text: string; range: Range };
 type LiveSelection = { text: string; position: { top: number; left: number } | null };
@@ -224,7 +292,10 @@ function floatPosition(remembered: RememberedSelection, passage: HTMLElement, ro
 /** Keeps a press on the control from clearing the native selection (mouse and touch). */
 function keepSelection(event: { preventDefault: () => void }) { event.preventDefault(); }
 
-/** Ask about the section, or about text highlighted in its passage, plus the section's saved questions. */
+/**
+ * A conversation with the tutor about this section. Earlier questions read top to bottom like a chat, the box to
+ * ask stays at the foot, and text highlighted in the passage can be attached to a question.
+ */
 export function ReaderQuestions({ paperId, section, history, onSave, passageRef, collapsible = false }: {
   paperId: string; section: SelectedSection; history: ReaderQuestionEntry[]; onSave: SaveEntry; passageRef: RefObject<HTMLElement | null>;
   /** In the side-by-side pane: start as a compact bar so the passage keeps most of the height. */
@@ -233,6 +304,7 @@ export function ReaderQuestions({ paperId, section, history, onSave, passageRef,
   const id = useId();
   const rootRef = useRef<HTMLElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const threadRef = useRef<HTMLDivElement>(null);
   // The last valid passage selection. A touch tap on a button can clear the native selection before `click`, so the ask uses this.
   const remembered = useRef<RememberedSelection | null>(null);
   const [question, setQuestion] = useState("");
@@ -241,13 +313,19 @@ export function ReaderQuestions({ paperId, section, history, onSave, passageRef,
   const [open, setOpen] = useState(!collapsible);
   const [focusRequest, setFocusRequest] = useState(0);
   const [tooLong, setTooLong] = useState(false);
-  const [added, setAdded] = useState("");
-  // After a successful ask, focus moves to the new first history entry once it has rendered.
-  const focusEntryId = useRef<string | null>(null);
-  const firstEntryRef = useRef<HTMLElement>(null);
+  const [asking, setAsking] = useState<{ question: string; selection: string | null } | null>(null);
+  const [freshId, setFreshId] = useState<string | null>(null);
+  const [showEarlier, setShowEarlier] = useState(false);
+  // Every opening of the conversation replays it, as a chat does when it loads.
+  const [openings, setOpenings] = useState(0);
   const usage = useAiAllowance();
   const { pending, error, ask } = useAsk(paperId, section, onSave);
   const exhausted = allowanceMessage(usage);
+  // History arrives newest first; a conversation reads oldest first.
+  const thread = [...history].reverse();
+  const hidden = showEarlier ? 0 : Math.max(0, thread.length - RECENT_COUNT);
+  const visible = thread.slice(hidden);
+  const replay = useStreamReplay(visible.map(({ id }) => id), openings);
 
   useEffect(() => {
     const passage = passageRef.current;
@@ -290,26 +368,25 @@ export function ReaderQuestions({ paperId, section, history, onSave, passageRef,
   // Focus after the box has rendered, since attaching can first expand it.
   useEffect(() => { if (focusRequest) inputRef.current?.focus(); }, [focusRequest]);
 
-  useEffect(() => {
-    if (focusEntryId.current && history[0]?.id === focusEntryId.current) {
-      firstEntryRef.current?.focus();
-      focusEntryId.current = null;
-    }
-    // `added` changes on success, so this re-runs even if the history rendered first.
-  }, [added, history]);
+
+  // While text streams in, stay pinned to the bottom, unless you have scrolled up to read something earlier.
+  useStickToBottom(threadRef, open);
 
   async function submit() {
-    if (exhausted) return;
-    setAdded("");
-    const entry = await ask(question, attached, attached ? HIGHLIGHT_CONTEXT : null);
-    // Show the new answer, or the error, even if the box was collapsed while waiting.
+    const text = clampReaderQuestion(question);
+    if (exhausted || !text || pending) return;
+    const selection = attached;
+    // A new question finishes any replay at once, so the new exchange is the one that streams.
+    replay.skip();
+    setAsking({ question: text, selection });
+    setQuestion("");
+    setAttached(null);
+    const entry = await ask(text, selection, selection ? HIGHLIGHT_CONTEXT : null);
+    setAsking(null);
     setOpen(true);
-    if (entry) {
-      setQuestion("");
-      setAttached(null);
-      setAdded("Answer added to Your questions.");
-      focusEntryId.current = entry.id;
-    }
+    if (entry) setFreshId(entry.id);
+    else { setQuestion(text); setAttached(selection); }
+    inputRef.current?.focus();
   }
 
   /** Attaches the remembered selection, then forgets it so the floating button goes away. */
@@ -323,12 +400,17 @@ export function ReaderQuestions({ paperId, section, history, onSave, passageRef,
     setFocusRequest((count) => count + 1);
   }
 
+  function suggest(text: string) {
+    setQuestion(text);
+    setFocusRequest((count) => count + 1);
+  }
+
   const selectedChip = live && live.text !== attached
     ? <button type="button" className={styles.chip} data-uses-selection="" onPointerDown={keepSelection} onMouseDown={keepSelection} onClick={attachRemembered}>Use selected text</button>
     : null;
+  const empty = thread.length === 0 && !asking;
 
-  return <section ref={rootRef} className={`${styles.root} ${collapsible ? styles.inPane : ""}`} data-open={open || undefined} aria-labelledby={`${id}-title`}>
-    {tooLong && <p className={styles.note}>{`Select a shorter passage (up to ${SELECTION_MAX.toLocaleString("en-US")} characters) to ask about it.`}</p>}
+  return <section ref={rootRef} className={`${styles.root} ${styles.chat} ${collapsible ? styles.inPane : ""}`} data-open={open || undefined} aria-labelledby={`${id}-title`}>
     {live?.position && <button
       type="button"
       className={styles.float}
@@ -339,43 +421,62 @@ export function ReaderQuestions({ paperId, section, history, onSave, passageRef,
       onClick={attachRemembered}
     >Ask about this</button>}
     {collapsible && <div className={styles.bar}>
-      <button type="button" className={styles.barToggle} aria-expanded={open} aria-controls={open ? `${id}-body` : undefined} onClick={() => setOpen((value) => !value)}>
-        <span id={`${id}-title`}>Ask a question</span>
-        {history.length > 0 && <span className={styles.barCount}> · {history.length} saved</span>}
+      <button type="button" className={styles.barToggle} aria-expanded={open} aria-controls={open ? `${id}-body` : undefined} onClick={() => { if (!open) setOpenings((count) => count + 1); setOpen((value) => !value); }}>
+        <AgentMark />
+        <span id={`${id}-title`}>Ask the tutor</span>
+        {history.length > 0 && <span className={styles.barCount}>{history.length} question{history.length === 1 ? "" : "s"}</span>}
         <span className={styles.chevron} aria-hidden="true" />
       </button>
       {!open && selectedChip}
     </div>}
     {open && <div id={`${id}-body`} className={styles.body}>
-      <div className={styles.card}>
-        {!collapsible && <h4 id={`${id}-title`} className={styles.title}>Ask about this section</h4>}
-        <p className={styles.note}>Highlight words in the passage to ask about them, or type any question about this section.</p>
+      {!collapsible && <header className={styles.chatHead}>
+        <AgentMark />
+        <div>
+          <h4 id={`${id}-title`} className={styles.title}>Ask the tutor</h4>
+          <p className={styles.note}>{`Answers come from “${section.title}” and quote it.`}</p>
+        </div>
+      </header>}
+      <div ref={threadRef} className={styles.thread} role="log" aria-label={`Conversation about ${section.title}`}>
+        {replay.replaying && visible.length > 1 && <button type="button" className={styles.skipReplay} onClick={replay.skip}>Show all</button>}
+        {hidden > 0 && <button type="button" className={styles.earlierButton} onClick={() => { replay.markShown(thread.slice(0, hidden).map(({ id: entryId }) => entryId)); setShowEarlier(true); }}>{`Show ${hidden} earlier question${hidden === 1 ? "" : "s"}`}</button>}
+        {empty && <div className={styles.empty}>
+          <p>Ask anything about this section, or highlight words in the passage and ask about them.</p>
+          <div className={styles.suggestions}>{SUGGESTIONS.map((text) => <button key={text} type="button" className={styles.suggestion} onClick={() => suggest(text)}>{text}</button>)}</div>
+        </div>}
+        {visible.map((entry) => <EntryView key={entry.id} entry={entry} phase={replay.phaseOf(entry.id)} speed={entry.id === freshId ? 1 : REPLAY_SPEED} onFinished={() => replay.finish(entry.id)} />)}
+        {asking && <PendingTurn question={asking.question} selection={asking.selection} sectionTitle={section.title} />}
+      </div>
+      {tooLong && <p className={styles.note}>{`Select a shorter passage (up to ${SELECTION_MAX.toLocaleString("en-US")} characters) to ask about it.`}</p>}
+      {error && <p className={styles.error} role="alert">{error}</p>}
+      {exhausted && <p className={styles.note} role="status">{exhausted}</p>}
+      <form className={styles.composer} onSubmit={(event) => { event.preventDefault(); void submit(); }}>
         {attached && <div className={styles.attached}>
           <blockquote className={styles.selection}>{attached}</blockquote>
           <button type="button" className={styles.quiet} aria-label="Remove the highlighted text from your question" onClick={() => setAttached(null)}>Remove</button>
         </div>}
         {selectedChip}
-        <label htmlFor={`${id}-question`} className={styles.fieldLabel}>Your question</label>
+        <label htmlFor={`${id}-question`} className={styles.visuallyHidden}>Your question</label>
         <textarea
           id={`${id}-question`}
           ref={inputRef}
-          className={styles.textarea}
-          rows={3}
+          className={styles.composerInput}
+          rows={1}
           maxLength={QUESTION_MAX}
-          placeholder={attached ? "What would you like to know about this text?" : "What would you like to know?"}
+          placeholder={attached ? "What would you like to know about this text?" : "Ask about this section"}
           value={question}
           readOnly={pending}
           onChange={(event) => setQuestion(event.target.value)}
-          onKeyDown={(event) => submitOnShortcut(event, () => void submit())}
+          onKeyDown={(event) => sendOnEnter(event, () => void submit())}
         />
-        {error && <p className={styles.error} role="alert">{error}</p>}
-        {exhausted && <p className={styles.note} role="status">{exhausted}</p>}
-        <div className={styles.actions}>
-          <button type="button" className={styles.primary} disabled={pending || !clampReaderQuestion(question) || exhausted !== null} onClick={() => void submit()}>{pending ? "Asking…" : "Ask"}</button>
+        <div className={styles.composerFoot}>
+          <span className={styles.hint} aria-hidden="true">↵ send · ⇧↵ new line</span>
+          <button type="submit" className={styles.send} data-pending={pending || undefined} aria-label={pending ? "Asking" : "Send question"} disabled={pending || !clampReaderQuestion(question) || exhausted !== null}>
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5" /></svg>
+            <span className={styles.sendSpin} aria-hidden="true"><i /></span>
+          </button>
         </div>
-      </div>
-      <p className={styles.visuallyHidden} role="status">{added}</p>
-      {history.length > 0 && <History entries={history} firstRef={firstEntryRef} />}
+      </form>
     </div>}
   </section>;
 }
@@ -387,6 +488,7 @@ export function AskFollowUp({ paperId, section, context, onSave }: {
   const id = useId();
   const [question, setQuestion] = useState("");
   const [latest, setLatest] = useState<ReaderQuestionEntry | null>(null);
+  const [latestShown, setLatestShown] = useState(false);
   const usage = useAiAllowance();
   const { pending, error, ask } = useAsk(paperId, section, onSave);
   const exhausted = allowanceMessage(usage);
@@ -394,7 +496,7 @@ export function AskFollowUp({ paperId, section, context, onSave }: {
   async function submit() {
     if (exhausted) return;
     const entry = await ask(question, null, context);
-    if (entry) { setQuestion(""); setLatest(entry); }
+    if (entry) { setQuestion(""); setLatestShown(false); setLatest(entry); }
   }
 
   // Not a <form>: it renders after the checkpoint article or lesson step, and a nested form would be invalid there.
@@ -416,8 +518,7 @@ export function AskFollowUp({ paperId, section, context, onSave }: {
     <div className={styles.actions}>
       <button type="button" className={styles.primary} disabled={pending || !clampReaderQuestion(question) || exhausted !== null} onClick={() => void submit()}>{pending ? "Asking…" : "Ask"}</button>
     </div>
-    {latest && <div role="status"><EntryView entry={latest} /></div>}
-    {latest && <AnswerFlag entry={latest} />}
+    {latest && <div role="status"><EntryView key={latest.id} entry={latest} phase={latestShown ? "done" : "streaming"} onFinished={() => setLatestShown(true)} /></div>}
   </div>;
 }
 
@@ -431,6 +532,7 @@ export function FigureQuestion({ paperId, section, crop, onSave, onClose }: {
   const id = useId();
   const [question, setQuestion] = useState("");
   const [latest, setLatest] = useState<ReaderQuestionEntry | null>(null);
+  const [latestShown, setLatestShown] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const inFlight = useRef(false);
@@ -449,6 +551,7 @@ export function FigureQuestion({ paperId, section, crop, onSave, onClose }: {
       const entry = toFigureHistoryEntry({ id: crypto.randomUUID(), askedAt: new Date().toISOString(), question: text, page: crop.page, answer });
       onSave(entry, target);
       setQuestion("");
+      setLatestShown(false);
       setLatest(entry);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : FALLBACK_ERROR);
@@ -484,7 +587,7 @@ export function FigureQuestion({ paperId, section, crop, onSave, onClose }: {
     </div>
     {latest && <div role="status">
       <p className={styles.note}>{`Saved to Your questions for “${section.title}”.`}</p>
-      <EntryView entry={latest} />
+      <EntryView key={latest.id} entry={latest} phase={latestShown ? "done" : "streaming"} onFinished={() => setLatestShown(true)} />
     </div>}
   </section>;
 }

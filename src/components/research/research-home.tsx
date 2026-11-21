@@ -125,14 +125,13 @@ export default function ResearchHome() {
   return (
     <main id="main-content" tabIndex={-1} className={styles.page}>
       <div className={styles.narrow}>
-        <p className={styles.eyebrow}>Research workspace</p>
-        <h1 className={styles.title}>Ask questions about an arXiv paper</h1>
-        <p className={styles.lede}>Read the original PDF and get answers that cite the exact passages they come from. When the paper doesn&apos;t say something, the answer tells you.</p>
+        <h1 className={styles.title}>Which paper do you want to question?</h1>
+        <p className={styles.lede}>Add an arXiv paper, read the original PDF, and ask the tutor anything. Every answer cites the exact passage it comes from, and says so when the paper doesn&apos;t cover something.</p>
 
         <section className={styles.homeSection} aria-labelledby={`${id}-submit`}>
-          <h2 id={`${id}-submit`} className={styles.sectionTitle}>Add a paper</h2>
+          <h2 id={`${id}-submit`} className={styles.visuallyHidden}>Add a paper</h2>
           <form noValidate onSubmit={(event) => { event.preventDefault(); void submit(); }}>
-            <label className={styles.label} htmlFor={`${id}-input`}>arXiv link or identifier</label>
+            <label className={styles.visuallyHidden} htmlFor={`${id}-input`}>arXiv link or identifier</label>
             <div className={styles.submitRow}>
               <input
                 id={`${id}-input`}

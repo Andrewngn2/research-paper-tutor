@@ -80,7 +80,6 @@ export default function AuthForm({ confirmationFailed, authUnavailable, returnTo
 
   return (
     <div className="auth-card">
-      <p className="auth-kicker">Your account</p>
       <h1>{mode === "login" ? "Welcome back." : "Begin here."}</h1>
       <p className="auth-intro">{mode === "login" ? "Log in with your email and password." : "Create an account with your email and password."}</p>
       <p className="auth-scope">HUGRPT is an invite-only beta for adults aged 18 or older. Use the email address your invitation was sent to.</p>
@@ -98,10 +97,10 @@ export default function AuthForm({ confirmationFailed, authUnavailable, returnTo
         <input id="auth-email" name="email" type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} disabled={busy || !configured} />
         <label htmlFor="auth-password">Password</label>
         <input id="auth-password" name="password" type="password" autoComplete={mode === "signup" ? "new-password" : "current-password"} required value={password} onChange={(event) => setPassword(event.target.value)} disabled={busy || !configured} />
-        <button className="auth-submit" type="submit" disabled={busy || !configured}>{busy ? "Please wait…" : mode === "login" ? "Log in" : "Create account"}<span aria-hidden="true">↗</span></button>
+        <button className="auth-submit" type="submit" disabled={busy || !configured}>{busy ? "Please wait…" : mode === "login" ? "Log in" : "Create account"}</button>
       </form>
 
-      <Link className="auth-continue" href="/login?mode=reset">Forgot your password? <span aria-hidden="true">↗</span></Link>
+      <Link className="auth-continue" href="/login?mode=reset">Forgot your password?</Link>
 
     </div>
   );

@@ -27,13 +27,19 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         </nav>
       </header>
       <main id="main-content" className="auth-main" tabIndex={-1}>
-        <section className="auth-story" aria-label="About the reading workspace">
-          <p className="auth-story-index">01 / Make sense of the paper</p>
-          <div className="auth-story-copy">
-            <h2>Ideas are better<br />when they connect.</h2>
-            <p>Read the original paper. Follow each section. Put your understanding into words.</p>
+        <section className="auth-story" aria-labelledby="auth-story-heading">
+          <h2 id="auth-story-heading">Read the paper. Then explain it.</h2>
+          <p className="auth-story-lede">Open an arXiv paper and go one section at a time: a short lesson, then questions you answer in your own words, checked against what the paper actually says.</p>
+          {/* An illustration of one checkpoint question; the real one is interactive. */}
+          <div className="auth-demo" aria-hidden="true">
+            <p className="auth-demo-passage">Instead of reading the sequence one step at a time, the model <mark>compares every position with every other position at once</mark>, so distant words can inform each other directly.</p>
+            <div className="auth-demo-dock">
+              <p className="auth-demo-meta">Question 2 of 4 / conceptual</p>
+              <p className="auth-demo-question">Why does comparing every position at once help with long sentences?</p>
+              <p className="auth-demo-field">Write it the way you would explain it to a friend.</p>
+              <p className="auth-demo-foot"><span>⌘ ↵ submits</span><span>Submit and grade</span></p>
+            </div>
           </div>
-          <p className="auth-story-foot">HUGRPT <span aria-hidden="true">↗</span></p>
         </section>
         <section className="auth-panel" aria-label="Account access">
           {params.mode === "reset"
