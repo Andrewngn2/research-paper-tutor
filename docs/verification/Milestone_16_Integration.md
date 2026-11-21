@@ -94,7 +94,7 @@ One disposable Supabase project and one Vercel preview can cover all of these. N
 - Set Preview (and later Production) values for `INGESTION_HMAC_SECRET` and `CRON_SECRET` (`openssl rand -hex 32` each) and enable Protection Bypass for Automation for the preview checks.
 - Set `RESEARCH_WORKSPACE_ENABLED=true` only where the workspace should appear.
 - Review the decisions listed in each `docs/verification/T00xx.md`; approve the production migration separately.
-- Decide F046 (NC licenses) before the product charges money, and F082 (is a 2-paper test split enough for the gate).
+- Owner decisions 2026-11-20: F105 keep hybrid retrieval; F082 accept the 2-paper test split for the beta gate; F046 keep stored NC delivery while free, and before any payments ticket move NC versions to arXiv delivery or get a legal opinion.
 
 ## Defaults applied without an explicit owner decision
 

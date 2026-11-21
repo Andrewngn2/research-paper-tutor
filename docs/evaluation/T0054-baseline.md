@@ -322,7 +322,7 @@ Notes:
 
 **Retrieval finding.** On both splits, dense-only retrieval (E1) matches or beats the shipped hybrid (E3): equal on
 dev, +4.8 pp on test. The §12.6 adoption rule says hybrid is not adopted. The gate passes with the shipped hybrid
-either way; whether to change the default is an owner decision (F105).
+either way. The owner decided on 2026-11-20 to keep hybrid (F105).
 
 ## Decisions
 
