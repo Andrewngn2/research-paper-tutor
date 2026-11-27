@@ -27,6 +27,7 @@
 /* ---------- Layout: sidebar and cards ---------- */
 .layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); align-items: start; gap: 16px; }
 .cards { display: grid; gap: 14px; min-width: 0; }
+.preparationNote { color: var(--ws-text-3); font-size: var(--ws-fs-meta); }
 
 .sidebar { overflow: hidden; border: 1px solid var(--ws-line); border-radius: var(--ws-radius-m); background: var(--ws-surface); }
 .sidebar ol { margin: 0; padding: 0; list-style: none; }
@@ -61,6 +62,11 @@
 .card, .paperTest { scroll-margin-top: 24px; padding: 14px 16px; border: 1px solid var(--ws-line); border-radius: var(--ws-radius-m); background: var(--ws-surface); }
 .card[data-current] { border-color: var(--ws-line-strong); }
 .cardHead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 12px; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--ws-line); }
+.compactCard { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 20px; }
+.compactCard .cardHead { flex: 1 1 250px; margin: 0; padding: 0; border: 0; }
+.compactAction { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; color: var(--ws-text); font-size: var(--ws-fs-control); font-weight: 600; white-space: nowrap; }
+.compactAction:hover { text-decoration: underline; text-underline-offset: 4px; }
+.previewStatus { margin-bottom: 12px; color: var(--ws-text-3); font-size: var(--ws-fs-meta); }
 .card h2, .paperTest h2 { margin: 0; color: var(--ws-text); font-size: var(--ws-fs-input); font-weight: 600; overflow-wrap: anywhere; }
 .previewColumns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 14px; margin-bottom: 12px; }
 .previewColumn { display: grid; align-content: start; gap: 8px; min-width: 0; }

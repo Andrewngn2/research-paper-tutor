@@ -108,6 +108,7 @@ export default function CoursePage({ paperId, title, detail, orientation, outlin
         <UnitNav units={course.units} paperTest={course.paperTest} currentSectionId={currentSectionId} paperTestCurrent={paperTestCurrent} />
         <div className={styles.cards}>
           {course.units.length === 0 && <p className={styles.muted}>This paper has no sections to learn from yet.</p>}
+          {course.units.some((unit) => unit.guideId === null) && <p className={styles.preparationNote}>Units without a lesson have no details to preview yet. Start one to generate its background, vocabulary, and paper focus.</p>}
           {course.units.map((unit) => <UnitCard key={unit.sectionId} paperId={paperId} unit={unit} preview={unit.guideId ? previews[previewKey(paperId, unit)] : undefined} current={unit.sectionId === currentSectionId} />)}
           <PaperTestCard state={course.paperTest} href={paperTestHref} recheckDue={recheckDue} />
         </div>
@@ -178,35 +179,35 @@ function UnitCard({ paperId, unit, preview, current }: { paperId: string; unit: 
   const lessonDone = unit.lesson === "finished";
   const unitDone = lessonDone && unit.check.done;
   const part = lessonDone && !unit.check.done ? "check" : "lesson";
+  if (!unit.guideId) return <section id={unitCardId(unit.sectionId)} className={`${styles.card} ${styles.compactCard}`} data-current={current || undefined} aria-labelledby={headingId} tabIndex={-1}>
+    <div className={styles.cardHead}>
+      <h2 id={headingId}>Unit {unit.number}: {unit.title}</h2>
+      {unit.mastery !== "not-started" && <span className={styles.pill} data-level={unit.mastery}>{MASTERY_LABELS[unit.mastery]}</span>}
+    </div>
+    <Link className={styles.compactAction} href={unitHref(paperId, unit.sectionId, { part: "lesson" })}>{unit.check.graded ? `Continue unit · ${unit.check.graded}/${unit.check.total} graded` : "Start unit"}<span aria-hidden="true">→</span></Link>
+  </section>;
   return (
     <section id={unitCardId(unit.sectionId)} className={styles.card} data-current={current || undefined} aria-labelledby={headingId} tabIndex={-1}>
       <div className={styles.cardHead}>
         <h2 id={headingId}>Unit {unit.number}: {unit.title}</h2>
         <span className={styles.pill} data-level={unit.mastery}>{MASTERY_LABELS[unit.mastery]}</span>
       </div>
-      <div className={styles.previewColumns}>
+      {preview ? <div className={styles.previewColumns}>
         <div className={styles.previewColumn}>
           <h3>Background</h3>
-          {!unit.guideId ? <p className={styles.placeholder}>Ideas needed for this section appear when you prepare the lesson.</p>
-            : preview === undefined ? <p className={styles.placeholder}>Loading saved ideas…</p>
-            : !preview ? <p className={styles.placeholder}>Preview unavailable. Open the unit to read it.</p>
-            : preview.background.length === 0 ? <p className={styles.placeholder}>No extra background in this lesson.</p>
+          {preview.background.length === 0 ? <p className={styles.placeholder}>No extra background in this lesson.</p>
             : <ul className={styles.previewList}>{preview.background.map((item, index) => <li key={`${item.label}:${index}`}><strong>{item.label}</strong>{unit.topicStatuses[index] && <span className={styles.topicStatus}> · {unit.topicStatuses[index]}</span>}{item.detail && <p>{item.detail}</p>}</li>)}</ul>}
         </div>
         <div className={styles.previewColumn}>
           <h3>Vocabulary</h3>
-          {!unit.guideId ? <p className={styles.placeholder}>Key terms appear when you prepare the lesson.</p>
-            : preview === undefined ? <p className={styles.placeholder}>Loading saved terms…</p>
-            : !preview ? <p className={styles.placeholder}>Preview unavailable. Open the unit to read it.</p>
-            : preview.vocabulary.length === 0 ? <p className={styles.placeholder}>No key terms in this lesson.</p>
+          {preview.vocabulary.length === 0 ? <p className={styles.placeholder}>No key terms in this lesson.</p>
             : <ul className={styles.previewList}>{preview.vocabulary.slice(0, 3).map((item) => <li key={item.label}><strong>{item.label}</strong><p>{item.detail}</p></li>)}{preview.vocabulary.length > 3 && <li className={styles.moreCount}>+{preview.vocabulary.length - 3} more terms</li>}</ul>}
         </div>
         <div className={styles.previewColumn}>
           <h3>Paper</h3>
-          {preview ? <><p className={styles.paperFocus}>{preview.paper.focus}</p><blockquote>{preview.paper.quote}</blockquote></>
-            : <><p className={styles.placeholder}>{unit.guideId && preview === undefined ? "Loading saved focus…" : unit.guideId ? "The lesson focus is unavailable; here is the source passage." : "From the original section"}</p><blockquote>{unit.excerpt || "Open the unit to read the passage."}</blockquote></>}
+          <p className={styles.paperFocus}>{preview.paper.focus}</p><blockquote>{preview.paper.quote}</blockquote>
         </div>
-      </div>
+      </div> : <p className={styles.previewStatus}>{preview === undefined ? "Loading saved lesson…" : "Saved lesson preview unavailable. Open the unit to read it."}</p>}
       <ul className={styles.items}><li><Link href={unitHref(paperId, unit.sectionId, { part })}>
         <span className={styles.icon} data-done={unitDone || undefined} aria-hidden="true">▶</span>
         <span>{unitDone ? "Review unit" : "Continue unit"} · {unit.check.graded}/{unit.check.total} paper answers graded</span>
