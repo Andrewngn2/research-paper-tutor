@@ -11,10 +11,11 @@ type LessonFocus = { paperId: string; sectionId: string; questionId: string };
 
 /**
  * Applies a `/dashboard/papers/{id}?section=&question=` link once that paper is open and idle: it selects the section
- * the way the outline does, then drops the query so a reload doesn't re-apply it. An unknown section changes nothing.
+ * the way the outline does, reveals the lesson area, then drops the query so a reload doesn't re-apply it. An unknown
+ * section changes nothing.
  * Returns the reader question to open on while its section stays selected.
  */
-export function useLessonLink({ paper, progress, selectedSectionId, ready, selectSection }: {
+export function useLessonLink({ paper, progress, selectedSectionId, ready, selectSection, reveal }: {
   /** The open paper, only when it is the one the URL names. */
   paper: { id: string; sections: readonly OutlineSourceSection[] } | null;
   progress: WorkspaceProgress;
@@ -22,6 +23,8 @@ export function useLessonLink({ paper, progress, selectedSectionId, ready, selec
   /** True when a section could be chosen in the outline right now. */
   ready: boolean;
   selectSection: (sectionId: string) => void;
+  /** Brings the lesson area into view (UI state only) when the link names a section. */
+  reveal: () => void;
 }): string | null {
   const router = useRouter();
   const params = useSearchParams();
@@ -37,6 +40,7 @@ export function useLessonLink({ paper, progress, selectedSectionId, ready, selec
     applied.current = key;
     const target = lessonLinkTarget(params, paper.sections, progress);
     if (target && target.sectionId !== selectedSectionId) selectSection(target.sectionId);
+    if (target) reveal();
     setFocus(target?.questionId ? { paperId: paper.id, sectionId: target.sectionId, questionId: target.questionId } : null);
     router.replace(paperHref(paper.id));
   });

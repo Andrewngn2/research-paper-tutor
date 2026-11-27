@@ -184,16 +184,20 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
   // Older guides are read beside the paper; the beginner lesson shows the passage itself.
   const originalOpen = !panelOpen && (!learningReady || (originalChoice ?? (activeView === "guide" && Boolean(guide) && !guide?.beginner && stage !== "PREVIEW")));
   const lessonStep = activeView === "guide" && guide?.beginner?.suitable && guideArtifact ? (sectionProgress.beginner?.[guideArtifact.id] ?? emptyBeginnerProgress()).step : null;
-  // The passage sits beside the lesson's Read and Check steps, and beside an open checkpoint, when there is room.
-  const splitEligible = wideLayout && !panelOpen && Boolean(selectedSection) && (lessonStep === "reading" || lessonStep === "practice" || (activeView === "questions" && hasQuestions));
-  const splitActive = splitEligible && passagePaneOpen;
-  const canStartCheckpoint = Boolean(guide?.beginner) || stage === "READING" || Boolean(paper?.metadata?.arxivId && !questionSet);
   const busy = paperOpening || isExtracting || pdfSaving || isGenerating || isGeneratingGuide || Object.values(answerActivity).some((item) => item.isGrading || item.saving);
-  // A sidebar lesson-question link opens its section once the paper is idle, as the outline would.
+  // A sidebar lesson-question link opens its section once the paper is idle, as the outline would. Revealing it only
+  // changes what is on screen (closes the outline/synthesis/orientation panels, opens the passage pane), never progress.
   const lessonFocusId = useLessonLink({
     paper: view.name === "paper" && paper?.id === view.paperId ? paper : null,
     progress, selectedSectionId, ready: !busy && !historyLoading, selectSection,
+    reveal: () => { setOutlinePaperId(null); setSynthesisPaperId(null); setOrientationPaperId(null); setPassagePaneOpen(true); },
   });
+  // The passage sits beside the lesson's Read and Check steps, beside an open checkpoint, and beside a linked question, when there is room.
+  const splitEligible = wideLayout && !panelOpen && Boolean(selectedSection) && (lessonStep === "reading" || lessonStep === "practice" || (activeView === "questions" && hasQuestions) || lessonFocusId !== null);
+  const splitActive = splitEligible && passagePaneOpen;
+  // Without room for the pane, a linked question gets its own panel above the lesson, whatever step the lesson is on.
+  const focusedReaderStandalone = lessonFocusId !== null && !splitEligible;
+  const canStartCheckpoint = Boolean(guide?.beginner) || stage === "READING" || Boolean(paper?.metadata?.arxivId && !questionSet);
   // Shown under whichever passage is on screen: the side-by-side pane, or the lesson's Read step when stacked.
   const readerQuestions = (inPane: boolean) => paper && selectedSection
     ? <ReaderQuestions key={`${paper.id}:${selectedSection.id}`} paperId={paper.id} section={selectedSection} history={sectionProgress.readerQuestions ?? []} onSave={saveReaderQuestion} passageRef={passageRef} collapsible={inPane} focusEntryId={lessonFocusId} />
@@ -927,6 +931,7 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
                 {paper && !panelOpen && (recheck.kind === "due" || recheckResultOpen) && renderRecheck(paper.id)}
                 {paper && sections.length > 0 && !panelOpen && (
                   <div className={styles.questionGenerator}>
+                    {focusedReaderStandalone && readerQuestions(false)}
                     {/* The step bar belongs to older reading guides; beginner lessons have their own. */}
                     {guide && !guide.beginner && <StageSteps stage={stage} />}
                     {activeView === "guide" && !guide?.beginner && !guideError && (stage === "PREVIEW" || (!guide && !historyLoading && !historyError)) && (
@@ -973,7 +978,7 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
                       onFinish={async () => { if (await workspace.flush()) router.push("/dashboard"); }}
                       passageInPane={splitActive}
                       passageRef={passageRef}
-                      passageExtras={splitActive ? undefined : readerQuestions(false)}
+                      passageExtras={splitActive || focusedReaderStandalone ? undefined : readerQuestions(false)}
                       renderFollowUp={paper ? (context) => <AskFollowUp paperId={paper.id} section={selectedSection} context={context} onSave={saveReaderQuestion} /> : undefined}
                       flagSourceId={guideArtifact.id}
                     />}
