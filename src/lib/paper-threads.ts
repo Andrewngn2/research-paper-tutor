@@ -74,3 +74,8 @@ export function researchChatHref(paperVersionId: string, conversationId: string)
 export function lessonQuestionHref(paperId: string, sectionId: string, questionId: string): string {
   return `/dashboard/papers/${encodeURIComponent(paperId)}?section=${encodeURIComponent(sectionId)}&question=${encodeURIComponent(questionId)}`;
 }
+
+/** The `?conversation=` id to open, only when the fetched conversation actually includes this paper version. */
+export function requestedConversationFor(detail: { conversation: { id: string; paperVersionIds: string[] } } | null, paperVersionId: string): string | null {
+  return detail && detail.conversation.paperVersionIds.includes(paperVersionId) ? detail.conversation.id : null;
+}

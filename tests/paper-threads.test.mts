@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { CHAT_LABEL_MAX, PaperThreadsSchema, THREAD_GROUP_PREVIEW, chatLabel, lessonQuestionHref, lessonQuestionThreads, researchChatHref } from "../src/lib/paper-threads.ts";
+import { CHAT_LABEL_MAX, PaperThreadsSchema, THREAD_GROUP_PREVIEW, chatLabel, lessonQuestionHref, lessonQuestionThreads, requestedConversationFor, researchChatHref } from "../src/lib/paper-threads.ts";
 import { buildSectionOutline, mergeOutlineEntryIntoPrevious, setOutlineEntrySkipped } from "../src/lib/section-outline.ts";
 import type { WorkspaceProgress } from "../src/lib/paper-workspaces.ts";
 
@@ -78,4 +78,11 @@ test("hrefs encode their ids and the schema is strict", () => {
   assert.equal(lessonQuestionHref("p/1", "s 2", "q1"), "/dashboard/papers/p%2F1?section=s%202&question=q1");
   assert.throws(() => PaperThreadsSchema.parse({ lessonQuestions: [], research: null, extra: 1 }));
   assert.deepEqual(PaperThreadsSchema.parse({ lessonQuestions: [], research: null }), { lessonQuestions: [], research: null });
+});
+
+test("a requested conversation applies only when it includes this paper version", () => {
+  const detail = { conversation: { id: "c1", paperVersionIds: ["pv1", "pv2"] } };
+  assert.equal(requestedConversationFor(detail, "pv1"), "c1");
+  assert.equal(requestedConversationFor(detail, "pv9"), null);
+  assert.equal(requestedConversationFor(null, "pv1"), null);
 });

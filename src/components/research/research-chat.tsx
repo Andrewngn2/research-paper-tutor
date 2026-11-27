@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useEffect, useEffectEvent, useId, useReducer, useRef, useState } from "react";
 import { useStreamReplay, type StreamPhase } from "../motion/use-stream-replay";
 import { useStickToBottom } from "../motion/use-stick-to-bottom";
-import { MAX_QUESTION_CHARS, type ApiError, type Conversation, type ResearchMessage } from "../../lib/research/contracts";
+import { MAX_QUESTION_CHARS, type ApiError, type Conversation, type ConversationDetail, type ResearchMessage } from "../../lib/research/contracts";
+import { requestedConversationFor } from "../../lib/paper-threads";
 import { notifyAiUsageChanged } from "../../lib/usage-events";
 import { answerView } from "./answer-view";
 import { EMPTY_CHAT, chatReducer, isAskActive, type AskState, type EvidenceSummary } from "./ask-state";
@@ -161,8 +162,9 @@ function LiveEntry({ ask, onRetry, onAskAgain, ...props }: EntryProps & { ask: A
  * first question), asks with a fresh `requestId`, renders the NDJSON stream as it arrives, stops on request
  * (AbortController), and recovers a lost stream by polling the stored message.
  */
-export default function ResearchChat({ paperVersionId, askable, readable, onJump }: {
+export default function ResearchChat({ paperVersionId, initialConversationId = null, askable, readable, onJump }: {
   paperVersionId: string;
+  initialConversationId?: string | null;
   askable: boolean;
   readable: boolean;
   onJump: (chip: JumpChip) => void;
@@ -192,15 +194,25 @@ export default function ResearchChat({ paperVersionId, askable, readable, onJump
       try {
         const page = await fetchConversations(paperVersionId, controller.signal);
         setConversations(page.items);
+        // A linked chat opens first when it belongs to this paper; a bad or foreign link quietly opens the newest chat.
+        let requested: ConversationDetail | null = null;
+        if (initialConversationId) {
+          try {
+            requested = await fetchConversation(initialConversationId, controller.signal);
+          } catch (requestError: unknown) {
+            if (isAbortError(requestError)) throw requestError;
+          }
+        }
         const latest = page.items[0];
-        if (latest) dispatch({ type: "conversation_loaded", detail: await fetchConversation(latest.id, controller.signal) });
+        if (requested && requestedConversationFor(requested, paperVersionId)) dispatch({ type: "conversation_loaded", detail: requested });
+        else if (latest) dispatch({ type: "conversation_loaded", detail: await fetchConversation(latest.id, controller.signal) });
         setLoad({ status: "ready" });
       } catch (loadError: unknown) {
         if (!isAbortError(loadError)) setLoad({ status: "error", message: messageOf(loadError) });
       }
     })();
     return () => controller.abort();
-  }, [paperVersionId, loadAttempt]);
+  }, [paperVersionId, initialConversationId, loadAttempt]);
 
   // Follow the newest message as it arrives and as answers write themselves out, unless you scroll up to read.
   useStickToBottom(entriesRef, load.status === "ready");

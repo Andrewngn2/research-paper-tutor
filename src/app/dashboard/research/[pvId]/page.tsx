@@ -8,8 +8,10 @@ export const metadata: Metadata = {
   description: "Read the paper and ask questions answered with citations to the PDF.",
 };
 
-export default async function ResearchPaperPage({ params }: { params: Promise<{ pvId: string }> }) {
+export default async function ResearchPaperPage({ params, searchParams }: { params: Promise<{ pvId: string }>; searchParams: Promise<{ conversation?: string | string[] }> }) {
   const { pvId } = await params;
   if (!UuidSchema.safeParse(pvId).success) notFound();
-  return <ResearchWorkspace key={pvId} paperVersionId={pvId} />;
+  const { conversation } = await searchParams;
+  const requested = typeof conversation === "string" && UuidSchema.safeParse(conversation).success ? conversation : null;
+  return <ResearchWorkspace key={`${pvId}:${requested ?? ""}`} paperVersionId={pvId} initialConversationId={requested} />;
 }
