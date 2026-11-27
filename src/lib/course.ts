@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { CHECKPOINT_QUESTIONS_PER_SECTION } from "./ai-usage-estimate.ts";
+import type { SavedAttempt } from "./attempts.ts";
 import { LEARNING_STAGES } from "./learning-flow.ts";
 import type { SectionProgress, WorkspaceAnswer, WorkspaceProgress } from "./paper-workspaces.ts";
 import { buildSectionOutline, navigableSections, type OutlineSourceSection } from "./section-outline.ts";
@@ -103,6 +104,31 @@ export function withCourseSummary(sections: readonly OutlineSourceSection[], pro
 /** The paper list's `progress->courseSummary` column as a summary, or undefined when absent or malformed. */
 export function courseFromListColumn(value: unknown): CourseSummary | undefined {
   return CourseSummarySchema.safeParse(value).data;
+}
+
+/**
+ * Brings older saved answers up to what the course counts, or null when nothing changes (so a caller writes once).
+ * - Graded answers to the current question set (`questionIds`, known once that set has loaded) that carry no
+ *   `questionSetId` are stamped with the section's, so one re-grade does not stop the rest of a pre-T0086 set counting.
+ * - A graded answer whose saved attempt has a completed challenge gets that re-grade as `challengedGrade`, also when
+ *   the challenge finished in another tab or session.
+ */
+export function hydrateSectionAnswers(
+  section: SectionProgress,
+  questionIds: readonly string[] | null,
+  attempts: readonly Pick<SavedAttempt, "id" | "challenge">[],
+): SectionProgress | null {
+  let changed = false;
+  const answers = Object.fromEntries(Object.entries(section.answers).map(([questionId, answer]): [string, WorkspaceAnswer] => {
+    if (answer.grade === null) return [questionId, answer];
+    let next = answer;
+    if (section.questionSetId && !answer.questionSetId && questionIds?.includes(questionId)) next = { ...next, questionSetId: section.questionSetId };
+    const challenge = answer.attemptId ? attempts.find(({ id }) => id === answer.attemptId)?.challenge : undefined;
+    if (challenge?.status === "complete" && !jsonEqual(answer.challengedGrade, challenge.regrade)) next = { ...next, challengedGrade: challenge.regrade };
+    if (next !== answer) changed = true;
+    return [questionId, next];
+  }));
+  return changed ? { ...section, answers } : null;
 }
 
 /** Deep equality for parsed JSON (no node:util, so this module stays safe for client bundles); undefined keys count as absent. */

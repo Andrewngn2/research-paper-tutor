@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildCourse, courseFromListColumn, sameProgressIgnoringSummary, withCourseSummary } from "../src/lib/course.ts";
+import { buildCourse, courseFromListColumn, hydrateSectionAnswers, sameProgressIgnoringSummary, withCourseSummary } from "../src/lib/course.ts";
 import { emptyBeginnerProgress } from "../src/lib/beginner-lesson.ts";
-import { emptySectionProgress, type SectionProgress, type WorkspaceAnswer, type WorkspaceProgress } from "../src/lib/paper-workspaces.ts";
+import { PaperSummarySchema, WorkspaceProgressSchema, emptySectionProgress, type SectionProgress, type WorkspaceAnswer, type WorkspaceProgress } from "../src/lib/paper-workspaces.ts";
 import type { SynthesisProgress } from "../src/lib/synthesis.ts";
 
 const SECTIONS = [
@@ -188,4 +188,58 @@ test("sameProgressIgnoringSummary ignores only the course summary", () => {
   assert.equal(sameProgressIgnoringSummary(stale, withSummary), true);
   const changed = progress({ s1: section({ answers: answersOf([4]) }) });
   assert.equal(sameProgressIgnoringSummary(withSummary, withCourseSummary(SECTIONS, changed)), false);
+});
+
+const ATTEMPT = "40000000-0000-4000-8000-000000000001";
+function completeChallenge(score: number) {
+  return {
+    status: "complete" as const, reason: "The answer named the limitation.", requestedAt: "2026-11-20T09:00:00.000Z", completedAt: "2026-11-20T09:01:00.000Z",
+    decision: "revised" as const, explanation: "The answer meets the rubric.", regrade: graded(score).grade!, model: "test-model",
+  };
+}
+
+test("hydrateSectionAnswers stamps legacy graded answers in the current question set", () => {
+  const legacy = section({ guideId: GUIDE, stage: "CHECKPOINT", questionSetId: SET_B, answers: { ...answersOf([4, 4, 4]), [uuid(9)]: graded(1), [uuid(4)]: { ...graded(0), grade: null } } });
+  const hydrated = hydrateSectionAnswers(legacy, [uuid(1), uuid(2), uuid(3), uuid(4)], []);
+  assert.ok(hydrated);
+  assert.deepEqual([1, 2, 3].map((n) => hydrated.answers[uuid(n)].questionSetId), [SET_B, SET_B, SET_B]);
+  assert.equal(hydrated.answers[uuid(9)].questionSetId, undefined, "Answers outside the current set stay unstamped");
+  assert.equal(hydrated.answers[uuid(4)].questionSetId, undefined, "Ungraded answers stay unstamped");
+  assert.equal(hydrateSectionAnswers(hydrated, [uuid(1), uuid(2), uuid(3), uuid(4)], []), null, "A second pass changes nothing");
+  assert.equal(hydrateSectionAnswers(legacy, null, []), null, "Nothing is stamped before the question set loads");
+});
+
+test("a legacy unit keeps its mastery after one answer is re-graded once the rest are stamped", () => {
+  const legacy = section({ guideId: GUIDE, stage: "CHECKPOINT", questionSetId: SET_B, answers: answersOf([4, 4, 4, 4]) });
+  const stamped = hydrateSectionAnswers(legacy, [uuid(1), uuid(2), uuid(3), uuid(4)], []);
+  assert.ok(stamped);
+  const regraded = { ...stamped, answers: { ...stamped.answers, [uuid(1)]: graded(5, { questionSetId: SET_B }) } };
+  const unit = buildCourse({ sections: SECTIONS, progress: progress({ s1: regraded }) }).units[0];
+  assert.equal(unit.check.graded, 4);
+  assert.equal(unit.mastery, "mastered");
+});
+
+test("hydrateSectionAnswers copies a completed challenge's re-grade by attempt id", () => {
+  const answers = { [uuid(1)]: graded(2, { attemptId: ATTEMPT }), [uuid(2)]: graded(3, { attemptId: null }) };
+  const start = section({ guideId: GUIDE, stage: "CHECKPOINT", answers });
+  const attempts = [{ id: ATTEMPT, challenge: completeChallenge(5) }];
+  const hydrated = hydrateSectionAnswers(start, null, attempts);
+  assert.ok(hydrated);
+  assert.deepEqual(hydrated.answers[uuid(1)].challengedGrade, completeChallenge(5).regrade);
+  assert.equal(hydrated.answers[uuid(2)].challengedGrade, undefined);
+  assert.equal(hydrateSectionAnswers(hydrated, null, attempts), null, "An equal re-grade is not written again");
+  const pending = { status: "pending" as const, reason: "Please look again.", requestedAt: "2026-11-20T09:00:00.000Z", leaseToken: "token", leaseExpiresAt: "2026-11-20T09:05:00.000Z" };
+  assert.equal(hydrateSectionAnswers(start, null, [{ id: ATTEMPT, challenge: pending }]), null, "A pending challenge is not copied");
+  assert.equal(hydrateSectionAnswers(start, null, [{ id: ATTEMPT }]), null);
+});
+
+test("a malformed saved course summary is dropped instead of failing the progress", () => {
+  const parsed = WorkspaceProgressSchema.parse({ ...progress(), courseSummary: { units: ["bogus"], paperTest: "graded" } });
+  assert.equal(parsed.courseSummary, undefined);
+  const valid = { units: ["mastered" as const], paperTest: "graded" as const };
+  assert.deepEqual(WorkspaceProgressSchema.parse({ ...progress(), courseSummary: valid }).courseSummary, valid);
+  assert.equal("courseSummary" in WorkspaceProgressSchema.parse(progress()), false);
+  const row = { id: "a".repeat(64), filename: "paper.pdf", hasPdf: false, createdAt: "2026-11-20T09:00:00.000Z", updatedAt: "2026-11-20T09:00:00.000Z", revision: 1 };
+  assert.equal(PaperSummarySchema.parse({ ...row, course: { units: ["bogus"], paperTest: "graded" } }).course, undefined);
+  assert.deepEqual(PaperSummarySchema.parse({ ...row, course: valid }).course, valid);
 });

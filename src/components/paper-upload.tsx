@@ -16,7 +16,7 @@ import { groupAttemptsByPaper, summarizePaperAttempts } from "../lib/paper-resul
 import { plainTitle } from "../lib/math-segments";
 import { paperDisplayName } from "../lib/paper-display";
 import { createAuthBrowserClient } from "../lib/supabase-auth";
-import { emptySectionProgress, emptyWorkspaceAnswer, MAX_ORIGINAL_PDF_BYTES, PAPER_PDF_BUCKET, type WorkspaceAnswer, type PaperWorkspace } from "../lib/paper-workspaces";
+import { emptySectionProgress, emptyWorkspaceAnswer, MAX_ORIGINAL_PDF_BYTES, PAPER_PDF_BUCKET, type WorkspaceAnswer, type PaperWorkspace, type WorkspaceProgress } from "../lib/paper-workspaces";
 import { GenerationHistorySchema, GenerationResponseSchema, type GenerationArtifact } from "../lib/generation-cache";
 import { generationRecoveryKey, generationRecoveryPrefix, readPendingGeneration, shouldRetainPendingGeneration, type PendingGeneration } from "../lib/workspace-recovery";
 import { notifyAiUsageChanged } from "../lib/usage-events";
@@ -53,7 +53,7 @@ import { synthesisUnlock, type SynthesisProgress } from "../lib/synthesis";
 import { recheckStatus, withLiveRecheck } from "../lib/synthesis-recheck";
 import PaperOrientationCard from "./paper-orientation";
 import type { SavedPaperOrientation } from "../lib/paper-orientation";
-import { buildCourse } from "../lib/course";
+import { buildCourse, hydrateSectionAnswers } from "../lib/course";
 import CoursePage from "./course-page";
 
 type AnswerActivity = { isGrading: boolean; gradingError: string | null; persistenceError: string | null; saving: boolean };
@@ -392,8 +392,13 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
     } finally { notifyAiUsageChanged(); }
   }
 
-  /** Challenges a saved checkpoint grade once (T0033). Resolves to an error message, or null on success. */
+  /**
+   * Challenges a saved checkpoint grade once (T0033). Resolves to an error message, or null on success. The re-grade is
+   * written to the paper and section the challenge started on, and dropped if another paper opened meanwhile.
+   */
   async function challengeCheckpointGrade(attemptId: string, questionId: string, reason: string): Promise<string | null> {
+    const paperId = paper?.id;
+    const sectionId = selectedSectionId;
     try {
       const response = await fetch("/api/challenges", {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -413,7 +418,14 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
         return "The challenge result could not be read. Reload to see whether it was saved.";
       }
       setSavedAttempts((current) => current.map((attempt) => attempt.id === parsed.data.attemptId ? { ...attempt, challenge: parsed.data.challenge } : attempt));
-      if (parsed.data.challenge.status === "complete") updateAnswer(questionId, { challengedGrade: parsed.data.challenge.regrade });
+      const { challenge } = parsed.data;
+      if (challenge.status === "complete" && paperId) {
+        updateSection(sectionId, (current) => {
+          // Skipped when the answer was re-graded meanwhile (its grade cleared or a newer attempt recorded).
+          const answer = current.answers[questionId];
+          return answer?.grade && (!answer.attemptId || answer.attemptId === attemptId) ? { ...current, answers: { ...current.answers, [questionId]: { ...answer, challengedGrade: challenge.regrade } } } : current;
+        }, paperId);
+      }
       return null;
     } catch (challengeError: unknown) {
       return challengeError instanceof Error && challengeError.message.startsWith("Log in") ? challengeError.message : challengeErrorMessage(null);
@@ -635,6 +647,33 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
     void load();
     return () => { cancelled = true; };
   }, [historyKey, selectedPaperId, selectedSectionId, sectionProgress.guideId, sectionProgress.questionSetId]);
+
+  /**
+   * T0086: brings older saved answers up to what the course counts (see hydrateSectionAnswers). Stamping needs the
+   * selected section's loaded question set; completed challenges come from the saved attempts, for every section.
+   * Null when nothing changes.
+   */
+  function hydratedSections(sections: WorkspaceProgress["sections"], questionIds: readonly string[] | null): WorkspaceProgress["sections"] | null {
+    let changed = false;
+    const next = Object.fromEntries(Object.entries(sections).map(([sectionId, section]) => {
+      const hydrated = hydrateSectionAnswers(section, sectionId === selectedSectionId ? questionIds : null, savedAttempts);
+      if (hydrated) changed = true;
+      return [sectionId, hydrated ?? section];
+    }));
+    return changed ? next : null;
+  }
+  // Writes only when something changes, to the paper it was worked out for. The write makes the next pass find nothing
+  // to change (stamped answers are skipped, an equal re-grade is not copied again), so it never loops.
+  const hydrateAnswers = useEffectEvent(() => {
+    if (!paper) return;
+    const questionIds = questionSet?.questions.map(({ id: questionId }) => questionId) ?? null;
+    if (!hydratedSections(progress.sections, questionIds)) return;
+    updateProgress((current) => {
+      const sections = hydratedSections(current.sections, questionIds);
+      return sections ? { ...current, sections } : current;
+    }, paper.id);
+  });
+  useEffect(() => { hydrateAnswers(); }, [paper?.id, progress.sections, questionArtifact?.id, savedAttempts]);
 
   async function loadOlderVersions(kind: "guide" | "questions") {
     const beforeVersion = kind === "guide" ? olderGuides : olderQuestions;
