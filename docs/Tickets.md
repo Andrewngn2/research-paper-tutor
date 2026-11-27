@@ -748,6 +748,15 @@ The architecture, data model, contracts and full ticket cards are in [`docs/prop
 - **Requirements:** the paper page is one full-height window: a one-line status bar (paper, readiness, arXiv id, authors), a monospace transcript on the left with the prompt pinned at its foot, the PDF as a file pane on the right. Each tutor turn reads as tool calls (bullet, step, `⎿` result). Step lines come only from real data: the live stream's stages and passages, and the stored answer's own citations. Light mode and the stacked narrow layout keep working; every handler, label and live region stays.
 - **Acceptance:** lint, typecheck, tests and build pass; manual checks in `docs/verification/T0085.md`.
 
+### T0086 — Library course page and grid
+
+- **Status:** IN_PROGRESS · **Branch:** `codex/t0086-library-course` · **Depends on:** T0083, T0085 (both COMPLETE).
+- **Spec and plan:** `docs/superpowers/specs/2026-11-26-library-course-design.md` (§7, ticket 1) and `docs/superpowers/plans/2026-11-26-library-course-ticket-1.md`.
+- **Allowed areas:** `src/lib/course.ts`, `src/lib/workspace-routes.ts`, `src/lib/paper-workspaces.ts`, `src/lib/paper-workspaces-store.ts`, `src/lib/paper-threads.ts`, `src/components/course-page.tsx`, `src/components/course-page.module.css`, `src/components/paper-library.tsx`, `src/components/paper-library-sidebar.tsx`, `src/components/paper-upload.tsx`, `src/components/paper-upload.module.css`, `src/components/use-lesson-link.ts`, `src/app/dashboard/papers/[paperId]/units/[sectionId]/page.tsx`, their tests under `tests/`, `docs/verification/T0086.md`.
+- **Do not touch:** migrations, AI prompts and schemas, grading logic, `learning-flow.ts` stage logic, the research workspace.
+- **Requirements:** per §7 ticket 1 of the spec and the plan's Global Constraints: a course page for each paper and course cards in the Library grid.
+- **Acceptance:** per the spec; lint, typecheck, tests and build pass; manual checks in `docs/verification/T0086.md`.
+
 ## Future work — Not MVP
 
 Do not implement without new tickets: paper recommendations, Semantic Scholar search, OpenAlex integration, vector similarity search and paper-scoped RAG outside Milestone 16 tickets, cross-paper RAG (allowed only through Milestone 16 Phase 6 tickets, which are written after Phase 3 completes), user mastery graphs, adaptive curricula, spaced repetition (T0036's single delayed re-check is the only authorized exception), social features, collaborative annotation, mobile applications, autonomous agents, fine-tuning, or citation graph visualization.
