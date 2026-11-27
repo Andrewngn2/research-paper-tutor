@@ -667,6 +667,15 @@ The architecture, data model, contracts and full ticket cards are in [`docs/prop
 - **Requirements:** Render LaTeX the answer or evidence marks as math; everything else stays React text (no `dangerouslySetInnerHTML` of model text outside KaTeX's output). The verbatim LaTeX stays visible on demand (copy or toggle) and to screen readers. A crafted-LaTeX XSS test suite (`\href`, `\url`, `\htmlClass`, `\includegraphics`, macro bombs, huge sizes) passes. Rendering failures fall back to the code display.
 - **Acceptance:** No XSS via crafted LaTeX (tests); verbatim LaTeX visible on demand; math renders in the workspace in the local preview with the flag on; lint, typecheck, tests and build pass.
 
+### T0083 — Sidebar paper threads
+
+- **Status:** IN_PROGRESS · **Branch:** `codex/sidebar-paper-threads` · **Depends on:** none (builds on the accepted research workspace and reader questions).
+- **Spec and plan:** `docs/superpowers/specs/2026-11-26-sidebar-paper-threads-design.md`.
+- **Allowed areas:** `src/lib/paper-threads.ts`, the sidebar and paper-list components and the server code that loads each paper's threads, the research and lesson pages' deep-link handling (`?conversation=`, `?question=`), their tests, `docs/verification/T0083.md`.
+- **Do not touch:** migrations, AI prompts and schemas, retrieval, ingestion, grading, the learning flow's stage logic.
+- **Requirements:** a per-paper dropdown in the sidebar listing research chats and lesson questions, newest first, with a short preview and "show all"; each row opens its chat or question in place; rows that cannot be opened (skipped or merged-away sections) are shown but not linked.
+- **Acceptance:** per the spec; lint, typecheck, tests and build pass.
+
 ## Future work — Not MVP
 
 Do not implement without new tickets: paper recommendations, Semantic Scholar search, OpenAlex integration, vector similarity search and paper-scoped RAG outside Milestone 16 tickets, cross-paper RAG (allowed only through Milestone 16 Phase 6 tickets, which are written after Phase 3 completes), user mastery graphs, adaptive curricula, spaced repetition (T0036's single delayed re-check is the only authorized exception), social features, collaborative annotation, mobile applications, autonomous agents, fine-tuning, or citation graph visualization.
