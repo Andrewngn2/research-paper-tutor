@@ -13,6 +13,20 @@ export type PaperTestState = (typeof PAPER_TEST_STATES)[number];
 export type LessonState = "not-started" | "in-progress" | "finished";
 export type UnitCheck = { graded: number; total: number; averageShare: number | null; done: boolean; allAtLeastFour: boolean };
 export type CourseUnit = { number: number; sectionId: string; title: string; memberIds: string[]; guideId: string | null; topicStatuses: ("known" | "learning" | "practiced" | "review" | null)[]; lesson: LessonState; check: UnitCheck; mastery: Mastery };
+export const COURSE_UNIT_FILTERS = ["all", "not-started", "started", "familiar", "proficient", "mastered"] as const;
+export type CourseUnitFilter = (typeof COURSE_UNIT_FILTERS)[number];
+
+export function unitHasStarted(unit: CourseUnit): boolean {
+  return unit.guideId !== null || unit.lesson !== "not-started" || unit.check.graded > 0;
+}
+
+export function filterCourseUnits(units: readonly CourseUnit[], filter: CourseUnitFilter): CourseUnit[] {
+  if (filter === "all") return [...units];
+  if (filter === "started") return units.filter(unitHasStarted);
+  if (filter === "not-started") return units.filter((unit) => !unitHasStarted(unit));
+  return units.filter((unit) => unit.mastery === filter);
+}
+
 export type CourseStep = { kind: "lesson" | "check"; sectionId: string } | { kind: "paper-test" };
 
 export const CourseSummarySchema = z.object({ units: z.array(z.enum(MASTERY_LEVELS)).max(1_000), paperTest: z.enum(PAPER_TEST_STATES) }).strict();

@@ -28,8 +28,17 @@
 .layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); align-items: start; gap: 16px; }
 .cards { display: grid; gap: 14px; min-width: 0; }
 .preparationNote { color: var(--ws-text-3); font-size: var(--ws-fs-meta); }
+.listControls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.listControls label { color: var(--ws-text-2); font-size: var(--ws-fs-control); font-weight: 600; }
+.listControls select { min-height: 38px; padding: 6px 30px 6px 10px; border: 1px solid var(--ws-line-strong); border-radius: var(--ws-radius-s); background: var(--ws-surface); color: var(--ws-text); font: inherit; font-size: var(--ws-fs-control); }
+.resultCount { margin-left: auto; color: var(--ws-text-3); font-size: var(--ws-fs-meta); white-space: nowrap; }
+.emptyFilter { padding: 20px; border: 1px solid var(--ws-line); border-radius: var(--ws-radius-m); color: var(--ws-text-2); }
+.pagination { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--ws-text-2); font-size: var(--ws-fs-control); }
+.pagination button { min-height: 38px; padding: 6px 12px; border: 1px solid var(--ws-line-strong); border-radius: var(--ws-radius-s); background: var(--ws-surface); color: var(--ws-text); font: inherit; cursor: pointer; }
+.pagination button:hover:not(:disabled) { background: var(--ws-hover); }
+.pagination button:disabled { opacity: .45; cursor: default; }
 
-.sidebar { overflow: hidden; border: 1px solid var(--ws-line); border-radius: var(--ws-radius-m); background: var(--ws-surface); }
+.sidebar { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow-y: auto; border: 1px solid var(--ws-line); border-radius: var(--ws-radius-m); background: var(--ws-surface); }
 .sidebar ol { margin: 0; padding: 0; list-style: none; }
 .sidebar li + li { border-top: 1px solid var(--ws-line); }
 .sidebar button { display: grid; gap: 2px; width: 100%; padding: 10px 12px; border: 0; background: none; color: var(--ws-text); font: inherit; font-size: var(--ws-fs-control); text-align: left; cursor: pointer; transition: background-color 120ms ease; }
@@ -68,6 +77,15 @@
 .compactAction:hover { text-decoration: underline; text-underline-offset: 4px; }
 .previewStatus { margin-bottom: 12px; color: var(--ws-text-3); font-size: var(--ws-fs-meta); }
 .card h2, .paperTest h2 { margin: 0; color: var(--ws-text); font-size: var(--ws-fs-input); font-weight: 600; overflow-wrap: anywhere; }
+.previewSnapshot { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 10px; }
+.previewSnapshot > div { min-width: 0; }
+.previewSnapshot span { display: block; color: var(--ws-text-3); font-size: var(--ws-fs-caption); }
+.previewSnapshot strong { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; color: var(--ws-text); font-size: var(--ws-fs-meta); font-weight: 600; line-height: 1.4; }
+.previewSnapshot p { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 1; color: var(--ws-text-2); font-size: var(--ws-fs-caption); }
+.lessonDetails { margin-bottom: 8px; }
+.lessonDetails summary { width: fit-content; color: var(--ws-text-2); font-size: var(--ws-fs-meta); cursor: pointer; }
+.lessonDetails summary:hover { color: var(--ws-text); text-decoration: underline; text-underline-offset: 3px; }
+.lessonDetails .previewColumns { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--ws-line); }
 .previewColumns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 14px; margin-bottom: 12px; }
 .previewColumn { display: grid; align-content: start; gap: 8px; min-width: 0; }
 .previewColumn h3 { margin: 0; padding-bottom: 6px; border-bottom: 1px solid var(--ws-line); color: var(--ws-text); font-size: var(--ws-fs-control); font-weight: 600; }
@@ -100,4 +118,7 @@
   .sidebar { display: none; }
   .picker { display: grid; }
   .upNext { width: 100%; }
+  .previewSnapshot { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .previewSnapshot > div { display: grid; grid-template-columns: 90px minmax(0, 1fr); gap: 2px 8px; align-items: baseline; }
+  .previewSnapshot p { grid-column: 2; }
 }

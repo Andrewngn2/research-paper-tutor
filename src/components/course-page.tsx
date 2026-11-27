@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useId, useState, type ChangeEvent } from "react";
-import type { Course, CourseStep, CourseUnit, Mastery, PaperTestState } from "../lib/course";
+import { useEffect, useId, useRef, useState, type ChangeEvent } from "react";
+import { COURSE_UNIT_FILTERS, filterCourseUnits, type Course, type CourseStep, type CourseUnit, type CourseUnitFilter, type Mastery, type PaperTestState } from "../lib/course";
 import { previewFromGuide, type UnitPreview } from "../lib/course-preview";
 import { GenerationHistorySchema } from "../lib/generation-cache";
 import type { SavedPaperOrientation } from "../lib/paper-orientation";
@@ -13,6 +13,7 @@ export const MASTERY_LABELS: Record<Mastery, string> = { "not-started": "Not sta
 export const PAPER_TEST_LABELS: Record<PaperTestState, string> = { "not-started": "Not started", "in-progress": "In progress", graded: "Graded", "recheck-passed": "Re-check passed" };
 const FILLED_SEGMENTS: Record<Mastery, number> = { "not-started": 0, familiar: 1, proficient: 2, mastered: 3 };
 const PAPER_TEST_CARD = "paper-test";
+const UNITS_PER_PAGE = 6;
 
 type Props = {
   paperId: string;
@@ -64,7 +65,15 @@ function previewKey(paperId: string, unit: CourseUnit): string {
 /** A paper as a course: progress comes from `course`; saved guide artifacts supply the card's lesson preview. */
 export default function CoursePage({ paperId, title, detail, orientation, outlineReviewed, course, paperTestHref, recheckDue }: Props) {
   const headingId = useId();
+  const filterId = useId();
   const [previews, setPreviews] = useState<Record<string, UnitPreview | null>>({});
+  const [filter, setFilter] = useState<CourseUnitFilter>("all");
+  const [page, setPage] = useState(0);
+  const pendingJump = useRef<string | null>(null);
+  const filteredUnits = filterCourseUnits(course.units, filter);
+  const pageCount = Math.max(1, Math.ceil(filteredUnits.length / UNITS_PER_PAGE));
+  const activePage = Math.min(page, pageCount - 1);
+  const visibleUnits = filteredUnits.slice(activePage * UNITS_PER_PAGE, (activePage + 1) * UNITS_PER_PAGE);
   useEffect(() => {
     const targets = course.units.filter((unit): unit is CourseUnit & { guideId: string } => unit.guideId !== null && !(previewKey(paperId, unit) in previews));
     if (targets.length === 0) return;
@@ -82,6 +91,28 @@ export default function CoursePage({ paperId, title, detail, orientation, outlin
     })).then((entries) => { if (!controller.signal.aborted) setPreviews((current) => ({ ...current, ...Object.fromEntries(entries) })); });
     return () => controller.abort();
   }, [paperId, course.units, previews]);
+  useEffect(() => {
+    const target = pendingJump.current;
+    if (target && document.getElementById(target)) {
+      showCard(target);
+      pendingJump.current = null;
+    }
+  }, [filter, activePage]);
+  function jumpToUnit(sectionId: string) {
+    const cardId = unitCardId(sectionId);
+    if (document.getElementById(cardId)) { showCard(cardId); return; }
+    const index = course.units.findIndex((unit) => unit.sectionId === sectionId);
+    if (index < 0) return;
+    pendingJump.current = cardId;
+    setFilter("all");
+    setPage(Math.floor(index / UNITS_PER_PAGE));
+  }
+  function changePage(nextPage: number) {
+    const first = filteredUnits[nextPage * UNITS_PER_PAGE];
+    if (!first) return;
+    pendingJump.current = unitCardId(first.sectionId);
+    setPage(nextPage);
+  }
   const firstUnit = course.units[0];
   const eyebrow = [orientation?.content.field, orientation ? capitalized(orientation.content.difficulty) : null, `${course.units.length} ${course.units.length === 1 ? "unit" : "units"}`];
   // A due re-check comes before any other step; the sidebar marks whatever Up next points at.
@@ -105,11 +136,29 @@ export default function CoursePage({ paperId, title, detail, orientation, outlin
         <p className={styles.notice}><Link href={unitHref(paperId, firstUnit.sectionId)}>Review the sections first</Link></p>
       )}
       <div className={styles.layout}>
-        <UnitNav units={course.units} paperTest={course.paperTest} currentSectionId={currentSectionId} paperTestCurrent={paperTestCurrent} />
+        <UnitNav units={course.units} paperTest={course.paperTest} currentSectionId={currentSectionId} paperTestCurrent={paperTestCurrent} onJumpUnit={jumpToUnit} />
         <div className={styles.cards}>
           {course.units.length === 0 && <p className={styles.muted}>This paper has no sections to learn from yet.</p>}
-          {course.units.some((unit) => unit.guideId === null) && <p className={styles.preparationNote}>Units without a lesson have no details to preview yet. Start one to generate its background, vocabulary, and paper focus.</p>}
-          {course.units.map((unit) => <UnitCard key={unit.sectionId} paperId={paperId} unit={unit} preview={unit.guideId ? previews[previewKey(paperId, unit)] : undefined} current={unit.sectionId === currentSectionId} />)}
+          {course.units.length > 0 && <div className={styles.listControls}>
+            <label htmlFor={filterId}>Show units</label>
+            <select id={filterId} value={filter} onChange={(event) => { const next = COURSE_UNIT_FILTERS.find((option) => option === event.currentTarget.value); if (next) { setFilter(next); setPage(0); } }}>
+              <option value="all">All ({course.units.length})</option>
+              <option value="not-started">Not started ({filterCourseUnits(course.units, "not-started").length})</option>
+              <option value="started">Started ({filterCourseUnits(course.units, "started").length})</option>
+              <option value="familiar">Familiar ({filterCourseUnits(course.units, "familiar").length})</option>
+              <option value="proficient">Proficient ({filterCourseUnits(course.units, "proficient").length})</option>
+              <option value="mastered">Mastered ({filterCourseUnits(course.units, "mastered").length})</option>
+            </select>
+            <span className={styles.resultCount} aria-live="polite">{filteredUnits.length === 0 ? "0 units" : `${activePage * UNITS_PER_PAGE + 1}–${Math.min((activePage + 1) * UNITS_PER_PAGE, filteredUnits.length)} of ${filteredUnits.length} units`}</span>
+          </div>}
+          {visibleUnits.some((unit) => unit.guideId === null) && <p className={styles.preparationNote}>Units without a lesson have no details to preview yet. Start one to generate its background, vocabulary, and paper focus.</p>}
+          {filteredUnits.length === 0 && course.units.length > 0 && <p className={styles.emptyFilter}>No units match this filter. Choose another status to see more units.</p>}
+          {visibleUnits.map((unit) => <UnitCard key={unit.sectionId} paperId={paperId} unit={unit} preview={unit.guideId ? previews[previewKey(paperId, unit)] : undefined} current={unit.sectionId === currentSectionId} />)}
+          {pageCount > 1 && <nav className={styles.pagination} aria-label="Unit pages">
+            <button type="button" disabled={activePage === 0} onClick={() => changePage(activePage - 1)}>Previous</button>
+            <span>Page {activePage + 1} of {pageCount}</span>
+            <button type="button" disabled={activePage === pageCount - 1} onClick={() => changePage(activePage + 1)}>Next</button>
+          </nav>}
           <PaperTestCard state={course.paperTest} href={paperTestHref} recheckDue={recheckDue} />
         </div>
       </div>
@@ -136,10 +185,13 @@ function UpNext({ paperId, step, units, paperTestHref }: { paperId: string; step
   );
 }
 
-function UnitNav({ units, paperTest, currentSectionId, paperTestCurrent }: { units: readonly CourseUnit[]; paperTest: PaperTestState; currentSectionId: string | null; paperTestCurrent: boolean }) {
+function UnitNav({ units, paperTest, currentSectionId, paperTestCurrent, onJumpUnit }: { units: readonly CourseUnit[]; paperTest: PaperTestState; currentSectionId: string | null; paperTestCurrent: boolean; onJumpUnit: (sectionId: string) => void }) {
   const pickerId = useId();
   function pick(event: ChangeEvent<HTMLSelectElement>) {
-    if (event.currentTarget.value) showCard(event.currentTarget.value);
+    const value = event.currentTarget.value;
+    if (value === PAPER_TEST_CARD) showCard(PAPER_TEST_CARD);
+    else if (value) onJumpUnit(value);
+    event.currentTarget.value = "";
   }
   return (
     <>
@@ -147,7 +199,7 @@ function UnitNav({ units, paperTest, currentSectionId, paperTestCurrent }: { uni
         <ol>
           {units.map((unit) => (
             <li key={unit.sectionId}>
-              <button type="button" aria-current={unit.sectionId === currentSectionId ? "step" : undefined} onClick={() => showCard(unitCardId(unit.sectionId))}>
+              <button type="button" aria-current={unit.sectionId === currentSectionId ? "step" : undefined} onClick={() => onJumpUnit(unit.sectionId)}>
                 <span className={styles.unitNumber}>Unit {unit.number}</span>
                 <span className={styles.unitTitle}>{unit.title}</span>
                 <MasteryBar mastery={unit.mastery} label={`Unit ${unit.number}: ${MASTERY_LABELS[unit.mastery]}`} />
@@ -166,7 +218,7 @@ function UnitNav({ units, paperTest, currentSectionId, paperTestCurrent }: { uni
         <label htmlFor={pickerId}>Jump to a unit</label>
         <select id={pickerId} defaultValue="" onChange={pick}>
           <option value="" disabled>Choose a unit</option>
-          {units.map((unit) => <option key={unit.sectionId} value={unitCardId(unit.sectionId)}>Unit {unit.number}: {unit.title} ({MASTERY_LABELS[unit.mastery]})</option>)}
+          {units.map((unit) => <option key={unit.sectionId} value={unit.sectionId}>Unit {unit.number}: {unit.title} ({MASTERY_LABELS[unit.mastery]})</option>)}
           <option value={PAPER_TEST_CARD}>Paper test ({PAPER_TEST_LABELS[paperTest]})</option>
         </select>
       </div>
@@ -192,7 +244,15 @@ function UnitCard({ paperId, unit, preview, current }: { paperId: string; unit: 
         <h2 id={headingId}>Unit {unit.number}: {unit.title}</h2>
         <span className={styles.pill} data-level={unit.mastery}>{MASTERY_LABELS[unit.mastery]}</span>
       </div>
-      {preview ? <div className={styles.previewColumns}>
+      {preview ? <>
+        <div className={styles.previewSnapshot}>
+          <div><span>Background</span><strong>{preview.background[0]?.label ?? "No extra background"}</strong><p>{preview.background[0]?.detail ?? ""}</p></div>
+          <div><span>Vocabulary</span><strong>{preview.vocabulary[0]?.label ?? "No key terms"}</strong><p>{preview.vocabulary[0]?.detail ?? ""}</p></div>
+          <div><span>Paper</span><strong>{preview.paper.focus}</strong></div>
+        </div>
+        <details className={styles.lessonDetails}>
+          <summary>View lesson details</summary>
+          <div className={styles.previewColumns}>
         <div className={styles.previewColumn}>
           <h3>Background</h3>
           {preview.background.length === 0 ? <p className={styles.placeholder}>No extra background in this lesson.</p>
@@ -207,7 +267,9 @@ function UnitCard({ paperId, unit, preview, current }: { paperId: string; unit: 
           <h3>Paper</h3>
           <p className={styles.paperFocus}>{preview.paper.focus}</p><blockquote>{preview.paper.quote}</blockquote>
         </div>
-      </div> : <p className={styles.previewStatus}>{preview === undefined ? "Loading saved lesson…" : "Saved lesson preview unavailable. Open the unit to read it."}</p>}
+          </div>
+        </details>
+      </> : <p className={styles.previewStatus}>{preview === undefined ? "Loading saved lesson…" : "Saved lesson preview unavailable. Open the unit to read it."}</p>}
       <ul className={styles.items}><li><Link href={unitHref(paperId, unit.sectionId, { part })}>
         <span className={styles.icon} data-done={unitDone || undefined} aria-hidden="true">▶</span>
         <span>{unitDone ? "Review unit" : "Continue unit"} · {unit.check.graded}/{unit.check.total} paper answers graded</span>

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildCourse, courseFromListColumn, hydrateSectionAnswers, sameProgressIgnoringSummary, withCourseSummary } from "../src/lib/course.ts";
+import { buildCourse, courseFromListColumn, filterCourseUnits, hydrateSectionAnswers, sameProgressIgnoringSummary, unitHasStarted, withCourseSummary } from "../src/lib/course.ts";
 import { emptyBeginnerProgress } from "../src/lib/beginner-lesson.ts";
 import { PaperSummarySchema, WorkspaceProgressSchema, emptySectionProgress, type SectionProgress, type WorkspaceAnswer, type WorkspaceProgress } from "../src/lib/paper-workspaces.ts";
 import type { SynthesisProgress } from "../src/lib/synthesis.ts";
@@ -85,6 +85,18 @@ test("course units expose the current guide and background progress for their ca
   const unit = buildCourse({ sections: SECTIONS, progress: progress({ s1: sectionProgress }) }).units[0];
   assert.equal(unit.guideId, GUIDE);
   assert.deepEqual(unit.topicStatuses, ["known", "learning"]);
+});
+
+test("course filters separate unstarted, started, and mastery levels without changing unit order", () => {
+  const units = buildCourse({ sections: SECTIONS, progress: progress({ s2: section({ guideId: GUIDE }), s3: finishedSection([5, 4, 4, 4]) }) }).units;
+  assert.deepEqual(filterCourseUnits(units, "all").map((unit) => unit.sectionId), ["s1", "s2", "s3"]);
+  assert.deepEqual(filterCourseUnits(units, "not-started").map((unit) => unit.sectionId), ["s1"]);
+  assert.deepEqual(filterCourseUnits(units, "started").map((unit) => unit.sectionId), ["s2", "s3"]);
+  assert.deepEqual(filterCourseUnits(units, "familiar").map((unit) => unit.sectionId), ["s2"]);
+  assert.deepEqual(filterCourseUnits(units, "mastered").map((unit) => unit.sectionId), ["s3"]);
+  assert.deepEqual(filterCourseUnits(units, "proficient"), []);
+  const answeredWithoutGuide = buildCourse({ sections: SECTIONS, progress: progress({ s1: section({ answers: answersOf([3]) }) }) }).units[0];
+  assert.equal(unitHasStarted(answeredWithoutGuide), true);
 });
 
 test("beginner recap finishes the lesson; stage CHECKPOINT finishes a non-beginner lesson", () => {
