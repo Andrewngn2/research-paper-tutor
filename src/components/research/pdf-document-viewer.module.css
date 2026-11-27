@@ -38,7 +38,7 @@
   background: none;
   color: inherit;
   font: inherit;
-  font-size: 14px;
+  font-size: var(--ws-fs-control);
   cursor: pointer;
   transition: background-color 120ms ease;
 }
@@ -69,8 +69,7 @@
   padding: 0 6px;
   text-align: center;
   color: var(--ws-text-2, #4a4c45);
-  font-family: var(--font-mono), ui-monospace, monospace;
-  font-size: 12px;
+  font-size: var(--ws-fs-caption);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -78,7 +77,7 @@
 .message,
 .error {
   margin: 16px;
-  font-size: 15px;
+  font-size: var(--ws-fs-body);
 }
 
 .error {
@@ -94,7 +93,7 @@
 }
 
 .hashes code {
-  font-size: 13px;
+  font-size: var(--ws-fs-meta);
   overflow-wrap: anywhere;
 }
 
@@ -142,7 +141,7 @@
   display: grid;
   place-items: center;
   color: #8f9187;
-  font-size: 14px;
+  font-size: var(--ws-fs-control);
 }
 
 .canvasHost {
