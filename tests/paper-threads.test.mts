@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { CHAT_LABEL_MAX, PaperThreadsSchema, THREAD_GROUP_PREVIEW, chatLabel, lessonQuestionHref, lessonQuestionThreads, researchChatHref } from "../src/lib/paper-threads.ts";
-import { mergeOutlineEntryIntoPrevious, setOutlineEntrySkipped } from "../src/lib/section-outline.ts";
+import { buildSectionOutline, mergeOutlineEntryIntoPrevious, setOutlineEntrySkipped } from "../src/lib/section-outline.ts";
 import type { WorkspaceProgress } from "../src/lib/paper-workspaces.ts";
 
 const sections = [
@@ -48,6 +48,14 @@ test("marks questions under skipped or merged-away sections as not linkable", ()
   assert.equal(byQuestion["unknown?"].linkable, false);
   assert.equal(byQuestion["unknown?"].sectionTitle, "gone");
   assert.equal(byQuestion["navigable?"].linkable, true);
+});
+
+test("a question saved under a merged row is linkable and shows the row title", () => {
+  const merged = mergeOutlineEntryIntoPrevious(sections, undefined, "s3");
+  const rowId = buildSectionOutline(sections, merged).find(({ merged: m }) => m)!.section.id;
+  const [thread] = lessonQuestionThreads(sections, progress({ [rowId]: [entry(1, "2026-11-01T10:00:00.000Z", "q?")] }, merged));
+  assert.equal(thread.linkable, true);
+  assert.equal(thread.sectionTitle, "Iso-μ/T entropy + Method");
 });
 
 test("chat labels prefer the title and shorten long questions at a word boundary", () => {

@@ -34,8 +34,10 @@ export type PaperThreads = z.infer<typeof PaperThreadsSchema>;
 
 /** Every saved reader question across a paper's sections, newest first. */
 export function lessonQuestionThreads(sections: readonly OutlineSourceSection[], progress: WorkspaceProgress): LessonQuestionThread[] {
-  const navigableIds = new Set(navigableSections(buildSectionOutline(sections, progress.outline)).map(({ id }) => id));
-  const titles = new Map(sections.map(({ id, title }) => [id, plainTitle(title)]));
+  const rows = buildSectionOutline(sections, progress.outline);
+  const navigableIds = new Set(navigableSections(rows).map(({ id }) => id));
+  // Saved sections first, then outline rows, so a merged row's id resolves to the row's title.
+  const titles = new Map([...sections, ...rows.map(({ section }) => section)].map(({ id, title }) => [id, plainTitle(title)]));
   const threads: LessonQuestionThread[] = [];
   for (const [sectionId, saved] of Object.entries(progress.sections)) {
     for (const entry of saved.readerQuestions ?? []) {
