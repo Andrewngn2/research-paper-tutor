@@ -5,7 +5,9 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { authErrorMessage } from "../lib/auth-feedback";
 import { createAuthBrowserClient } from "../lib/supabase-auth";
-import { parseThemePreference, THEME_PREFERENCES, THEME_STORAGE_KEY, type ThemePreference } from "../lib/theme";
+import { parseThemePreference, THEME_STORAGE_KEY, type ThemePreference } from "../lib/theme";
+
+const WORKSPACE_THEMES: readonly ThemePreference[] = ["dark", "light"];
 
 export default function AuthNav({ variant = "link" }: { variant?: "link" | "menu" }) {
   const router = useRouter();
@@ -76,18 +78,25 @@ export default function AuthNav({ variant = "link" }: { variant?: "link" | "menu
 /** GitHub-style avatar menu: a disclosure button with links to existing account destinations only. */
 function AccountMenu({ email, busy, error, onSignOut }: { email: string; busy: boolean; error: string | null; onSignOut: () => void }) {
   const [open, setOpen] = useState(false);
+  // While closing, the panel plays its exit back into the trigger before it is hidden.
+  const [closing, setClosing] = useState(false);
   const [theme, setTheme] = useState<ThemePreference>(readThemePreference);
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const menuId = useId();
 
+  function close() {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) setOpen(false);
+    else setClosing(true);
+  }
+
   useEffect(() => {
     if (!open) return;
     function onPointer(event: PointerEvent) {
-      if (event.target instanceof Node && !root.current?.contains(event.target)) setOpen(false);
+      if (event.target instanceof Node && !root.current?.contains(event.target)) close();
     }
     function onKey(event: KeyboardEvent) {
-      if (event.key === "Escape") { setOpen(false); button.current?.focus(); }
+      if (event.key === "Escape") { close(); button.current?.focus(); }
     }
     document.addEventListener("pointerdown", onPointer);
     document.addEventListener("keydown", onKey);
@@ -96,18 +105,20 @@ function AccountMenu({ email, busy, error, onSignOut }: { email: string; busy: b
 
   return (
     <div className="account-menu" ref={root}>
-      <button ref={button} type="button" className="account-avatar" aria-expanded={open} aria-controls={menuId} aria-label={`Account menu for ${email}`} onClick={() => setOpen((current) => !current)}>
+      <button ref={button} type="button" className="account-avatar" aria-expanded={open} aria-controls={menuId} aria-label={`Account menu for ${email}`} onClick={() => { if (open) close(); else { setClosing(false); setOpen(true); } }}>
         <span aria-hidden="true">{email.charAt(0).toUpperCase()}</span>
-        <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5l3-3" /></svg>
+        <span className="account-avatar-email" aria-hidden="true">{email}</span>
+        <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 7.5 6 4.5l3 3" /></svg>
       </button>
-      <div id={menuId} className="account-menu-panel" hidden={!open}>
+      <div id={menuId} className="account-menu-panel" hidden={!open} data-closing={closing || undefined} onAnimationEnd={() => { if (closing) { setClosing(false); setOpen(false); } }}>
         <p className="account-menu-identity">Signed in as<strong title={email}>{email}</strong></p>
         <div className="account-menu-theme" role="group" aria-label="Appearance">
           <span>Theme</span>
           <div>
-            {THEME_PREFERENCES.map((option) => (
-              <button key={option} type="button" aria-pressed={theme === option} onClick={() => { setTheme(option); applyThemePreference(option); }}>
-                {option === "system" ? "Auto" : option === "light" ? "Light" : "Dark"}
+            {/* The workspace is dark unless you choose Light, so no saved choice ("system") reads as Dark. */}
+            {WORKSPACE_THEMES.map((option) => (
+              <button key={option} type="button" aria-pressed={theme === option || (option === "dark" && theme === "system")} onClick={() => { setTheme(option); applyThemePreference(option); }}>
+                {option === "light" ? "Light" : "Dark"}
               </button>
             ))}
           </div>

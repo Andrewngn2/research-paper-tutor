@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useId, useReducer, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useId, useReducer, useRef, useState } from "react";
+import { useStreamReplay, type StreamPhase } from "../motion/use-stream-replay";
+import { useStickToBottom } from "../motion/use-stick-to-bottom";
 import { MAX_QUESTION_CHARS, type ApiError, type Conversation, type ResearchMessage } from "../../lib/research/contracts";
 import { notifyAiUsageChanged } from "../../lib/usage-events";
 import { answerView } from "./answer-view";
@@ -13,6 +15,8 @@ import {
   NETWORK_ERROR, ResearchRequestError, createConversation, fetchConversation, fetchConversations, fetchMessage, fetchOlderMessages,
   postQuestion,
 } from "./research-api";
+import AgentMark from "../agent-mark";
+import ShinyText from "../motion/shiny-text";
 import styles from "./research-workspace.module.css";
 
 /** How long a lost stream is recovered by polling the stored message: past its 180 s lease (T0051), it reads final. */
@@ -47,6 +51,38 @@ function liveText(ask: AskState): string {
   }
 }
 
+/** The four things the tutor does for every question, in order. */
+const STEPS = ["Search the paper", "Read the passages found", "Write the answer", "Check every citation"] as const;
+
+function currentStep(ask: AskState): number {
+  if (ask.phase !== "streaming") return 0;
+  if (ask.stage === "validating") return 3;
+  if (ask.stage === "generating") return 2;
+  return ask.evidence.length > 0 ? 1 : 0;
+}
+
+/** Shows the tutor's progress through its steps while an answer is on its way. The live region says the same in words. */
+function AgentSteps({ ask }: { ask: AskState }) {
+  const step = currentStep(ask);
+  return (
+    <ol className={styles.steps} aria-hidden="true">
+      {STEPS.map((label, index) => (
+        <li key={label} data-state={index < step ? "done" : index === step ? "current" : undefined}>
+          <span className={styles.stepDot} />
+          {index === step ? <ShinyText>{index === 1 && ask.evidence.length > 0 ? `Reading ${ask.evidence.length} passage${ask.evidence.length === 1 ? "" : "s"}` : label}</ShinyText> : label}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** Starting points for a new conversation. Choosing one fills the box; nothing is sent until you send it. */
+const SUGGESTIONS = [
+  "What problem does this paper solve?",
+  "What are the main results, with page numbers?",
+  "Which limitations do the authors admit?",
+];
+
 function conversationLabel(conversation: Conversation): string {
   return conversation.title ?? `Started ${new Date(conversation.createdAt).toLocaleString()}`;
 }
@@ -55,29 +91,57 @@ type EntryProps = {
   question: string;
   paperVersionId: string;
   onJump: (chip: JumpChip) => void;
+  /** From the conversation replay: waiting entries are not drawn yet; the streaming one writes its answer out. */
+  phase: StreamPhase;
+  speed: number;
+  onFinished: () => void;
 };
 
+/** How fast a loaded conversation replays, relative to a new answer. */
+const REPLAY_SPEED = 1.5;
+
+/** An entry with nothing to write out (a failure, a pending answer) finishes its turn in the replay at once. */
+function useFinishWithoutText(phase: StreamPhase, hasText: boolean, onFinished: () => void) {
+  const finish = useEffectEvent(onFinished);
+  useEffect(() => { if (phase === "streaming" && !hasText) finish(); }, [phase, hasText]);
+}
+
 function StoredEntry({ message, onCheck, ...props }: EntryProps & { message: ResearchMessage; onCheck: (messageId: string) => void }) {
+  const hasText = message.status === "complete" && message.answer !== null && message.answer !== undefined;
+  useFinishWithoutText(props.phase, hasText, props.onFinished);
+  if (props.phase === "waiting") return null;
   return (
     <article className={styles.entry}>
       <p className={styles.question}><span className={styles.visuallyHidden}>You asked: </span>{props.question}</p>
-      {message.status === "complete" && message.answer && <ResearchAnswer view={answerView(message.answer, { paperVersionId: props.paperVersionId, warning: message.warning })} onJump={props.onJump} />}
-      {message.status === "pending" && <div className={styles.notice}>
-        <p>This question was still being answered when the page loaded.</p>
-        <button type="button" className={styles.secondary} onClick={() => onCheck(message.id)}>Check again</button>
-      </div>}
-      {(message.status === "failed" || message.status === "cancelled") && <p className={styles.error}>{message.error?.error ?? "This question was not answered."}</p>}
+      <div className={styles.agentTurn}>
+        <AgentMark />
+        <div className={styles.agentBody}>
+          {message.status === "complete" && message.answer && <ResearchAnswer view={answerView(message.answer, { paperVersionId: props.paperVersionId, warning: message.warning })} onJump={props.onJump} streaming={props.phase === "streaming"} speed={props.speed} onFinished={props.onFinished} />}
+          {message.status === "pending" && <div className={styles.notice}>
+            <p>This question was still being answered when the page loaded.</p>
+            <button type="button" className={styles.secondary} onClick={() => onCheck(message.id)}>Check again</button>
+          </div>}
+          {(message.status === "failed" || message.status === "cancelled") && <p className={styles.error}>{message.error?.error ?? "This question was not answered."}</p>}
+        </div>
+      </div>
     </article>
   );
 }
 
 function LiveEntry({ ask, onRetry, onAskAgain, ...props }: EntryProps & { ask: AskState; onRetry: () => void; onAskAgain: () => void }) {
   const evidence: readonly EvidenceSummary[] = ask.evidence;
+  // Still working: the turn waits for its answer. Ended without one: nothing to write out.
+  useFinishWithoutText(props.phase, ask.answer !== null || isAskActive(ask), props.onFinished);
+  if (props.phase === "waiting") return null;
   return (
     <article className={styles.entry} aria-busy={isAskActive(ask) || undefined}>
       <p className={styles.question}><span className={styles.visuallyHidden}>You asked: </span>{props.question}</p>
-      {ask.answer && <ResearchAnswer view={answerView(ask.answer, { paperVersionId: props.paperVersionId, warning: ask.warning, evidence })} onJump={props.onJump} />}
-      {isAskActive(ask) && <p className={styles.working}>{liveText(ask)}</p>}
+      <div className={styles.agentTurn}>
+        <AgentMark />
+        <div className={styles.agentBody}>
+      {isAskActive(ask) && !ask.answer && (ask.phase === "streaming" || ask.phase === "sending" ? <AgentSteps ask={ask} /> : <p className={styles.thinking}><ShinyText>{liveText(ask)}</ShinyText></p>)}
+      {ask.answer && <ResearchAnswer view={answerView(ask.answer, { paperVersionId: props.paperVersionId, warning: ask.warning, evidence })} onJump={props.onJump} streaming={props.phase === "streaming"} speed={props.speed} onFinished={props.onFinished} />}
+      {isAskActive(ask) && ask.answer && <p className={styles.thinking}><ShinyText>{liveText(ask)}</ShinyText></p>}
       {ask.phase === "interrupted" && <div className={styles.error}>
         <p>{ask.error?.error}</p>
         <button type="button" className={styles.secondary} onClick={onRetry}>Try again</button>
@@ -86,6 +150,8 @@ function LiveEntry({ ask, onRetry, onAskAgain, ...props }: EntryProps & { ask: A
         <p>{ask.error?.error ?? "The question was not answered."}{ask.error ? retryHint(ask.error) : ""}</p>
         <button type="button" className={styles.secondary} onClick={onAskAgain}>Edit and ask again</button>
       </div>}
+        </div>
+      </div>
     </article>
   );
 }
@@ -115,6 +181,8 @@ export default function ResearchChat({ paperVersionId, askable, readable, onJump
   const entriesRef = useRef<HTMLDivElement>(null);
   const last = chat.asked.at(-1);
   const active = isAskActive(last);
+  // Loading or switching a conversation replays it, message by message; questions asked now stream at full pace.
+  const replay = useStreamReplay([...chat.history.map(({ id: messageId }) => messageId), ...chat.asked.map(({ requestId }) => requestId)], chat.conversationId ?? "new");
 
   useEffect(() => () => abortRef.current?.abort(), []);
 
@@ -134,12 +202,8 @@ export default function ResearchChat({ paperVersionId, askable, readable, onJump
     return () => controller.abort();
   }, [paperVersionId, loadAttempt]);
 
-  // Keep the newest question in view when one is asked.
-  const askedCount = chat.asked.length;
-  useEffect(() => {
-    const element = entriesRef.current;
-    if (element && askedCount > 0) element.scrollTop = element.scrollHeight;
-  }, [askedCount]);
+  // Follow the newest message as it arrives and as answers write themselves out, unless you scroll up to read.
+  useStickToBottom(entriesRef, load.status === "ready");
 
   async function recover(messageId: string, requestId: string, signal: AbortSignal) {
     const message = await pollUntil({ poll: (pollSignal) => fetchMessage(messageId, pollSignal), isDone: (stored) => stored.status !== "pending", signal, limitMs: RECOVERY_LIMIT_MS });
@@ -190,6 +254,8 @@ export default function ResearchChat({ paperVersionId, askable, readable, onJump
       return;
     }
     if (active || !askable) return;
+    // A new question finishes any replay at once, so the new exchange is the one that streams.
+    replay.skip();
     const requestId = crypto.randomUUID();
     dispatch({ type: "ask_started", requestId, question });
     setDraft("");
@@ -251,7 +317,8 @@ export default function ResearchChat({ paperVersionId, askable, readable, onJump
   return (
     <section className={styles.chat} aria-labelledby={`${id}-heading`}>
       <div className={styles.chatHeader}>
-        <h2 id={`${id}-heading`} className={styles.sectionTitle}>Ask about this paper</h2>
+        <AgentMark />
+        <h2 id={`${id}-heading`} className={styles.sectionTitle}>Ask the tutor</h2>
         {conversations.length > 0 && <>
           <label className={styles.visuallyHidden} htmlFor={`${id}-conversation`}>Conversation</label>
           <select id={`${id}-conversation`} className={styles.select} value={chat.conversationId ?? ""} disabled={active || switching} onChange={(event) => void openConversation(event.currentTarget.value)}>
@@ -268,16 +335,18 @@ export default function ResearchChat({ paperVersionId, askable, readable, onJump
           <button type="button" className={styles.secondary} onClick={() => { setLoad({ status: "loading" }); setLoadAttempt((count) => count + 1); }}>Try again</button>
         </div>}
         {chat.nextBefore !== null && <p><button type="button" className={styles.textButton} disabled={loadingOlder} onClick={() => void loadOlder()}>{loadingOlder ? "Loading…" : "Show earlier questions"}</button></p>}
-        {load.status === "ready" && empty && <p className={styles.empty}>
-          {askable ? "Ask anything about the paper. Answers quote the paper and link each claim to its place in the PDF." : "Questions open when the paper finishes indexing."}
-        </p>}
-        {chat.history.map((message) => <StoredEntry key={message.id} message={message} question={message.question} paperVersionId={paperVersionId} onJump={onJump} onCheck={(messageId) => void checkStored(messageId)} />)}
-        {chat.asked.map((item) => <LiveEntry key={item.requestId} ask={item} question={item.question} paperVersionId={paperVersionId} onJump={onJump} onRetry={() => retry(item)} onAskAgain={() => askAgain(item)} />)}
+        {load.status === "ready" && empty && <div className={styles.empty}>
+          <p>{askable ? "Ask anything about the paper. Answers quote the paper and link each claim to its place in the PDF." : "Questions open when the paper finishes indexing."}</p>
+          {askable && <div className={styles.suggestions}>{SUGGESTIONS.map((text) => <button key={text} type="button" className={styles.suggestion} onClick={() => { setDraft(text); setFormError(null); textareaRef.current?.focus(); }}>{text}</button>)}</div>}
+        </div>}
+        {replay.replaying && chat.history.length > 1 && <button type="button" className={styles.skipReplay} onClick={replay.skip}>Show all</button>}
+        {chat.history.map((message) => <StoredEntry key={message.id} message={message} question={message.question} paperVersionId={paperVersionId} onJump={onJump} onCheck={(messageId) => void checkStored(messageId)} phase={replay.phaseOf(message.id)} speed={REPLAY_SPEED} onFinished={() => replay.finish(message.id)} />)}
+        {chat.asked.map((item) => <LiveEntry key={item.requestId} ask={item} question={item.question} paperVersionId={paperVersionId} onJump={onJump} onRetry={() => retry(item)} onAskAgain={() => askAgain(item)} phase={replay.phaseOf(item.requestId)} speed={1} onFinished={() => replay.finish(item.requestId)} />)}
       </div>
       <p className={styles.visuallyHidden} role="status" aria-live="polite">{last ? liveText(last) : ""}</p>
 
       <form className={styles.askForm} noValidate onSubmit={(event) => { event.preventDefault(); ask(); }}>
-        <label className={styles.label} htmlFor={`${id}-question`}>Your question</label>
+        <label className={styles.visuallyHidden} htmlFor={`${id}-question`}>Your question</label>
         <textarea
           ref={textareaRef}
           id={`${id}-question`}
@@ -289,8 +358,10 @@ export default function ResearchChat({ paperVersionId, askable, readable, onJump
           aria-describedby={formError ? `${id}-error ${hintId}` : hintId}
           aria-invalid={formError ? true : undefined}
           onChange={(event) => { setDraft(event.currentTarget.value); setFormError(null); }}
+          rows={1}
           onKeyDown={(event) => {
-            if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+            // Enter sends, as chats do; Shift+Enter adds a line. Never while an IME is composing a word.
+            if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
               event.preventDefault();
               ask();
             }
@@ -298,14 +369,17 @@ export default function ResearchChat({ paperVersionId, askable, readable, onJump
         />
         {formError && <p id={`${id}-error`} className={styles.error} role="alert">{formError}</p>}
         <div className={styles.askActions}>
-          <button type="submit" className={styles.primary} disabled={disabled}>Ask</button>
+          <span className={styles.counter} aria-hidden="true">↵ send · ⇧↵ new line · {draft.length} / {MAX_QUESTION_CHARS}</span>
           {active && <button type="button" className={styles.secondary} onClick={() => abortRef.current?.abort()}>{last?.phase === "recovering" ? "Stop waiting" : "Stop"}</button>}
-          <span className={styles.counter} aria-hidden="true">{draft.length} / {MAX_QUESTION_CHARS}</span>
+          <button type="submit" className={styles.send} data-pending={active || undefined} disabled={disabled} aria-label={active ? "Answering" : "Send question"}>
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5" /></svg>
+            <span className={styles.sendSpin} aria-hidden="true"><i /></span>
+          </button>
         </div>
-        <p id={hintId} className={styles.note}>
-          Ctrl or ⌘ + Enter sends. Your question and the passages found for it are sent to Google&apos;s Gemini API on its unpaid tier, where Google may use them to improve its products and people may review them. Don&apos;t include confidential or personal information. <Link href="/data-handling">How your data is handled</Link>
-        </p>
       </form>
+      <p id={hintId} className={styles.note}>
+          Enter sends, Shift+Enter adds a line. Your question and the passages found for it are sent to Google&apos;s Gemini API on its unpaid tier, where Google may use them to improve its products and people may review them. Don&apos;t include confidential or personal information. <Link href="/data-handling">How your data is handled</Link>
+      </p>
     </section>
   );
 }

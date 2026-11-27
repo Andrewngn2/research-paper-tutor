@@ -87,7 +87,6 @@ export default function ResetPasswordForm({ ready, linkFailed }: { ready: boolea
 
   return (
     <div className="auth-card">
-      <p className="auth-kicker">Your account</p>
       <h1>{canUpdate ? "Set a new password." : "Reset your password."}</h1>
       <p className="auth-intro">{canUpdate ? "Choose a new password for your account." : "Enter your email and we’ll send a reset link."}</p>
       {!configured && <p className="auth-message auth-message--error" role="alert">{AUTH_CONFIG_MESSAGE}</p>}
@@ -99,16 +98,16 @@ export default function ResetPasswordForm({ ready, linkFailed }: { ready: boolea
           <input id="reset-password" type="password" autoComplete="new-password" minLength={6} required value={password} onChange={(event) => setPassword(event.target.value)} disabled={busy} />
           <label htmlFor="reset-password-confirm">Confirm new password</label>
           <input id="reset-password-confirm" type="password" autoComplete="new-password" minLength={6} required value={confirmedPassword} onChange={(event) => setConfirmedPassword(event.target.value)} disabled={busy} />
-          <button className="auth-submit" type="submit" disabled={busy}>{busy ? "Please wait…" : "Update password"}<span aria-hidden="true">↗</span></button>
+          <button className="auth-submit" type="submit" disabled={busy}>{busy ? "Please wait…" : "Update password"}</button>
         </form>
       ) : (
         <form onSubmit={requestReset}>
           <label htmlFor="reset-email">Email address</label>
           <input id="reset-email" type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} disabled={busy || !configured} />
-          <button className="auth-submit" type="submit" disabled={busy || !configured}>{busy ? "Please wait…" : "Send reset link"}<span aria-hidden="true">↗</span></button>
+          <button className="auth-submit" type="submit" disabled={busy || !configured}>{busy ? "Please wait…" : "Send reset link"}</button>
         </form>
       )}
-      <Link className="auth-continue" href="/login">Back to log in <span aria-hidden="true">↗</span></Link>
+      <Link className="auth-continue" href="/login">Back to log in</Link>
     </div>
   );
 }

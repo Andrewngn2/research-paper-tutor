@@ -1,18 +1,22 @@
 .meter { position: relative; }
-.meter summary { display: flex; align-items: center; gap: 6px; min-width: 32px; min-height: 32px; padding: 4px 8px; border-radius: 999px; color: var(--ws-text-2); font-size: 13px; font-weight: 600; list-style: none; cursor: pointer; }
+.meter summary { display: flex; align-items: center; gap: 6px; min-width: 40px; min-height: 40px; padding: 4px 10px; border-radius: 8px; color: var(--ws-text-2); font-family: var(--font-mono), ui-monospace, monospace; font-size: 13px; font-weight: 500; list-style: none; cursor: pointer; }
 .meter summary::-webkit-details-marker { display: none; }
 .meter summary:hover { background: var(--ws-hover); color: var(--ws-text); }
 .meter[open] summary { background: var(--ws-highlight-soft); }
 .meter summary:focus-visible { outline: 2px solid var(--ws-highlight); outline-offset: 2px; }
-.meter svg { flex-shrink: 0; width: 20px; height: 20px; fill: none; stroke-width: 2.5; }
+.meter svg { flex-shrink: 0; width: 18px; height: 18px; fill: none; stroke-width: 2.5; }
 .track { stroke: var(--ws-line-strong); }
 .value { stroke: var(--ws-highlight); stroke-linecap: round; transition: stroke-dasharray 300ms ease; }
 .count { min-width: 1ch; font-variant-numeric: tabular-nums; }
 .low .value { stroke: var(--ws-warn); }
 .low .count { color: var(--ws-warn-text); }
-.panel { position: absolute; top: calc(100% + 6px); right: 0; z-index: 50; display: grid; gap: 8px; width: min(300px, calc(100vw - 32px)); padding: 14px 16px; border: 1px solid var(--ws-line); border-radius: 12px; background: var(--ws-surface); box-shadow: var(--ws-shadow); }
-.title { margin: 0; color: var(--ws-text); font-size: 14px; font-weight: 600; }
-.note { margin: 0; color: var(--ws-text-3); font-size: 12px; line-height: 1.5; }
+/* The meter sits in the sidebar foot, so its panel opens upward. */
+.panel { transform-origin: bottom right; animation: ws-pop-in var(--dur-pop) var(--ease-enter); position: absolute; bottom: calc(100% + 6px); right: 0; z-index: 50; display: grid; gap: 8px; width: min(244px, calc(100vw - 32px)); padding: 14px 16px; border: 1px solid var(--ws-line); border-radius: 14px; background: var(--ws-surface); box-shadow: var(--ws-shadow); }
+.title { margin: 0; color: var(--ws-text); font-family: var(--font-ui), sans-serif; font-size: 14px; font-weight: 600; }
+.note { margin: 0; color: var(--ws-text-3); font-family: var(--font-ui), sans-serif; font-size: 13px; line-height: 1.5; }
 .retry { justify-self: start; min-height: 32px; padding: 4px 12px; border: 1px solid var(--ws-line); border-radius: 8px; background: var(--ws-surface); color: var(--ws-text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
 .retry:hover { background: var(--ws-hover); }
 @media (prefers-reduced-motion: reduce) { .value { transition: none; } }
+
+/* Local copies of the shared motion keyframes (CSS modules scope animation names to their file). */
+@keyframes ws-pop-in { from { opacity: 0; transform: scale(.95); } }

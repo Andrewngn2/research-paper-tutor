@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
-import { Pixelify_Sans } from "next/font/google";
+import { IBM_Plex_Mono, IBM_Plex_Sans, Newsreader, Pixelify_Sans } from "next/font/google";
 import type { ReactNode } from "react";
 import "./globals.css";
+import "./workspace.css";
 import { THEME_BOOTSTRAP_SCRIPT } from "../lib/theme";
 import { SITE_DESCRIPTION, SITE_TITLE, SITE_URL } from "../lib/site";
 
@@ -20,6 +21,12 @@ const pixel = Pixelify_Sans({
   variable: "--font-pixel",
   display: "swap",
 });
+
+/** Workspace faces: Newsreader (a serif drawn for long reading) sets titles, Plex Sans the interface, and Plex Mono
+ * keyboard hints and counts. All OFL, fetched at build time and self-hosted by Next.js. The landing page keeps Geist. */
+const serif = Newsreader({ subsets: ["latin"], variable: "--font-serif", display: "swap", style: ["normal", "italic"] });
+const ui = IBM_Plex_Sans({ subsets: ["latin"], variable: "--font-ui", display: "swap", weight: ["400", "500", "600"] });
+const mono = IBM_Plex_Mono({ subsets: ["latin"], variable: "--font-mono", display: "swap", weight: ["400", "500"] });
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -42,7 +49,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={`${geist.variable} ${pixel.variable}`} suppressHydrationWarning>
+    <html lang="en" className={`${geist.variable} ${pixel.variable} ${serif.variable} ${ui.variable} ${mono.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOTSTRAP_SCRIPT }} />
       </head>
