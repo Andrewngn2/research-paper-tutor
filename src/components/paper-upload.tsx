@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useEffectEvent, useId, useRef, useState, type ChangeEvent } from "react";
+import { useEffect, useEffectEvent, useId, useMemo, useRef, useState, type ChangeEvent } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { z } from "zod";
@@ -53,6 +53,8 @@ import { synthesisUnlock, type SynthesisProgress } from "../lib/synthesis";
 import { recheckStatus, withLiveRecheck } from "../lib/synthesis-recheck";
 import PaperOrientationCard from "./paper-orientation";
 import type { SavedPaperOrientation } from "../lib/paper-orientation";
+import { buildCourse } from "../lib/course";
+import CoursePage from "./course-page";
 
 type AnswerActivity = { isGrading: boolean; gradingError: string | null; persistenceError: string | null; saving: boolean };
 type LocalAnswer = Omit<WorkspaceAnswer, "persistence"> & Omit<AnswerActivity, "saving"> & { persistence: "idle" | "saving" | "saved" | "failed" };
@@ -149,6 +151,8 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
   const outlineEntries = buildSectionOutline(paper?.sections ?? [], progress.outline);
   const sections = navigableSections(outlineEntries);
   const selectedSectionId = selectNavigableSectionId(outlineEntries, progress.sectionId) ?? "";
+  // T0086: the paper route shows the paper as a course, derived from the saved progress.
+  const course = useMemo(() => paper ? buildCourse({ sections: paper.sections, progress }) : null, [paper, progress]);
   const outlineOpen = paper !== null && (progress.outline?.reviewed === false || outlinePaperId === paper.id);
   const synthesisOpen = paper !== null && !outlineOpen && synthesisPaperId === paper.id;
   const synthesisGate = synthesisUnlock(sections.map(({ id: sectionId }) => sectionId), progress.sections);
@@ -560,6 +564,12 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
       setArtifacts([]);
     }
     updateProgress((current) => ({ ...current, outline, sectionId }));
+    // On a unit route the URL follows the moved selection. The new URL is marked applied first, so the unit effect
+    // treats it as already selected instead of applying it again.
+    if (view.name === "unit" && sectionId && sectionId !== view.sectionId) {
+      appliedUnit.current = JSON.stringify([paper.id, sectionId, view.part]);
+      router.replace(unitHref(paper.id, sectionId, view.part === "check" ? { part: "check" } : undefined), { scroll: false });
+    }
   }
 
   /** Saves a generated orientation with the paper it was requested for; it is dropped if another paper opened meanwhile. */
@@ -584,7 +594,7 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
   function openSection(sectionId: string) {
     if (busy) return;
     selectSection(sectionId);
-    if (view.name === "unit" && paper) router.replace(unitHref(paper.id, sectionId));
+    if (view.name === "unit" && paper) router.replace(unitHref(paper.id, sectionId), { scroll: false });
   }
 
   useEffect(() => {
@@ -730,7 +740,7 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
     if (resolved !== selectedSectionId) selectSection(resolved);
     if (resolved !== unit.sectionId) {
       appliedUnit.current = JSON.stringify([unit.paperId, resolved, unit.part]);
-      router.replace(unitHref(paper.id, resolved, unit.part === "check" ? { part: "check" } : undefined));
+      router.replace(unitHref(paper.id, resolved, unit.part === "check" ? { part: "check" } : undefined), { scroll: false });
     }
     if (unit.part === "check") updateSection(resolved, (current) => ({ ...current, activeView: "questions" }));
   });
@@ -858,15 +868,42 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
     );
   }
 
+  /** While the paper the URL names is opening (or an old section link is still being redirected). */
+  function renderPaperStatus() {
+    return (
+      <section aria-label="Paper">
+        {paperOpening || (!error && !workspace.libraryError) ? <p role="status" className={`${styles.pageStatus} ${styles.working}`}>Opening paper…</p> : null}
+        {!paperOpening && (error || workspace.libraryError) && <Link className={styles.textButton} href="/dashboard/papers">Back to your library</Link>}
+      </section>
+    );
+  }
+
+  /** The Paper test opens the existing synthesis panel on the first unit's lesson page. */
+  function openPaperTest() {
+    if (!paper) return;
+    const firstSectionId = course?.units[0]?.sectionId ?? sections[0]?.id;
+    if (!firstSectionId) return;
+    setSynthesisPaperId(paper.id);
+    router.push(unitHref(paper.id, firstSectionId));
+  }
+
+  function renderCourse(paperId: string) {
+    // An old `?section=` or `?question=` link is redirected to its unit by useLessonLink; the course never flashes first.
+    const legacyLinkPending = searchParams.has("section") || searchParams.has("question");
+    if (paper?.id !== paperId || !course || legacyLinkPending) return renderPaperStatus();
+    return <CoursePage
+      paperId={paper.id}
+      title={paperTitle ?? "Untitled paper"}
+      detail={paperDisplayName(paper.filename).detail}
+      orientation={progress.orientation}
+      outlineReviewed={progress.outline?.reviewed !== false}
+      course={course}
+      onOpenPaperTest={openPaperTest}
+    />;
+  }
+
   function renderPaper(paperId: string) {
-    if (paper?.id !== paperId) {
-      return (
-        <section aria-label="Paper">
-          {paperOpening || (!error && !workspace.libraryError) ? <p role="status" className={`${styles.pageStatus} ${styles.working}`}>Opening paper…</p> : null}
-          {!paperOpening && (error || workspace.libraryError) && <Link className={styles.textButton} href="/dashboard/papers">Back to your library</Link>}
-        </section>
-      );
-    }
+    if (paper?.id !== paperId) return renderPaperStatus();
     return (
       <div ref={paperLayoutRef} className={styles.paperLayout} data-reading={splitActive ? "split" : undefined}>
         {/* One pinned bar across the paper: which paper, where you are in it, and whether your work is saved. */}
@@ -1329,7 +1366,8 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
           {error && <p id={errorId} className={styles.error} role="alert">{error}</p>}
           {view.name === "home" && renderHome()}
           {view.name === "library" && <PaperLibrary papers={workspace.papers} attempts={savedAttempts} attemptsReady={!attemptsLoading && !attemptsError} loading={workspace.libraryLoading} error={workspace.libraryError} hasMore={workspace.nextCursor !== null} onLoadMore={() => void workspace.refreshLibrary(workspace.nextCursor ?? undefined)} onRetry={() => void workspace.refreshLibrary()} />}
-          {(view.name === "paper" || view.name === "unit") && renderPaper(view.paperId)}
+          {view.name === "paper" && renderCourse(view.paperId)}
+          {view.name === "unit" && renderPaper(view.paperId)}
           {view.name === "summary" && <PaperSummary
             paperId={view.paperId}
             livePaper={paper?.id === view.paperId ? { ...paper, progress } : null}

@@ -4,7 +4,7 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { lessonLinkTarget } from "../lib/paper-threads";
 import type { WorkspaceProgress } from "../lib/paper-workspaces";
-import type { OutlineSourceSection } from "../lib/section-outline";
+import { buildSectionOutline, selectNavigableSectionId, type OutlineSourceSection } from "../lib/section-outline";
 import { paperHref, unitHref } from "../lib/workspace-routes";
 
 type LessonFocus = { paperId: string; sectionId: string; questionId: string };
@@ -13,7 +13,8 @@ type LessonFocus = { paperId: string; sectionId: string; questionId: string };
  * Applies a lesson link once that paper is open and idle: the old `/dashboard/papers/{id}?section=&question=` form, or
  * a unit route's `?question=` (the section comes from the path). It selects the section the way the outline does,
  * reveals the lesson area, then replaces the URL with the unit route without the question so a reload doesn't
- * re-apply it. An unknown section changes nothing.
+ * re-apply it. On the paper route a section that is unknown, skipped or merged (or a link with only `?question=`)
+ * resolves the way the outline would and opens that unit, so an old link never lands on the course page.
  * Returns the reader question to open on while its section stays selected.
  */
 export function useLessonLink({ paper, pathSectionId, part, progress, selectedSectionId, ready, selectSection, reveal }: {
@@ -46,7 +47,7 @@ export function useLessonLink({ paper, pathSectionId, part, progress, selectedSe
     if (target && target.sectionId !== selectedSectionId) selectSection(target.sectionId);
     if (target) reveal();
     setFocus(target?.questionId ? { paperId: paper.id, sectionId: target.sectionId, questionId: target.questionId } : null);
-    const sectionId = target?.sectionId ?? pathSectionId;
+    const sectionId = target?.sectionId ?? pathSectionId ?? selectNavigableSectionId(buildSectionOutline(paper.sections, progress.outline), params.get("section"));
     router.replace(sectionId ? unitHref(paper.id, sectionId, part === "check" ? { part } : undefined) : paperHref(paper.id));
   });
   useEffect(() => {

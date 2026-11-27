@@ -1,0 +1,84 @@
+/* T0086: a paper as a course. The unit sidebar, unit cards and the Paper test; mastery bars are shared with the Library. */
+.course { display: grid; gap: 20px; color: var(--ws-text); font-size: var(--ws-fs-body); line-height: 1.55; }
+.course p { margin: 0; }
+.muted { color: var(--ws-text-2); font-size: var(--ws-fs-control); }
+.visuallyHidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; border: 0; clip-path: inset(50%); white-space: nowrap; }
+
+/* ---------- Header ---------- */
+.header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 24px; }
+.headerText { display: grid; flex: 1 1 320px; justify-items: start; gap: 6px; min-width: 0; }
+.header h1 { margin: 0; color: var(--ws-text); font-family: var(--font-display); font-size: var(--ws-fs-page-title); font-weight: 400; line-height: 1.12; letter-spacing: -.015em; overflow-wrap: anywhere; }
+.breadcrumb { display: flex; align-items: center; gap: 8px; color: var(--ws-text-3); font-size: var(--ws-fs-meta); }
+.breadcrumb a { color: var(--ws-text-2); }
+.breadcrumb a:hover { color: var(--ws-text); }
+.eyebrow { color: var(--ws-text-3); font-size: var(--ws-fs-caption); font-weight: 600; }
+.textLink { color: var(--ws-text-2); font-size: var(--ws-fs-control); font-weight: 500; text-decoration: underline; text-decoration-color: var(--ws-line-strong); text-underline-offset: 4px; }
+.textLink:hover { color: var(--ws-text); text-decoration-color: currentColor; }
+
+/* What to do next is neutral ink. */
+.upNext { display: inline-flex; align-items: center; gap: 10px; max-width: 100%; min-height: 44px; padding: 10px 16px; border: 1px solid var(--ws-ink); border-radius: var(--ws-radius-m); background: var(--ws-ink); color: var(--ws-ink-contrast); font: inherit; font-size: var(--ws-fs-control); text-align: left; cursor: pointer; transition: background-color 140ms ease, border-color 140ms ease; }
+.upNext:hover { border-color: var(--ws-ink-hover); background: var(--ws-ink-hover); }
+.upNext > span:first-child { font-size: var(--ws-fs-caption); opacity: .8; white-space: nowrap; }
+.upNext strong { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+
+.notice { padding: 2px 0 2px 14px; border-left: 2px solid var(--ws-warn); color: var(--ws-warn-text); font-size: var(--ws-fs-control); }
+.notice a { color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+
+/* ---------- Layout: sidebar and cards ---------- */
+.layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); align-items: start; gap: 16px; }
+.cards { display: grid; gap: 14px; min-width: 0; }
+
+.sidebar { overflow: hidden; border: 1px solid var(--ws-line); border-radius: var(--ws-radius-m); background: var(--ws-surface); }
+.sidebar ol { margin: 0; padding: 0; list-style: none; }
+.sidebar li + li { border-top: 1px solid var(--ws-line); }
+.sidebar button { display: grid; gap: 2px; width: 100%; padding: 10px 12px; border: 0; background: none; color: var(--ws-text); font: inherit; font-size: var(--ws-fs-control); text-align: left; cursor: pointer; transition: background-color 120ms ease; }
+.sidebar button:hover { background: var(--ws-hover); }
+/* The highlighter marks where you are: the unit "Up next" points at. */
+.sidebar button[aria-current="step"] { background: var(--ws-highlight-soft); box-shadow: inset 3px 0 0 var(--ws-highlight); }
+.unitNumber { color: var(--ws-text-3); font-size: var(--ws-fs-caption); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+.unitTitle { overflow-wrap: anywhere; }
+.sidebar .bar { margin-top: 6px; }
+
+.picker { display: none; gap: 6px; }
+.picker label { color: var(--ws-text-2); font-size: var(--ws-fs-meta); font-weight: 500; }
+.picker select { width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--ws-line-strong); border-radius: var(--ws-radius-m); background: var(--ws-surface); color: var(--ws-text); font: inherit; font-size: var(--ws-fs-control); }
+
+/* ---------- Mastery: three segments, graphite rising to success ---------- */
+.bar { display: flex; gap: 2px; width: 100%; }
+.bar > span { flex: 1; height: 5px; border-radius: 2px; background: var(--ws-sunken); box-shadow: inset 0 0 0 1px var(--ws-line); }
+.bar > span[data-filled] { box-shadow: none; }
+.bar[data-level="familiar"] > span[data-filled] { background: var(--ws-text-3); }
+.bar[data-level="proficient"] > span[data-filled] { background: var(--ws-text-2); }
+.bar[data-level="mastered"] > span[data-filled] { background: var(--ws-success); }
+
+.pill { flex: none; padding: 2px 10px; border: 1px solid var(--ws-line); border-radius: 999px; background: var(--ws-sunken); color: var(--ws-text-2); font-size: var(--ws-fs-caption); font-weight: 500; white-space: nowrap; }
+.pill[data-level="proficient"] { border-color: var(--ws-line-strong); color: var(--ws-text); }
+.pill[data-level="mastered"] { border-color: var(--ws-success); color: var(--ws-success); }
+
+/* ---------- Unit cards ---------- */
+.card, .paperTest { scroll-margin-top: 24px; padding: 14px 16px; border: 1px solid var(--ws-line); border-radius: var(--ws-radius-m); background: var(--ws-surface); }
+.card[data-current] { border-color: var(--ws-line-strong); }
+.cardHead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 12px; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--ws-line); }
+.card h2, .paperTest h2 { margin: 0; color: var(--ws-text); font-size: var(--ws-fs-input); font-weight: 600; overflow-wrap: anywhere; }
+.columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px 20px; }
+.columns h3 { margin: 0 0 6px; color: var(--ws-text); font-size: var(--ws-fs-control); font-weight: 600; }
+.placeholder { color: var(--ws-text-3); font-size: var(--ws-fs-meta); font-style: italic; }
+.items { margin: 0; padding: 0; list-style: none; }
+.items a { display: flex; align-items: center; gap: 9px; min-height: 36px; margin: 0 -6px; padding: 4px 6px; border-radius: var(--ws-radius-s); color: var(--ws-text); font-size: var(--ws-fs-control); transition: background-color 120ms ease; }
+.items a:hover { background: var(--ws-hover); }
+.icon { display: grid; flex: none; place-items: center; width: 22px; height: 22px; border: 1.5px solid var(--ws-text-2); border-radius: var(--ws-radius-s); color: var(--ws-text-2); font-size: var(--ws-fs-caption); }
+.icon[data-done] { border-color: var(--ws-ink); background: var(--ws-ink); color: var(--ws-ink-contrast); }
+
+/* ---------- Paper test ---------- */
+.paperTest { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; border-color: var(--ws-line-strong); }
+.paperTest > div { display: grid; flex: 1 1 260px; gap: 4px; }
+.secondary { display: inline-flex; align-items: center; min-height: 38px; padding: 6px 16px; border: 1px solid var(--ws-line-strong); border-radius: var(--ws-radius-m); background: transparent; color: var(--ws-text); font: inherit; font-size: var(--ws-fs-control); font-weight: 600; cursor: pointer; }
+.secondary:hover { background: var(--ws-hover); }
+
+/* Below 768px the sidebar becomes a unit picker above the cards. */
+@media (max-width: 767px) {
+  .layout { grid-template-columns: minmax(0, 1fr); }
+  .sidebar { display: none; }
+  .picker { display: grid; }
+  .upNext { width: 100%; }
+}
