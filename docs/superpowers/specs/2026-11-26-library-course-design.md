@@ -1,6 +1,6 @@
 # Library as a Course — Design
 
-Status: draft for owner approval (2026-11-26). Not a ticket; it does not authorize implementation. Once approved, it is split into tickets in `docs/Tickets.md`.
+Status: approved by the owner on 2026-11-26. Not a ticket; it does not authorize implementation. It is split into tickets in `docs/Tickets.md` (ticket 1 is T0086).
 
 ## 1. Intent
 
@@ -40,7 +40,7 @@ The target learner is unchanged: a self-directed high-school or early-undergradu
 
 ## 3. Constraints (verified against `main` at `d9b4f29`)
 
-- **Base branch:** build on current `main`. It already contains Milestone 16, the UI redesign (PR #2), T0083 (sidebar paper threads) and T0085 (research agent harness). T0083 and T0085 are still `VERIFY`.
+- **Base branch:** build on current `main`. It already contains Milestone 16, the UI redesign (PR #2), T0083 (sidebar paper threads) and T0085 (research agent harness). T0083 and T0085 were `VERIFY` when this was written and are now `COMPLETE` (accepted 2026-11-26).
 - **AI allowance:**
   - The account allowance is 60 calls a day in production (raised from 40 on 2026-11-16), with 5 per minute.
   - Every new AI capability counts against it and must appear in the T0030 call estimate.
@@ -244,6 +244,15 @@ The field stays optional, so older progress still parses. `progressMatchesPaper`
   - `/dashboard/papers/[paperId]?section=…` (with or without `&question=`) redirects to that unit's route, carrying `question`. T0083's sidebar links and any saved links keep working.
   - `lessonQuestionHref` is updated to produce the unit route directly.
 - `/dashboard/papers/[paperId]/summary` is unchanged and linked from the course page.
+
+### Implementation notes (T0086)
+
+Ticket 1 changed these points from the text above while it was built and reviewed:
+
+- **A finished lesson stays finished.** The beginner lesson's progress gains an optional `reachedRecap: true`, set when the lesson first reaches its recap. A lesson is finished at the recap or once that flag is set, so "Review answers", the step tracker or "Back to reading" no longer drop mastery back to Familiar. (§6.3 defined finished as `step: "recap"` and added no field.)
+- **The unit route takes `?part=lesson|check|test`.** `lesson` opens the lesson view, `check` the unit check, and `test` the Paper test (the synthesis panel) over the learner's current unit. A URL without a part keeps the saved view. Applying a new unit URL closes a synthesis, orientation or reopened outline left open from earlier.
+- **Unit cards stay in course order.** §6.1 put the selected unit first; the cards follow the outline, and the sidebar highlight and Up next mark the current step.
+- **The list summary is computed at save time.** The server recomputes `courseSummary` from the paper and its progress on every save and stores it in the progress JSON; the paper list reads that column. Older answers are stamped with their question set, and completed challenges copied, when the paper is open (client hydration).
 
 ## 7. Suggested ticket split
 
