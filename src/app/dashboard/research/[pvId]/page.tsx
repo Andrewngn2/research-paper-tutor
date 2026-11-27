@@ -13,5 +13,6 @@ export default async function ResearchPaperPage({ params, searchParams }: { para
   if (!UuidSchema.safeParse(pvId).success) notFound();
   const { conversation } = await searchParams;
   const requested = typeof conversation === "string" && UuidSchema.safeParse(conversation).success ? conversation : null;
-  return <ResearchWorkspace key={`${pvId}:${requested ?? ""}`} paperVersionId={pvId} initialConversationId={requested} />;
+  // Keyed on the paper only: a sidebar link to another chat of this paper switches the chat, not the PDF or paper details.
+  return <ResearchWorkspace key={pvId} paperVersionId={pvId} initialConversationId={requested} />;
 }

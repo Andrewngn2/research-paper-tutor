@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { CHAT_LABEL_MAX, PaperThreadsSchema, THREAD_GROUP_PREVIEW, chatLabel, lessonLinkTarget, lessonQuestionHref, lessonQuestionThreads, requestedConversationFor, researchChatHref } from "../src/lib/paper-threads.ts";
+import { CHAT_LABEL_MAX, PaperThreadsSchema, THREAD_GROUP_PREVIEW, chatLabel, lessonLinkTarget, lessonQuestionHref, lessonQuestionThreads, newestAfterRequestedFailure, requestedConversationFor, researchChatHref, researchPaperHref } from "../src/lib/paper-threads.ts";
 import { buildSectionOutline, mergeOutlineEntryIntoPrevious, setOutlineEntrySkipped } from "../src/lib/section-outline.ts";
 import type { WorkspaceProgress } from "../src/lib/paper-workspaces.ts";
+import type { ReaderQuestionEntry } from "../src/lib/reader-questions.ts";
 
 const sections = [
   { id: "s1", title: "Intro", order: 0, content: "a" },
@@ -11,15 +12,20 @@ const sections = [
   { id: "s4", title: "Results", order: 3, content: "d" },
 ];
 
-function entry(n: number, askedAt: string, question: string) {
-  return { id: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`, askedAt, question, selection: null, context: null };
+type SectionProgress = WorkspaceProgress["sections"][string];
+
+function entry(n: number, askedAt: string, question: string): ReaderQuestionEntry {
+  return {
+    id: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`, askedAt, question, selection: null, context: null,
+    answer: { answer: "a", paperEvidence: [], background: null, notInSection: false },
+  };
 }
 
-function progress(bySection: Record<string, ReturnType<typeof entry>[]>, outline?: WorkspaceProgress["outline"]): WorkspaceProgress {
-  const sectionsProgress = Object.fromEntries(Object.entries(bySection).map(([id, readerQuestions]) => [id, {
-    readerQuestions, stage: "guide", questionIndex: 0, activeView: "guide", guideId: null, questionSetId: null, answers: {},
+function progress(bySection: Record<string, ReaderQuestionEntry[]>, outline?: WorkspaceProgress["outline"]): WorkspaceProgress {
+  const sectionsProgress = Object.fromEntries(Object.entries(bySection).map(([id, readerQuestions]): [string, SectionProgress] => [id, {
+    readerQuestions, stage: "PREVIEW", questionIndex: 0, activeView: "guide", guideId: null, questionSetId: null, answers: {},
   }]));
-  return { sectionId: null, pdfPage: 1, sections: sectionsProgress, outline } as unknown as WorkspaceProgress;
+  return { sectionId: null, pdfPage: 1, sections: sectionsProgress, outline };
 }
 
 test("lists lesson questions newest first with plain section titles", () => {
@@ -75,6 +81,7 @@ test("chat labels prefer the title and shorten long questions at a word boundary
 
 test("hrefs encode their ids and the schema is strict", () => {
   assert.equal(researchChatHref("pv 1", "c/1"), "/dashboard/research/pv%201?conversation=c%2F1");
+  assert.equal(researchPaperHref("pv 1"), "/dashboard/research/pv%201");
   assert.equal(lessonQuestionHref("p/1", "s 2", "q1"), "/dashboard/papers/p%2F1?section=s%202&question=q1");
   assert.throws(() => PaperThreadsSchema.parse({ lessonQuestions: [], research: null, extra: 1 }));
   assert.deepEqual(PaperThreadsSchema.parse({ lessonQuestions: [], research: null }), { lessonQuestions: [], research: null });
@@ -85,6 +92,11 @@ test("a requested conversation applies only when it includes this paper version"
   assert.equal(requestedConversationFor(detail, "pv1"), "c1");
   assert.equal(requestedConversationFor(detail, "pv9"), null);
   assert.equal(requestedConversationFor(null, "pv1"), null);
+});
+
+test("only a missing requested conversation falls back to the newest chat", () => {
+  assert.equal(newestAfterRequestedFailure(404), true);
+  for (const status of [0, 400, 401, 403, 429, 500, 503]) assert.equal(newestAfterRequestedFailure(status), false);
 });
 
 test("a lesson link targets a navigable section and only a question held there", () => {

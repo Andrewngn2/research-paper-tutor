@@ -69,7 +69,7 @@ test("own arXiv workspace lists lesson questions and non-empty chats", async () 
   const conversations = requests.find(({ path }) => path.endsWith("/conversations"));
   assert.ok(conversations?.query.includes(`user_id=eq.${user}`));
   assert.ok(conversations?.query.includes("limit=20"));
-  assert.ok(conversations?.query.includes("order=updated_at.desc"));
+  assert.ok(conversations?.query.includes("order=updated_at.desc,id.desc"));
 });
 
 test("a titled chat keeps its title", async () => {

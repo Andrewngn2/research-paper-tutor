@@ -85,12 +85,12 @@ export default function PaperThreadsList({ paperId, paperTitle, id, cached, onLo
               <li key={`${item.sectionId}:${item.questionId}`}>
                 {item.linkable ? (
                   <Link href={lessonQuestionHref(paperId, item.sectionId, item.questionId)} className={styles.threadLink}>
-                    <span className={styles.threadText}>{item.question}</span>
+                    <span className={styles.threadQuestion}>{item.question}</span>
                     <span className={styles.treeMeta}>{item.sectionTitle}</span>
                   </Link>
                 ) : (
                   <div className={styles.threadLink} data-static>
-                    <span className={styles.threadText}>{item.question}</span>
+                    <span className={styles.threadQuestion}>{item.question}</span>
                     <span className={styles.treeMeta}>{item.sectionTitle} · section hidden in your outline</span>
                   </div>
                 )}

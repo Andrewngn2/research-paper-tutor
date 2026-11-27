@@ -34,7 +34,7 @@ async function libraryVersionId(client: SupabaseClient, userId: string, arxivId:
 async function researchChats(client: SupabaseClient, userId: string, versionId: string): Promise<ResearchChatThread[]> {
   const listed = await client.from("conversations").select("id,title,updated_at,conversation_papers!inner(paper_version_id)")
     .eq("user_id", userId).eq("conversation_papers.paper_version_id", versionId)
-    .order("updated_at", { ascending: false }).limit(CHAT_FETCH_LIMIT);
+    .order("updated_at", { ascending: false }).order("id", { ascending: false }).limit(CHAT_FETCH_LIMIT);
   if (listed.error) throw listed.error;
   const conversations = conversationRows.parse(listed.data);
   if (conversations.length === 0) return [];

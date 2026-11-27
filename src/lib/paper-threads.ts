@@ -80,8 +80,13 @@ export function chatLabel(title: string | null, firstQuestion: string): string {
   return `${cut.trimEnd()}…`;
 }
 
+/** The research page with its default chat (no `?conversation=`). */
+export function researchPaperHref(paperVersionId: string): string {
+  return `/dashboard/research/${encodeURIComponent(paperVersionId)}`;
+}
+
 export function researchChatHref(paperVersionId: string, conversationId: string): string {
-  return `/dashboard/research/${encodeURIComponent(paperVersionId)}?conversation=${encodeURIComponent(conversationId)}`;
+  return `${researchPaperHref(paperVersionId)}?conversation=${encodeURIComponent(conversationId)}`;
 }
 
 export function lessonQuestionHref(paperId: string, sectionId: string, questionId: string): string {
@@ -91,4 +96,9 @@ export function lessonQuestionHref(paperId: string, sectionId: string, questionI
 /** The `?conversation=` id to open, only when the fetched conversation actually includes this paper version. */
 export function requestedConversationFor(detail: { conversation: { id: string; paperVersionIds: string[] } } | null, paperVersionId: string): string | null {
   return detail && detail.conversation.paperVersionIds.includes(paperVersionId) ? detail.conversation.id : null;
+}
+
+/** Whether a `?conversation=` fetch that failed with this HTTP status opens the newest chat instead: only a missing chat (404) does; any other failure is shown with "Try again". */
+export function newestAfterRequestedFailure(status: number): boolean {
+  return status === 404;
 }

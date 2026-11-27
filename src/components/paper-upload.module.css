@@ -659,6 +659,7 @@
 a.threadLink:hover { background: var(--ws-hover); color: var(--ws-text); }
 .threadLink[data-static] { color: var(--ws-text-3); }
 .threadText { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+.threadQuestion { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .threadLink .treeMeta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .threadMore { padding: 4px 6px; border: 0; background: none; color: var(--ws-text-3); font: inherit; font-size: 12px; text-decoration: underline; cursor: pointer; }
 .threadMore:hover { color: var(--ws-text); }

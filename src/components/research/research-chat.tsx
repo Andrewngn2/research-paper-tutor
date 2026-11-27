@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useEffectEvent, useId, useReducer, useRef, useState } from "react";
 import { useStreamReplay, type StreamPhase } from "../motion/use-stream-replay";
 import { useStickToBottom } from "../motion/use-stick-to-bottom";
 import { MAX_QUESTION_CHARS, type ApiError, type Conversation, type ConversationDetail, type ResearchMessage } from "../../lib/research/contracts";
-import { requestedConversationFor } from "../../lib/paper-threads";
+import { newestAfterRequestedFailure, requestedConversationFor, researchChatHref, researchPaperHref } from "../../lib/paper-threads";
 import { notifyAiUsageChanged } from "../../lib/usage-events";
 import { answerView } from "./answer-view";
 import { EMPTY_CHAT, chatReducer, isAskActive, type AskState, type EvidenceSummary } from "./ask-state";
@@ -170,6 +171,7 @@ export default function ResearchChat({ paperVersionId, initialConversationId = n
   onJump: (chip: JumpChip) => void;
 }) {
   const id = useId();
+  const router = useRouter();
   const [chat, dispatch] = useReducer(chatReducer, EMPTY_CHAT);
   const [load, setLoad] = useState<LoadState>({ status: "loading" });
   const [loadAttempt, setLoadAttempt] = useState(0);
@@ -188,19 +190,23 @@ export default function ResearchChat({ paperVersionId, initialConversationId = n
 
   useEffect(() => () => abortRef.current?.abort(), []);
 
+  // A `?conversation=` that names the chat already shown (the picker keeps the URL in step) needs no reload.
+  const alreadyShown = useEffectEvent((requestedId: string | null) => load.status === "ready" && requestedId === chat.conversationId);
+
   useEffect(() => {
+    if (alreadyShown(initialConversationId)) return;
     const controller = new AbortController();
     void (async () => {
       try {
         const page = await fetchConversations(paperVersionId, controller.signal);
         setConversations(page.items);
-        // A linked chat opens first when it belongs to this paper; a bad or foreign link quietly opens the newest chat.
+        // A linked chat opens first when it belongs to this paper; a missing or foreign one quietly opens the newest chat.
         let requested: ConversationDetail | null = null;
         if (initialConversationId) {
           try {
             requested = await fetchConversation(initialConversationId, controller.signal);
           } catch (requestError: unknown) {
-            if (isAbortError(requestError)) throw requestError;
+            if (!(requestError instanceof ResearchRequestError && newestAfterRequestedFailure(requestError.status))) throw requestError;
           }
         }
         const latest = page.items[0];
@@ -213,6 +219,11 @@ export default function ResearchChat({ paperVersionId, initialConversationId = n
     })();
     return () => controller.abort();
   }, [paperVersionId, initialConversationId, loadAttempt]);
+
+  /** Keeps `?conversation=` naming the open chat, so a sidebar link to another chat opens it and a reload reopens this one. */
+  function showInUrl(conversationId: string | null) {
+    router.replace(conversationId ? researchChatHref(paperVersionId, conversationId) : researchPaperHref(paperVersionId), { scroll: false });
+  }
 
   // Follow the newest message as it arrives and as answers write themselves out, unless you scroll up to read.
   useStickToBottom(entriesRef, load.status === "ready");
@@ -233,6 +244,7 @@ export default function ResearchChat({ paperVersionId, initialConversationId = n
         conversationId = conversation.id;
         dispatch({ type: "conversation_created", conversationId });
         setConversations((current) => [conversation, ...current.filter((item) => item.id !== conversation.id)]);
+        showInUrl(conversationId);
       }
       try {
         await postQuestion(conversationId, { requestId, question }, controller.signal, (event) => {
@@ -290,12 +302,14 @@ export default function ResearchChat({ paperVersionId, initialConversationId = n
     if (active) return;
     if (!conversationId) {
       dispatch({ type: "new_conversation" });
+      showInUrl(null);
       textareaRef.current?.focus();
       return;
     }
     setSwitching(true);
     try {
       dispatch({ type: "conversation_loaded", detail: await fetchConversation(conversationId) });
+      showInUrl(conversationId);
     } catch (switchError: unknown) {
       setFormError(messageOf(switchError));
     } finally {
