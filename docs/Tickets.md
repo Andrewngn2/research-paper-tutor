@@ -732,7 +732,7 @@ The architecture, data model, contracts and full ticket cards are in [`docs/prop
 
 ### T0083 — Sidebar paper threads
 
-- **Status:** VERIFY · **Branch:** `codex/sidebar-paper-threads` · **Depends on:** none (builds on the accepted research workspace and reader questions).
+- **Status:** COMPLETE — accepted by the owner on 2026-11-26 (already merged to `main` as `ebb6d38`). Two browser checks remain pending in `docs/verification/T0083.md` (open a lesson question from the list; drag a paper row into a folder). · **Branch:** `codex/sidebar-paper-threads` · **Depends on:** none (builds on the accepted research workspace and reader questions).
 - **Spec and plan:** `docs/superpowers/specs/2026-11-26-sidebar-paper-threads-design.md`.
 - **Allowed areas:** `src/lib/paper-threads.ts`, the sidebar and paper-list components and the server code that loads each paper's threads, the research and lesson pages' deep-link handling (`?conversation=`, `?question=`), their tests, `docs/verification/T0083.md`.
 - **Do not touch:** migrations, AI prompts and schemas, retrieval, ingestion, grading, the learning flow's stage logic.
@@ -741,7 +741,7 @@ The architecture, data model, contracts and full ticket cards are in [`docs/prop
 
 ### T0085 — Research page as an agent harness
 
-- **Status:** VERIFY · **Branch:** `codex/t0085-research-harness` · **Depends on:** none (restyles the accepted research workspace).
+- **Status:** COMPLETE — accepted by the owner on 2026-11-26 (already merged to `main` as `d9b4f29`). · **Branch:** `codex/t0085-research-harness` · **Depends on:** none (restyles the accepted research workspace).
 - **Owner request (2026-11-26):** "redesign the research page to literally look like an agent harness with the pdf on the side".
 - **Allowed areas:** `src/components/research/research-workspace.tsx`, `research-chat.tsx`, `research-answer.tsx`, `research-workspace.module.css`, `pdf-document-viewer.module.css`, `docs/verification/T0085.md`.
 - **Do not touch:** the research API, streaming, retrieval, citation verification, answer-view mapping (`answer-view.ts`), the research home page, tests.
