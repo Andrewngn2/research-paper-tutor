@@ -93,3 +93,13 @@ export function buildCourse(input: { sections: readonly OutlineSourceSection[]; 
   const paperTest = paperTestOf(input.progress.synthesis);
   return { units, paperTest, upNext: upNextOf(units, paperTest), summary: { units: units.map((unit) => unit.mastery), paperTest } };
 }
+
+/** The progress with `courseSummary` recomputed from the paper, whatever the incoming value was (server-owned). */
+export function withCourseSummary(sections: readonly OutlineSourceSection[], progress: WorkspaceProgress): WorkspaceProgress {
+  return { ...progress, courseSummary: buildCourse({ sections, progress }).summary };
+}
+
+/** The paper list's `progress->courseSummary` column as a summary, or undefined when absent or malformed. */
+export function courseFromListColumn(value: unknown): CourseSummary | undefined {
+  return CourseSummarySchema.safeParse(value).data;
+}

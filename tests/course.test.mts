@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildCourse } from "../src/lib/course.ts";
+import { buildCourse, courseFromListColumn, withCourseSummary } from "../src/lib/course.ts";
 import { emptyBeginnerProgress } from "../src/lib/beginner-lesson.ts";
 import { emptySectionProgress, type SectionProgress, type WorkspaceAnswer, type WorkspaceProgress } from "../src/lib/paper-workspaces.ts";
 import type { SynthesisProgress } from "../src/lib/synthesis.ts";
@@ -154,4 +154,19 @@ test("up next moves to checks, then the paper test, then null", () => {
 test("summary mirrors unit mastery", () => {
   const course = buildCourse({ sections: SECTIONS, progress: progress({ s1: finishedSection([5, 4, 4, 4]), s2: section({ guideId: GUIDE }) }, synthesis()) });
   assert.deepEqual(course.summary, { units: ["mastered", "familiar", "not-started"], paperTest: "in-progress" });
+});
+
+test("withCourseSummary overwrites a client-sent summary", () => {
+  const sent = { ...progress(), courseSummary: { units: ["mastered" as const], paperTest: "graded" as const } };
+  const result = withCourseSummary(SECTIONS, sent);
+  assert.deepEqual(result.courseSummary, { units: ["not-started", "not-started", "not-started"], paperTest: "not-started" });
+  assert.equal(sent.courseSummary.units[0], "mastered");
+});
+
+test("list row without a valid course summary has no course", () => {
+  assert.equal(courseFromListColumn(null), undefined);
+  assert.equal(courseFromListColumn(undefined), undefined);
+  assert.equal(courseFromListColumn({ units: ["bogus"], paperTest: "graded" }), undefined);
+  const summary = { units: ["mastered", "not-started"], paperTest: "not-started" };
+  assert.deepEqual(courseFromListColumn(summary), summary);
 });

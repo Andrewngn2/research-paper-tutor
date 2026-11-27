@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { BeginnerProgressSchema } from "./beginner-lesson.ts";
+import { CourseSummarySchema } from "./course.ts";
 import { AnswerGradeSchema } from "./grading.ts";
 import { LEARNING_STAGES } from "./learning-flow.ts";
 import { SavedPaperOrientationSchema, orientationMatchesPaper } from "./paper-orientation.ts";
@@ -50,6 +51,8 @@ export const WorkspaceProgressSchema = z.object({
   synthesis: SynthesisProgressSchema.optional(),
   /** The "Before you read" orientation (T0034). Absent until the learner asks for it, and in older progress. */
   orientation: SavedPaperOrientationSchema.optional(),
+  /** T0086: the course's mastery per unit, recomputed by the server on every save; whatever the client sends is replaced. */
+  courseSummary: CourseSummarySchema.optional(),
 }).strict();
 
 export const SavedPaperSectionSchema = z.object({
@@ -68,6 +71,8 @@ export const PaperSummarySchema = z.object({
   revision: z.number().int().nonnegative(),
   /** Paper list only: the delayed synthesis re-check is due, or its comparison once answered (T0036). */
   recheck: RecheckSummarySchema.optional(),
+  /** Paper list only: the course's mastery per unit and paper test, for the Library mastery bar (T0086). */
+  course: CourseSummarySchema.optional(),
 }).strict();
 
 export const PaperWorkspaceSchema = PaperSummarySchema.extend({
