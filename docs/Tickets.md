@@ -669,7 +669,7 @@ The architecture, data model, contracts and full ticket cards are in [`docs/prop
 
 ### T0083 — Sidebar paper threads
 
-- **Status:** IN_PROGRESS · **Branch:** `codex/sidebar-paper-threads` · **Depends on:** none (builds on the accepted research workspace and reader questions).
+- **Status:** VERIFY · **Branch:** `codex/sidebar-paper-threads` · **Depends on:** none (builds on the accepted research workspace and reader questions).
 - **Spec and plan:** `docs/superpowers/specs/2026-11-26-sidebar-paper-threads-design.md`.
 - **Allowed areas:** `src/lib/paper-threads.ts`, the sidebar and paper-list components and the server code that loads each paper's threads, the research and lesson pages' deep-link handling (`?conversation=`, `?question=`), their tests, `docs/verification/T0083.md`.
 - **Do not touch:** migrations, AI prompts and schemas, retrieval, ingestion, grading, the learning flow's stage logic.

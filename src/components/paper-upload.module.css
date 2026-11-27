@@ -645,3 +645,20 @@
 
 /* Feedback columns settle in after a new grade's feedback has written out. */
 .feedbackColumns[data-settle] { animation: ws-row-in 280ms var(--ease-enter) both; }
+
+/* Per-paper conversations dropdown in the sidebar tree. The toggle sits in the doc icon's left margin, so rows do not shift. */
+.threadToggle { position: absolute; z-index: 1; top: 0; left: calc(2px + var(--depth, 0) * 14px); display: grid; place-items: center; width: 22px; height: 34px; padding: 0; border: 0; background: none; color: var(--ws-text-3); cursor: pointer; }
+.treeRow:has(.treeText) .threadToggle { height: 44px; }
+.threadToggle:hover { color: var(--ws-text); }
+.threads { padding: 2px 6px 6px calc(38px + var(--depth, 0) * 14px); }
+.threads ul { margin: 0; padding: 0; list-style: none; }
+.threadGroup + .threadGroup { margin-top: 6px; }
+.threadHeading { margin: 4px 0 2px; color: var(--ws-text-3); font-size: 11px; font-weight: 500; letter-spacing: .04em; text-transform: uppercase; }
+.threadNote { margin: 4px 0; color: var(--ws-text-3); font-size: 13px; line-height: 1.5; }
+.threadLink { display: grid; gap: 1px; padding: 4px 6px; border-radius: 6px; color: var(--ws-text-2); font-size: 13px; line-height: 1.35; text-decoration: none; }
+a.threadLink:hover { background: var(--ws-hover); color: var(--ws-text); }
+.threadLink[data-static] { color: var(--ws-text-3); }
+.threadText { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+.threadLink .treeMeta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.threadMore { padding: 4px 6px; border: 0; background: none; color: var(--ws-text-3); font: inherit; font-size: 12px; text-decoration: underline; cursor: pointer; }
+.threadMore:hover { color: var(--ws-text); }

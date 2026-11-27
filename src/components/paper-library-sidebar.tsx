@@ -255,7 +255,7 @@ export default function WorkspaceNav({ view, papers, loading, error, activePaper
           {error && <div role="alert" className={styles.error}><p>{error}</p><button type="button" className={styles.retryGrade} onClick={onRetry}>Try again</button></div>}
           {query.trim()
             ? <SearchResults papers={papers} query={query} activePaperId={activePaperId} />
-            : <FolderTree papers={byRecentActivity(papers)} activePaperId={activePaperId} onViewPaper={view.name === "paper"} />}
+            : <FolderTree papers={byRecentActivity(papers)} activePaperId={activePaperId} onViewPaper={view.name === "paper"} collapsed={collapsed} />}
         </div>
 
         <div className={styles.sidebarFoot}>
