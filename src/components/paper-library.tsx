@@ -70,7 +70,7 @@ export default function PaperLibrary({ papers, attempts, attemptsReady, loading,
                 <span className={styles.paperRowMeta}>
                   {[name.detail, `Updated ${formatRelativeTime(saved.updatedAt)}`, attemptsReady && answered ? `${answered} answer${answered === 1 ? "" : "s"}` : null].filter(Boolean).join(" · ")}
                 </span>
-                {saved.course ? <CourseProgress course={saved.course} /> : <span className={styles.courseCardNote}>Open to see your progress</span>}
+                {saved.course ? <CourseProgress course={saved.course} /> : <span className={styles.courseCardNote}>No saved progress yet</span>}
               </li>
             );
           })}
