@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useId, useRef, useState, type ChangeEvent } from "react";
+import { useEffect, useId, useRef, useState, type ChangeEvent, type Ref } from "react";
 import { COURSE_UNIT_FILTERS, filterCourseUnits, type Course, type CourseStep, type CourseUnit, type CourseUnitFilter, type Mastery, type PaperTestState } from "../lib/course";
 import { previewFromGuide, type UnitPreview } from "../lib/course-preview";
 import { GenerationHistorySchema } from "../lib/generation-cache";
@@ -13,7 +13,6 @@ export const MASTERY_LABELS: Record<Mastery, string> = { "not-started": "Not sta
 export const PAPER_TEST_LABELS: Record<PaperTestState, string> = { "not-started": "Not started", "in-progress": "In progress", graded: "Graded", "recheck-passed": "Re-check passed" };
 const FILLED_SEGMENTS: Record<Mastery, number> = { "not-started": 0, familiar: 1, proficient: 2, mastered: 3 };
 const PAPER_TEST_CARD = "paper-test";
-const UNITS_PER_PAGE = 6;
 
 type Props = {
   paperId: string;
@@ -43,17 +42,6 @@ export function proficientLine(units: readonly Mastery[]): string {
   return `${proficient} of ${units.length} ${units.length === 1 ? "unit" : "units"} proficient or better`;
 }
 
-function unitCardId(sectionId: string) {
-  return `unit-card-${sectionId}`;
-}
-
-/** Brings a unit (or the Paper test) card into view and moves focus to it, so keyboard users land there too. */
-function showCard(cardId: string) {
-  const card = document.getElementById(cardId);
-  card?.scrollIntoView({ block: "start" });
-  card?.focus({ preventScroll: true });
-}
-
 function capitalized(text: string) {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
@@ -68,12 +56,13 @@ export default function CoursePage({ paperId, title, detail, orientation, outlin
   const filterId = useId();
   const [previews, setPreviews] = useState<Record<string, UnitPreview | null>>({});
   const [filter, setFilter] = useState<CourseUnitFilter>("all");
-  const [page, setPage] = useState(0);
-  const pendingJump = useRef<string | null>(null);
+  const [selection, setSelection] = useState(() => course.upNext?.kind === "paper-test" ? PAPER_TEST_CARD : course.upNext?.sectionId ?? course.units[0]?.sectionId ?? PAPER_TEST_CARD);
+  const panelRef = useRef<HTMLElement | null>(null);
+  const focusSelection = useRef(false);
   const filteredUnits = filterCourseUnits(course.units, filter);
-  const pageCount = Math.max(1, Math.ceil(filteredUnits.length / UNITS_PER_PAGE));
-  const activePage = Math.min(page, pageCount - 1);
-  const visibleUnits = filteredUnits.slice(activePage * UNITS_PER_PAGE, (activePage + 1) * UNITS_PER_PAGE);
+  const selectedUnit = filteredUnits.find((unit) => unit.sectionId === selection) ?? filteredUnits[0] ?? null;
+  const paperTestSelected = selection === PAPER_TEST_CARD;
+  const selectedIndex = selectedUnit ? filteredUnits.findIndex((unit) => unit.sectionId === selectedUnit.sectionId) : -1;
   useEffect(() => {
     const targets = course.units.filter((unit): unit is CourseUnit & { guideId: string } => unit.guideId !== null && !(previewKey(paperId, unit) in previews));
     if (targets.length === 0) return;
@@ -92,26 +81,20 @@ export default function CoursePage({ paperId, title, detail, orientation, outlin
     return () => controller.abort();
   }, [paperId, course.units, previews]);
   useEffect(() => {
-    const target = pendingJump.current;
-    if (target && document.getElementById(target)) {
-      showCard(target);
-      pendingJump.current = null;
-    }
-  }, [filter, activePage]);
-  function jumpToUnit(sectionId: string) {
-    const cardId = unitCardId(sectionId);
-    if (document.getElementById(cardId)) { showCard(cardId); return; }
-    const index = course.units.findIndex((unit) => unit.sectionId === sectionId);
-    if (index < 0) return;
-    pendingJump.current = cardId;
-    setFilter("all");
-    setPage(Math.floor(index / UNITS_PER_PAGE));
+    if (!focusSelection.current) return;
+    panelRef.current?.scrollIntoView({ block: "start" });
+    panelRef.current?.focus({ preventScroll: true });
+    focusSelection.current = false;
+  }, [selection, filter]);
+  function selectItem(item: string) {
+    focusSelection.current = true;
+    setSelection(item);
   }
-  function changePage(nextPage: number) {
-    const first = filteredUnits[nextPage * UNITS_PER_PAGE];
-    if (!first) return;
-    pendingJump.current = unitCardId(first.sectionId);
-    setPage(nextPage);
+  function chooseFilter(next: CourseUnitFilter) {
+    const matches = filterCourseUnits(course.units, next);
+    focusSelection.current = true;
+    setFilter(next);
+    if (!matches.some((unit) => unit.sectionId === selection)) setSelection(matches[0]?.sectionId ?? "");
   }
   const firstUnit = course.units[0];
   const eyebrow = [orientation?.content.field, orientation ? capitalized(orientation.content.difficulty) : null, `${course.units.length} ${course.units.length === 1 ? "unit" : "units"}`];
@@ -135,31 +118,34 @@ export default function CoursePage({ paperId, title, detail, orientation, outlin
       {!outlineReviewed && firstUnit && (
         <p className={styles.notice}><Link href={unitHref(paperId, firstUnit.sectionId)}>Review the sections first</Link></p>
       )}
+      <div className={styles.courseToolbar}>
+        <label htmlFor={filterId}>Show</label>
+        <select id={filterId} value={filter} onChange={(event) => { const next = COURSE_UNIT_FILTERS.find((option) => option === event.currentTarget.value); if (next) chooseFilter(next); }}>
+          <option value="all">All units ({course.units.length})</option>
+          <option value="not-started">Not started ({filterCourseUnits(course.units, "not-started").length})</option>
+          <option value="started">Started ({filterCourseUnits(course.units, "started").length})</option>
+          <option value="familiar">Familiar ({filterCourseUnits(course.units, "familiar").length})</option>
+          <option value="proficient">Proficient ({filterCourseUnits(course.units, "proficient").length})</option>
+          <option value="mastered">Mastered ({filterCourseUnits(course.units, "mastered").length})</option>
+        </select>
+        <span className={styles.toolbarCount} aria-live="polite">{filteredUnits.length} {filteredUnits.length === 1 ? "unit" : "units"}</span>
+      </div>
       <div className={styles.layout}>
-        <UnitNav units={course.units} paperTest={course.paperTest} currentSectionId={currentSectionId} paperTestCurrent={paperTestCurrent} onJumpUnit={jumpToUnit} />
-        <div className={styles.cards}>
-          {course.units.length === 0 && <p className={styles.muted}>This paper has no sections to learn from yet.</p>}
-          {course.units.length > 0 && <div className={styles.listControls}>
-            <label htmlFor={filterId}>Show units</label>
-            <select id={filterId} value={filter} onChange={(event) => { const next = COURSE_UNIT_FILTERS.find((option) => option === event.currentTarget.value); if (next) { setFilter(next); setPage(0); } }}>
-              <option value="all">All ({course.units.length})</option>
-              <option value="not-started">Not started ({filterCourseUnits(course.units, "not-started").length})</option>
-              <option value="started">Started ({filterCourseUnits(course.units, "started").length})</option>
-              <option value="familiar">Familiar ({filterCourseUnits(course.units, "familiar").length})</option>
-              <option value="proficient">Proficient ({filterCourseUnits(course.units, "proficient").length})</option>
-              <option value="mastered">Mastered ({filterCourseUnits(course.units, "mastered").length})</option>
-            </select>
-            <span className={styles.resultCount} aria-live="polite">{filteredUnits.length === 0 ? "0 units" : `${activePage * UNITS_PER_PAGE + 1}–${Math.min((activePage + 1) * UNITS_PER_PAGE, filteredUnits.length)} of ${filteredUnits.length} units`}</span>
-          </div>}
-          {visibleUnits.some((unit) => unit.guideId === null) && <p className={styles.preparationNote}>Units without a lesson have no details to preview yet. Start one to generate its background, vocabulary, and paper focus.</p>}
-          {filteredUnits.length === 0 && course.units.length > 0 && <p className={styles.emptyFilter}>No units match this filter. Choose another status to see more units.</p>}
-          {visibleUnits.map((unit) => <UnitCard key={unit.sectionId} paperId={paperId} unit={unit} preview={unit.guideId ? previews[previewKey(paperId, unit)] : undefined} current={unit.sectionId === currentSectionId} />)}
-          {pageCount > 1 && <nav className={styles.pagination} aria-label="Unit pages">
-            <button type="button" disabled={activePage === 0} onClick={() => changePage(activePage - 1)}>Previous</button>
-            <span>Page {activePage + 1} of {pageCount}</span>
-            <button type="button" disabled={activePage === pageCount - 1} onClick={() => changePage(activePage + 1)}>Next</button>
+        <UnitNav units={filteredUnits} paperTest={course.paperTest} selectedId={paperTestSelected ? PAPER_TEST_CARD : selectedUnit?.sectionId ?? null} currentSectionId={currentSectionId} paperTestCurrent={paperTestCurrent} onSelect={selectItem} />
+        <div className={styles.studyArea}>
+          {!paperTestSelected && selectedUnit && <nav className={styles.mobileStepper} aria-label="Quick unit navigation">
+            <button type="button" aria-label={`Previous unit${filteredUnits[selectedIndex - 1] ? `: ${filteredUnits[selectedIndex - 1].title}` : ""}`} disabled={selectedIndex <= 0} onClick={() => selectItem(filteredUnits[selectedIndex - 1].sectionId)}>←</button>
+            <span>{selectedIndex + 1} / {filteredUnits.length} units</span>
+            <button type="button" aria-label={`Next unit${filteredUnits[selectedIndex + 1] ? `: ${filteredUnits[selectedIndex + 1].title}` : ""}`} disabled={selectedIndex >= filteredUnits.length - 1} onClick={() => selectItem(filteredUnits[selectedIndex + 1].sectionId)}>→</button>
           </nav>}
-          <PaperTestCard state={course.paperTest} href={paperTestHref} recheckDue={recheckDue} />
+          {paperTestSelected ? <PaperTestCard key="paper-test" state={course.paperTest} href={paperTestHref} recheckDue={recheckDue} panelRef={panelRef} />
+            : selectedUnit ? <UnitPanel key={selectedUnit.sectionId} paperId={paperId} unit={selectedUnit} total={course.units.length} preview={selectedUnit.guideId ? previews[previewKey(paperId, selectedUnit)] : undefined} panelRef={panelRef} />
+            : <section className={styles.emptyFilter} ref={panelRef} tabIndex={-1}><h2>No units here yet</h2><p>There are no units at this level in this paper.</p><button type="button" onClick={() => chooseFilter("all")}>Show all units</button></section>}
+          {!paperTestSelected && selectedUnit && <nav className={styles.unitPager} aria-label="Move between units">
+            <button type="button" disabled={selectedIndex <= 0} onClick={() => selectItem(filteredUnits[selectedIndex - 1].sectionId)}><span><span aria-hidden="true">←</span> Previous unit</span><strong>{filteredUnits[selectedIndex - 1]?.title ?? ""}</strong></button>
+            <span>{selectedIndex + 1} of {filteredUnits.length}</span>
+            <button type="button" disabled={selectedIndex >= filteredUnits.length - 1} onClick={() => selectItem(filteredUnits[selectedIndex + 1].sectionId)}><span>Next unit <span aria-hidden="true">→</span></span><strong>{filteredUnits[selectedIndex + 1]?.title ?? ""}</strong></button>
+          </nav>}
         </div>
       </div>
     </article>
@@ -185,38 +171,39 @@ function UpNext({ paperId, step, units, paperTestHref }: { paperId: string; step
   );
 }
 
-function UnitNav({ units, paperTest, currentSectionId, paperTestCurrent, onJumpUnit }: { units: readonly CourseUnit[]; paperTest: PaperTestState; currentSectionId: string | null; paperTestCurrent: boolean; onJumpUnit: (sectionId: string) => void }) {
+function UnitNav({ units, paperTest, selectedId, currentSectionId, paperTestCurrent, onSelect }: { units: readonly CourseUnit[]; paperTest: PaperTestState; selectedId: string | null; currentSectionId: string | null; paperTestCurrent: boolean; onSelect: (item: string) => void }) {
   const pickerId = useId();
+  const railRef = useRef<HTMLElement | null>(null);
+  useEffect(() => { railRef.current?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: "nearest" }); }, [selectedId]);
   function pick(event: ChangeEvent<HTMLSelectElement>) {
-    const value = event.currentTarget.value;
-    if (value === PAPER_TEST_CARD) showCard(PAPER_TEST_CARD);
-    else if (value) onJumpUnit(value);
-    event.currentTarget.value = "";
+    if (event.currentTarget.value) onSelect(event.currentTarget.value);
   }
   return (
     <>
-      <nav className={styles.sidebar} aria-label="Units">
+      <nav className={styles.sidebar} ref={railRef} aria-label="Units">
+        <div className={styles.railHeading}><span>Contents</span><span>{units.length}</span></div>
         <ol>
           {units.map((unit) => (
             <li key={unit.sectionId}>
-              <button type="button" aria-current={unit.sectionId === currentSectionId ? "step" : undefined} onClick={() => onJumpUnit(unit.sectionId)}>
-                <span className={styles.unitNumber}>Unit {unit.number}</span>
+              <button type="button" title={unit.title} aria-label={`Unit ${unit.number}: ${unit.title}, ${MASTERY_LABELS[unit.mastery]}${unit.sectionId === currentSectionId ? ", up next" : ""}`} aria-current={unit.sectionId === selectedId ? "true" : undefined} onClick={() => onSelect(unit.sectionId)}>
+                <span className={styles.unitNumber}>{String(unit.number).padStart(2, "0")}</span>
                 <span className={styles.unitTitle}>{unit.title}</span>
-                <MasteryBar mastery={unit.mastery} label={`Unit ${unit.number}: ${MASTERY_LABELS[unit.mastery]}`} />
+                <span className={styles.railProgress}><MasteryBar mastery={unit.mastery} label={`Unit ${unit.number}: ${MASTERY_LABELS[unit.mastery]}${unit.sectionId === currentSectionId ? ", up next" : ""}`} /></span>
               </button>
             </li>
           ))}
           <li>
-            <button type="button" aria-current={paperTestCurrent ? "step" : undefined} onClick={() => showCard(PAPER_TEST_CARD)}>
-              <span className={styles.unitNumber}>Paper test</span>
-              <span className={styles.unitTitle}>{PAPER_TEST_LABELS[paperTest]}</span>
+            <button type="button" aria-label={`Paper test, ${PAPER_TEST_LABELS[paperTest]}${paperTestCurrent ? ", up next" : ""}`} aria-current={selectedId === PAPER_TEST_CARD ? "true" : undefined} onClick={() => onSelect(PAPER_TEST_CARD)}>
+              <span className={styles.unitNumber}>↗</span>
+              <span className={styles.unitTitle}>Paper test</span>
+              <span className={styles.railTestStatus} aria-label={`${PAPER_TEST_LABELS[paperTest]}${paperTestCurrent ? ", up next" : ""}`}>{paperTest === "not-started" ? "—" : "•"}</span>
             </button>
           </li>
         </ol>
       </nav>
       <div className={styles.picker}>
         <label htmlFor={pickerId}>Jump to a unit</label>
-        <select id={pickerId} defaultValue="" onChange={pick}>
+        <select id={pickerId} value={selectedId ?? ""} onChange={pick}>
           <option value="" disabled>Choose a unit</option>
           {units.map((unit) => <option key={unit.sectionId} value={unit.sectionId}>Unit {unit.number}: {unit.title} ({MASTERY_LABELS[unit.mastery]})</option>)}
           <option value={PAPER_TEST_CARD}>Paper test ({PAPER_TEST_LABELS[paperTest]})</option>
@@ -226,54 +213,44 @@ function UnitNav({ units, paperTest, currentSectionId, paperTestCurrent, onJumpU
   );
 }
 
-function UnitCard({ paperId, unit, preview, current }: { paperId: string; unit: CourseUnit; preview: UnitPreview | null | undefined; current: boolean }) {
+function UnitPanel({ paperId, unit, total, preview, panelRef }: { paperId: string; unit: CourseUnit; total: number; preview: UnitPreview | null | undefined; panelRef: Ref<HTMLElement> }) {
   const headingId = useId();
   const lessonDone = unit.lesson === "finished";
   const unitDone = lessonDone && unit.check.done;
   const part = lessonDone && !unit.check.done ? "check" : "lesson";
-  if (!unit.guideId) return <section id={unitCardId(unit.sectionId)} className={`${styles.card} ${styles.compactCard}`} data-current={current || undefined} aria-labelledby={headingId} tabIndex={-1}>
-    <div className={styles.cardHead}>
-      <h2 id={headingId}>Unit {unit.number}: {unit.title}</h2>
-      {unit.mastery !== "not-started" && <span className={styles.pill} data-level={unit.mastery}>{MASTERY_LABELS[unit.mastery]}</span>}
-    </div>
-    <Link className={styles.compactAction} href={unitHref(paperId, unit.sectionId, { part: "lesson" })}>{unit.check.graded ? `Continue unit · ${unit.check.graded}/${unit.check.total} graded` : "Start unit"}<span aria-hidden="true">→</span></Link>
-  </section>;
   return (
-    <section id={unitCardId(unit.sectionId)} className={styles.card} data-current={current || undefined} aria-labelledby={headingId} tabIndex={-1}>
-      <div className={styles.cardHead}>
-        <h2 id={headingId}>Unit {unit.number}: {unit.title}</h2>
-        <span className={styles.pill} data-level={unit.mastery}>{MASTERY_LABELS[unit.mastery]}</span>
+    <section className={styles.studyPanel} ref={panelRef} aria-labelledby={headingId} tabIndex={-1}>
+      <div className={styles.panelMeta}>
+        <span>Unit {String(unit.number).padStart(2, "0")} <span className={styles.metaDivider}>/ {String(total).padStart(2, "0")}</span></span>
+        <span className={styles.masteryStatus} data-level={unit.mastery}><span aria-hidden="true" />{MASTERY_LABELS[unit.mastery]}</span>
       </div>
-      {preview ? <>
-        <div className={styles.previewSnapshot}>
-          <div><span>Background</span><strong>{preview.background[0]?.label ?? "No extra background"}</strong><p>{preview.background[0]?.detail ?? ""}</p></div>
-          <div><span>Vocabulary</span><strong>{preview.vocabulary[0]?.label ?? "No key terms"}</strong><p>{preview.vocabulary[0]?.detail ?? ""}</p></div>
-          <div><span>Paper</span><strong>{preview.paper.focus}</strong></div>
+      <h2 id={headingId}>{unit.title}</h2>
+      {!unit.guideId ? <div className={styles.unprepared}>
+        <span className={styles.unpreparedMark} aria-hidden="true">{String(unit.number).padStart(2, "0")}</span>
+        <div><h3>Begin with this section</h3><p>Start the unit to generate its background ideas, vocabulary, and a focus for reading the paper.</p></div>
+      </div> : preview ? <div className={styles.lessonPreview}>
+        <div className={styles.previewPair}>
+          <section className={styles.previewSection} aria-label="Background preview">
+            <div className={styles.previewHeading}><span>01</span><h3>Background</h3></div>
+            {preview.background.length ? <ul>{preview.background.slice(0, 2).map((item, index) => <li key={`${item.label}:${index}`}><strong>{item.label}</strong>{unit.topicStatuses[index] && <span className={styles.topicStatus}> · {unit.topicStatuses[index]}</span>}{item.detail && <p>{item.detail}</p>}</li>)}</ul> : <p>No extra background needed</p>}
+            {preview.background.length > 2 && <span className={styles.moreCount}>+{preview.background.length - 2} more ideas in the lesson</span>}
+          </section>
+          <section className={styles.previewSection} aria-label="Vocabulary preview">
+            <div className={styles.previewHeading}><span>02</span><h3>Vocabulary</h3></div>
+            {preview.vocabulary.length ? <ul>{preview.vocabulary.slice(0, 2).map((item, index) => <li key={`${item.label}:${index}`}><strong>{item.label}</strong>{item.detail && <p>{item.detail}</p>}</li>)}</ul> : <p>No key terms in this lesson</p>}
+            {preview.vocabulary.length > 2 && <span className={styles.moreCount}>+{preview.vocabulary.length - 2} more terms in the lesson</span>}
+          </section>
         </div>
-        <details className={styles.lessonDetails}>
-          <summary>View lesson details</summary>
-          <div className={styles.previewColumns}>
-        <div className={styles.previewColumn}>
-          <h3>Background</h3>
-          {preview.background.length === 0 ? <p className={styles.placeholder}>No extra background in this lesson.</p>
-            : <ul className={styles.previewList}>{preview.background.map((item, index) => <li key={`${item.label}:${index}`}><strong>{item.label}</strong>{unit.topicStatuses[index] && <span className={styles.topicStatus}> · {unit.topicStatuses[index]}</span>}{item.detail && <p>{item.detail}</p>}</li>)}</ul>}
-        </div>
-        <div className={styles.previewColumn}>
-          <h3>Vocabulary</h3>
-          {preview.vocabulary.length === 0 ? <p className={styles.placeholder}>No key terms in this lesson.</p>
-            : <ul className={styles.previewList}>{preview.vocabulary.slice(0, 3).map((item) => <li key={item.label}><strong>{item.label}</strong><p>{item.detail}</p></li>)}{preview.vocabulary.length > 3 && <li className={styles.moreCount}>+{preview.vocabulary.length - 3} more terms</li>}</ul>}
-        </div>
-        <div className={styles.previewColumn}>
-          <h3>Paper</h3>
-          <p className={styles.paperFocus}>{preview.paper.focus}</p><blockquote>{preview.paper.quote}</blockquote>
-        </div>
-          </div>
-        </details>
-      </> : <p className={styles.previewStatus}>{preview === undefined ? "Loading saved lesson…" : "Saved lesson preview unavailable. Open the unit to read it."}</p>}
-      <ul className={styles.items}><li><Link href={unitHref(paperId, unit.sectionId, { part })}>
-        <span className={styles.icon} data-done={unitDone || undefined} aria-hidden="true">▶</span>
-        <span>{unitDone ? "Review unit" : "Continue unit"} · {unit.check.graded}/{unit.check.total} paper answers graded</span>
-      </Link></li></ul>
+        <section className={styles.paperEvidence} aria-label="Paper focus">
+          <div className={styles.previewHeading}><span>03</span><h3>Paper focus</h3></div>
+          <p>{preview.paper.focus}</p>
+          <blockquote>{preview.paper.quote}</blockquote>
+        </section>
+      </div> : <p className={styles.previewStatus}>{preview === undefined ? "Loading saved lesson…" : "Saved lesson preview unavailable. Open the unit to read it."}</p>}
+      <footer className={styles.panelFooter}>
+        <Link className={styles.primaryAction} href={unitHref(paperId, unit.sectionId, { part: unit.guideId ? part : "lesson" })}>{!unit.guideId ? unit.check.graded ? "Continue unit" : "Start unit" : unitDone ? "Review unit" : "Continue unit"}<span aria-hidden="true">↗</span></Link>
+        {unit.guideId && <span>{unit.check.graded} of {unit.check.total} paper answers graded</span>}
+      </footer>
     </section>
   );
 }
@@ -285,19 +262,14 @@ function paperTestAction(state: PaperTestState, recheckDue: boolean): string {
   return state === "graded" && recheckDue ? "Re-check due" : "Open";
 }
 
-function PaperTestCard({ state, href, recheckDue }: { state: PaperTestState; href: string | null; recheckDue: boolean }) {
+function PaperTestCard({ state, href, recheckDue, panelRef }: { state: PaperTestState; href: string | null; recheckDue: boolean; panelRef: Ref<HTMLElement> }) {
   const headingId = useId();
-  const graded = state === "graded" || state === "recheck-passed";
   return (
-    <section id={PAPER_TEST_CARD} className={styles.paperTest} aria-labelledby={headingId} tabIndex={-1}>
-      <div>
-        <h2 id={headingId}>Paper test</h2>
-        <p className={styles.muted}>Explain the problem, approach, result and a limitation in your own words · re-checked a few days later</p>
-      </div>
-      <div className={styles.paperTestActions}>
-        {graded && <span className={styles.pill} data-level={state === "recheck-passed" ? "mastered" : "proficient"}>{PAPER_TEST_LABELS[state]}</span>}
-        {href && <Link className={styles.secondary} href={href}>{paperTestAction(state, recheckDue)}</Link>}
-      </div>
+    <section className={styles.studyPanel} ref={panelRef} aria-labelledby={headingId} tabIndex={-1}>
+      <div className={styles.panelMeta}><span>After the units</span><span className={styles.masteryStatus}>{PAPER_TEST_LABELS[state]}</span></div>
+      <h2 id={headingId}>Paper test</h2>
+      <div className={styles.unprepared}><span className={styles.unpreparedMark} aria-hidden="true">↗</span><div><h3>Put the paper together</h3><p>Explain its problem, approach, result, and one limitation in your own words. You can revisit your answers a few days later.</p></div></div>
+      {href && <footer className={styles.panelFooter}><Link className={styles.primaryAction} href={href}>{paperTestAction(state, recheckDue)} paper test <span aria-hidden="true">↗</span></Link></footer>}
     </section>
   );
 }
