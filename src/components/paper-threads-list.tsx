@@ -6,11 +6,11 @@ import { formatRelativeTime } from "../lib/paper-display";
 import { PaperThreadsSchema, THREAD_GROUP_PREVIEW, lessonQuestionHref, researchChatHref, type PaperThreads } from "../lib/paper-threads";
 import styles from "./paper-upload.module.css";
 
-type Props = { paperId: string; paperTitle: string; id: string };
+type Props = { paperId: string; paperTitle: string; id: string; cached: PaperThreads | null; onLoaded: (paperId: string, threads: PaperThreads) => void };
 
 /** The conversations about one paper: its research chats and lesson questions, fetched fresh every time it opens. */
-export default function PaperThreadsList({ paperId, paperTitle, id }: Props) {
-  const [threads, setThreads] = useState<PaperThreads | null>(null);
+export default function PaperThreadsList({ paperId, paperTitle, id, cached, onLoaded }: Props) {
+  const [threads, setThreads] = useState<PaperThreads | null>(cached);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [showAllChats, setShowAllChats] = useState(false);
@@ -28,6 +28,7 @@ export default function PaperThreadsList({ paperId, paperTitle, id }: Props) {
       .then((parsed) => {
         if (request.signal.aborted) return;
         setThreads(parsed);
+        onLoaded(paperId, parsed);
         setFailed(false);
         setLoading(false);
       })
@@ -37,7 +38,7 @@ export default function PaperThreadsList({ paperId, paperTitle, id }: Props) {
         setLoading(false);
       });
     return () => request.abort();
-  }, [paperId, attempt]);
+  }, [paperId, attempt, onLoaded]);
 
   function retry() {
     setLoading(true);
@@ -45,7 +46,8 @@ export default function PaperThreadsList({ paperId, paperTitle, id }: Props) {
     setAttempt((count) => count + 1);
   }
 
-  const chats = threads?.research?.chats ?? [];
+  const research = threads?.research;
+  const chats = research?.chats ?? [];
   const questions = threads?.lessonQuestions ?? [];
 
   return (
@@ -57,13 +59,13 @@ export default function PaperThreadsList({ paperId, paperTitle, id }: Props) {
         </p>
       )}
       {threads && chats.length === 0 && questions.length === 0 && !failed && <p className={styles.threadNote}>No conversations yet.</p>}
-      {threads?.research && chats.length > 0 && (
+      {research && chats.length > 0 && (
         <div className={styles.threadGroup}>
           <p className={styles.threadHeading}>Chats</p>
           <ul>
             {(showAllChats ? chats : chats.slice(0, THREAD_GROUP_PREVIEW)).map((chat) => (
               <li key={chat.conversationId}>
-                <Link href={researchChatHref(threads.research?.paperVersionId ?? "", chat.conversationId)} className={styles.threadLink}>
+                <Link href={researchChatHref(research.paperVersionId, chat.conversationId)} className={styles.threadLink}>
                   <span className={styles.threadText}>{chat.label}</span>
                   <span className={styles.treeMeta}>{formatRelativeTime(chat.updatedAt)}</span>
                 </Link>

@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent } from "react";
 import { buildFolderTree, wouldCreateCycle, type FolderNode, type PaperFolder } from "../lib/paper-folders";
 import { formatRelativeTime, paperDisplayLabel, paperDisplayName } from "../lib/paper-display";
+import type { PaperThreads } from "../lib/paper-threads";
 import type { PaperSummary } from "../lib/paper-workspaces";
 import { usePaperFolders } from "./use-paper-folders";
 import { DocumentIcon, paperHref } from "./paper-library-sidebar";
@@ -39,6 +40,7 @@ export default function FolderTree({ papers, activePaperId, onViewPaper, collaps
   const [editing, setEditing] = useState<Editing>(null);
   const [draft, setDraft] = useState("");
   const [menu, setMenu] = useState<Menu>(null);
+  const [threadsCache, setThreadsCache] = useState<Map<string, PaperThreads>>(new Map());
   const [threadsOpen, setThreadsOpen] = useState<Set<string>>(new Set());
   const [dropTarget, setDropTarget] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -65,6 +67,10 @@ export default function FolderTree({ papers, activePaperId, onViewPaper, collaps
       return next;
     });
   }
+
+  const rememberThreads = useCallback((paperId: string, threads: PaperThreads) => {
+    setThreadsCache((current) => new Map(current).set(paperId, threads));
+  }, []);
 
   function toggleThreads(paperId: string) {
     setThreadsOpen((current) => {
@@ -166,7 +172,7 @@ export default function FolderTree({ papers, activePaperId, onViewPaper, collaps
       <li key={paperId} className={styles.treeItem} style={{ "--depth": depth } as CSSProperties}>
         <div className={styles.treeRow} data-current={current || undefined}>
           {!collapsed && (
-            <button type="button" className={styles.threadToggle} style={{ "--depth": depth } as CSSProperties} aria-expanded={threadsOpen.has(paperId)} aria-controls={threadsId}
+            <button type="button" className={styles.threadToggle} style={{ "--depth": depth } as CSSProperties} aria-expanded={threadsOpen.has(paperId)} aria-controls={threadsOpen.has(paperId) ? threadsId : undefined}
               aria-label={`Show conversations about ${name.title}`} onClick={() => toggleThreads(paperId)}>
               <span className={styles.treeChevron} data-open={threadsOpen.has(paperId) || undefined} aria-hidden="true">▸</span>
             </button>
@@ -181,7 +187,7 @@ export default function FolderTree({ papers, activePaperId, onViewPaper, collaps
           </Link>
           <button type="button" className={styles.treeMore} aria-label={`Actions for ${name.title}`} aria-expanded={menu?.kind === "paper" && menu.id === paperId} onClick={() => setMenu(menu?.id === paperId ? null : { kind: "paper", id: paperId })}>⋯</button>
         </div>
-        {!collapsed && threadsOpen.has(paperId) && <PaperThreadsList id={threadsId} paperId={paperId} paperTitle={name.title} />}
+        {!collapsed && threadsOpen.has(paperId) && <PaperThreadsList id={threadsId} paperId={paperId} paperTitle={name.title} cached={threadsCache.get(paperId) ?? null} onLoaded={rememberThreads} />}
         {menu?.kind === "paper" && menu.id === paperId && (
           <div ref={menuRef} className={styles.treeMenu} role="group" aria-label={`Move ${name.title}`}>
             <p>Move to</p>
