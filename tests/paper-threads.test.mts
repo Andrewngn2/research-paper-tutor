@@ -82,7 +82,7 @@ test("chat labels prefer the title and shorten long questions at a word boundary
 test("hrefs encode their ids and the schema is strict", () => {
   assert.equal(researchChatHref("pv 1", "c/1"), "/dashboard/research/pv%201?conversation=c%2F1");
   assert.equal(researchPaperHref("pv 1"), "/dashboard/research/pv%201");
-  assert.equal(lessonQuestionHref("p/1", "s 2", "q1"), "/dashboard/papers/p%2F1?section=s%202&question=q1");
+  assert.equal(lessonQuestionHref("p/1", "s 2", "q1"), "/dashboard/papers/p%2F1/units/s%202?question=q1");
   assert.throws(() => PaperThreadsSchema.parse({ lessonQuestions: [], research: null, extra: 1 }));
   assert.deepEqual(PaperThreadsSchema.parse({ lessonQuestions: [], research: null }), { lessonQuestions: [], research: null });
 });
@@ -102,7 +102,7 @@ test("only a missing requested conversation falls back to the newest chat", () =
 test("a lesson link targets a navigable section and only a question held there", () => {
   const held = entry(1, "2026-11-01T10:00:00.000Z", "q?");
   const saved = progress({ s2: [held] });
-  const link = (query: string) => lessonLinkTarget(new URLSearchParams(query), sections, saved);
+  const link = (query: string) => lessonLinkTarget(null, new URLSearchParams(query), sections, saved);
   assert.deepEqual(link(`section=s2&question=${held.id}`), { sectionId: "s2", questionId: held.id });
   assert.deepEqual(link("section=s2&question=unknown"), { sectionId: "s2", questionId: null });
   assert.deepEqual(link(`section=s3&question=${held.id}`), { sectionId: "s3", questionId: null });
@@ -112,8 +112,21 @@ test("a lesson link targets a navigable section and only a question held there",
 test("a lesson link to a skipped, unknown or missing section targets nothing", () => {
   const held = entry(1, "2026-11-01T10:00:00.000Z", "q?");
   const skipped = progress({ s1: [held] }, setOutlineEntrySkipped(sections, undefined, "s1", true));
-  assert.equal(lessonLinkTarget(new URLSearchParams(`section=s1&question=${held.id}`), sections, skipped), null);
-  assert.equal(lessonLinkTarget(new URLSearchParams("section=gone"), sections, skipped), null);
-  assert.equal(lessonLinkTarget(new URLSearchParams(`question=${held.id}`), sections, skipped), null);
-  assert.equal(lessonLinkTarget(new URLSearchParams(""), sections, skipped), null);
+  assert.equal(lessonLinkTarget(null, new URLSearchParams(`section=s1&question=${held.id}`), sections, skipped), null);
+  assert.equal(lessonLinkTarget(null, new URLSearchParams("section=gone"), sections, skipped), null);
+  assert.equal(lessonLinkTarget(null, new URLSearchParams(`question=${held.id}`), sections, skipped), null);
+  assert.equal(lessonLinkTarget(null, new URLSearchParams(""), sections, skipped), null);
+  assert.equal(lessonLinkTarget("s1", new URLSearchParams(`question=${held.id}`), sections, skipped), null);
+});
+
+test("a unit path section is used instead of ?section= and still holds only its own questions", () => {
+  const held = entry(1, "2026-11-01T10:00:00.000Z", "q?");
+  const saved = progress({ s2: [held] });
+  assert.deepEqual(lessonLinkTarget("s2", new URLSearchParams(`question=${held.id}`), sections, saved), { sectionId: "s2", questionId: held.id });
+  assert.deepEqual(lessonLinkTarget("s3", new URLSearchParams(`question=${held.id}`), sections, saved), { sectionId: "s3", questionId: null });
+  assert.deepEqual(lessonLinkTarget("s2", new URLSearchParams("section=s3"), sections, saved), { sectionId: "s2", questionId: null });
+});
+
+test("lessonQuestionHref builds the unit route", () => {
+  assert.equal(lessonQuestionHref("p 1", "s1", "q1"), "/dashboard/papers/p%201/units/s1?question=q1");
 });

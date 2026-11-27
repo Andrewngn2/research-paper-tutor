@@ -2,7 +2,7 @@
 
 import { useEffect, useEffectEvent, useId, useRef, useState, type ChangeEvent } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { z } from "zod";
 import { formatFileSize, validatePaperFile } from "../lib/paper-file";
 import { extractPaper, type PaperExtractionResult } from "../lib/pdf-extraction";
@@ -23,6 +23,7 @@ import { notifyAiUsageChanged } from "../lib/usage-events";
 import { usePaperWorkspace, readApiResponse, requireSignedInResponse } from "./use-paper-workspace";
 import { useLessonLink } from "./use-lesson-link";
 import PdfViewer, { type FigureAskRenderer } from "./pdf-viewer";
+import { unitHref } from "../lib/workspace-routes";
 import WorkspaceNav, { paperHref, paperSummaryHref, useModifierLabel, workspaceView } from "./paper-library-sidebar";
 import PaperSummary from "./paper-summary";
 import PaperLibrary from "./paper-library";
@@ -70,7 +71,8 @@ const ARXIV_PROGRESS: Record<ArxivProgress, string> = {
 export default function PaperUpload({ feedbackUrl = null, researchEnabled = false }: { feedbackUrl?: string | null; researchEnabled?: boolean }) {
   const router = useRouter();
   const pathname = usePathname();
-  const view = workspaceView(pathname);
+  const searchParams = useSearchParams();
+  const view = workspaceView(pathname, searchParams);
   const workspace = usePaperWorkspace();
   const { paper, progress, updateProgress, updateSection } = workspace;
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -188,7 +190,9 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
   // A sidebar lesson-question link opens its section once the paper is idle, as the outline would. Revealing it only
   // changes what is on screen (closes the outline/synthesis/orientation panels, opens the passage pane), never progress.
   const lessonFocusId = useLessonLink({
-    paper: view.name === "paper" && paper?.id === view.paperId ? paper : null,
+    paper: (view.name === "paper" || view.name === "unit") && paper?.id === view.paperId ? paper : null,
+    pathSectionId: view.name === "unit" ? view.sectionId : null,
+    part: view.name === "unit" ? view.part : "lesson",
     progress, selectedSectionId, ready: !busy && !historyLoading, selectSection,
     reveal: () => { setOutlinePaperId(null); setSynthesisPaperId(null); setOrientationPaperId(null); setPassagePaneOpen(true); },
   });
@@ -576,6 +580,13 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
     setError(null);
   }
 
+  /** A learner-driven section switch. On a unit route the URL follows, so a reload or shared link opens the same unit. */
+  function openSection(sectionId: string) {
+    if (busy) return;
+    selectSection(sectionId);
+    if (view.name === "unit" && paper) router.replace(unitHref(paper.id, sectionId));
+  }
+
   useEffect(() => {
     if (!historyKey || !selectedPaperId || !selectedSectionId) return;
     let cancelled = false;
@@ -691,7 +702,7 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
 
   // Opening /dashboard/papers/[id] loads that paper once the workspace is idle; each URL is requested at most once
   // per visit so a failed open is not retried in a loop.
-  const routePaperId = view.name === "paper" ? view.paperId : null;
+  const routePaperId = view.name === "paper" || view.name === "unit" ? view.paperId : null;
   const requestedPaper = useRef<string | null>(null);
   const pendingExploreFocus = useRef(false);
   const openRoutePaper = useEffectEvent((paperId: string) => {
@@ -703,6 +714,30 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
     if (routePaperId) openRoutePaper(routePaperId);
     else requestedPaper.current = null;
   }, [routePaperId, paper?.id, busy]);
+
+  // A unit URL selects its section once the paper is open and idle, the way the outline would: a merged, unmerged or
+  // skipped id moves to the row now holding it and the URL is corrected. Each (paper, section, part) URL applies once,
+  // and the corrected URL is marked applied up front, so the selection and the URL never chase each other.
+  const unitView = view.name === "unit" ? view : null;
+  const unitKey = unitView ? JSON.stringify([unitView.paperId, unitView.sectionId, unitView.part]) : null;
+  const appliedUnit = useRef<string | null>(null);
+  const applyUnit = useEffectEvent((key: string) => {
+    const unit = unitView;
+    if (!unit || !paper || paper.id !== unit.paperId || busy || historyLoading || appliedUnit.current === key) return;
+    appliedUnit.current = key;
+    const resolved = selectNavigableSectionId(buildSectionOutline(paper.sections, progress.outline), unit.sectionId);
+    if (!resolved) return;
+    if (resolved !== selectedSectionId) selectSection(resolved);
+    if (resolved !== unit.sectionId) {
+      appliedUnit.current = JSON.stringify([unit.paperId, resolved, unit.part]);
+      router.replace(unitHref(paper.id, resolved, unit.part === "check" ? { part: "check" } : undefined));
+    }
+    if (unit.part === "check") updateSection(resolved, (current) => ({ ...current, activeView: "questions" }));
+  });
+  useEffect(() => {
+    if (unitKey) applyUnit(unitKey);
+    else appliedUnit.current = null;
+  }, [unitKey, paper?.id, busy, historyLoading]);
   useEffect(() => {
     if (view.name !== "home" || !pendingExploreFocus.current) return;
     pendingExploreFocus.current = false;
@@ -838,7 +873,7 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
         <header className={styles.paperBar}>
           <div className={styles.paperBarTitle}>
             <nav className={styles.breadcrumb} aria-label="Breadcrumb"><Link href="/dashboard/papers">Library</Link><span aria-hidden="true">/</span></nav>
-            <h2 className={styles.paperHeading}>{paperTitle ?? "Untitled paper"}</h2>
+            <h2 className={styles.paperHeading}><Link href={paperHref(paperId)}>{paperTitle ?? "Untitled paper"}</Link></h2>
           </div>
           <div className={styles.paperBarMeta}>
             {paper && !saveProblem && saveLabel && <span key={workspace.saveStatus} className={styles.saveStatus} data-state={workspace.saveStatus} data-pulse={justSaved || undefined} aria-live="polite" title={saveLabel}><strong>{workspace.saveStatus === "saving" ? "Saving…" : "Saved"}</strong></span>}
@@ -862,7 +897,7 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
           {learningReady && !panelOpen && <LearningToolbar
             sections={sections}
             sectionIndex={sectionIndex}
-            onSelectSection={selectSection}
+            onSelectSection={openSection}
             disabled={busy || historyLoading}
             mode={activeView}
             onModeChange={setActiveView}
@@ -975,7 +1010,7 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
                       progress={sectionProgress.beginner?.[guideArtifact.id] ?? emptyBeginnerProgress()}
                       onChange={(update) => updateSection(selectedSectionId, (current) => ({ ...current, beginner: { ...current.beginner, [guideArtifact.id]: update(current.beginner?.[guideArtifact.id] ?? emptyBeginnerProgress()) } }))}
                       hasNext={hasNextSection}
-                      onContinue={() => { if (hasNextSection) selectSection(sections[sectionIndex + 1].id); else updateSection(selectedSectionId, (current) => ({ ...current, beginner: { ...current.beginner, [guideArtifact.id]: { ...(current.beginner?.[guideArtifact.id] ?? emptyBeginnerProgress()), step: "reading" } } })); }}
+                      onContinue={() => { if (hasNextSection) openSection(sections[sectionIndex + 1].id); else updateSection(selectedSectionId, (current) => ({ ...current, beginner: { ...current.beginner, [guideArtifact.id]: { ...(current.beginner?.[guideArtifact.id] ?? emptyBeginnerProgress()), step: "reading" } } })); }}
                       onFinish={async () => { if (await workspace.flush()) router.push("/dashboard"); }}
                       passageInPane={splitActive}
                       passageRef={passageRef}
@@ -1134,7 +1169,7 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
                     )}
                     {activeView === "questions" && stage === "FEEDBACK" && <button type="button" className={styles.generateButton} onClick={() => transition({ type: "REVIEW_FEEDBACK" })}>Review section</button>}
                     {activeView === "questions" && stage === "REVIEW" && <button type="button" className={styles.generateButton} onClick={() => {
-                      if (hasNextSection) selectSection(sections[sectionIndex + 1].id);
+                      if (hasNextSection) openSection(sections[sectionIndex + 1].id);
                       else transition({ type: "ADVANCE_SECTION", hasNextSection: false });
                     }}>{hasNextSection ? "Continue to next section" : "Finish paper"}</button>}
                     {stage === "NEXT_SECTION" && (
@@ -1201,7 +1236,7 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
             sections,
             currentIndex: sectionIndex,
             stages: Object.fromEntries(sections.map(({ id: sectionId }) => [sectionId, progress.sections[sectionId]?.stage])),
-            onSelect: selectSection,
+            onSelect: openSection,
             disabled: busy || historyLoading,
           } : undefined}
         />
@@ -1287,14 +1322,14 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
     <div className={styles.dashboardLayout}>
       {sidebar}
       <main id="main-content" tabIndex={-1} className={styles.dashboardMain}>
-        <div key={view.name === "paper" || view.name === "summary" ? `${view.name}-${view.paperId}` : view.name} className={styles.viewEnter}>
+        <div key={view.name === "paper" || view.name === "unit" ? `paper-${view.paperId}` : view.name === "summary" ? `${view.name}-${view.paperId}` : view.name} className={styles.viewEnter}>
           {notice && <p className={styles.saveNotice} role="status">{notice}</p>}
           {workspace.recoveryWarning && <p role="alert" className={styles.error}>{workspace.recoveryWarning}</p>}
           {pdfError && <p className={styles.error} role="alert">{pdfError}</p>}
           {error && <p id={errorId} className={styles.error} role="alert">{error}</p>}
           {view.name === "home" && renderHome()}
           {view.name === "library" && <PaperLibrary papers={workspace.papers} attempts={savedAttempts} attemptsReady={!attemptsLoading && !attemptsError} loading={workspace.libraryLoading} error={workspace.libraryError} hasMore={workspace.nextCursor !== null} onLoadMore={() => void workspace.refreshLibrary(workspace.nextCursor ?? undefined)} onRetry={() => void workspace.refreshLibrary()} />}
-          {view.name === "paper" && renderPaper(view.paperId)}
+          {(view.name === "paper" || view.name === "unit") && renderPaper(view.paperId)}
           {view.name === "summary" && <PaperSummary
             paperId={view.paperId}
             livePaper={paper?.id === view.paperId ? { ...paper, progress } : null}

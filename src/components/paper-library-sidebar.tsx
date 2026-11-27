@@ -11,29 +11,8 @@ import BrandLogo from "./brand-logo";
 import { formatRelativeTime, paperDisplayName } from "../lib/paper-display";
 import styles from "./paper-upload.module.css";
 
-export type WorkspaceView = { name: "home" } | { name: "research" } | { name: "library" } | { name: "results" } | { name: "profile" } | { name: "paper"; paperId: string } | { name: "summary"; paperId: string };
-
-/** Maps a /dashboard pathname to the workspace page it shows. Unknown paths fall back to home. */
-export function workspaceView(pathname: string): WorkspaceView {
-  if (pathname === "/dashboard/papers") return { name: "library" };
-  if (pathname === "/dashboard/results") return { name: "results" };
-  if (pathname === "/dashboard/profile") return { name: "profile" };
-  // T0053: the research workspace renders its own page; the learning workspace stays mounted but shows nothing.
-  if (pathname === "/dashboard/research" || pathname.startsWith("/dashboard/research/")) return { name: "research" };
-  const paper = pathname.match(/^\/dashboard\/papers\/([^/]+)$/);
-  if (paper) return { name: "paper", paperId: decodeURIComponent(paper[1]) };
-  const summary = pathname.match(/^\/dashboard\/papers\/([^/]+)\/summary$/);
-  if (summary) return { name: "summary", paperId: decodeURIComponent(summary[1]) };
-  return { name: "home" };
-}
-
-export function paperHref(paperId: string) {
-  return `/dashboard/papers/${encodeURIComponent(paperId)}`;
-}
-
-export function paperSummaryHref(paperId: string) {
-  return `${paperHref(paperId)}/summary`;
-}
+import { paperHref, paperSummaryHref, workspaceView, type WorkspaceView } from "../lib/workspace-routes";
+export { paperHref, paperSummaryHref, workspaceView, type WorkspaceView };
 
 export function byRecentActivity(papers: PaperSummary[]): PaperSummary[] {
   return [...papers].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
@@ -230,7 +209,7 @@ export default function WorkspaceNav({ view, papers, loading, error, activePaper
           <span ref={navIndicator} className={styles.navIndicator} data-ready={markerReady || undefined} aria-hidden="true" />
           <ul ref={navList} className={styles.navList}>
             {(researchEnabled ? [...NAV_ITEMS, RESEARCH_ITEM] : NAV_ITEMS).map((item) => {
-              const current = view.name === item.name || (item.name === "library" && (view.name === "paper" || view.name === "summary"));
+              const current = view.name === item.name || (item.name === "library" && (view.name === "paper" || view.name === "unit" || view.name === "summary"));
               return (
                 <li key={item.name}>
                   <Link href={item.href} aria-current={view.name === item.name ? "page" : undefined} data-active={current || undefined}>
@@ -255,7 +234,7 @@ export default function WorkspaceNav({ view, papers, loading, error, activePaper
           {error && <div role="alert" className={styles.error}><p>{error}</p><button type="button" className={styles.retryGrade} onClick={onRetry}>Try again</button></div>}
           {query.trim()
             ? <SearchResults papers={papers} query={query} activePaperId={activePaperId} />
-            : <FolderTree papers={byRecentActivity(papers)} activePaperId={activePaperId} onViewPaper={view.name === "paper"} collapsed={collapsed} />}
+            : <FolderTree papers={byRecentActivity(papers)} activePaperId={activePaperId} onViewPaper={view.name === "paper" || view.name === "unit"} collapsed={collapsed} />}
         </div>
 
         <div className={styles.sidebarFoot}>
