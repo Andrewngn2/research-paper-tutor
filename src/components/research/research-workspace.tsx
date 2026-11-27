@@ -190,7 +190,7 @@ export default function ResearchWorkspace({ paperVersionId, initialConversationI
 
   const viewerPanel = (
     <section ref={viewerPanelRef} className={styles.viewerPanel} data-pdf={delivery.status === "ready" ? "ready" : undefined} aria-label="Paper PDF">
-      {delivery.status === "ready" && <Attribution delivery={delivery.delivery} />}
+      <p className={styles.paneTab}><span>{version.arxivId}v{version.version}.pdf</span></p>
       {!readable && <div className={styles.placeholder}><p>The PDF appears here once it has been downloaded and stored.</p></div>}
       {readable && (delivery.status === "idle" || delivery.status === "loading") && <div className={styles.placeholder}><p className={styles.working} role="status">Getting the PDF…</p></div>}
       {delivery.status === "error" && <div className={styles.error} role="alert">
@@ -206,6 +206,7 @@ export default function ResearchWorkspace({ paperVersionId, initialConversationI
           onStatusChange={setViewerStatus}
         />
       </div>}
+      {delivery.status === "ready" && <Attribution delivery={delivery.delivery} />}
       {delivery.status === "ready" && viewerStatus.kind === "error" && delivery.delivery.delivery === "stored" && <p className={styles.hint}>
         The PDF link expires after a few minutes. <button type="button" className={styles.textButton} onClick={reloadPdf}>Get a fresh link</button>
       </p>}
@@ -215,15 +216,17 @@ export default function ResearchWorkspace({ paperVersionId, initialConversationI
   const chat = <ResearchChat paperVersionId={paperVersionId} initialConversationId={initialConversationId} askable={askable} readable={readable} onJump={jump} />;
 
   return (
-    <main id="main-content" tabIndex={-1} className={styles.page}>
+    <main id="main-content" tabIndex={-1} className={styles.page} data-view="harness">
       <header className={styles.paperHeader}>
-        <nav className={styles.breadcrumb} aria-label="Breadcrumb"><Link href="/dashboard/research">Research</Link><span aria-hidden="true">/</span></nav>
-        <h1 className={styles.title}><MathText text={version.title} /></h1>
-        <p className={styles.meta}>
-          {loaded.authors.length > 0 && <>{loaded.authors.join(", ")} · </>}
-          <a href={`https://arxiv.org/abs/${version.arxivId}v${version.version}`} target="_blank" rel="noopener noreferrer">arXiv:{version.arxivId}v{version.version}</a>
-          {" · "}{readinessText({ readable, askable })}
-        </p>
+        <div className={styles.statusLine}>
+          <nav className={styles.breadcrumb} aria-label="Breadcrumb"><Link href="/dashboard/research">Research</Link><span aria-hidden="true">/</span></nav>
+          <h1 className={styles.title} title={mathToPlainText(version.title)}>{mathToPlainText(version.title)}</h1>
+          <p className={styles.meta}>
+            <span className={styles.readiness} data-askable={askable || undefined}>{readinessText({ readable, askable })}</span>
+            <a href={`https://arxiv.org/abs/${version.arxivId}v${version.version}`} target="_blank" rel="noopener noreferrer">arXiv:{version.arxivId}v{version.version}</a>
+            {loaded.authors.length > 0 && <span className={styles.authors}>{loaded.authors.join(", ")}</span>}
+          </p>
+        </div>
         {loaded.newerVersionAvailable && loaded.latestKnownVersion !== null && <p className={styles.notice}>A newer version (v{loaded.latestKnownVersion}) exists on arXiv. This page and its answers stay on v{version.version}.</p>}
         {version.status === "unavailable" && <p className={styles.warning}>This version is unavailable on arXiv (for example, withdrawn), so it can&apos;t be read or asked about.</p>}
         {version.status === "failed" && !jobFailed && <p className={styles.error}>This version couldn&apos;t be processed, so it can&apos;t be asked about.</p>}

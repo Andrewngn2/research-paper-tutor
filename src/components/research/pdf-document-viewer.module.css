@@ -6,8 +6,8 @@
   height: 100%;
   background: var(--ws-sunken, #e8e7e1);
   color: var(--ws-text, #23241f);
-  border: 1px solid var(--ws-line, #dcdcd4);
-  border-radius: 14px;
+  border: 0;
+  border-radius: 0;
   overflow: hidden;
 }
 
@@ -17,8 +17,10 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 6px 10px;
-  background: var(--ws-surface, #fbfbf8);
+  padding: 4px 10px;
+  background: var(--ws-bg, #fbfbf8);
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: var(--ws-fs-meta);
   border-bottom: 1px solid var(--ws-line, #dcdcd4);
 }
 
@@ -34,11 +36,10 @@
   min-height: 36px;
   padding: 0 10px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 4px;
   background: none;
   color: inherit;
   font: inherit;
-  font-size: var(--ws-fs-control);
   cursor: pointer;
   transition: background-color 120ms ease;
 }

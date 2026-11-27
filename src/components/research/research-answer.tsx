@@ -11,9 +11,23 @@ export type JumpChip = Extract<CitationChip, { kind: "jump" }>;
 
 function Chip({ chip, onJump }: { chip: CitationChip; onJump: (chip: JumpChip) => void }) {
   if (chip.kind === "jump") {
-    return <button type="button" className={styles.chip} data-kind="jump" aria-label={chipLabel(chip)} title={chip.quote} onClick={() => onJump(chip)}>{chipText(chip)}</button>;
+    return <button type="button" className={styles.chip} data-kind="jump" aria-label={chipLabel(chip)} title={chip.quote} onClick={() => onJump(chip)}><span className={styles.chipNumber}>{chip.number}</span>p.{chip.page}</button>;
   }
-  return <span className={styles.chip} data-kind="unlocated" title={chip.quote}>{chipText(chip)}</span>;
+  return <span className={styles.chip} data-kind="unlocated" title={chip.quote} aria-label={chipText(chip)}><span className={styles.chipNumber}>{chip.number}</span>{chip.reason === "other_paper" ? "other paper" : "no exact place"}</span>;
+}
+
+/** The citation check, as the last tool call of the turn: how many of the answer's quotes were found in this PDF. */
+function CitationCheck({ chips }: { chips: readonly CitationChip[] }) {
+  const placed = chips.filter((chip) => chip.kind === "jump").length;
+  const unplaced = chips.length - placed;
+  return (
+    <p className={styles.toolCall} data-state="done">
+      <span className={styles.stepName}>Checked the citations</span>
+      <span className={styles.toolResult}>
+        {chips.length === 0 ? "No quotes to check in this answer" : `${placed} of ${chips.length} quote${chips.length === 1 ? "" : "s"} found in the PDF${unplaced > 0 ? `, ${unplaced} without an exact place` : ""}`}
+      </span>
+    </p>
+  );
 }
 
 function quoteLocation(chip: CitationChip): string {
@@ -73,6 +87,7 @@ export default function ResearchAnswer({ view, onJump, streaming = false, speed 
         <p className={styles.blockLabel}>Closest passages the search found</p>
         <ul className={styles.related}>{view.relatedPassages.map((passage) => <li key={passage.key}>{passage.text}</li>)}</ul>
       </div>}
+      {settled && view.outcome !== "insufficient_evidence" && <CitationCheck chips={chips} />}
       {settled && chips.length > 0 && <details className={styles.quotes}>
         <summary>Quotes behind the citations ({chips.length})</summary>
         <ol>
