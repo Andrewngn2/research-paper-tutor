@@ -1,0 +1,95 @@
+import { z } from "zod";
+import { CHECKPOINT_QUESTIONS_PER_SECTION } from "./ai-usage-estimate.ts";
+import { LEARNING_STAGES } from "./learning-flow.ts";
+import type { SectionProgress, WorkspaceAnswer, WorkspaceProgress } from "./paper-workspaces.ts";
+import { buildSectionOutline, navigableSections, type OutlineSourceSection } from "./section-outline.ts";
+
+/** T0086: a paper as a course. Everything here is derived from saved progress and never stored. */
+export const MASTERY_LEVELS = ["not-started", "familiar", "proficient", "mastered"] as const;
+export type Mastery = (typeof MASTERY_LEVELS)[number];
+export const PAPER_TEST_STATES = ["not-started", "in-progress", "graded", "recheck-passed"] as const;
+export type PaperTestState = (typeof PAPER_TEST_STATES)[number];
+export type LessonState = "not-started" | "in-progress" | "finished";
+export type UnitCheck = { graded: number; total: number; averageShare: number | null; done: boolean; allAtLeastFour: boolean };
+export type CourseUnit = { number: number; sectionId: string; title: string; memberIds: string[]; lesson: LessonState; check: UnitCheck; mastery: Mastery };
+export type CourseStep = { kind: "lesson" | "check"; sectionId: string } | { kind: "paper-test" };
+
+export const CourseSummarySchema = z.object({ units: z.array(z.enum(MASTERY_LEVELS)).max(1_000), paperTest: z.enum(PAPER_TEST_STATES) }).strict();
+export type CourseSummary = z.infer<typeof CourseSummarySchema>;
+export type Course = { units: CourseUnit[]; paperTest: PaperTestState; upNext: CourseStep | null; summary: CourseSummary };
+
+const EPSILON = 1e-9;
+const PROFICIENT_SHARE = 0.7;
+const FOUR_OUT_OF_FIVE = 0.8;
+
+/** A graded answer's share of the maximum score; a completed challenge replaces the original grade. */
+function share(answer: WorkspaceAnswer): number {
+  const grade = answer.challengedGrade ?? answer.grade;
+  return grade && answer.grade ? grade.score / answer.grade.maxScore : 0;
+}
+
+function lessonState(section: SectionProgress | undefined): LessonState {
+  if (!section) return "not-started";
+  const beginner = section.guideId === null ? undefined : section.beginner?.[section.guideId];
+  if (beginner?.step === "recap") return "finished";
+  if (section.guideId !== null && !beginner && LEARNING_STAGES.indexOf(section.stage) > LEARNING_STAGES.indexOf("READING")) return "finished";
+  return section.guideId !== null ? "in-progress" : "not-started";
+}
+
+/** Graded answers for the section's current question set; unstamped legacy answers count when none are stamped. */
+function countedAnswers(section: SectionProgress | undefined): WorkspaceAnswer[] {
+  const gradedAnswers = Object.values(section?.answers ?? {}).filter((answer) => answer.grade !== null);
+  if (!section) return gradedAnswers;
+  const anyStamped = Object.values(section.answers).some((answer) => answer.questionSetId);
+  return anyStamped ? gradedAnswers.filter((answer) => answer.questionSetId === section.questionSetId) : gradedAnswers;
+}
+
+function checkOf(section: SectionProgress | undefined): UnitCheck {
+  const counted = countedAnswers(section);
+  const total = CHECKPOINT_QUESTIONS_PER_SECTION;
+  const graded = counted.length;
+  const sum = counted.reduce((acc, answer) => acc + share(answer), 0);
+  return {
+    graded, total,
+    averageShare: graded === 0 ? null : sum / Math.max(total, graded),
+    done: graded >= total,
+    allAtLeastFour: graded > 0 && counted.every((answer) => share(answer) >= FOUR_OUT_OF_FIVE - EPSILON),
+  };
+}
+
+function masteryOf(section: SectionProgress | undefined, lesson: LessonState, check: UnitCheck): Mastery {
+  const proficient = lesson === "finished" && check.done && check.averageShare !== null && check.averageShare >= PROFICIENT_SHARE - EPSILON;
+  if (proficient && check.allAtLeastFour) return "mastered";
+  if (proficient) return "proficient";
+  const anyGraded = Object.values(section?.answers ?? {}).some((answer) => answer.grade !== null);
+  return lesson !== "not-started" || anyGraded ? "familiar" : "not-started";
+}
+
+function paperTestOf(synthesis: WorkspaceProgress["synthesis"]): PaperTestState {
+  if (!synthesis?.startedAt) return "not-started";
+  if (synthesis.completedAt === null) return "in-progress";
+  const { grade, previous } = synthesis.recheck ?? {};
+  if (grade && previous && grade.score / grade.maxScore >= previous.grade.score / previous.grade.maxScore) return "recheck-passed";
+  return "graded";
+}
+
+function upNextOf(units: readonly CourseUnit[], paperTest: PaperTestState): CourseStep | null {
+  const lesson = units.find((unit) => unit.lesson !== "finished");
+  if (lesson) return { kind: "lesson", sectionId: lesson.sectionId };
+  const check = units.find((unit) => !unit.check.done);
+  if (check) return { kind: "check", sectionId: check.sectionId };
+  return paperTest === "graded" || paperTest === "recheck-passed" ? null : { kind: "paper-test" };
+}
+
+export function buildCourse(input: { sections: readonly OutlineSourceSection[]; progress: WorkspaceProgress }): Course {
+  const entries = buildSectionOutline(input.sections, input.progress.outline);
+  const included = entries.filter(({ skipped }) => !skipped);
+  const units = navigableSections(entries).map((learning, index): CourseUnit => {
+    const section = input.progress.sections[learning.id];
+    const lesson = lessonState(section);
+    const check = checkOf(section);
+    return { number: index + 1, sectionId: learning.id, title: learning.title, memberIds: included[index].memberIds, lesson, check, mastery: masteryOf(section, lesson, check) };
+  });
+  const paperTest = paperTestOf(input.progress.synthesis);
+  return { units, paperTest, upNext: upNextOf(units, paperTest), summary: { units: units.map((unit) => unit.mastery), paperTest } };
+}
