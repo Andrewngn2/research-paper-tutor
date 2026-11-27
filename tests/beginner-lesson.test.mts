@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { BeginnerLessonSchema, BeginnerProgressSchema, emptyBeginnerProgress, parseBeginnerLesson, recordChoice, requestLessonHelp, finishLesson, choiceOutcome, explainedIndependently, isHelpRequest, shuffleLessonChoices } from "../src/lib/beginner-lesson.ts";
+import { BeginnerLessonSchema, BeginnerProgressSchema, backgroundHandled, emptyBeginnerProgress, parseBeginnerLesson, recordBackgroundChoice, recordChoice, requestLessonHelp, finishLesson, choiceOutcome, explainedIndependently, isHelpRequest, shuffleLessonChoices } from "../src/lib/beginner-lesson.ts";
 import { SectionProgressSchema, emptySectionProgress } from "../src/lib/paper-workspaces.ts";
 import { SectionGuideSchema } from "../src/lib/guides.ts";
 import { GenerationArtifactSchema } from "../src/lib/generation-cache.ts";
@@ -29,6 +29,26 @@ test("validates grounded lessons and rejects fabricated evidence, filler terms, 
   assert.equal(BeginnerLessonSchema.safeParse({ ...lesson, help: null }).success, false);
   assert.equal(BeginnerLessonSchema.safeParse({ ...lesson, essentialTerms: Array(4).fill(lesson.essentialTerms[0]) }).success, false);
   assert.equal(BeginnerLessonSchema.safeParse({ ...lesson, questions: [{ ...question, options: Array(3).fill(question.options[0]) }, question] }).success, false);
+});
+
+test("unit background is generated with the lesson, grounded, and can be skipped only by a correct quick check", () => {
+  const topic = { title: "Filtering particles", neededFor: quote, explanation: "A filter can hold back some particles while liquid passes through.", example: "A kitchen strainer separates pasta from water.", paperConnection: "The paper tests one kind of material that the filter removed.", precheck: question, aftercheck: { ...question, question: "How does the filter in this paper show selective removal?" } };
+  const unit = { ...lesson, version: 2, help: null, questions: [], writing: null, backgroundTopics: [topic] };
+  assert.ok(parseBeginnerLesson(JSON.stringify(unit), source, true));
+  assert.throws(() => parseBeginnerLesson(JSON.stringify({ ...unit, backgroundTopics: [{ ...topic, neededFor: "The paper proved the water was safe." }] }), source, true));
+  assert.equal(BeginnerLessonSchema.safeParse({ ...unit, backgroundTopics: [{ ...topic, aftercheck: question }] }).success, false);
+  assert.throws(() => parseBeginnerLesson(JSON.stringify(lesson), source, true));
+  let progress = emptyBeginnerProgress(1);
+  assert.equal(backgroundHandled(progress), false);
+  progress = recordBackgroundChoice(progress, topic, 0, "precheck", 1);
+  assert.equal(progress.backgroundAttempts?.[0].precheckCorrect, true);
+  assert.equal(backgroundHandled(progress), true);
+  assert.deepEqual(recordBackgroundChoice(progress, topic, 0, "aftercheck", 1), progress, "Known topics do not need a second check");
+  let learning = recordBackgroundChoice(emptyBeginnerProgress(1), topic, 0, "precheck", 0);
+  assert.equal(backgroundHandled(learning), false);
+  learning = recordBackgroundChoice(learning, topic, 0, "aftercheck", 1);
+  assert.equal(backgroundHandled(learning), true);
+  assert.ok(BeginnerProgressSchema.safeParse(learning).success);
 });
 
 test("unsuitable content has a reason and no forced quiz; zero vocabulary is valid", () => {

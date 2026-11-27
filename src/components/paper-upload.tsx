@@ -36,6 +36,7 @@ import ContinueLearning from "./continue-learning";
 import PaperDetailsPanel from "./paper-details-panel";
 import styles from "./paper-upload.module.css";
 import BeginnerLesson from "./beginner-lesson";
+import { UnitFlowProgress } from "./unit-lesson";
 import LearningToolbar from "./learning-toolbar";
 import { PassagePane, SplitReader, useWideContainer } from "./split-reader";
 import { AskFollowUp, FigureQuestion, ReaderQuestions, type ReaderQuestionTarget } from "./reader-questions";
@@ -179,6 +180,8 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
   const questionArtifact = artifacts.find((item) => item.id === sectionProgress.questionSetId && item.kind === "questions");
   const guide = guideArtifact?.kind === "guide" ? guideArtifact.content : null;
   const questionSet = questionArtifact?.kind === "questions" ? questionArtifact.content : null;
+  const unitFlowEnabled = guide?.beginner?.version === 2;
+  const unitProgress = guideArtifact && guide?.beginner ? sectionProgress.beginner?.[guideArtifact.id] ?? emptyBeginnerProgress(guide.beginner.version === 2 ? guide.beginner.backgroundTopics?.length ?? 0 : undefined) : null;
   const sectionIndex = selectedSection ? sections.findIndex(({ id }) => id === selectedSection.id) : -1;
   const hasNextSection = sectionIndex >= 0 && sectionIndex < sections.length - 1;
   const selectedPaperId = paper?.id ?? null;
@@ -188,10 +191,11 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
     const activity = answerActivity[key] ?? EMPTY_ACTIVITY;
     return [key, { ...answer, isGrading: activity.isGrading, gradingError: activity.gradingError, persistenceError: activity.persistenceError, persistence: activity.saving ? "saving" : answer.persistence }];
   }));
+  const unitAllGraded = Boolean(questionSet?.questions.every((question) => answers[question.id]?.grade && answers[question.id]?.gradedAnswer === answers[question.id]?.draft));
   const learningReady = extraction?.status === "success" && sections.length > 0;
   // Older guides are read beside the paper; the beginner lesson shows the passage itself.
   const originalOpen = !panelOpen && (!learningReady || (originalChoice ?? (activeView === "guide" && Boolean(guide) && !guide?.beginner && stage !== "PREVIEW")));
-  const lessonStep = activeView === "guide" && guide?.beginner?.suitable && guideArtifact ? (sectionProgress.beginner?.[guideArtifact.id] ?? emptyBeginnerProgress()).step : null;
+  const lessonStep = activeView === "guide" && guide?.beginner?.suitable && guideArtifact ? unitFlowEnabled ? unitProgress?.unitStep : unitProgress?.step : null;
   const busy = paperOpening || isExtracting || pdfSaving || isGenerating || isGeneratingGuide || Object.values(answerActivity).some((item) => item.isGrading || item.saving);
   // A sidebar lesson-question link opens its section once the paper is idle, as the outline would. Revealing it only
   // changes what is on screen (closes the outline/synthesis/orientation panels, opens the passage pane), never progress.
@@ -744,6 +748,24 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
 
   function handleGuideGeneration() { return generate("guide"); }
   function handleQuestionGeneration() { return generate("questions"); }
+  function openUnitApply(finishedReading = false) {
+    if (!guideArtifact || !unitFlowEnabled) return;
+    updateSection(selectedSectionId, (current) => {
+      const previous = current.beginner?.[guideArtifact.id] ?? emptyBeginnerProgress(guide?.beginner?.backgroundTopics?.length ?? 0);
+      return { ...current, activeView: "questions", stage: current.stage === "PREVIEW" || current.stage === "READING" ? "CHECKPOINT" : current.stage, beginner: { ...current.beginner, [guideArtifact.id]: { ...previous, ...(finishedReading ? { reachedRecap: true as const } : {}), unitStep: "apply" } } };
+    });
+    if (paper) router.replace(unitHref(paper.id, selectedSectionId, { part: "check" }));
+    if (!questionSet) void handleQuestionGeneration();
+  }
+  function selectUnitStep(step: "background" | "vocabulary" | "reading" | "apply" | "feedback") {
+    if (step === "apply" || step === "feedback") { openUnitApply(); return; }
+    if (!guideArtifact || !unitFlowEnabled) return;
+    updateSection(selectedSectionId, (current) => {
+      const previous = current.beginner?.[guideArtifact.id] ?? emptyBeginnerProgress(guide?.beginner?.backgroundTopics?.length ?? 0);
+      return { ...current, activeView: "guide", beginner: { ...current.beginner, [guideArtifact.id]: { ...previous, unitStep: step } } };
+    });
+    if (paper) router.replace(unitHref(paper.id, selectedSectionId, { part: "lesson" }));
+  }
   function startAnotherPaper() {
     if (view.name === "home") {
       arxivInputRef.current?.scrollIntoView({ block: "center" });
@@ -994,6 +1016,7 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
             disabled={busy || historyLoading}
             mode={activeView}
             onModeChange={setActiveView}
+            unitFlow={unitFlowEnabled}
             originalOpen={originalOpen}
             originalId={`${id}-original`}
             onToggleOriginal={() => setOriginalChoice(!originalOpen)}
@@ -1066,18 +1089,18 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
                     {activeView === "guide" && !guide?.beginner && !guideError && (stage === "PREVIEW" || (!guide && !historyLoading && !historyError)) && (
                       <div className={styles.startCard}>
                         <h3>{guide ? "Your saved guide is ready" : "Learn this section step by step"}</h3>
-                        <p>{guide ? "Open it to pick up where you left off." : "A short lesson teaches the key words first, then checks your understanding with two quick questions."}</p>
+                        <p>{guide ? "Open it to pick up where you left off." : "Build the background, learn the vocabulary, read the paper, then apply what you learned."}</p>
                         <button type="button" className={styles.generateButton} disabled={!selectedSection || busy || historyLoading} onClick={() => void handleGuideGeneration()}>{isGeneratingGuide ? "Preparing lesson…" : guide ? "Open saved guide" : "Prepare lesson"}</button>
                       </div>
                     )}
                     {/* Beginner lessons replace the legacy READING-stage button, so the checkpoint starts here. */}
                     {activeView === "questions" && !hasQuestions && stage !== "NEXT_SECTION" && (
                       <div className={styles.startCard}>
-                        <h3>Check your understanding</h3>
+                        <h3>{unitFlowEnabled ? "Apply what you learned" : "Check your understanding"}</h3>
                         <p>Four open questions about this section. Answer in your own words and get feedback based on the paper.</p>
                         {canStartCheckpoint
-                          ? !questionError && <button type="button" className={styles.generateButton} disabled={!selectedSection || busy || historyLoading} onClick={() => void handleQuestionGeneration()}>{isGenerating ? "Preparing questions…" : questionSet ? "Open checkpoint" : "Start checkpoint"}</button>
-                          : <><p className={styles.flowInstruction}>Start with the lesson. The checkpoint opens after the reading step.</p><button type="button" className={styles.textButton} onClick={() => setActiveView("guide")}>Go to the lesson</button></>}
+                          ? !questionError && <button type="button" className={styles.generateButton} disabled={!selectedSection || busy || historyLoading} onClick={() => void handleQuestionGeneration()}>{isGenerating ? "Preparing questions…" : unitFlowEnabled ? "Start application questions" : questionSet ? "Open checkpoint" : "Start checkpoint"}</button>
+                          : <><p className={styles.flowInstruction}>Start with the unit lesson. Application questions open after the paper step.</p><button type="button" className={styles.textButton} onClick={() => setActiveView("guide")}>Go to the lesson</button></>}
                       </div>
                     )}
                     {isGeneratingGuide && <ThinkingOrbs label="Preparing your lesson…" />}
@@ -1100,8 +1123,9 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
                       key={guideArtifact.id}
                       lesson={guide.beginner}
                       section={selectedSection}
-                      progress={sectionProgress.beginner?.[guideArtifact.id] ?? emptyBeginnerProgress()}
-                      onChange={(update) => updateSection(selectedSectionId, (current) => ({ ...current, beginner: { ...current.beginner, [guideArtifact.id]: update(current.beginner?.[guideArtifact.id] ?? emptyBeginnerProgress()) } }))}
+                      progress={unitProgress ?? emptyBeginnerProgress()}
+                      onChange={(update) => updateSection(selectedSectionId, (current) => ({ ...current, beginner: { ...current.beginner, [guideArtifact.id]: update(current.beginner?.[guideArtifact.id] ?? emptyBeginnerProgress(guide.beginner?.version === 2 ? guide.beginner.backgroundTopics?.length ?? 0 : undefined)) } }))}
+                      onApply={openUnitApply}
                       hasNext={hasNextSection}
                       onContinue={() => { if (hasNextSection) openSection(sections[sectionIndex + 1].id); else updateSection(selectedSectionId, (current) => ({ ...current, beginner: { ...current.beginner, [guideArtifact.id]: { ...(current.beginner?.[guideArtifact.id] ?? emptyBeginnerProgress()), step: "reading" } } })); }}
                       onFinish={async () => { if (await workspace.flush()) router.push("/dashboard"); }}
@@ -1127,6 +1151,13 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
                         {stage === "READING" && <button type="button" className={styles.generateButton} disabled={!selectedSection || busy || historyLoading} onClick={() => void handleQuestionGeneration()}>{isGenerating ? "Opening checkpoint…" : "Start comprehension checkpoint"}</button>}
                       </section>
                     )}
+                    {activeView === "questions" && unitFlowEnabled && <UnitFlowProgress step={unitAllGraded ? "feedback" : "apply"} onSelect={selectUnitStep} />}
+                    {activeView === "questions" && unitFlowEnabled && unitAllGraded && questionSet && <section className={styles.startCard} aria-label="Unit feedback">
+                      <h3>What you understood</h3>
+                      <p>Review feedback for each paper question. You can return to any step or revise an answer.</p>
+                      <ol>{questionSet.questions.map((question, index) => { const grade = answers[question.id]?.challengedGrade ?? answers[question.id]?.grade; return <li key={question.id}><button type="button" className={styles.textButton} onClick={() => setQuestionIndex(() => index)}>Question {index + 1}: {grade?.score ?? 0}/{grade?.maxScore ?? 5} · {question.type}</button></li>; })}</ol>
+                      <button type="button" className={styles.generateButton} onClick={() => hasNextSection ? openSection(sections[sectionIndex + 1].id) : router.push(paper ? paperHref(paper.id) : "/dashboard/papers")}>{hasNextSection ? "Continue to next unit" : "Back to course"}</button>
+                    </section>}
                     {activeView === "questions" && hasQuestions && questionSet && (
                       <section className={styles.questionSet} aria-label="Generated comprehension questions">
                         {(() => {
@@ -1254,14 +1285,14 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
                         })()}
                       </section>
                     )}
-                    {activeView === "questions" && stage === "CHECKPOINT" && questionSet && questionSet.questions.every((question) => {
+                    {activeView === "questions" && !unitFlowEnabled && stage === "CHECKPOINT" && questionSet && questionSet.questions.every((question) => {
                       const answer = answers[question.id];
                       return answer?.grade !== null && answer?.grade !== undefined && answer.gradedAnswer === answer.draft;
                     }) && (
                       <button type="button" className={styles.generateButton} onClick={() => transition({ type: "CHECKPOINT_COMPLETE" })}>View section feedback</button>
                     )}
-                    {activeView === "questions" && stage === "FEEDBACK" && <button type="button" className={styles.generateButton} onClick={() => transition({ type: "REVIEW_FEEDBACK" })}>Review section</button>}
-                    {activeView === "questions" && stage === "REVIEW" && <button type="button" className={styles.generateButton} onClick={() => {
+                    {activeView === "questions" && !unitFlowEnabled && stage === "FEEDBACK" && <button type="button" className={styles.generateButton} onClick={() => transition({ type: "REVIEW_FEEDBACK" })}>Review section</button>}
+                    {activeView === "questions" && !unitFlowEnabled && stage === "REVIEW" && <button type="button" className={styles.generateButton} onClick={() => {
                       if (hasNextSection) openSection(sections[sectionIndex + 1].id);
                       else transition({ type: "ADVANCE_SECTION", hasNextSection: false });
                     }}>{hasNextSection ? "Continue to next section" : "Finish paper"}</button>}

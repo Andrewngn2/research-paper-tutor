@@ -757,6 +757,15 @@ The architecture, data model, contracts and full ticket cards are in [`docs/prop
 - **Requirements:** per §7 ticket 1 of the spec and the plan's Global Constraints: a course page for each paper and course cards in the Library grid.
 - **Acceptance:** per the spec; lint, typecheck, tests and build pass; manual checks in `docs/verification/T0086.md`.
 
+### T0087 — Continuous Library unit learning loop
+
+- **Status:** VERIFY · **Branch:** `codex/t0087-unit-learning-loop` · **Depends on:** T0086 (currently VERIFY; this branch is based on it).
+- **Design:** `docs/superpowers/specs/2026-11-26-unit-learning-loop-design.md`. The owner approved one continuous flow and per-unit generation on 2026-11-26.
+- **Allowed areas:** beginner lesson schema, generation prompt and UI; unit learning and course components; `course.ts`; related progress, routes, AI call estimate, and tests; this ticket and its verification file.
+- **Do not touch:** Research, migrations, authentication, paper extraction, synthesis grading, unrelated roadmap tickets.
+- **Requirements:** replace the separate beginner lesson and checkpoint presentation for newly generated units with Background → Vocabulary → Paper → Apply → Feedback. The background is labeled general knowledge, tied to verified paper quotes, and offers a quick check that skips known ideas. Generate content only when a unit starts. Reuse the four paper-grounded graded questions and grade challenges. Preserve saved older guides and progress. Keep navigation open and saved mastery deterministic.
+- **Acceptance:** meaningful tests, lint, typecheck, build, and manual software and AI-quality checks in `docs/verification/T0087.md`.
+
 ## Future work — Not MVP
 
 Do not implement without new tickets: paper recommendations, Semantic Scholar search, OpenAlex integration, vector similarity search and paper-scoped RAG outside Milestone 16 tickets, cross-paper RAG (allowed only through Milestone 16 Phase 6 tickets, which are written after Phase 3 completes), user mastery graphs, adaptive curricula, spaced repetition (T0036's single delayed re-check is the only authorized exception), social features, collaborative annotation, mobile applications, autonomous agents, fine-tuning, or citation graph visualization.

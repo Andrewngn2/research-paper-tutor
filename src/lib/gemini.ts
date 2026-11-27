@@ -178,7 +178,7 @@ export async function generateSectionGuide(section: SectionGuideRequest, userId:
         `Section title: ${section.title}`,
         `Section content begins:\n${section.content}\nSection content ends.`,
         ].join("\n\n") }] }],
-        generationConfig: { responseMimeType: "application/json", responseJsonSchema: BEGINNER_OUTPUT_SCHEMA, maxOutputTokens: 6500, temperature: 0.2 },
+        generationConfig: { responseMimeType: "application/json", responseJsonSchema: BEGINNER_OUTPUT_SCHEMA, maxOutputTokens: 8000, temperature: 0.2 },
       }),
       cache: "no-store",
       signal: AbortSignal.timeout(45_000),
@@ -191,7 +191,7 @@ export async function generateSectionGuide(section: SectionGuideRequest, userId:
     const generatedText = getGeneratedText(payload);
     if (!generatedText) throw new GeminiInvalidResponseError();
     try {
-      const beginner = shuffleLessonChoices(parseBeginnerLesson(generatedText, section.content));
+      const beginner = shuffleLessonChoices(parseBeginnerLesson(generatedText, section.content, true));
       return SectionGuideSchema.parse({
         objective: { text: beginner.mainIdea, sourceEvidence: beginner.sourceEvidence.slice(0, 320) },
         prerequisiteConcepts: [], keyIdeas: [], terminology: [], readingPrompts: [], beginner,

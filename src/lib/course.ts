@@ -32,8 +32,9 @@ function share(answer: WorkspaceAnswer): number {
 function lessonState(section: SectionProgress | undefined): LessonState {
   if (!section) return "not-started";
   const beginner = section.guideId === null ? undefined : section.beginner?.[section.guideId];
+  const backgroundDone = beginner?.unitStep === undefined || (beginner.backgroundAttempts !== undefined && beginner.backgroundAttempts.every((attempt) => attempt.precheckCorrect === true || attempt.aftercheckCorrect !== null));
   // Reaching the recap once finishes the lesson; "Review answers" or the step tracker may move the step back later.
-  if (beginner?.step === "recap" || beginner?.reachedRecap === true) return "finished";
+  if ((beginner?.step === "recap" || beginner?.reachedRecap === true) && backgroundDone) return "finished";
   if (section.guideId !== null && !beginner && LEARNING_STAGES.indexOf(section.stage) > LEARNING_STAGES.indexOf("READING")) return "finished";
   return section.guideId !== null ? "in-progress" : "not-started";
 }
@@ -61,7 +62,9 @@ function checkOf(section: SectionProgress | undefined): UnitCheck {
 
 function masteryOf(section: SectionProgress | undefined, lesson: LessonState, check: UnitCheck): Mastery {
   const proficient = lesson === "finished" && check.done && check.averageShare !== null && check.averageShare >= PROFICIENT_SHARE - EPSILON;
-  if (proficient && check.allAtLeastFour) return "mastered";
+  const beginner = section?.guideId ? section.beginner?.[section.guideId] : undefined;
+  const backgroundStrong = beginner?.unitStep === undefined || beginner.backgroundAttempts?.every((attempt) => attempt.precheckCorrect === true || attempt.aftercheckCorrect === true);
+  if (proficient && check.allAtLeastFour && backgroundStrong) return "mastered";
   if (proficient) return "proficient";
   const anyGraded = Object.values(section?.answers ?? {}).some((answer) => answer.grade !== null);
   return lesson !== "not-started" || anyGraded ? "familiar" : "not-started";

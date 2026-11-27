@@ -96,6 +96,16 @@ test("a lesson that reached its recap stays finished when the step moves back", 
   assert.deepEqual(course.upNext, { kind: "lesson", sectionId: "s3" });
 });
 
+test("unit background must be handled for proficiency and passed for mastery", () => {
+  const unitProgress = emptyBeginnerProgress(1);
+  const make = (precheckCorrect: boolean | null, aftercheckCorrect: boolean | null) => section({ guideId: GUIDE, stage: "CHECKPOINT", answers: answersOf([5, 4, 4, 4]), beginner: { [GUIDE]: { ...unitProgress, reachedRecap: true, unitStep: "apply", backgroundAttempts: [{ precheck: precheckCorrect === null ? null : precheckCorrect ? 1 : 0, precheckCorrect, aftercheck: aftercheckCorrect === null ? null : aftercheckCorrect ? 1 : 0, aftercheckCorrect }] } } });
+  const mastery = (sectionProgress: SectionProgress) => buildCourse({ sections: SECTIONS, progress: progress({ s1: sectionProgress }) }).units[0];
+  assert.equal(mastery(make(null, null)).mastery, "familiar");
+  assert.equal(mastery(make(false, false)).mastery, "proficient");
+  assert.equal(mastery(make(false, true)).mastery, "mastered");
+  assert.equal(mastery(make(true, null)).mastery, "mastered");
+});
+
 test("one 5/5 answer is not proficient", () => {
   const course = buildCourse({ sections: SECTIONS, progress: progress({ s1: finishedSection([5]) }) });
   const [unit] = course.units;

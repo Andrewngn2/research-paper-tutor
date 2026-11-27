@@ -1,0 +1,37 @@
+.unit { display: grid; gap: 20px; min-width: 0; max-width: 780px; color: var(--ws-text); font-size: var(--ws-fs-body); line-height: 1.6; }
+.unit :is(h3,h4,p,blockquote,ol) { margin: 0; }
+.progress { overflow-x: auto; }
+.progress ol { display: grid; grid-template-columns: repeat(5,minmax(105px,1fr)); gap: 4px; min-width: 570px; padding: 0; list-style: none; }
+.progress li { border-top: 3px solid var(--ws-line); }
+.progress li[data-current] { border-color: var(--ws-highlight); }
+.progress button { display: flex; gap: 8px; width: 100%; padding: 10px 2px; border: 0; background: none; color: var(--ws-text-2); font: inherit; font-size: var(--ws-fs-meta); text-align: left; cursor: pointer; }
+.progress li[data-current] button { color: var(--ws-text); font-weight: 700; }
+.stepNumber { color: var(--ws-text-3); font-variant-numeric: tabular-nums; }
+.card { display: grid; gap: 20px; padding: 28px; border: 1px solid var(--ws-line); border-radius: var(--ws-radius-m); background: var(--ws-surface); }
+.intro { display: grid; gap: 8px; padding-bottom: 18px; border-bottom: 1px solid var(--ws-line); }
+.intro h3 { max-width: 24ch; font-family: var(--font-display); font-size: clamp(1.6rem,3vw,2.3rem); font-weight: 400; line-height: 1.15; }
+.intro > p:last-child,.note { color: var(--ws-text-2); }
+.eyebrow,.sourceLabel { color: var(--ws-text-3); font-size: var(--ws-fs-caption); font-weight: 700; }
+.topic,.term { display: grid; gap: 12px; padding: 18px; border: 1px solid var(--ws-line); border-radius: var(--ws-radius-s); background: var(--ws-bg); }
+.topicHead { display: flex; justify-content: space-between; gap: 12px; }
+.topicHead h4,.term h4 { font-family: var(--font-display); font-size: var(--ws-fs-lead); font-weight: 500; }
+.topicHead span { color: var(--ws-text-3); font-size: var(--ws-fs-caption); white-space: nowrap; }
+.topic blockquote,.term blockquote,.mainIdea { padding-left: 14px; border-left: 3px solid var(--ws-mark); font-family: var(--font-display); white-space: pre-wrap; }
+.teaching { display: grid; gap: 12px; padding: 16px; border-radius: var(--ws-radius-s); background: var(--ws-highlight-soft); }
+.check { display: grid; gap: 12px; }
+.check fieldset { display: grid; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.check legend { margin-bottom: 10px; font-weight: 600; }
+.check label { display: flex; gap: 10px; padding: 12px; border: 1px solid var(--ws-line-strong); border-radius: var(--ws-radius-s); background: var(--ws-surface); cursor: pointer; }
+.check label[data-result="correct"] { border-color: var(--ws-success); }
+.check label[data-result="chosen"] { border-color: var(--ws-warn); }
+.check label small { display: block; color: var(--ws-text-2); font-size: var(--ws-fs-meta); }
+.check input { flex: none; margin-top: 5px; accent-color: var(--ws-highlight); }
+.check fieldset:disabled label { cursor: default; }
+.result { font-weight: 600; }
+.warning { color: var(--ws-danger-text); }
+.primary { justify-self: end; min-height: 44px; padding: 10px 18px; border: 1px solid var(--ws-ink); border-radius: var(--ws-radius-s); background: var(--ws-ink); color: var(--ws-ink-contrast); font: inherit; font-weight: 600; cursor: pointer; }
+.primary:hover { background: var(--ws-ink-hover); }
+.passage { max-height: 34rem; overflow: auto; padding: 18px; background: var(--ws-bg); font-family: var(--font-display); white-space: pre-wrap; }
+.term details summary { cursor: pointer; }
+.unit :is(button,input,summary,[tabindex]):focus-visible,.progress button:focus-visible { outline: 2px solid var(--ws-highlight); outline-offset: 3px; }
+@media (max-width:600px) { .card { padding: 20px 16px; } .primary { justify-self: stretch; } .topicHead { flex-direction: column; } }

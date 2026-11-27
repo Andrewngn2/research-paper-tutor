@@ -6,7 +6,7 @@ import { QuestionSetSchema, type SelectedSection } from "./questions.ts";
 
 // Bump the relevant version whenever its prompt, validation, or generation settings change.
 export const GENERATION_VERSIONS = {
-  guide: { promptVersion: "guide-3-beginner", schemaVersion: "guide-3-beginner", temperature: 0.2, maxOutputTokens: 6500 },
+  guide: { promptVersion: "guide-4-unit-flow", schemaVersion: "guide-4-unit-flow", temperature: 0.2, maxOutputTokens: 8000 },
   questions: { promptVersion: "questions-2-research", schemaVersion: "questions-2-research", temperature: 0.35, maxOutputTokens: 4200, focusSelection: "random-lens-1" },
 } as const;
 

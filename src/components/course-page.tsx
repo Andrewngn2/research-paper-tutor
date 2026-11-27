@@ -106,7 +106,7 @@ function UpNext({ paperId, step, units, paperTestHref }: { paperId: string; step
   const href = unitHref(paperId, unit.sectionId, { part: step.kind === "check" ? "check" : "lesson" });
   return (
     <Link className={styles.upNext} href={href}>
-      <span>Up next</span><strong>Unit {unit.number} {step.kind === "check" ? "check" : "lesson"} · {unit.title}</strong><span aria-hidden="true">→</span>
+      <span>Up next</span><strong>Continue Unit {unit.number} · {unit.title}</strong><span aria-hidden="true">→</span>
     </Link>
   );
 }
@@ -152,37 +152,19 @@ function UnitNav({ units, paperTest, currentSectionId, paperTestCurrent }: { uni
 function UnitCard({ paperId, unit, current }: { paperId: string; unit: CourseUnit; current: boolean }) {
   const headingId = useId();
   const lessonDone = unit.lesson === "finished";
+  const unitDone = lessonDone && unit.check.done;
+  const part = lessonDone && !unit.check.done ? "check" : "lesson";
   return (
     <section id={unitCardId(unit.sectionId)} className={styles.card} data-current={current || undefined} aria-labelledby={headingId} tabIndex={-1}>
       <div className={styles.cardHead}>
         <h2 id={headingId}>Unit {unit.number}: {unit.title}</h2>
         <span className={styles.pill} data-level={unit.mastery}>{MASTERY_LABELS[unit.mastery]}</span>
       </div>
-      <div className={styles.columns}>
-        <div>
-          <h3>Background you&apos;ll need</h3>
-          <p className={styles.placeholder}>Background topics arrive in a later update.</p>
-        </div>
-        <div>
-          <h3>From the paper</h3>
-          <ul className={styles.items}>
-            <li>
-              <Link href={unitHref(paperId, unit.sectionId, { part: "lesson" })}>
-                <span className={styles.icon} data-done={lessonDone || undefined} aria-hidden="true">▶</span>
-                <span>Lesson</span>
-                {lessonDone && <span className={styles.visuallyHidden}> (done)</span>}
-              </Link>
-            </li>
-            <li>
-              <Link href={unitHref(paperId, unit.sectionId, { part: "check" })}>
-                <span className={styles.icon} data-done={unit.check.done || undefined} aria-hidden="true">✎</span>
-                <span>Unit check · {unit.check.graded}/{unit.check.total} graded</span>
-                {unit.check.done && <span className={styles.visuallyHidden}> (done)</span>}
-              </Link>
-            </li>
-          </ul>
-        </div>
-      </div>
+      <p className={styles.muted}>Background → Vocabulary → Paper → Apply → Feedback</p>
+      <ul className={styles.items}><li><Link href={unitHref(paperId, unit.sectionId, { part })}>
+        <span className={styles.icon} data-done={unitDone || undefined} aria-hidden="true">▶</span>
+        <span>{unitDone ? "Review unit" : "Continue unit"} · {unit.check.graded}/{unit.check.total} paper answers graded</span>
+      </Link></li></ul>
     </section>
   );
 }
