@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildCourse, courseFromListColumn, withCourseSummary } from "../src/lib/course.ts";
+import { buildCourse, courseFromListColumn, sameProgressIgnoringSummary, withCourseSummary } from "../src/lib/course.ts";
 import { emptyBeginnerProgress } from "../src/lib/beginner-lesson.ts";
 import { emptySectionProgress, type SectionProgress, type WorkspaceAnswer, type WorkspaceProgress } from "../src/lib/paper-workspaces.ts";
 import type { SynthesisProgress } from "../src/lib/synthesis.ts";
@@ -169,4 +169,15 @@ test("list row without a valid course summary has no course", () => {
   assert.equal(courseFromListColumn({ units: ["bogus"], paperTest: "graded" }), undefined);
   const summary = { units: ["mastered", "not-started"], paperTest: "not-started" };
   assert.deepEqual(courseFromListColumn(summary), summary);
+});
+
+test("sameProgressIgnoringSummary ignores only the course summary", () => {
+  const base = progress({ s1: section({ answers: answersOf([3]) }) });
+  const withSummary = withCourseSummary(SECTIONS, base);
+  const stale = { ...base, courseSummary: { units: ["mastered" as const], paperTest: "graded" as const } };
+  assert.equal(sameProgressIgnoringSummary(base, withSummary), true);
+  assert.equal(sameProgressIgnoringSummary(withSummary, base), true);
+  assert.equal(sameProgressIgnoringSummary(stale, withSummary), true);
+  const changed = progress({ s1: section({ answers: answersOf([4]) }) });
+  assert.equal(sameProgressIgnoringSummary(withSummary, withCourseSummary(SECTIONS, changed)), false);
 });

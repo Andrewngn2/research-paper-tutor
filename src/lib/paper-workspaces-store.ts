@@ -1,6 +1,5 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 import { createSupabaseAdminClient } from "./supabase-admin";
 import { researchPaperFromPdf, type ResearchPaper } from "./research-paper";
@@ -10,7 +9,7 @@ import {
   PaperSummarySchema, PaperWorkspaceSchema, SaveWorkspaceProgressSchema,
   initialWorkspaceProgress, progressMatchesPaper, type PaperWorkspace, type WorkspaceProgress,
 } from "./paper-workspaces";
-import { courseFromListColumn, withCourseSummary } from "./course";
+import { courseFromListColumn, sameProgressIgnoringSummary, withCourseSummary } from "./course";
 import { preserveServerChallenges } from "./synthesis-challenge";
 import { WorkspaceError } from "./paper-workspaces-http";
 import { originalPdfPath as pdfPath } from "./paper-deletion";
@@ -136,13 +135,13 @@ export async function saveWorkspaceProgress(userId: string, paperId: string, inp
   // `updated_at` and retries with a fresh merge when only a challenge write came in between.
   let current = paper;
   for (let attempt = 0; attempt < 3; attempt += 1) {
-    const merged = withCourseSummary(paper.sections, withServerOwnedProgress(current.progress, progress));
+    const merged = withServerOwnedProgress(current.progress, progress);
     if (current.revision !== expectedRevision) {
-      if (isDeepStrictEqual(current.progress, merged)) return { revision: current.revision, updatedAt: current.updatedAt };
+      if (sameProgressIgnoringSummary(current.progress, merged)) return { revision: current.revision, updatedAt: current.updatedAt };
       throw conflict();
     }
     const { data, error } = await createSupabaseAdminClient().from("paper_workspaces")
-      .update({ progress: merged, revision: expectedRevision + 1, updated_at: new Date().toISOString() })
+      .update({ progress: withCourseSummary(paper.sections, merged), revision: expectedRevision + 1, updated_at: new Date().toISOString() })
       .eq("user_id", userId).eq("id", paperId).eq("revision", expectedRevision).eq("updated_at", current.updatedAt)
       .select("revision,updated_at").maybeSingle();
     if (error) throw error;

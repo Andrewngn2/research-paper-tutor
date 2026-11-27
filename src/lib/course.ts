@@ -103,3 +103,17 @@ export function withCourseSummary(sections: readonly OutlineSourceSection[], pro
 export function courseFromListColumn(value: unknown): CourseSummary | undefined {
   return CourseSummarySchema.safeParse(value).data;
 }
+
+/** Deep equality for parsed JSON (no node:util, so this module stays safe for client bundles); undefined keys count as absent. */
+function jsonEqual(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (typeof a !== "object" || typeof b !== "object" || a === null || b === null || Array.isArray(a) !== Array.isArray(b)) return false;
+  const left = Object.entries(a).filter(([, value]) => value !== undefined);
+  const right = Object.entries(b).filter(([, value]) => value !== undefined);
+  return left.length === right.length && left.every(([key, value]) => jsonEqual(value, (b as Record<string, unknown>)[key]));
+}
+
+/** Whether two progress values are the same apart from the server-owned `courseSummary`, so an unchanged save still writes nothing. */
+export function sameProgressIgnoringSummary(a: WorkspaceProgress, b: WorkspaceProgress): boolean {
+  return jsonEqual({ ...a, courseSummary: undefined }, { ...b, courseSummary: undefined });
+}
