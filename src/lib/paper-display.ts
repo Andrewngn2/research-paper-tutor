@@ -14,6 +14,12 @@ export function paperDisplayName(filename: string): PaperDisplayName {
   return { title: plainTitle(withoutExtension || trimmed), detail: /\.pdf$/i.test(trimmed) ? "Uploaded PDF" : null };
 }
 
+/** One line for hover text and labels: the plain title and its detail ("Title — arXiv:2609.00558v1"). */
+export function paperDisplayLabel(filename: string): string {
+  const { title, detail } = paperDisplayName(filename);
+  return detail ? `${title} — ${detail}` : title;
+}
+
 /**
  * Saved section titles with their math as plain symbols (F106). Papers imported before the fix keep LaTeX such as
  * `iso-\mu/T` in stored titles; ids and content are unchanged, so progress and grading still match.

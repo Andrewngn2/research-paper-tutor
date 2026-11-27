@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { formatRelativeTime, paperDisplayName, withPlainSectionTitles } from "../src/lib/paper-display.ts";
+import { formatRelativeTime, paperDisplayLabel, paperDisplayName, withPlainSectionTitles } from "../src/lib/paper-display.ts";
 
 test("splits arXiv titles from identifiers and tidies uploaded filenames", () => {
   assert.deepEqual(paperDisplayName("Attention Is All You Need — 1706.03762v7"), { title: "Attention Is All You Need", detail: "arXiv:1706.03762v7" });
@@ -28,4 +28,11 @@ test("titles show their math as plain symbols, delimited or bare (F106)", () => 
 test("saved section titles are shown with plain math, keeping ids and content (F106)", () => {
   const sections = [{ id: "section-2-ii-a-case-for-an-iso-mu-t", order: 2, title: "II A case for an iso-\\mu/T", content: "Body \\mu/T." }, { id: "s3", order: 3, title: "Results", content: "x" }];
   assert.deepEqual(withPlainSectionTitles(sections), [{ ...sections[0], title: "II A case for an iso-μ/T" }, sections[1]]);
+});
+
+test("the hover label is the plain title and its detail, never the raw LaTeX filename", () => {
+  assert.equal(paperDisplayLabel("Iso-$μ/T$ holographic entropy — 2609.00558v1"), "Iso-μ/T holographic entropy — arXiv:2609.00558v1");
+  assert.equal(paperDisplayLabel("Iso-$\\mu/T$ entropy — 2609.00558v1"), "Iso-μ/T entropy — arXiv:2609.00558v1");
+  assert.equal(paperDisplayLabel("notes.pdf"), "notes — Uploaded PDF");
+  assert.equal(paperDisplayLabel("Plain text paper"), "Plain text paper");
 });

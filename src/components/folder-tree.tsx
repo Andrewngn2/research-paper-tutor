@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent } from "react";
 import { buildFolderTree, wouldCreateCycle, type FolderNode, type PaperFolder } from "../lib/paper-folders";
-import { formatRelativeTime, paperDisplayName } from "../lib/paper-display";
+import { formatRelativeTime, paperDisplayLabel, paperDisplayName } from "../lib/paper-display";
 import type { PaperSummary } from "../lib/paper-workspaces";
 import { usePaperFolders } from "./use-paper-folders";
 import { DocumentIcon, paperHref } from "./paper-library-sidebar";
@@ -154,7 +154,7 @@ export default function FolderTree({ papers, activePaperId, onViewPaper }: Props
     return (
       <li key={paperId} className={styles.treeItem} style={{ "--depth": depth } as CSSProperties}>
         <div className={styles.treeRow} data-current={current || undefined}>
-          <Link href={paperHref(paperId)} className={styles.treeLabel} aria-current={current ? "page" : undefined} title={paper.filename}
+          <Link href={paperHref(paperId)} className={styles.treeLabel} aria-current={current ? "page" : undefined} title={paperDisplayLabel(paper.filename)}
             draggable onDragStart={(event) => dragStart(event, { kind: "paper", id: paperId })} onDragEnd={dragEnd}>
             <DocumentIcon />
             <span className={styles.treeText}>

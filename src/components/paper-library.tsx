@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useId, useState, type CSSProperties } from "react";
 import type { SavedAttempt } from "../lib/attempts";
 import type { PaperSummary } from "../lib/paper-workspaces";
-import { formatRelativeTime, paperDisplayName } from "../lib/paper-display";
+import { formatRelativeTime, paperDisplayLabel, paperDisplayName } from "../lib/paper-display";
 import { byRecentActivity, DocumentIcon, paperHref } from "./paper-library-sidebar";
 import styles from "./paper-upload.module.css";
 
@@ -50,7 +50,7 @@ export default function PaperLibrary({ papers, attempts, attemptsReady, loading,
             const answered = attempts.filter(({ paper }) => paper.id === saved.id).length;
             return (
               <li key={saved.id} style={{ "--i": Math.min(index, 12) } as CSSProperties}>
-                <Link href={paperHref(saved.id)} title={saved.filename}>
+                <Link href={paperHref(saved.id)} title={paperDisplayLabel(saved.filename)}>
                   <DocumentIcon />
                   <span className={styles.paperRowText}>
                     <span className={styles.paperRowTitle}>{name.title}</span>
