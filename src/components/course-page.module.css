@@ -35,6 +35,8 @@
 .sidebar button:hover { background: var(--ws-hover); }
 /* The highlighter marks where you are: the unit "Up next" points at. */
 .sidebar button[aria-current="step"] { background: var(--ws-highlight-soft); box-shadow: inset 3px 0 0 var(--ws-highlight); }
+/* Inset, so the sidebar's rounded clipping (overflow: hidden) never cuts the focus ring off. */
+.sidebar button:focus-visible { outline: 2px solid var(--ws-highlight); outline-offset: -2px; }
 .unitNumber { color: var(--ws-text-3); font-size: var(--ws-fs-caption); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
 .unitTitle { overflow-wrap: anywhere; }
 .sidebar .bar { margin-top: 6px; }
@@ -72,7 +74,8 @@
 /* ---------- Paper test ---------- */
 .paperTest { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; border-color: var(--ws-line-strong); }
 .paperTest > div { display: grid; flex: 1 1 260px; gap: 4px; }
-.secondary { display: inline-flex; align-items: center; min-height: 38px; padding: 6px 16px; border: 1px solid var(--ws-line-strong); border-radius: var(--ws-radius-m); background: transparent; color: var(--ws-text); font: inherit; font-size: var(--ws-fs-control); font-weight: 600; cursor: pointer; }
+.paperTest > .paperTestActions { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 10px; }
+.secondary { display: inline-flex; align-items: center; min-height: 38px; padding: 6px 16px; border: 1px solid var(--ws-line-strong); border-radius: var(--ws-radius-m); background: transparent; color: var(--ws-text); font: inherit; font-size: var(--ws-fs-control); font-weight: 600; text-decoration: none; cursor: pointer; }
 .secondary:hover { background: var(--ws-hover); }
 
 /* Below 768px the sidebar becomes a unit picker above the cards. */

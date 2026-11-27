@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { lessonLinkTarget } from "../lib/paper-threads";
 import type { WorkspaceProgress } from "../lib/paper-workspaces";
 import { buildSectionOutline, selectNavigableSectionId, type OutlineSourceSection } from "../lib/section-outline";
-import { paperHref, unitHref } from "../lib/workspace-routes";
+import { paperHref, unitHref, type UnitPart } from "../lib/workspace-routes";
 
 type LessonFocus = { paperId: string; sectionId: string; questionId: string };
 
@@ -22,7 +22,8 @@ export function useLessonLink({ paper, pathSectionId, part, progress, selectedSe
   paper: { id: string; sections: readonly OutlineSourceSection[] } | null;
   /** The unit route's section, or null on the paper route (where `?section=` names it). */
   pathSectionId: string | null;
-  part: "lesson" | "check";
+  /** The unit route's `?part`, kept on the corrected URL; null on the paper route or without one. */
+  part: UnitPart | null;
   progress: WorkspaceProgress;
   selectedSectionId: string;
   /** True when a section could be chosen in the outline right now. */
@@ -48,7 +49,7 @@ export function useLessonLink({ paper, pathSectionId, part, progress, selectedSe
     if (target) reveal();
     setFocus(target?.questionId ? { paperId: paper.id, sectionId: target.sectionId, questionId: target.questionId } : null);
     const sectionId = target?.sectionId ?? pathSectionId ?? selectNavigableSectionId(buildSectionOutline(paper.sections, progress.outline), params.get("section"));
-    router.replace(sectionId ? unitHref(paper.id, sectionId, part === "check" ? { part } : undefined) : paperHref(paper.id));
+    router.replace(sectionId ? unitHref(paper.id, sectionId, part ? { part } : undefined) : paperHref(paper.id));
   });
   useEffect(() => {
     if (linkKey) apply(linkKey);

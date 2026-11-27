@@ -198,7 +198,7 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
   const lessonFocusId = useLessonLink({
     paper: (view.name === "paper" || view.name === "unit") && paper?.id === view.paperId ? paper : null,
     pathSectionId: view.name === "unit" ? view.sectionId : null,
-    part: view.name === "unit" ? view.part : "lesson",
+    part: view.name === "unit" ? view.part : null,
     progress, selectedSectionId, ready: !busy && !historyLoading, selectSection,
     reveal: () => { setOutlinePaperId(null); setSynthesisPaperId(null); setOrientationPaperId(null); setPassagePaneOpen(true); },
   });
@@ -566,11 +566,12 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
       setArtifacts([]);
     }
     updateProgress((current) => ({ ...current, outline, sectionId }));
-    // On a unit route the URL follows the moved selection. The new URL is marked applied first, so the unit effect
-    // treats it as already selected instead of applying it again.
+    // On a unit route the URL follows the moved selection and keeps its part. The new URL is marked applied first, so
+    // the unit effect treats it as already selected instead of applying it again; a unit check keeps its view here.
     if (view.name === "unit" && sectionId && sectionId !== view.sectionId) {
       appliedUnit.current = JSON.stringify([paper.id, sectionId, view.part]);
-      router.replace(unitHref(paper.id, sectionId, view.part === "check" ? { part: "check" } : undefined), { scroll: false });
+      if (view.part === "check") updateSection(sectionId, (current) => ({ ...current, activeView: "questions" }));
+      router.replace(unitHref(paper.id, sectionId, view.part ? { part: view.part } : undefined), { scroll: false });
     }
   }
 
@@ -592,11 +593,17 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
     setError(null);
   }
 
-  /** A learner-driven section switch. On a unit route the URL follows, so a reload or shared link opens the same unit. */
+  /**
+   * A learner-driven section switch. On a unit route the URL follows (without a part), so a reload or shared link opens
+   * the same unit. The new URL is marked applied first, so the switch keeps the current view and any open panel.
+   */
   function openSection(sectionId: string) {
     if (busy) return;
     selectSection(sectionId);
-    if (view.name === "unit" && paper) router.replace(unitHref(paper.id, sectionId), { scroll: false });
+    if (view.name === "unit" && paper) {
+      appliedUnit.current = JSON.stringify([paper.id, sectionId, null]);
+      router.replace(unitHref(paper.id, sectionId), { scroll: false });
+    }
   }
 
   useEffect(() => {
@@ -730,6 +737,9 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
   // A unit URL selects its section once the paper is open and idle, the way the outline would: a merged, unmerged or
   // skipped id moves to the row now holding it and the URL is corrected. Each (paper, section, part) URL applies once,
   // and the corrected URL is marked applied up front, so the selection and the URL never chase each other.
+  // Applying a URL also sets what it opens: "lesson" the lesson view, "check" the checkpoint, "test" the Paper test
+  // (the synthesis panel); any other URL closes a synthesis, orientation or reopened outline left open from earlier.
+  // A part-less URL keeps the saved view. An unreviewed outline still shows first, since it comes from progress.
   const unitView = view.name === "unit" ? view : null;
   const unitKey = unitView ? JSON.stringify([unitView.paperId, unitView.sectionId, unitView.part]) : null;
   const appliedUnit = useRef<string | null>(null);
@@ -742,9 +752,16 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
     if (resolved !== selectedSectionId) selectSection(resolved);
     if (resolved !== unit.sectionId) {
       appliedUnit.current = JSON.stringify([unit.paperId, resolved, unit.part]);
-      router.replace(unitHref(paper.id, resolved, unit.part === "check" ? { part: "check" } : undefined), { scroll: false });
+      router.replace(unitHref(paper.id, resolved, unit.part ? { part: unit.part } : undefined), { scroll: false });
     }
-    if (unit.part === "check") updateSection(resolved, (current) => ({ ...current, activeView: "questions" }));
+    setOutlinePaperId(null);
+    setOrientationPaperId(null);
+    setSynthesisPaperId(unit.part === "test" ? paper.id : null);
+    const activeView = unit.part === "check" ? "questions" : unit.part === "lesson" ? "guide" : null;
+    // Written only when it changes, so following a lesson link to a lesson already open saves nothing.
+    if (activeView && (progress.sections[resolved] ?? emptySectionProgress()).activeView !== activeView) {
+      updateSection(resolved, (current) => ({ ...current, activeView }));
+    }
   });
   useEffect(() => {
     if (unitKey) applyUnit(unitKey);
@@ -880,19 +897,11 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
     );
   }
 
-  /** The Paper test opens the existing synthesis panel on the first unit's lesson page. */
-  function openPaperTest() {
-    if (!paper) return;
-    const firstSectionId = course?.units[0]?.sectionId ?? sections[0]?.id;
-    if (!firstSectionId) return;
-    setSynthesisPaperId(paper.id);
-    router.push(unitHref(paper.id, firstSectionId));
-  }
-
   function renderCourse(paperId: string) {
     // An old `?section=` or `?question=` link is redirected to its unit by useLessonLink; the course never flashes first.
     const legacyLinkPending = searchParams.has("section") || searchParams.has("question");
     if (paper?.id !== paperId || !course || legacyLinkPending) return renderPaperStatus();
+    const paperTestSectionId = selectedSectionId || course.units[0]?.sectionId;
     return <CoursePage
       paperId={paper.id}
       title={paperTitle ?? "Untitled paper"}
@@ -900,7 +909,9 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
       orientation={progress.orientation}
       outlineReviewed={progress.outline?.reviewed !== false}
       course={course}
-      onOpenPaperTest={openPaperTest}
+      // The Paper test opens the synthesis over the learner's current unit, so their selected section stays put.
+      paperTestHref={paperTestSectionId ? unitHref(paper.id, paperTestSectionId, { part: "test" }) : null}
+      recheckDue={recheck.kind === "due"}
     />;
   }
 
@@ -911,8 +922,12 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
         {/* One pinned bar across the paper: which paper, where you are in it, and whether your work is saved. */}
         <header className={styles.paperBar}>
           <div className={styles.paperBarTitle}>
-            <nav className={styles.breadcrumb} aria-label="Breadcrumb"><Link href="/dashboard/papers">Library</Link><span aria-hidden="true">/</span></nav>
-            <h2 className={styles.paperHeading}><Link href={paperHref(paperId)}>{paperTitle ?? "Untitled paper"}</Link></h2>
+            <nav className={styles.breadcrumb} aria-label="Breadcrumb">
+              <Link href="/dashboard/papers">Library</Link><span aria-hidden="true">/</span>
+              <Link className={styles.breadcrumbPaper} href={paperHref(paperId)}>{paperTitle ?? "Untitled paper"}</Link>
+              {selectedSection && <><span aria-hidden="true">/</span><span aria-current="page">Unit {sectionIndex + 1}</span></>}
+            </nav>
+            <h2 className={styles.paperHeading}>{selectedSection ? `Unit ${sectionIndex + 1}: ${selectedSection.title}` : paperTitle ?? "Untitled paper"}</h2>
           </div>
           <div className={styles.paperBarMeta}>
             {paper && !saveProblem && saveLabel && <span key={workspace.saveStatus} className={styles.saveStatus} data-state={workspace.saveStatus} data-pulse={justSaved || undefined} aria-live="polite" title={saveLabel}><strong>{workspace.saveStatus === "saving" ? "Saving…" : "Saved"}</strong></span>}

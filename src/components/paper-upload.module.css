@@ -233,6 +233,8 @@
 .breadcrumb { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; color: var(--ws-text-3); font-size: var(--ws-fs-meta); }
 .breadcrumb a { color: var(--ws-text-2); }
 .breadcrumb a:hover { color: var(--ws-text); text-decoration: underline; text-underline-offset: 3px; }
+/* The paper's title in the unit breadcrumb stays on one line. */
+.breadcrumbPaper { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .paperTitleRow { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px 24px; }
 .paperHeading { max-width: 34ch; margin: 0; color: var(--ws-text); font-family: var(--font-display); font-size: var(--ws-fs-page-title); font-weight: 400; line-height: 1.12; letter-spacing: -.015em; overflow-wrap: anywhere; text-wrap: balance; }
 .stagePill { display: inline-flex; flex-shrink: 0; align-items: center; gap: 8px; min-height: 28px; margin-top: 6px; padding: 3px 12px 3px 10px; border: 1px solid var(--ws-line-strong); border-radius: 999px; color: var(--ws-text-2); font-size: var(--ws-fs-meta); white-space: nowrap; }
