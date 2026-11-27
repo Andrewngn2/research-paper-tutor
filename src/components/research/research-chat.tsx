@@ -8,7 +8,7 @@ import { useStickToBottom } from "../motion/use-stick-to-bottom";
 import { MAX_QUESTION_CHARS, type ApiError, type Conversation, type ConversationDetail, type ResearchMessage } from "../../lib/research/contracts";
 import { newestAfterRequestedFailure, requestedConversationFor, researchChatHref, researchPaperHref } from "../../lib/paper-threads";
 import { notifyAiUsageChanged } from "../../lib/usage-events";
-import { answerView } from "./answer-view";
+import { answerView, evidenceSource } from "./answer-view";
 import { EMPTY_CHAT, chatReducer, isAskActive, type AskState, type EvidenceSummary } from "./ask-state";
 import { MessageStreamFormatError } from "./message-stream";
 import { isAbortError, pollUntil } from "./polling";
@@ -17,7 +17,6 @@ import {
   NETWORK_ERROR, ResearchRequestError, createConversation, fetchConversation, fetchConversations, fetchMessage, fetchOlderMessages,
   postQuestion,
 } from "./research-api";
-import AgentMark from "../agent-mark";
 import ShinyText from "../motion/shiny-text";
 import styles from "./research-workspace.module.css";
 
@@ -70,11 +69,33 @@ function AgentSteps({ ask }: { ask: AskState }) {
     <ol className={styles.steps} aria-hidden="true">
       {STEPS.map((label, index) => (
         <li key={label} data-state={index < step ? "done" : index === step ? "current" : undefined}>
-          <span className={styles.stepDot} />
-          {index === step ? <ShinyText>{index === 1 && ask.evidence.length > 0 ? `Reading ${ask.evidence.length} passage${ask.evidence.length === 1 ? "" : "s"}` : label}</ShinyText> : label}
+          <span className={styles.stepName}>{index === step ? <ShinyText>{index === 1 && ask.evidence.length > 0 ? `Reading ${ask.evidence.length} passage${ask.evidence.length === 1 ? "" : "s"}` : label}</ShinyText> : label}</span>
+          {index === 1 && ask.evidence.length > 0 && <PassagesFound evidence={ask.evidence} />}
         </li>
       ))}
     </ol>
+  );
+}
+
+/** The search step's result: how many passages it found and where they are, as a tool result line. */
+function PassagesFound({ evidence }: { evidence: readonly EvidenceSummary[] }) {
+  const places = evidence.map((item) => evidenceSource(item)).filter((place): place is string => place !== null);
+  const shown = places.slice(0, 3);
+  return (
+    <span className={styles.toolResult}>
+      {evidence.length} passage{evidence.length === 1 ? "" : "s"} found{shown.length > 0 ? `: ${shown.join("; ")}` : ""}{places.length > shown.length ? `; and ${places.length - shown.length} more` : ""}
+    </span>
+  );
+}
+
+/** Once a live answer is in, the search it came from stays above it as a finished tool call. */
+function SearchRecord({ evidence }: { evidence: readonly EvidenceSummary[] }) {
+  if (evidence.length === 0) return null;
+  return (
+    <p className={styles.toolCall} data-state="done">
+      <span className={styles.stepName}>Searched the paper</span>
+      <PassagesFound evidence={evidence} />
+    </p>
   );
 }
 
@@ -116,7 +137,6 @@ function StoredEntry({ message, onCheck, ...props }: EntryProps & { message: Res
     <article className={styles.entry}>
       <p className={styles.question}><span className={styles.visuallyHidden}>You asked: </span>{props.question}</p>
       <div className={styles.agentTurn}>
-        <AgentMark />
         <div className={styles.agentBody}>
           {message.status === "complete" && message.answer && <ResearchAnswer view={answerView(message.answer, { paperVersionId: props.paperVersionId, warning: message.warning })} onJump={props.onJump} streaming={props.phase === "streaming"} speed={props.speed} onFinished={props.onFinished} />}
           {message.status === "pending" && <div className={styles.notice}>
@@ -139,8 +159,8 @@ function LiveEntry({ ask, onRetry, onAskAgain, ...props }: EntryProps & { ask: A
     <article className={styles.entry} aria-busy={isAskActive(ask) || undefined}>
       <p className={styles.question}><span className={styles.visuallyHidden}>You asked: </span>{props.question}</p>
       <div className={styles.agentTurn}>
-        <AgentMark />
         <div className={styles.agentBody}>
+      {ask.answer && <SearchRecord evidence={evidence} />}
       {isAskActive(ask) && !ask.answer && (ask.phase === "streaming" || ask.phase === "sending" ? <AgentSteps ask={ask} /> : <p className={styles.thinking}><ShinyText>{liveText(ask)}</ShinyText></p>)}
       {ask.answer && <ResearchAnswer view={answerView(ask.answer, { paperVersionId: props.paperVersionId, warning: ask.warning, evidence })} onJump={props.onJump} streaming={props.phase === "streaming"} speed={props.speed} onFinished={props.onFinished} />}
       {isAskActive(ask) && ask.answer && <p className={styles.thinking}><ShinyText>{liveText(ask)}</ShinyText></p>}
@@ -348,7 +368,6 @@ export default function ResearchChat({ paperVersionId, initialConversationId = n
   return (
     <section className={styles.chat} aria-labelledby={`${id}-heading`}>
       <div className={styles.chatHeader}>
-        <AgentMark />
         <h2 id={`${id}-heading`} className={styles.sectionTitle}>Ask the tutor</h2>
         {conversations.length > 0 && <>
           <label className={styles.visuallyHidden} htmlFor={`${id}-conversation`}>Conversation</label>
@@ -400,7 +419,7 @@ export default function ResearchChat({ paperVersionId, initialConversationId = n
         />
         {formError && <p id={`${id}-error`} className={styles.error} role="alert">{formError}</p>}
         <div className={styles.askActions}>
-          <span className={styles.counter} aria-hidden="true">↵ send · ⇧↵ new line · {draft.length} / {MAX_QUESTION_CHARS}</span>
+          <span className={styles.counter} aria-hidden="true"><span>↵ send</span><span>⇧↵ new line</span><span>{draft.length} / {MAX_QUESTION_CHARS}</span></span>
           {active && <button type="button" className={styles.secondary} onClick={() => abortRef.current?.abort()}>{last?.phase === "recovering" ? "Stop waiting" : "Stop"}</button>}
           <button type="submit" className={styles.send} data-pending={active || undefined} disabled={disabled} aria-label={active ? "Answering" : "Send question"}>
             <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5" /></svg>

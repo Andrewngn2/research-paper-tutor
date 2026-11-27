@@ -739,6 +739,15 @@ The architecture, data model, contracts and full ticket cards are in [`docs/prop
 - **Requirements:** a per-paper dropdown in the sidebar listing research chats and lesson questions, newest first, with a short preview and "show all"; each row opens its chat or question in place; rows that cannot be opened (skipped or merged-away sections) are shown but not linked.
 - **Acceptance:** per the spec; lint, typecheck, tests and build pass.
 
+### T0085 — Research page as an agent harness
+
+- **Status:** VERIFY · **Branch:** `codex/t0085-research-harness` · **Depends on:** none (restyles the accepted research workspace).
+- **Owner request (2026-11-26):** "redesign the research page to literally look like an agent harness with the pdf on the side".
+- **Allowed areas:** `src/components/research/research-workspace.tsx`, `research-chat.tsx`, `research-answer.tsx`, `research-workspace.module.css`, `pdf-document-viewer.module.css`, `docs/verification/T0085.md`.
+- **Do not touch:** the research API, streaming, retrieval, citation verification, answer-view mapping (`answer-view.ts`), the research home page, tests.
+- **Requirements:** the paper page is one full-height window: a one-line status bar (paper, readiness, arXiv id, authors), a monospace transcript on the left with the prompt pinned at its foot, the PDF as a file pane on the right. Each tutor turn reads as tool calls (bullet, step, `⎿` result). Step lines come only from real data: the live stream's stages and passages, and the stored answer's own citations. Light mode and the stacked narrow layout keep working; every handler, label and live region stays.
+- **Acceptance:** lint, typecheck, tests and build pass; manual checks in `docs/verification/T0085.md`.
+
 ## Future work — Not MVP
 
 Do not implement without new tickets: paper recommendations, Semantic Scholar search, OpenAlex integration, vector similarity search and paper-scoped RAG outside Milestone 16 tickets, cross-paper RAG (allowed only through Milestone 16 Phase 6 tickets, which are written after Phase 3 completes), user mastery graphs, adaptive curricula, spaced repetition (T0036's single delayed re-check is the only authorized exception), social features, collaborative annotation, mobile applications, autonomous agents, fine-tuning, or citation graph visualization.
