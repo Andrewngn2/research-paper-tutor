@@ -193,6 +193,8 @@ export default function ResearchChat({ paperVersionId, initialConversationId = n
   // A `?conversation=` that names the chat already shown (the picker keeps the URL in step) needs no reload.
   const alreadyShown = useEffectEvent((requestedId: string | null) => load.status === "ready" && requestedId === chat.conversationId);
 
+  const showFallbackInUrl = useEffectEvent((conversationId: string | null) => showInUrl(conversationId));
+
   useEffect(() => {
     if (alreadyShown(initialConversationId)) return;
     const controller = new AbortController();
@@ -210,9 +212,12 @@ export default function ResearchChat({ paperVersionId, initialConversationId = n
           }
         }
         const latest = page.items[0];
-        if (requested && requestedConversationFor(requested, paperVersionId)) dispatch({ type: "conversation_loaded", detail: requested });
+        const opensRequested = requested !== null && requestedConversationFor(requested, paperVersionId) !== null;
+        if (requested && opensRequested) dispatch({ type: "conversation_loaded", detail: requested });
         else if (latest) dispatch({ type: "conversation_loaded", detail: await fetchConversation(latest.id, controller.signal) });
         setLoad({ status: "ready" });
+        // A missing or foreign link opened the newest chat (or none): the address names what is open instead.
+        if (initialConversationId && !opensRequested) showFallbackInUrl(latest?.id ?? null);
       } catch (loadError: unknown) {
         if (!isAbortError(loadError)) setLoad({ status: "error", message: messageOf(loadError) });
       }
