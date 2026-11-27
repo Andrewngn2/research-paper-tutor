@@ -153,6 +153,8 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
   const selectedSectionId = selectNavigableSectionId(outlineEntries, progress.sectionId) ?? "";
   // T0086: the paper route shows the paper as a course, derived from the saved progress.
   const course = useMemo(() => paper ? buildCourse({ sections: paper.sections, progress }) : null, [paper, progress]);
+  // The Library card of the open paper shows its live course; other rows show the summary saved with their progress.
+  const libraryCourses = paper && course ? workspace.papers.map((row) => row.id === paper.id ? { ...row, course: course.summary } : row) : workspace.papers;
   const outlineOpen = paper !== null && (progress.outline?.reviewed === false || outlinePaperId === paper.id);
   const synthesisOpen = paper !== null && !outlineOpen && synthesisPaperId === paper.id;
   const synthesisGate = synthesisUnlock(sections.map(({ id: sectionId }) => sectionId), progress.sections);
@@ -1365,7 +1367,7 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
           {pdfError && <p className={styles.error} role="alert">{pdfError}</p>}
           {error && <p id={errorId} className={styles.error} role="alert">{error}</p>}
           {view.name === "home" && renderHome()}
-          {view.name === "library" && <PaperLibrary papers={workspace.papers} attempts={savedAttempts} attemptsReady={!attemptsLoading && !attemptsError} loading={workspace.libraryLoading} error={workspace.libraryError} hasMore={workspace.nextCursor !== null} onLoadMore={() => void workspace.refreshLibrary(workspace.nextCursor ?? undefined)} onRetry={() => void workspace.refreshLibrary()} />}
+          {view.name === "library" && <PaperLibrary papers={libraryCourses} attempts={savedAttempts} attemptsReady={!attemptsLoading && !attemptsError} loading={workspace.libraryLoading} error={workspace.libraryError} hasMore={workspace.nextCursor !== null} onLoadMore={() => void workspace.refreshLibrary(workspace.nextCursor ?? undefined)} onRetry={() => void workspace.refreshLibrary()} />}
           {view.name === "paper" && renderCourse(view.paperId)}
           {view.name === "unit" && renderPaper(view.paperId)}
           {view.name === "summary" && <PaperSummary

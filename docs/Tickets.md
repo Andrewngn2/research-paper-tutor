@@ -750,7 +750,7 @@ The architecture, data model, contracts and full ticket cards are in [`docs/prop
 
 ### T0086 — Library course page and grid
 
-- **Status:** IN_PROGRESS · **Branch:** `codex/t0086-library-course` · **Depends on:** T0083, T0085 (both COMPLETE).
+- **Status:** VERIFY · **Branch:** `codex/t0086-library-course` · **Depends on:** T0083, T0085 (both COMPLETE).
 - **Spec and plan:** `docs/superpowers/specs/2026-11-26-library-course-design.md` (§7, ticket 1) and `docs/superpowers/plans/2026-11-26-library-course-ticket-1.md`.
 - **Allowed areas:** `src/lib/course.ts`, `src/lib/workspace-routes.ts`, `src/lib/paper-workspaces.ts`, `src/lib/paper-workspaces-store.ts`, `src/lib/paper-threads.ts`, `src/components/course-page.tsx`, `src/components/course-page.module.css`, `src/components/paper-library.tsx`, `src/components/paper-library-sidebar.tsx`, `src/components/paper-upload.tsx`, `src/components/paper-upload.module.css`, `src/components/use-lesson-link.ts`, `src/app/dashboard/papers/[paperId]/units/[sectionId]/page.tsx`, their tests under `tests/`, `docs/verification/T0086.md`.
 - **Do not touch:** migrations, AI prompts and schemas, grading logic, `learning-flow.ts` stage logic, the research workspace.
