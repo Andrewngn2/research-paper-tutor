@@ -363,7 +363,7 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
       if (existing.persistence !== "saved") await saveCompletedAttempt(question, answerText, existing.grade);
       return;
     }
-    updateAnswer(question.id, { draft: answerText, submitted: answerText, grade: null, gradedAnswer: null, gradingError: null, isGrading: true, persistence: "idle", attemptId: null });
+    updateAnswer(question.id, { draft: answerText, submitted: answerText, grade: null, gradedAnswer: null, gradingError: null, isGrading: true, persistence: "idle", attemptId: null, challengedGrade: null });
     try {
       const result = await readApiResponse(await fetch("/api/grade", {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -372,7 +372,7 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
       if (session !== gradingSession.current) return;
       const parsed = AnswerGradeSchema.safeParse(result);
       if (!parsed.success || parsed.data.maxScore !== question.gradingRubric.length) throw new Error("The grading result could not be read. Try grading again.");
-      updateAnswer(question.id, { grade: parsed.data, gradedAnswer: answerText, gradingError: null, isGrading: false });
+      updateAnswer(question.id, { grade: parsed.data, gradedAnswer: answerText, questionSetId: sectionProgress.questionSetId, gradingError: null, isGrading: false });
       // A grade that just arrived writes its feedback out; reopening saved feedback shows it at once.
       setStreamingGrade(question.id);
       await saveCompletedAttempt(question, answerText, parsed.data);
@@ -403,6 +403,7 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
         return "The challenge result could not be read. Reload to see whether it was saved.";
       }
       setSavedAttempts((current) => current.map((attempt) => attempt.id === parsed.data.attemptId ? { ...attempt, challenge: parsed.data.challenge } : attempt));
+      if (parsed.data.challenge.status === "complete") updateAnswer(questionId, { challengedGrade: parsed.data.challenge.regrade });
       return null;
     } catch (challengeError: unknown) {
       return challengeError instanceof Error && challengeError.message.startsWith("Log in") ? challengeError.message : challengeErrorMessage(null);

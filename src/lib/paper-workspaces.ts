@@ -23,6 +23,10 @@ export const WorkspaceAnswerSchema = z.object({
   persistence: z.enum(["idle", "saved", "failed"]),
   /** T0033: the saved attempt for `grade`, so its grade can be challenged; absent in older progress. */
   attemptId: z.string().uuid().nullable().optional(),
+  /** T0086: the checkpoint question set this answer was graded under; absent in older progress. */
+  questionSetId: z.string().uuid().nullable().optional(),
+  /** T0086: the re-grade from a completed challenge of `grade`; absent until challenged, and cleared on re-grade. */
+  challengedGrade: AnswerGradeSchema.nullable().optional(),
 }).strict();
 
 export const SectionProgressSchema = z.object({

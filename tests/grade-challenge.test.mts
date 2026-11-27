@@ -151,6 +151,16 @@ test("workspace answers may record their attempt id; older answers without it st
   assert.ok(!WorkspaceAnswerSchema.safeParse({ ...answer, attemptId: "nope" }).success);
 });
 
+test("workspace answers may record their question set and challenged grade; older answers still parse", () => {
+  const answer = { draft: "x", submitted: "x", grade: null, gradedAnswer: null, persistence: "saved" };
+  const SET_ID = "00000000-0000-4000-8000-000000000020";
+  assert.ok(WorkspaceAnswerSchema.safeParse(answer).success);
+  assert.ok(WorkspaceAnswerSchema.safeParse({ ...answer, questionSetId: SET_ID, challengedGrade: { ...originalGrade, score: 2 } }).success);
+  assert.ok(WorkspaceAnswerSchema.safeParse({ ...answer, questionSetId: null, challengedGrade: null }).success);
+  assert.ok(!WorkspaceAnswerSchema.safeParse({ ...answer, questionSetId: "nope" }).success);
+  assert.ok(!WorkspaceAnswerSchema.safeParse({ ...answer, challengedGrade: { ...originalGrade, score: 6 } }).success);
+});
+
 // --- One challenge per answer ------------------------------------------------------------------------------------
 
 test("a claim is allowed once: a completed challenge is final and a live lease blocks a second request", () => {
