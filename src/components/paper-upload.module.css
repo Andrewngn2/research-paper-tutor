@@ -647,8 +647,14 @@
 .feedbackColumns[data-settle] { animation: ws-row-in 280ms var(--ease-enter) both; }
 
 /* Per-paper conversations dropdown in the sidebar tree. The toggle sits in the doc icon's left margin, so rows do not shift. */
-.threadToggle { position: absolute; z-index: 1; top: 0; left: calc(2px + var(--depth, 0) * 14px); display: grid; place-items: center; width: 22px; height: 34px; padding: 0; border: 0; background: none; color: var(--ws-text-3); cursor: pointer; }
+.threadToggle { position: absolute; z-index: 1; top: 0; left: calc(2px + var(--depth, 0) * 14px); display: grid; place-items: center; width: 22px; height: 34px; padding: 0; border: 0; background: none; color: var(--ws-text-2); cursor: pointer; }
 .treeRow:has(.treeText) .threadToggle { height: 44px; }
+.threadToggle:hover, .threadToggle:focus-visible { color: var(--ws-text); }
+.threadToggle:hover .threadChevron, .threadToggle:focus-visible .threadChevron { background: var(--ws-hover); }
+/* A real icon, not the folder's 9px glyph: at that size the arrow reads as a dot. */
+.threadChevron { width: 18px; height: 18px; padding: 3px; border-radius: 5px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; transition: transform 160ms var(--ws-ease); }
+.threadChevron[data-open] { transform: rotate(90deg); }
+@media (prefers-reduced-motion: reduce) { .threadChevron { transition: none; } }
 .threadToggle:hover { color: var(--ws-text); }
 .threads { padding: 2px 6px 6px calc(38px + var(--depth, 0) * 14px); }
 .threads ul { margin: 0; padding: 0; list-style: none; }

@@ -174,7 +174,7 @@ export default function FolderTree({ papers, activePaperId, onViewPaper, collaps
           {!collapsed && (
             <button type="button" className={styles.threadToggle} style={{ "--depth": depth } as CSSProperties} aria-expanded={threadsOpen.has(paperId)} aria-controls={threadsOpen.has(paperId) ? threadsId : undefined}
               aria-label={`Show conversations about ${name.title}`} onClick={() => toggleThreads(paperId)}>
-              <span className={styles.treeChevron} data-open={threadsOpen.has(paperId) || undefined} aria-hidden="true">▸</span>
+              <svg className={styles.threadChevron} data-open={threadsOpen.has(paperId) || undefined} viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 2.5 8 6l-3.5 3.5" /></svg>
             </button>
           )}
           <Link href={paperHref(paperId)} className={styles.treeLabel} aria-current={current ? "page" : undefined} title={paperDisplayLabel(paper.filename)}
