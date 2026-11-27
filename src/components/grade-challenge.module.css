@@ -1,26 +1,26 @@
-.challenge, .evidence { display: grid; gap: 8px; padding: 14px 16px; border: 1px solid var(--ws-line); border-radius: 10px; background: var(--ws-surface); color: var(--ws-text); font-size: 14px; line-height: 1.6; }
-.challenge h4, .evidence h4 { margin: 0; font-size: 14px; font-weight: 650; }
+.challenge, .evidence { display: grid; gap: 8px; padding: 14px 16px; border: 1px solid var(--ws-line); border-radius: 10px; background: var(--ws-surface); color: var(--ws-text); font-size: var(--ws-fs-control); line-height: 1.6; }
+.challenge h4, .evidence h4 { margin: 0; font-size: var(--ws-fs-control); font-weight: 600; }
 .challenge p, .evidence ol { margin: 0; }
 .challenge[data-decision="revised"] { border-left: 3px solid var(--ws-highlight); }
 .evidence ol { padding-left: 20px; }
 .evidence li + li { margin-top: 6px; }
-.evidence blockquote { margin: 4px 0 0; padding-left: 12px; border-left: 2px solid var(--ws-highlight); color: var(--ws-text-2); font-size: 13px; font-style: italic; }
-.evidence summary { color: var(--ws-text-2); font-size: 13px; font-weight: 600; cursor: pointer; }
-.passage { max-height: 280px; margin-top: 8px; padding: 10px 12px; overflow: auto; border: 1px solid var(--ws-line); border-radius: 8px; background: var(--ws-bg); color: var(--ws-text-2); font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.evidence blockquote { margin: 4px 0 0; padding-left: 12px; border-left: 2px solid var(--ws-highlight); color: var(--ws-text-2); font-size: var(--ws-fs-meta); font-style: italic; }
+.evidence summary { color: var(--ws-text-2); font-size: var(--ws-fs-meta); font-weight: 600; cursor: pointer; }
+.passage { max-height: 280px; margin-top: 8px; padding: 10px 12px; overflow: auto; border: 1px solid var(--ws-line); border-radius: 8px; background: var(--ws-bg); color: var(--ws-text-2); font-size: var(--ws-fs-meta); white-space: pre-wrap; overflow-wrap: anywhere; }
 
 .offer { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .label { font-weight: 600; }
-.note { color: var(--ws-text-2); font-size: 13px; }
-.error { color: var(--ws-danger-text); font-size: 13px; }
-.reason { width: 100%; min-height: 72px; padding: 10px 12px; border: 1px solid var(--ws-line-strong); border-radius: 10px; background: var(--ws-bg); color: var(--ws-text); font: inherit; font-size: 14px; line-height: 1.6; resize: vertical; }
+.note { color: var(--ws-text-2); font-size: var(--ws-fs-meta); }
+.error { color: var(--ws-danger-text); font-size: var(--ws-fs-meta); }
+.reason { width: 100%; min-height: 72px; padding: 10px 12px; border: 1px solid var(--ws-line-strong); border-radius: 10px; background: var(--ws-bg); color: var(--ws-text); font: inherit; font-size: var(--ws-fs-control); line-height: 1.6; resize: vertical; }
 .reason:disabled { opacity: .7; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .buttons { display: flex; flex-wrap: wrap; gap: 8px; }
-.count { color: var(--ws-text-3); font-size: 12px; }
+.count { color: var(--ws-text-3); font-size: var(--ws-fs-caption); }
 
-.primary { min-height: 36px; padding: 6px 16px; border: 1px solid var(--ws-ink); border-radius: 10px; background: var(--ws-ink); color: var(--ws-ink-contrast); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.primary { min-height: 36px; padding: 6px 16px; border: 1px solid var(--ws-ink); border-radius: 10px; background: var(--ws-ink); color: var(--ws-ink-contrast); font: inherit; font-size: var(--ws-fs-meta); font-weight: 600; cursor: pointer; }
 .primary:hover:not(:disabled) { border-color: var(--ws-ink-hover); background: var(--ws-ink-hover); }
-.secondary { min-height: 36px; padding: 6px 14px; border: 1px solid var(--ws-line-strong); border-radius: 10px; background: transparent; color: var(--ws-text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.secondary { min-height: 36px; padding: 6px 14px; border: 1px solid var(--ws-line-strong); border-radius: 10px; background: transparent; color: var(--ws-text); font: inherit; font-size: var(--ws-fs-meta); font-weight: 600; cursor: pointer; }
 .secondary:hover:not(:disabled) { background: var(--ws-hover); }
 .primary:disabled, .secondary:disabled { cursor: not-allowed; opacity: .45; }
 .challenge :is(button, textarea):focus-visible, .offer button:focus-visible, .evidence :is(summary, .passage):focus-visible { outline: 2px solid var(--ws-highlight); outline-offset: 2px; }

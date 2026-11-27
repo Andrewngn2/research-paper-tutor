@@ -19,24 +19,24 @@
 .iconButton:hover:not(:disabled) { background: var(--ws-hover); color: var(--ws-text); }
 .iconButton:disabled { cursor: not-allowed; opacity: .35; }
 .selectWrap { position: relative; flex: 1 1 auto; min-width: 0; max-width: 380px; }
-.selectWrap select { width: 100%; min-height: 36px; padding: 6px 32px 6px 12px; border: 1px solid var(--ws-line); border-radius: 8px; background: var(--ws-surface); color: var(--ws-text); font: inherit; font-size: 14px; font-weight: 500; text-overflow: ellipsis; appearance: none; cursor: pointer; transition: border-color 120ms ease; }
+.selectWrap select { width: 100%; min-height: 36px; padding: 6px 32px 6px 12px; border: 1px solid var(--ws-line); border-radius: 8px; background: var(--ws-surface); color: var(--ws-text); font: inherit; font-size: var(--ws-fs-control); font-weight: 500; text-overflow: ellipsis; appearance: none; cursor: pointer; transition: border-color 120ms ease; }
 .selectWrap select:hover:not(:disabled) { border-color: var(--ws-line-strong); }
 .selectWrap select:disabled { cursor: not-allowed; opacity: .6; }
 .selectWrap svg { position: absolute; top: 50%; right: 10px; color: var(--ws-text-3); pointer-events: none; transform: translateY(-50%); }
-.count { flex-shrink: 0; margin-left: 6px; color: var(--ws-text-3); font-family: var(--font-mono), ui-monospace, monospace; font-size: 12px; white-space: nowrap; }
+.count { flex-shrink: 0; margin-left: 6px; color: var(--ws-text-3); font-variant-numeric: tabular-nums; font-size: var(--ws-fs-caption); white-space: nowrap; }
 
 /* Lesson / Checkpoint: a two-way switch. */
 .modes { position: relative; display: inline-flex; flex-shrink: 0; padding: 3px; border-radius: 10px; background: var(--ws-sunken); }
 /* The sliding thumb behind the chosen mode (see the layout effect in learning-toolbar.tsx). */
 .modeThumb { position: absolute; top: 3px; bottom: 3px; left: 0; border-radius: 8px; background: var(--ws-surface); box-shadow: 0 0 0 1px var(--ws-line-strong), 0 1px 2px #0000001a; transform-origin: center; pointer-events: none; }
-.modes button { min-height: 32px; padding: 4px 14px; border: 0; border-radius: 8px; background: transparent; color: var(--ws-text-3); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; transition: background-color 140ms ease, color 140ms ease; }
+.modes button { min-height: 32px; padding: 4px 14px; border: 0; border-radius: 8px; background: transparent; color: var(--ws-text-3); font: inherit; font-size: var(--ws-fs-control); font-weight: 500; cursor: pointer; transition: background-color 140ms ease, color 140ms ease; }
 .modes button:hover:not([aria-pressed="true"]) { color: var(--ws-text); }
 .modes button { position: relative; z-index: 1; }
 .modes button[aria-pressed="true"] { color: var(--ws-text); }
 
 /* Reading aids and the ⋯ menu */
 .extras { display: flex; align-items: center; gap: 2px; margin-left: auto; }
-.textToggle { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 6px 10px; border: 0; border-radius: 8px; background: none; color: var(--ws-text-2); font: inherit; font-size: 13px; white-space: nowrap; cursor: pointer; transition: background-color 120ms ease, color 120ms ease; }
+.textToggle { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 6px 10px; border: 0; border-radius: 8px; background: none; color: var(--ws-text-2); font: inherit; font-size: var(--ws-fs-meta); white-space: nowrap; cursor: pointer; transition: background-color 120ms ease, color 120ms ease; }
 .textToggle:hover:not(:disabled) { background: var(--ws-hover); color: var(--ws-text); }
 .textToggle:disabled { cursor: not-allowed; opacity: .5; }
 .textToggle[aria-expanded="true"] { background: var(--ws-selected); color: var(--ws-text); box-shadow: inset 0 -2px 0 var(--ws-highlight); }
@@ -48,8 +48,8 @@
 .menu[open] summary { background: var(--ws-selected); color: var(--ws-text); }
 .menu summary svg { fill: currentColor; stroke: none; }
 .menuPanel { transform-origin: top right; animation: ws-pop-in var(--dur-pop) var(--ease-enter); position: absolute; top: calc(100% + 6px); right: 0; z-index: 20; display: grid; gap: 10px; width: min(340px, calc(100vw - 32px)); padding: 16px; border: 1px solid var(--ws-line); border-radius: 14px; background: var(--ws-surface); box-shadow: var(--ws-shadow); }
-.menuTitle { margin: 0; color: var(--ws-text); font-size: 14px; font-weight: 600; }
-.menuNote { margin: 0; color: var(--ws-text-3); font-size: 13px; line-height: 1.5; }
+.menuTitle { margin: 0; color: var(--ws-text); font-size: var(--ws-fs-control); font-weight: 600; }
+.menuNote { margin: 0; color: var(--ws-text-3); font-size: var(--ws-fs-meta); line-height: 1.5; }
 
 /* On wide screens the paper bar is pinned and the section map sits beside you, so the toolbar scrolls away. */
 @media (min-width: 1181px) { .toolbar { position: relative; } }
