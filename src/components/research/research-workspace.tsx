@@ -70,7 +70,9 @@ export default function ResearchWorkspace({ paperVersionId }: { paperVersionId: 
   const viewerRef = useRef<PdfDocumentViewerHandle>(null);
   const viewerPanelRef = useRef<HTMLElement>(null);
   const layoutRef = useRef<HTMLDivElement>(null);
-  const wide = useWideContainer(layoutRef, 960);
+  // Side by side from 800px: with the app sidebar open, a 1280px laptop leaves about 914px here, and the 50/50 split
+  // (each side at least 30%) still gives the chat and the PDF a readable width. Narrower windows stack.
+  const wide = useWideContainer(layoutRef, 800);
 
   const detail = detailState.status === "ready" ? detailState.detail : null;
   const paper = detail?.paperVersion ?? null;
