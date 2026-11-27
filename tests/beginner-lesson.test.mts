@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { BeginnerLessonSchema, emptyBeginnerProgress, parseBeginnerLesson, recordChoice, requestLessonHelp, finishLesson, choiceOutcome, explainedIndependently, isHelpRequest, shuffleLessonChoices } from "../src/lib/beginner-lesson.ts";
+import { BeginnerLessonSchema, BeginnerProgressSchema, emptyBeginnerProgress, parseBeginnerLesson, recordChoice, requestLessonHelp, finishLesson, choiceOutcome, explainedIndependently, isHelpRequest, shuffleLessonChoices } from "../src/lib/beginner-lesson.ts";
 import { SectionProgressSchema, emptySectionProgress } from "../src/lib/paper-workspaces.ts";
 import { SectionGuideSchema } from "../src/lib/guides.ts";
 import { GenerationArtifactSchema } from "../src/lib/generation-cache.ts";
@@ -56,6 +56,7 @@ test("incorrect selections and skips allow completion without writing and remain
   progress = recordChoice(progress, lesson, 1, null);
   progress = finishLesson(progress);
   assert.equal(progress.step, "recap");
+  assert.equal(progress.reachedRecap, true, "Reaching the recap is remembered after the step moves back (T0086)");
   assert.ok(progress.attempts.every((a) => a.review));
   assert.equal(progress.submittedWriting, null);
   const later = recordChoice(progress, lesson, 1, 1);
@@ -130,4 +131,11 @@ test("Transformer abstract, substantive excerpt and unsuitable fixtures retain e
 test("parseBeginnerLesson accepts correctly copied evidence from PDF-extracted text (F032)", () => {
   const pdfSource = "The researchers tested water fil-\nters . The filter removed sand from wa-\nter. The study did not test whether the water was safe to drink.";
   assert.deepEqual(parseBeginnerLesson(JSON.stringify(lesson), pdfSource), lesson);
+});
+
+test("progress saved before T0086 parses without reachedRecap", () => {
+  const legacy = { ...emptyBeginnerProgress(), step: "recap" as const };
+  assert.equal(BeginnerProgressSchema.parse(legacy).reachedRecap, undefined);
+  assert.equal(BeginnerProgressSchema.parse({ ...legacy, reachedRecap: true }).reachedRecap, true);
+  assert.equal(BeginnerProgressSchema.safeParse({ ...legacy, reachedRecap: false }).success, false);
 });

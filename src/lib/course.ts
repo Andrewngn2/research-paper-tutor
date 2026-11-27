@@ -31,7 +31,8 @@ function share(answer: WorkspaceAnswer): number {
 function lessonState(section: SectionProgress | undefined): LessonState {
   if (!section) return "not-started";
   const beginner = section.guideId === null ? undefined : section.beginner?.[section.guideId];
-  if (beginner?.step === "recap") return "finished";
+  // Reaching the recap once finishes the lesson; "Review answers" or the step tracker may move the step back later.
+  if (beginner?.step === "recap" || beginner?.reachedRecap === true) return "finished";
   if (section.guideId !== null && !beginner && LEARNING_STAGES.indexOf(section.stage) > LEARNING_STAGES.indexOf("READING")) return "finished";
   return section.guideId !== null ? "in-progress" : "not-started";
 }

@@ -88,6 +88,14 @@ test("beginner recap finishes the lesson; stage CHECKPOINT finishes a non-beginn
   assert.equal(reading.units[0].lesson, "in-progress");
 });
 
+test("a lesson that reached its recap stays finished when the step moves back", () => {
+  const steppedBack = (step: "practice" | "reading") => section({ guideId: GUIDE, stage: "CHECKPOINT", answers: answersOf([5, 4, 4, 4]), beginner: { [GUIDE]: { ...emptyBeginnerProgress(), step, reachedRecap: true } } });
+  const course = buildCourse({ sections: SECTIONS, progress: progress({ s1: steppedBack("practice"), s2: steppedBack("reading") }) });
+  assert.deepEqual(course.units.map((unit) => unit.lesson), ["finished", "finished", "not-started"]);
+  assert.equal(course.units[0].mastery, "mastered");
+  assert.deepEqual(course.upNext, { kind: "lesson", sectionId: "s3" });
+});
+
 test("one 5/5 answer is not proficient", () => {
   const course = buildCourse({ sections: SECTIONS, progress: progress({ s1: finishedSection([5]) }) });
   const [unit] = course.units;

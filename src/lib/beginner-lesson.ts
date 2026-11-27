@@ -45,6 +45,8 @@ export const BeginnerProgressSchema = z.object({
   writingAssisted: z.boolean(),
   writingGrade: AnswerGradeSchema.nullable(),
   writingReview: z.boolean(),
+  /** T0086: set once the lesson first reaches its recap, so stepping back to review keeps the lesson finished. Absent in older progress. */
+  reachedRecap: z.literal(true).optional(),
 }).strict();
 export type BeginnerProgress = z.infer<typeof BeginnerProgressSchema>;
 export function emptyBeginnerProgress(): BeginnerProgress {
@@ -65,7 +67,7 @@ export function recordChoice(current: BeginnerProgress, lesson: BeginnerLesson, 
 export function finishLesson(current: BeginnerProgress): BeginnerProgress {
   if (!current.attempts.every((attempt) => attempt.selection !== null || attempt.review)) return current;
   // The recap reveals the main idea. Any later response to a skipped item is assisted.
-  return { ...current, step: "recap", helpOpen: false, helpUsed: true };
+  return { ...current, step: "recap", helpOpen: false, helpUsed: true, reachedRecap: true };
 }
 
 export function isHelpRequest(answer: string): boolean {
