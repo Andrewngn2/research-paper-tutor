@@ -221,7 +221,7 @@ function UserTurn({ question, selection, note }: { question: string; selection: 
 function EntryView({ entry, phase = "done", speed = 1, onFinished }: { entry: ReaderQuestionEntry; phase?: StreamPhase; speed?: number; onFinished?: () => void }) {
   if (phase === "waiting") return null;
   const streaming = phase === "streaming";
-  return <article className={styles.turn} data-streaming={streaming || undefined} aria-label={`Question: ${entry.question}`}>
+  return <article className={styles.turn} data-entry-id={entry.id} data-streaming={streaming || undefined} aria-label={`Question: ${entry.question}`}>
     <UserTurn question={entry.question} selection={entry.selection} note={contextNote(entry)} />
     <div className={styles.agentTurn}>
       <AgentMark />
@@ -296,10 +296,12 @@ function keepSelection(event: { preventDefault: () => void }) { event.preventDef
  * A conversation with the tutor about this section. Earlier questions read top to bottom like a chat, the box to
  * ask stays at the foot, and text highlighted in the passage can be attached to a question.
  */
-export function ReaderQuestions({ paperId, section, history, onSave, passageRef, collapsible = false }: {
+export function ReaderQuestions({ paperId, section, history, onSave, passageRef, collapsible = false, focusEntryId = null }: {
   paperId: string; section: SelectedSection; history: ReaderQuestionEntry[]; onSave: SaveEntry; passageRef: RefObject<HTMLElement | null>;
   /** In the side-by-side pane: start as a compact bar so the passage keeps most of the height. */
   collapsible?: boolean;
+  /** A saved question to open on (from a link): the panel opens, shows it even if it is older than the recent ones, and scrolls to it once. */
+  focusEntryId?: string | null;
 }) {
   const id = useId();
   const rootRef = useRef<HTMLElement>(null);
@@ -316,6 +318,7 @@ export function ReaderQuestions({ paperId, section, history, onSave, passageRef,
   const [asking, setAsking] = useState<{ question: string; selection: string | null } | null>(null);
   const [freshId, setFreshId] = useState<string | null>(null);
   const [showEarlier, setShowEarlier] = useState(false);
+  const [focusedId, setFocusedId] = useState<string | null>(null);
   // Every opening of the conversation replays it, as a chat does when it loads.
   const [openings, setOpenings] = useState(0);
   const usage = useAiAllowance();
@@ -326,6 +329,14 @@ export function ReaderQuestions({ paperId, section, history, onSave, passageRef,
   const hidden = showEarlier ? 0 : Math.max(0, thread.length - RECENT_COUNT);
   const visible = thread.slice(hidden);
   const replay = useStreamReplay(visible.map(({ id }) => id), openings);
+  // A linked question opens the panel already shown in full, so it is on screen to scroll to rather than waiting to replay.
+  const focusIndex = focusEntryId && focusEntryId !== focusedId ? thread.findIndex(({ id: entryId }) => entryId === focusEntryId) : -1;
+  if (focusIndex >= 0) {
+    setFocusedId(focusEntryId);
+    setOpen(true);
+    if (focusIndex < hidden) setShowEarlier(true);
+    replay.markShown(thread.map(({ id: entryId }) => entryId));
+  }
 
   useEffect(() => {
     const passage = passageRef.current;
@@ -371,6 +382,10 @@ export function ReaderQuestions({ paperId, section, history, onSave, passageRef,
 
   // While text streams in, stay pinned to the bottom, unless you have scrolled up to read something earlier.
   useStickToBottom(threadRef, open);
+  // Runs after the pin above, so the linked question, not the newest one, ends up in view.
+  useEffect(() => {
+    if (focusedId) threadRef.current?.querySelector(`[data-entry-id="${CSS.escape(focusedId)}"]`)?.scrollIntoView({ block: "start" });
+  }, [focusedId]);
 
   async function submit() {
     const text = clampReaderQuestion(question);

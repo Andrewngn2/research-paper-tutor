@@ -56,7 +56,7 @@ function Attribution({ delivery }: { delivery: PaperPdfDelivery }) {
  * runs, its status is polled (plan §5.4 cadence): the PDF opens once `readable`, and questions once `askable`
  * (§10.2). A verified citation chip scrolls the viewer to its anchor and flashes it (R5).
  */
-export default function ResearchWorkspace({ paperVersionId }: { paperVersionId: string }) {
+export default function ResearchWorkspace({ paperVersionId, initialConversationId = null }: { paperVersionId: string; initialConversationId?: string | null }) {
   const [detailState, setDetailState] = useState<DetailState>({ status: "loading" });
   const [detailAttempt, setDetailAttempt] = useState(0);
   const [ingestion, setIngestion] = useState<IngestionStatus | null>(null);
@@ -70,7 +70,9 @@ export default function ResearchWorkspace({ paperVersionId }: { paperVersionId: 
   const viewerRef = useRef<PdfDocumentViewerHandle>(null);
   const viewerPanelRef = useRef<HTMLElement>(null);
   const layoutRef = useRef<HTMLDivElement>(null);
-  const wide = useWideContainer(layoutRef, 960);
+  // Side by side from 800px: with the app sidebar open, a 1280px laptop leaves about 914px here, and the 50/50 split
+  // (each side at least 30%) still gives the chat and the PDF a readable width. Narrower windows stack.
+  const wide = useWideContainer(layoutRef, 800);
 
   const detail = detailState.status === "ready" ? detailState.detail : null;
   const paper = detail?.paperVersion ?? null;
@@ -210,7 +212,7 @@ export default function ResearchWorkspace({ paperVersionId }: { paperVersionId: 
     </section>
   );
 
-  const chat = <ResearchChat paperVersionId={paperVersionId} askable={askable} readable={readable} onJump={jump} />;
+  const chat = <ResearchChat paperVersionId={paperVersionId} initialConversationId={initialConversationId} askable={askable} readable={readable} onJump={jump} />;
 
   return (
     <main id="main-content" tabIndex={-1} className={styles.page}>

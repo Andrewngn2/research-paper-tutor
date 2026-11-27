@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent } from "react";
 import { buildFolderTree, wouldCreateCycle, type FolderNode, type PaperFolder } from "../lib/paper-folders";
-import { formatRelativeTime, paperDisplayName } from "../lib/paper-display";
+import { formatRelativeTime, paperDisplayLabel, paperDisplayName } from "../lib/paper-display";
+import type { PaperThreads } from "../lib/paper-threads";
 import type { PaperSummary } from "../lib/paper-workspaces";
 import { usePaperFolders } from "./use-paper-folders";
 import { DocumentIcon, paperHref } from "./paper-library-sidebar";
+import PaperThreadsList from "./paper-threads-list";
 import styles from "./paper-upload.module.css";
 
 const OPEN_KEY = "rpt-open-folders";
@@ -16,7 +18,7 @@ type DragItem = { kind: "paper" | "folder"; id: string };
 type Editing = { mode: "create"; parentId: string | null } | { mode: "rename"; folderId: string } | null;
 type Menu = { kind: "paper" | "folder"; id: string } | null;
 
-type Props = { papers: PaperSummary[]; activePaperId: string | null; onViewPaper: boolean };
+type Props = { papers: PaperSummary[]; activePaperId: string | null; onViewPaper: boolean; collapsed?: boolean };
 
 function readOpen(): Set<string> {
   try { return new Set(JSON.parse(localStorage.getItem(OPEN_KEY) ?? "[]") as string[]); } catch { return new Set(); }
@@ -31,13 +33,15 @@ function FolderIcon({ open }: { open: boolean }) {
 }
 
 /** The sidebar's file system: nested folders and the papers filed in them, with drag-and-drop and a menu fallback. */
-export default function FolderTree({ papers, activePaperId, onViewPaper }: Props) {
+export default function FolderTree({ papers, activePaperId, onViewPaper, collapsed = false }: Props) {
   const tree = usePaperFolders();
   // Folders arrive after hydration, so reading the saved open state up front cannot change the first render.
   const [open, setOpen] = useState<Set<string>>(() => (typeof window === "undefined" ? new Set() : readOpen()));
   const [editing, setEditing] = useState<Editing>(null);
   const [draft, setDraft] = useState("");
   const [menu, setMenu] = useState<Menu>(null);
+  const [threadsCache, setThreadsCache] = useState<Map<string, PaperThreads>>(new Map());
+  const [threadsOpen, setThreadsOpen] = useState<Set<string>>(new Set());
   const [dropTarget, setDropTarget] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -60,6 +64,18 @@ export default function FolderTree({ papers, activePaperId, onViewPaper }: Props
       const next = new Set(current);
       if (force ?? !next.has(folderId)) next.add(folderId); else next.delete(folderId);
       try { localStorage.setItem(OPEN_KEY, JSON.stringify([...next])); } catch { /* Open state is a convenience only. */ }
+      return next;
+    });
+  }
+
+  const rememberThreads = useCallback((paperId: string, threads: PaperThreads) => {
+    setThreadsCache((current) => new Map(current).set(paperId, threads));
+  }, []);
+
+  function toggleThreads(paperId: string) {
+    setThreadsOpen((current) => {
+      const next = new Set(current);
+      if (!next.delete(paperId)) next.add(paperId);
       return next;
     });
   }
@@ -151,10 +167,17 @@ export default function FolderTree({ papers, activePaperId, onViewPaper }: Props
     if (!paper) return null;
     const name = paperDisplayName(paper.filename);
     const current = paperId === activePaperId && onViewPaper;
+    const threadsId = `paper-threads-${paperId}`;
     return (
       <li key={paperId} className={styles.treeItem} style={{ "--depth": depth } as CSSProperties}>
         <div className={styles.treeRow} data-current={current || undefined}>
-          <Link href={paperHref(paperId)} className={styles.treeLabel} aria-current={current ? "page" : undefined} title={paper.filename}
+          {!collapsed && (
+            <button type="button" className={styles.threadToggle} style={{ "--depth": depth } as CSSProperties} aria-expanded={threadsOpen.has(paperId)} aria-controls={threadsOpen.has(paperId) ? threadsId : undefined}
+              aria-label={`Show conversations about ${name.title}`} onClick={() => toggleThreads(paperId)}>
+              <svg className={styles.threadChevron} data-open={threadsOpen.has(paperId) || undefined} viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 2.5 8 6l-3.5 3.5" /></svg>
+            </button>
+          )}
+          <Link href={paperHref(paperId)} className={styles.treeLabel} aria-current={current ? "page" : undefined} title={paperDisplayLabel(paper.filename)}
             draggable onDragStart={(event) => dragStart(event, { kind: "paper", id: paperId })} onDragEnd={dragEnd}>
             <DocumentIcon />
             <span className={styles.treeText}>
@@ -164,6 +187,7 @@ export default function FolderTree({ papers, activePaperId, onViewPaper }: Props
           </Link>
           <button type="button" className={styles.treeMore} aria-label={`Actions for ${name.title}`} aria-expanded={menu?.kind === "paper" && menu.id === paperId} onClick={() => setMenu(menu?.id === paperId ? null : { kind: "paper", id: paperId })}>⋯</button>
         </div>
+        {!collapsed && threadsOpen.has(paperId) && <PaperThreadsList id={threadsId} paperId={paperId} paperTitle={name.title} cached={threadsCache.get(paperId) ?? null} onLoaded={rememberThreads} />}
         {menu?.kind === "paper" && menu.id === paperId && (
           <div ref={menuRef} className={styles.treeMenu} role="group" aria-label={`Move ${name.title}`}>
             <p>Move to</p>

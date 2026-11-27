@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useEffectEvent, useId, useReducer, useRef, useState } from "react";
 import { useStreamReplay, type StreamPhase } from "../motion/use-stream-replay";
 import { useStickToBottom } from "../motion/use-stick-to-bottom";
-import { MAX_QUESTION_CHARS, type ApiError, type Conversation, type ResearchMessage } from "../../lib/research/contracts";
+import { MAX_QUESTION_CHARS, type ApiError, type Conversation, type ConversationDetail, type ResearchMessage } from "../../lib/research/contracts";
+import { newestAfterRequestedFailure, requestedConversationFor, researchChatHref, researchPaperHref } from "../../lib/paper-threads";
 import { notifyAiUsageChanged } from "../../lib/usage-events";
 import { answerView } from "./answer-view";
 import { EMPTY_CHAT, chatReducer, isAskActive, type AskState, type EvidenceSummary } from "./ask-state";
@@ -161,13 +163,15 @@ function LiveEntry({ ask, onRetry, onAskAgain, ...props }: EntryProps & { ask: A
  * first question), asks with a fresh `requestId`, renders the NDJSON stream as it arrives, stops on request
  * (AbortController), and recovers a lost stream by polling the stored message.
  */
-export default function ResearchChat({ paperVersionId, askable, readable, onJump }: {
+export default function ResearchChat({ paperVersionId, initialConversationId = null, askable, readable, onJump }: {
   paperVersionId: string;
+  initialConversationId?: string | null;
   askable: boolean;
   readable: boolean;
   onJump: (chip: JumpChip) => void;
 }) {
   const id = useId();
+  const router = useRouter();
   const [chat, dispatch] = useReducer(chatReducer, EMPTY_CHAT);
   const [load, setLoad] = useState<LoadState>({ status: "loading" });
   const [loadAttempt, setLoadAttempt] = useState(0);
@@ -186,21 +190,45 @@ export default function ResearchChat({ paperVersionId, askable, readable, onJump
 
   useEffect(() => () => abortRef.current?.abort(), []);
 
+  // A `?conversation=` that names the chat already shown (the picker keeps the URL in step) needs no reload.
+  const alreadyShown = useEffectEvent((requestedId: string | null) => load.status === "ready" && requestedId === chat.conversationId);
+
+  const showFallbackInUrl = useEffectEvent((conversationId: string | null) => showInUrl(conversationId));
+
   useEffect(() => {
+    if (alreadyShown(initialConversationId)) return;
     const controller = new AbortController();
     void (async () => {
       try {
         const page = await fetchConversations(paperVersionId, controller.signal);
         setConversations(page.items);
+        // A linked chat opens first when it belongs to this paper; a missing or foreign one quietly opens the newest chat.
+        let requested: ConversationDetail | null = null;
+        if (initialConversationId) {
+          try {
+            requested = await fetchConversation(initialConversationId, controller.signal);
+          } catch (requestError: unknown) {
+            if (!(requestError instanceof ResearchRequestError && newestAfterRequestedFailure(requestError.status))) throw requestError;
+          }
+        }
         const latest = page.items[0];
-        if (latest) dispatch({ type: "conversation_loaded", detail: await fetchConversation(latest.id, controller.signal) });
+        const opensRequested = requested !== null && requestedConversationFor(requested, paperVersionId) !== null;
+        if (requested && opensRequested) dispatch({ type: "conversation_loaded", detail: requested });
+        else if (latest) dispatch({ type: "conversation_loaded", detail: await fetchConversation(latest.id, controller.signal) });
         setLoad({ status: "ready" });
+        // A missing or foreign link opened the newest chat (or none): the address names what is open instead.
+        if (initialConversationId && !opensRequested) showFallbackInUrl(latest?.id ?? null);
       } catch (loadError: unknown) {
         if (!isAbortError(loadError)) setLoad({ status: "error", message: messageOf(loadError) });
       }
     })();
     return () => controller.abort();
-  }, [paperVersionId, loadAttempt]);
+  }, [paperVersionId, initialConversationId, loadAttempt]);
+
+  /** Keeps `?conversation=` naming the open chat, so a sidebar link to another chat opens it and a reload reopens this one. */
+  function showInUrl(conversationId: string | null) {
+    router.replace(conversationId ? researchChatHref(paperVersionId, conversationId) : researchPaperHref(paperVersionId), { scroll: false });
+  }
 
   // Follow the newest message as it arrives and as answers write themselves out, unless you scroll up to read.
   useStickToBottom(entriesRef, load.status === "ready");
@@ -221,6 +249,7 @@ export default function ResearchChat({ paperVersionId, askable, readable, onJump
         conversationId = conversation.id;
         dispatch({ type: "conversation_created", conversationId });
         setConversations((current) => [conversation, ...current.filter((item) => item.id !== conversation.id)]);
+        showInUrl(conversationId);
       }
       try {
         await postQuestion(conversationId, { requestId, question }, controller.signal, (event) => {
@@ -278,12 +307,14 @@ export default function ResearchChat({ paperVersionId, askable, readable, onJump
     if (active) return;
     if (!conversationId) {
       dispatch({ type: "new_conversation" });
+      showInUrl(null);
       textareaRef.current?.focus();
       return;
     }
     setSwitching(true);
     try {
       dispatch({ type: "conversation_loaded", detail: await fetchConversation(conversationId) });
+      showInUrl(conversationId);
     } catch (switchError: unknown) {
       setFormError(messageOf(switchError));
     } finally {
