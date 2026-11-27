@@ -54,6 +54,19 @@ export function lessonQuestionThreads(sections: readonly OutlineSourceSection[],
   return threads.sort((a, b) => b.askedAt.localeCompare(a.askedAt));
 }
 
+export type LessonLinkTarget = { sectionId: string; questionId: string | null };
+
+/** What a `?section=&question=` link opens: a navigable outline row, and the question only when that row holds it. */
+export function lessonLinkTarget(params: URLSearchParams, sections: readonly OutlineSourceSection[], progress: WorkspaceProgress): LessonLinkTarget | null {
+  const sectionId = params.get("section");
+  if (!sectionId) return null;
+  const navigable = navigableSections(buildSectionOutline(sections, progress.outline)).some(({ id }) => id === sectionId);
+  if (!navigable) return null;
+  const questionId = params.get("question");
+  const held = questionId !== null && (progress.sections[sectionId]?.readerQuestions ?? []).some(({ id }) => id === questionId);
+  return { sectionId, questionId: held ? questionId : null };
+}
+
 /** A chat's sidebar label: its title, else its first question shortened at a word boundary. */
 export function chatLabel(title: string | null, firstQuestion: string): string {
   const named = title?.trim();

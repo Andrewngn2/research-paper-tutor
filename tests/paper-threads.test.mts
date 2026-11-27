@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { CHAT_LABEL_MAX, PaperThreadsSchema, THREAD_GROUP_PREVIEW, chatLabel, lessonQuestionHref, lessonQuestionThreads, requestedConversationFor, researchChatHref } from "../src/lib/paper-threads.ts";
+import { CHAT_LABEL_MAX, PaperThreadsSchema, THREAD_GROUP_PREVIEW, chatLabel, lessonLinkTarget, lessonQuestionHref, lessonQuestionThreads, requestedConversationFor, researchChatHref } from "../src/lib/paper-threads.ts";
 import { buildSectionOutline, mergeOutlineEntryIntoPrevious, setOutlineEntrySkipped } from "../src/lib/section-outline.ts";
 import type { WorkspaceProgress } from "../src/lib/paper-workspaces.ts";
 
@@ -85,4 +85,23 @@ test("a requested conversation applies only when it includes this paper version"
   assert.equal(requestedConversationFor(detail, "pv1"), "c1");
   assert.equal(requestedConversationFor(detail, "pv9"), null);
   assert.equal(requestedConversationFor(null, "pv1"), null);
+});
+
+test("a lesson link targets a navigable section and only a question held there", () => {
+  const held = entry(1, "2026-11-01T10:00:00.000Z", "q?");
+  const saved = progress({ s2: [held] });
+  const link = (query: string) => lessonLinkTarget(new URLSearchParams(query), sections, saved);
+  assert.deepEqual(link(`section=s2&question=${held.id}`), { sectionId: "s2", questionId: held.id });
+  assert.deepEqual(link("section=s2&question=unknown"), { sectionId: "s2", questionId: null });
+  assert.deepEqual(link(`section=s3&question=${held.id}`), { sectionId: "s3", questionId: null });
+  assert.deepEqual(link("section=s2"), { sectionId: "s2", questionId: null });
+});
+
+test("a lesson link to a skipped, unknown or missing section targets nothing", () => {
+  const held = entry(1, "2026-11-01T10:00:00.000Z", "q?");
+  const skipped = progress({ s1: [held] }, setOutlineEntrySkipped(sections, undefined, "s1", true));
+  assert.equal(lessonLinkTarget(new URLSearchParams(`section=s1&question=${held.id}`), sections, skipped), null);
+  assert.equal(lessonLinkTarget(new URLSearchParams("section=gone"), sections, skipped), null);
+  assert.equal(lessonLinkTarget(new URLSearchParams(`question=${held.id}`), sections, skipped), null);
+  assert.equal(lessonLinkTarget(new URLSearchParams(""), sections, skipped), null);
 });

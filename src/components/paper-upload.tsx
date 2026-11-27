@@ -21,6 +21,7 @@ import { GenerationHistorySchema, GenerationResponseSchema, type GenerationArtif
 import { generationRecoveryKey, generationRecoveryPrefix, readPendingGeneration, shouldRetainPendingGeneration, type PendingGeneration } from "../lib/workspace-recovery";
 import { notifyAiUsageChanged } from "../lib/usage-events";
 import { usePaperWorkspace, readApiResponse, requireSignedInResponse } from "./use-paper-workspace";
+import { useLessonLink } from "./use-lesson-link";
 import PdfViewer, { type FigureAskRenderer } from "./pdf-viewer";
 import WorkspaceNav, { paperHref, paperSummaryHref, useModifierLabel, workspaceView } from "./paper-library-sidebar";
 import PaperSummary from "./paper-summary";
@@ -188,9 +189,14 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
   const splitActive = splitEligible && passagePaneOpen;
   const canStartCheckpoint = Boolean(guide?.beginner) || stage === "READING" || Boolean(paper?.metadata?.arxivId && !questionSet);
   const busy = paperOpening || isExtracting || pdfSaving || isGenerating || isGeneratingGuide || Object.values(answerActivity).some((item) => item.isGrading || item.saving);
+  // A sidebar lesson-question link opens its section once the paper is idle, as the outline would.
+  const lessonFocusId = useLessonLink({
+    paper: view.name === "paper" && paper?.id === view.paperId ? paper : null,
+    progress, selectedSectionId, ready: !busy && !historyLoading, selectSection,
+  });
   // Shown under whichever passage is on screen: the side-by-side pane, or the lesson's Read step when stacked.
   const readerQuestions = (inPane: boolean) => paper && selectedSection
-    ? <ReaderQuestions key={`${paper.id}:${selectedSection.id}`} paperId={paper.id} section={selectedSection} history={sectionProgress.readerQuestions ?? []} onSave={saveReaderQuestion} passageRef={passageRef} collapsible={inPane} />
+    ? <ReaderQuestions key={`${paper.id}:${selectedSection.id}`} paperId={paper.id} section={selectedSection} history={sectionProgress.readerQuestions ?? []} onSave={saveReaderQuestion} passageRef={passageRef} collapsible={inPane} focusEntryId={lessonFocusId} />
     : null;
   // Figure questions need a saved paper and a section whose text goes with the cropped image.
   const figureAsk: FigureAskRenderer | undefined = paper && selectedSection
