@@ -10,7 +10,7 @@ Approved by the owner on 2026-11-26: each Library unit is one continuous flow, a
 4. **Apply:** the existing four free-response questions grounded in this unit, graded against the current rubric. Saved attempts, challenges, and revised answers remain available.
 5. **Feedback:** an overview of the four grades, evidence, gaps, and a path to continue or revisit any stage. A learner can navigate freely at any time.
 
-The course page has one Continue unit action. Deep links to `?part=lesson|check` keep working for saved links. The Paper test remains a separate whole-paper exercise.
+The course page has one Continue unit action. Each unit card shows Background, Vocabulary, and Paper previews from its saved guide: topic names and explanations, key terms and definitions, and the paper focus with a source quote. Topic labels reflect saved quick-check progress. An unprepared unit shows a short excerpt of its original passage while background and vocabulary await generation. The card reads saved artifacts through ordinary GET requests; opening the course page does not make AI calls. Deep links to `?part=lesson|check` keep working for saved links. The Paper test remains a separate whole-paper exercise.
 
 ## Generation and progress
 

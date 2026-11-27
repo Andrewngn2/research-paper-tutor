@@ -12,7 +12,7 @@ export const PAPER_TEST_STATES = ["not-started", "in-progress", "graded", "reche
 export type PaperTestState = (typeof PAPER_TEST_STATES)[number];
 export type LessonState = "not-started" | "in-progress" | "finished";
 export type UnitCheck = { graded: number; total: number; averageShare: number | null; done: boolean; allAtLeastFour: boolean };
-export type CourseUnit = { number: number; sectionId: string; title: string; memberIds: string[]; lesson: LessonState; check: UnitCheck; mastery: Mastery };
+export type CourseUnit = { number: number; sectionId: string; title: string; memberIds: string[]; guideId: string | null; excerpt: string; topicStatuses: ("known" | "learning" | "practiced" | "review" | null)[]; lesson: LessonState; check: UnitCheck; mastery: Mastery };
 export type CourseStep = { kind: "lesson" | "check"; sectionId: string } | { kind: "paper-test" };
 
 export const CourseSummarySchema = z.object({ units: z.array(z.enum(MASTERY_LEVELS)).max(1_000), paperTest: z.enum(PAPER_TEST_STATES) }).strict();
@@ -70,6 +70,21 @@ function masteryOf(section: SectionProgress | undefined, lesson: LessonState, ch
   return lesson !== "not-started" || anyGraded ? "familiar" : "not-started";
 }
 
+function topicStatuses(section: SectionProgress | undefined): CourseUnit["topicStatuses"] {
+  const current = section?.guideId ? section.beginner?.[section.guideId] : undefined;
+  return (current?.backgroundAttempts ?? []).map((attempt) => {
+    if (attempt.precheckCorrect === true) return "known";
+    if (attempt.aftercheckCorrect === true) return "practiced";
+    if (attempt.aftercheckCorrect === false) return "review";
+    return attempt.precheckCorrect === false ? "learning" : null;
+  });
+}
+
+function sectionExcerpt(content: string): string {
+  const excerpt = content.slice(0, 420).replace(/\s+/gu, " ").trim();
+  return excerpt.length > 190 ? `${excerpt.slice(0, 187).trimEnd()}…` : excerpt;
+}
+
 function paperTestOf(synthesis: WorkspaceProgress["synthesis"]): PaperTestState {
   if (!synthesis?.startedAt) return "not-started";
   if (synthesis.completedAt === null) return "in-progress";
@@ -93,7 +108,7 @@ export function buildCourse(input: { sections: readonly OutlineSourceSection[]; 
     const section = input.progress.sections[learning.id];
     const lesson = lessonState(section);
     const check = checkOf(section);
-    return { number: index + 1, sectionId: learning.id, title: learning.title, memberIds: included[index].memberIds, lesson, check, mastery: masteryOf(section, lesson, check) };
+    return { number: index + 1, sectionId: learning.id, title: learning.title, memberIds: included[index].memberIds, guideId: section?.guideId ?? null, excerpt: sectionExcerpt(learning.content), topicStatuses: topicStatuses(section), lesson, check, mastery: masteryOf(section, lesson, check) };
   });
   const paperTest = paperTestOf(input.progress.synthesis);
   return { units, paperTest, upNext: upNextOf(units, paperTest), summary: { units: units.map((unit) => unit.mastery), paperTest } };

@@ -77,6 +77,17 @@ test("merged and skipped outline rows shape the units", () => {
   assert.deepEqual(course.units[1].memberIds, ["s2", "s3"]);
 });
 
+test("course units expose the current guide, source excerpt and background progress for their card", () => {
+  const sectionProgress = section({ guideId: GUIDE, beginner: { [GUIDE]: { ...emptyBeginnerProgress(2), backgroundAttempts: [
+    { precheck: 1, precheckCorrect: true, aftercheck: null, aftercheckCorrect: null },
+    { precheck: 0, precheckCorrect: false, aftercheck: null, aftercheckCorrect: null },
+  ] } } });
+  const unit = buildCourse({ sections: SECTIONS, progress: progress({ s1: sectionProgress }) }).units[0];
+  assert.equal(unit.guideId, GUIDE);
+  assert.equal(unit.excerpt, "Intro text.");
+  assert.deepEqual(unit.topicStatuses, ["known", "learning"]);
+});
+
 test("beginner recap finishes the lesson; stage CHECKPOINT finishes a non-beginner lesson", () => {
   const recap = section({ guideId: GUIDE, beginner: { [GUIDE]: { ...emptyBeginnerProgress(), step: "recap" } } });
   const practice = section({ guideId: GUIDE, beginner: { [GUIDE]: { ...emptyBeginnerProgress(), step: "practice" } }, stage: "CHECKPOINT" });

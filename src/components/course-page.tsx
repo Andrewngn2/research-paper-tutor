@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useId, type ChangeEvent } from "react";
+import { useEffect, useId, useState, type ChangeEvent } from "react";
 import type { Course, CourseStep, CourseUnit, Mastery, PaperTestState } from "../lib/course";
+import { previewFromGuide, type UnitPreview } from "../lib/course-preview";
+import { GenerationHistorySchema } from "../lib/generation-cache";
 import type { SavedPaperOrientation } from "../lib/paper-orientation";
 import { paperSummaryHref, unitHref } from "../lib/workspace-routes";
 import styles from "./course-page.module.css";
@@ -55,9 +57,31 @@ function capitalized(text: string) {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-/** A paper as a course: the unit sidebar, one card per unit, then the Paper test. Everything shown comes from `course`. */
+function previewKey(paperId: string, unit: CourseUnit): string {
+  return `${paperId}:${unit.sectionId}:${unit.guideId}`;
+}
+
+/** A paper as a course: progress comes from `course`; saved guide artifacts supply the card's lesson preview. */
 export default function CoursePage({ paperId, title, detail, orientation, outlineReviewed, course, paperTestHref, recheckDue }: Props) {
   const headingId = useId();
+  const [previews, setPreviews] = useState<Record<string, UnitPreview | null>>({});
+  useEffect(() => {
+    const targets = course.units.filter((unit): unit is CourseUnit & { guideId: string } => unit.guideId !== null && !(previewKey(paperId, unit) in previews));
+    if (targets.length === 0) return;
+    const controller = new AbortController();
+    void Promise.all(targets.map(async (unit): Promise<[string, UnitPreview | null]> => {
+      const key = previewKey(paperId, unit);
+      try {
+        const query = new URLSearchParams({ paperId, sectionId: unit.sectionId, artifactId: unit.guideId });
+        const response = await fetch(`/api/guides?${query}`, { cache: "no-store", signal: controller.signal });
+        if (!response.ok) return [key, null];
+        const history = GenerationHistorySchema.parse(await response.json());
+        const artifact = history.artifacts.find((item) => item.kind === "guide" && item.id === unit.guideId);
+        return [key, artifact?.kind === "guide" ? previewFromGuide(artifact.content) : null];
+      } catch { return [key, null]; }
+    })).then((entries) => { if (!controller.signal.aborted) setPreviews((current) => ({ ...current, ...Object.fromEntries(entries) })); });
+    return () => controller.abort();
+  }, [paperId, course.units, previews]);
   const firstUnit = course.units[0];
   const eyebrow = [orientation?.content.field, orientation ? capitalized(orientation.content.difficulty) : null, `${course.units.length} ${course.units.length === 1 ? "unit" : "units"}`];
   // A due re-check comes before any other step; the sidebar marks whatever Up next points at.
@@ -84,7 +108,7 @@ export default function CoursePage({ paperId, title, detail, orientation, outlin
         <UnitNav units={course.units} paperTest={course.paperTest} currentSectionId={currentSectionId} paperTestCurrent={paperTestCurrent} />
         <div className={styles.cards}>
           {course.units.length === 0 && <p className={styles.muted}>This paper has no sections to learn from yet.</p>}
-          {course.units.map((unit) => <UnitCard key={unit.sectionId} paperId={paperId} unit={unit} current={unit.sectionId === currentSectionId} />)}
+          {course.units.map((unit) => <UnitCard key={unit.sectionId} paperId={paperId} unit={unit} preview={unit.guideId ? previews[previewKey(paperId, unit)] : undefined} current={unit.sectionId === currentSectionId} />)}
           <PaperTestCard state={course.paperTest} href={paperTestHref} recheckDue={recheckDue} />
         </div>
       </div>
@@ -149,7 +173,7 @@ function UnitNav({ units, paperTest, currentSectionId, paperTestCurrent }: { uni
   );
 }
 
-function UnitCard({ paperId, unit, current }: { paperId: string; unit: CourseUnit; current: boolean }) {
+function UnitCard({ paperId, unit, preview, current }: { paperId: string; unit: CourseUnit; preview: UnitPreview | null | undefined; current: boolean }) {
   const headingId = useId();
   const lessonDone = unit.lesson === "finished";
   const unitDone = lessonDone && unit.check.done;
@@ -160,7 +184,29 @@ function UnitCard({ paperId, unit, current }: { paperId: string; unit: CourseUni
         <h2 id={headingId}>Unit {unit.number}: {unit.title}</h2>
         <span className={styles.pill} data-level={unit.mastery}>{MASTERY_LABELS[unit.mastery]}</span>
       </div>
-      <p className={styles.muted}>Background → Vocabulary → Paper → Apply → Feedback</p>
+      <div className={styles.previewColumns}>
+        <div className={styles.previewColumn}>
+          <h3>Background</h3>
+          {!unit.guideId ? <p className={styles.placeholder}>Ideas needed for this section appear when you prepare the lesson.</p>
+            : preview === undefined ? <p className={styles.placeholder}>Loading saved ideas…</p>
+            : !preview ? <p className={styles.placeholder}>Preview unavailable. Open the unit to read it.</p>
+            : preview.background.length === 0 ? <p className={styles.placeholder}>No extra background in this lesson.</p>
+            : <ul className={styles.previewList}>{preview.background.map((item, index) => <li key={`${item.label}:${index}`}><strong>{item.label}</strong>{unit.topicStatuses[index] && <span className={styles.topicStatus}> · {unit.topicStatuses[index]}</span>}{item.detail && <p>{item.detail}</p>}</li>)}</ul>}
+        </div>
+        <div className={styles.previewColumn}>
+          <h3>Vocabulary</h3>
+          {!unit.guideId ? <p className={styles.placeholder}>Key terms appear when you prepare the lesson.</p>
+            : preview === undefined ? <p className={styles.placeholder}>Loading saved terms…</p>
+            : !preview ? <p className={styles.placeholder}>Preview unavailable. Open the unit to read it.</p>
+            : preview.vocabulary.length === 0 ? <p className={styles.placeholder}>No key terms in this lesson.</p>
+            : <ul className={styles.previewList}>{preview.vocabulary.slice(0, 3).map((item) => <li key={item.label}><strong>{item.label}</strong><p>{item.detail}</p></li>)}{preview.vocabulary.length > 3 && <li className={styles.moreCount}>+{preview.vocabulary.length - 3} more terms</li>}</ul>}
+        </div>
+        <div className={styles.previewColumn}>
+          <h3>Paper</h3>
+          {preview ? <><p className={styles.paperFocus}>{preview.paper.focus}</p><blockquote>{preview.paper.quote}</blockquote></>
+            : <><p className={styles.placeholder}>{unit.guideId && preview === undefined ? "Loading saved focus…" : unit.guideId ? "The lesson focus is unavailable; here is the source passage." : "From the original section"}</p><blockquote>{unit.excerpt || "Open the unit to read the passage."}</blockquote></>}
+        </div>
+      </div>
       <ul className={styles.items}><li><Link href={unitHref(paperId, unit.sectionId, { part })}>
         <span className={styles.icon} data-done={unitDone || undefined} aria-hidden="true">▶</span>
         <span>{unitDone ? "Review unit" : "Continue unit"} · {unit.check.graded}/{unit.check.total} paper answers graded</span>
