@@ -3,7 +3,7 @@ import { CHECKPOINT_QUESTIONS_PER_SECTION } from "./ai-usage-estimate.ts";
 import type { SavedAttempt } from "./attempts.ts";
 import { LEARNING_STAGES } from "./learning-flow.ts";
 import type { SectionProgress, WorkspaceAnswer, WorkspaceProgress } from "./paper-workspaces.ts";
-import { buildSectionOutline, navigableSections, type OutlineSourceSection } from "./section-outline.ts";
+import { buildSectionOutline, navigableSections, selectNavigableSectionId, type OutlineSourceSection } from "./section-outline.ts";
 
 /** T0086: a paper as a course. Everything here is derived from saved progress and never stored. */
 export const MASTERY_LEVELS = ["not-started", "familiar", "proficient", "mastered"] as const;
@@ -102,11 +102,15 @@ function paperTestOf(synthesis: WorkspaceProgress["synthesis"]): PaperTestState 
   return "graded";
 }
 
-function upNextOf(units: readonly CourseUnit[], paperTest: PaperTestState): CourseStep | null {
-  const lesson = units.find((unit) => unit.lesson !== "finished");
-  if (lesson) return { kind: "lesson", sectionId: lesson.sectionId };
-  const check = units.find((unit) => !unit.check.done);
-  if (check) return { kind: "check", sectionId: check.sectionId };
+/**
+ * The next step, starting from the unit the learner most recently opened (`recentSectionId`) and wrapping to the start.
+ * Within a unit the lesson comes before its check; once every unit is complete, the paper test.
+ */
+function upNextOf(units: readonly CourseUnit[], paperTest: PaperTestState, recentSectionId: string | null): CourseStep | null {
+  const start = Math.max(0, units.findIndex((unit) => unit.sectionId === recentSectionId));
+  const ordered = [...units.slice(start), ...units.slice(0, start)];
+  const unit = ordered.find((candidate) => candidate.lesson !== "finished" || !candidate.check.done);
+  if (unit) return { kind: unit.lesson !== "finished" ? "lesson" : "check", sectionId: unit.sectionId };
   return paperTest === "graded" || paperTest === "recheck-passed" ? null : { kind: "paper-test" };
 }
 
@@ -120,7 +124,8 @@ export function buildCourse(input: { sections: readonly OutlineSourceSection[]; 
     return { number: index + 1, sectionId: learning.id, title: learning.title, memberIds: included[index].memberIds, guideId: section?.guideId ?? null, topicStatuses: topicStatuses(section), lesson, check, mastery: masteryOf(section, lesson, check) };
   });
   const paperTest = paperTestOf(input.progress.synthesis);
-  return { units, paperTest, upNext: upNextOf(units, paperTest), summary: { units: units.map((unit) => unit.mastery), paperTest } };
+  const recentSectionId = selectNavigableSectionId(entries, input.progress.sectionId);
+  return { units, paperTest, upNext: upNextOf(units, paperTest, input.progress.sectionId === null ? null : recentSectionId), summary: { units: units.map((unit) => unit.mastery), paperTest } };
 }
 
 /** The progress with `courseSummary` recomputed from the paper, whatever the incoming value was (server-owned). */

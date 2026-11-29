@@ -191,6 +191,25 @@ test("up next moves to checks, then the paper test, then null", () => {
   assert.equal(buildCourse({ sections: SECTIONS, progress: progress(all, synthesis({ completedAt: "2026-11-02T12:00:00.000Z" })) }).upNext, null);
 });
 
+test("up next continues the most recently opened unit", () => {
+  const recent = (sectionId: string, sections: Record<string, SectionProgress>) => ({ ...progress(sections), sectionId });
+  assert.deepEqual(buildCourse({ sections: SECTIONS, progress: recent("s2", {}) }).upNext, { kind: "lesson", sectionId: "s2" });
+  const lessonDone = section({ guideId: GUIDE, stage: "CHECKPOINT" });
+  assert.deepEqual(buildCourse({ sections: SECTIONS, progress: recent("s2", { s2: lessonDone }) }).upNext, { kind: "check", sectionId: "s2" });
+});
+
+test("up next moves past a completed recent unit, wrapping to the start", () => {
+  const done = finishedSection([3, 3, 3, 3]);
+  const recent = (sectionId: string, sections: Record<string, SectionProgress>) => ({ ...progress(sections), sectionId });
+  assert.deepEqual(buildCourse({ sections: SECTIONS, progress: recent("s1", { s1: done }) }).upNext, { kind: "lesson", sectionId: "s2" });
+  assert.deepEqual(buildCourse({ sections: SECTIONS, progress: recent("s3", { s2: done, s3: done }) }).upNext, { kind: "lesson", sectionId: "s1" });
+});
+
+test("up next resolves a recent section that is merged into a larger unit", () => {
+  const course = buildCourse({ sections: SECTIONS, progress: { ...progress(), sectionId: "s3", outline: { reviewed: true, skipped: ["s4"], mergedWithPrevious: ["s3"] } } });
+  assert.deepEqual(course.upNext, { kind: "lesson", sectionId: "merged-2-3" });
+});
+
 test("summary mirrors unit mastery", () => {
   const course = buildCourse({ sections: SECTIONS, progress: progress({ s1: finishedSection([5, 4, 4, 4]), s2: section({ guideId: GUIDE }) }, synthesis()) });
   assert.deepEqual(course.summary, { units: ["mastered", "familiar", "not-started"], paperTest: "in-progress" });
