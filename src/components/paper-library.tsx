@@ -21,15 +21,15 @@ type Props = {
   onRetry: () => void;
 };
 
-/** One bar per unit and a star for the Paper test, from the summary the server saved with the paper's progress. */
-function CourseProgress({ course }: { course: CourseSummary }) {
+/** One bar per unit and a star for the Paper test, from the summary the server saved with the paper's progress. Shared with Results. */
+export function CourseProgress({ units, paperTest }: Pick<CourseSummary, "units" | "paperTest">) {
   return (
     <>
       <ol className={styles.courseBars} aria-label="Course progress">
-        {course.units.map((mastery, index) => <li key={index}><MasteryBar mastery={mastery} label={`Unit ${index + 1}: ${MASTERY_LABELS[mastery]}`} /></li>)}
-        <li><span className={styles.courseStar} data-state={course.paperTest} role="img" aria-label={`Paper test: ${PAPER_TEST_LABELS[course.paperTest]}`}>★</span></li>
+        {units.map((mastery, index) => <li key={index}><MasteryBar mastery={mastery} label={`Unit ${index + 1}: ${MASTERY_LABELS[mastery]}`} /></li>)}
+        <li><span className={styles.courseStar} data-state={paperTest} role="img" aria-label={`Paper test: ${PAPER_TEST_LABELS[paperTest]}`}>★</span></li>
       </ol>
-      <span className={styles.courseCardNote}>{proficientLine(course.units)}</span>
+      <span className={styles.courseCardNote}>{proficientLine(units)}</span>
     </>
   );
 }
@@ -70,7 +70,7 @@ export default function PaperLibrary({ papers, attempts, attemptsReady, loading,
                 <span className={styles.paperRowMeta}>
                   {[name.detail, `Updated ${formatRelativeTime(saved.updatedAt)}`, attemptsReady && answered ? `${answered} answer${answered === 1 ? "" : "s"}` : null].filter(Boolean).join(" · ")}
                 </span>
-                {saved.course ? <CourseProgress course={saved.course} /> : <span className={styles.courseCardNote}>No saved progress yet</span>}
+                {saved.course ? <CourseProgress units={saved.course.units} paperTest={saved.course.paperTest} /> : <span className={styles.courseCardNote}>No saved progress yet</span>}
               </li>
             );
           })}

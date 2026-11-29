@@ -27,14 +27,47 @@ export function filterCourseUnits(units: readonly CourseUnit[], filter: CourseUn
   return units.filter((unit) => unit.mastery === filter);
 }
 
-export type CourseStep = { kind: "lesson" | "check"; sectionId: string } | { kind: "paper-test" };
 
-export const CourseSummarySchema = z.object({ units: z.array(z.enum(MASTERY_LEVELS)).max(1_000), paperTest: z.enum(PAPER_TEST_STATES) }).strict();
+/** A step inside one unit: its lesson or its unit check. */
+export const UNIT_STEP_KINDS = ["lesson", "check"] as const;
+export type UnitStepKind = (typeof UNIT_STEP_KINDS)[number];
+const CourseStepSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.enum(UNIT_STEP_KINDS), sectionId: z.string().min(1).max(120) }).strict(),
+  z.object({ kind: z.literal("paper-test") }).strict(),
+]);
+export type CourseStep = z.infer<typeof CourseStepSchema>;
+const Count = z.number().int().min(0).max(1_000);
+/** One unit's numbers for the Results page, so the paper list never has to load whole papers. */
+export const CourseUnitSummarySchema = z.object({
+  sectionId: z.string().min(1).max(120),
+  title: z.string().min(1).max(200),
+  /** Known: passed the quick check. Learned: passed the after-check. Review: missed the after-check. Learning: missed the quick check, after-check not answered yet. Unchecked: not tried yet. */
+  background: z.object({ known: Count, learned: Count, review: Count, learning: Count, unchecked: Count }).strict(),
+  answers: z.object({ graded: Count, total: Count, averageShare: z.number().min(0).max(1).nullable() }).strict(),
+}).strict();
+export type CourseUnitSummary = z.infer<typeof CourseUnitSummarySchema>;
+/**
+ * Server-owned and derived. `details` and `upNext` are absent in summaries saved before the Results redesign (T0088).
+ * They are optional extras: detail that does not parse, or does not line up with the units, is dropped and the
+ * mastery bars are kept, so a later change to the detail shape never blanks a paper's progress.
+ */
+export const CourseSummarySchema = z.object({
+  units: z.array(z.enum(MASTERY_LEVELS)).max(1_000),
+  paperTest: z.enum(PAPER_TEST_STATES),
+  details: z.array(CourseUnitSummarySchema).max(1_000).optional().catch(undefined),
+  upNext: CourseStepSchema.nullable().optional().catch(undefined),
+}).strict().transform(({ details, upNext, ...summary }) => ({
+  ...summary,
+  ...(details !== undefined && details.length === summary.units.length ? { details } : {}),
+  ...(upNext !== undefined ? { upNext } : {}),
+}));
 export type CourseSummary = z.infer<typeof CourseSummarySchema>;
 export type Course = { units: CourseUnit[]; paperTest: PaperTestState; upNext: CourseStep | null; summary: CourseSummary };
 
-const EPSILON = 1e-9;
-const PROFICIENT_SHARE = 0.7;
+/** Tolerance for comparing score shares, so 0.7 computed from four grades still counts as 0.7. */
+export const EPSILON = 1e-9;
+/** A finished unit check at or above this share of the maximum score is Proficient (spec §6.3). */
+export const PROFICIENT_SHARE = 0.7;
 const FOUR_OUT_OF_FIVE = 0.8;
 
 /** A graded answer's share of the maximum score; a completed challenge replaces the original grade. */
@@ -125,7 +158,18 @@ export function buildCourse(input: { sections: readonly OutlineSourceSection[]; 
   });
   const paperTest = paperTestOf(input.progress.synthesis);
   const recentSectionId = selectNavigableSectionId(entries, input.progress.sectionId);
-  return { units, paperTest, upNext: upNextOf(units, paperTest, input.progress.sectionId === null ? null : recentSectionId), summary: { units: units.map((unit) => unit.mastery), paperTest } };
+  const upNext = upNextOf(units, paperTest, input.progress.sectionId === null ? null : recentSectionId);
+  return { units, paperTest, upNext, summary: { units: units.map((unit) => unit.mastery), paperTest, details: units.map(unitSummary), upNext } };
+}
+
+function unitSummary(unit: CourseUnit): CourseUnitSummary {
+  const count = (status: CourseUnit["topicStatuses"][number]) => unit.topicStatuses.filter((topic) => topic === status).length;
+  return {
+    sectionId: unit.sectionId,
+    title: unit.title,
+    background: { known: count("known"), learned: count("practiced"), review: count("review"), learning: count("learning"), unchecked: count(null) },
+    answers: { graded: unit.check.graded, total: unit.check.total, averageShare: unit.check.averageShare === null ? null : Math.min(1, Math.max(0, unit.check.averageShare)) },
+  };
 }
 
 /** The progress with `courseSummary` recomputed from the paper, whatever the incoming value was (server-owned). */

@@ -12,7 +12,8 @@ import { transitionLearningStage, type LearningStage } from "../lib/learning-flo
 import { SavedAttemptSchema, attemptGradeOfRecord, findAttemptForAnswer, type SavedAttempt } from "../lib/attempts";
 import { CheckpointChallengeResponseSchema } from "../lib/grade-challenge";
 import { CheckpointRubricEvidence, GradeChallenge, challengeErrorMessage, challengeView } from "./grade-challenge";
-import { groupAttemptsByPaper, summarizePaperAttempts } from "../lib/paper-results";
+import { summarizePaperAttempts } from "../lib/paper-results";
+import { buildResults } from "../lib/results";
 import { plainTitle } from "../lib/math-segments";
 import { paperDisplayName } from "../lib/paper-display";
 import { createAuthBrowserClient } from "../lib/supabase-auth";
@@ -28,7 +29,6 @@ import WorkspaceNav, { paperHref, paperSummaryHref, useModifierLabel, workspaceV
 import PaperSummary from "./paper-summary";
 import PaperLibrary from "./paper-library";
 import ActivityTracker from "./activity-tracker";
-import CountUp from "./motion/count-up";
 import StreamText from "./motion/stream-text";
 import ProfilePanel from "./profile-panel";
 import { ACTIVITY_DISPLAY_WEEKS, buildActivityCalendar } from "../lib/activity";
@@ -50,6 +50,7 @@ import { buildSectionOutline, detectBadSplit, isBackMatterTitle, markOutlineRevi
 import SectionOutlinePanel from "./section-outline";
 import PaperSynthesis from "./paper-synthesis";
 import PaperRecheck, { RecheckHomePrompt, RecheckResults } from "./paper-recheck";
+import ResultsPage from "./results-page";
 import { synthesisUnlock, type SynthesisProgress } from "../lib/synthesis";
 import { recheckStatus, withLiveRecheck } from "../lib/synthesis-recheck";
 import PaperOrientationCard from "./paper-orientation";
@@ -166,6 +167,8 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
   const recheckPending = recheck.kind === "due" || recheck.kind === "postponed";
   const recheckResultOpen = paper !== null && recheck.kind === "answered" && recheckResultPaperId === paper.id;
   const libraryPapers = withLiveRecheck(workspace.papers, paper?.id ?? null, progress.synthesis, now);
+  // Results reads both live values for the open paper: its course summary and its re-check.
+  const resultsPapers = withLiveRecheck(libraryCourses, paper?.id ?? null, progress.synthesis, now);
   const orientationOpen = paper !== null && !outlineOpen && !synthesisOpen && orientationPaperId === paper.id;
   // The outline, the synthesis and the orientation each replace the toolbar and the lesson area while open.
   const panelOpen = outlineOpen || synthesisOpen || orientationOpen;
@@ -668,6 +671,16 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
   }
   // Writes only when something changes, to the paper it was worked out for. The write makes the next pass find nothing
   // to change (stamped answers are skipped, an equal re-grade is not copied again), so it never loops.
+  // T0088: Results covers every saved paper, so while it is open it fetches the rest of the paper list, one page at a
+  // time; an error stops it (the page shows the error and a retry), so it cannot loop.
+  const resultsWantsMorePapers = view.name === "results" && workspace.nextCursor !== null && !workspace.libraryLoading && workspace.libraryError === null;
+  const loadNextLibraryPage = useEffectEvent(() => {
+    if (workspace.nextCursor !== null) void workspace.refreshLibrary(workspace.nextCursor);
+  });
+  useEffect(() => {
+    if (resultsWantsMorePapers) loadNextLibraryPage();
+  }, [resultsWantsMorePapers, workspace.nextCursor]);
+
   const hydrateAnswers = useEffectEvent(() => {
     if (!paper) return;
     const questionIds = questionSet?.questions.map(({ id: questionId }) => questionId) ?? null;
@@ -1369,10 +1382,8 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
   }
 
   function renderResults() {
-    const groups = groupAttemptsByPaper(savedAttempts);
-    return (
-      <section className={styles.resultsPage} aria-labelledby="results-heading">
-        <header className={styles.pageHeader}><h1 id="results-heading">Results</h1></header>
+    const notices = (
+      <>
         {deleteFeedback && <p role="status" className={styles.saveNotice}>{deleteFeedback}</p>}
         {deleteError && <p role="alert" className={styles.error}>{deleteError}</p>}
         {legacyCount > 0 && !attemptsLoading && !attemptsError && (
@@ -1384,46 +1395,24 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
           </div>
         )}
         {claimFeedback && <p role="status" className={styles.saveNotice}>{claimFeedback}</p>}
-        <RecheckResults papers={libraryPapers} />
-        {attemptsLoading ? <p role="status" className={styles.working}>Loading saved results…</p>
-          : attemptsError ? <div role="alert" className={styles.gradingError}><p>{attemptsError}</p><button type="button" className={styles.retryGrade} onClick={() => void refreshAttempts()}>Retry loading</button></div>
-          : groups.length === 0 ? <div className={styles.emptyState}><p>No saved answers yet.</p><Link className={styles.textButton} href="/dashboard">Explore a paper</Link></div>
-          : groups.map((group) => {
-            const summary = summarizePaperAttempts(savedAttempts, group.paperId);
-            return (
-              <article key={group.paperId} className={styles.resultsGroup} aria-labelledby={`results-${group.paperId}`}>
-                <h2 id={`results-${group.paperId}`} className={styles.resultsPaperTitle}><Link href={paperHref(group.paperId)}>{paperDisplayName(group.filename).title}</Link></h2>
-                <dl className={styles.resultsSummary}>
-                  <div><dt>Answered</dt><dd><CountUp to={summary.questionsAnswered} /></dd></div>
-                  <div><dt>Average</dt><dd><CountUp to={summary.averageScorePercent} suffix="%" /></dd></div>
-                  <div><dt>Answered well</dt><dd>{summary.conceptsAnsweredWell.length ? summary.conceptsAnsweredWell.join(", ") : "None yet"}</dd></div>
-                  <div><dt>Needs review</dt><dd>{summary.conceptsNeedingReview.length ? summary.conceptsNeedingReview.join(", ") : "None"}</dd></div>
-                </dl>
-                <Link className={styles.textButton} href={paperSummaryHref(group.paperId)}>View paper summary</Link>
-                <details className={styles.textFallback}>
-                  <summary>{group.attempts.length} saved answer{group.attempts.length === 1 ? "" : "s"}</summary>
-                  {group.attempts.map((attempt) => (
-                    <div key={attempt.id} className={styles.savedAttempt}>
-                      <p className={styles.questionSetSource}>{attempt.section.title} · {attemptGradeOfRecord(attempt).score} / {attempt.grade.maxScore}{attempt.challenge?.status === "complete" ? ` (challenged; originally ${attempt.grade.score})` : ""} · {new Date(attempt.createdAt).toLocaleDateString()}</p>
-                      <p><strong>{attempt.question}</strong></p>
-                      <p>{attempt.answer}</p>
-                      <button type="button" className={styles.deleteButton} disabled={deletingAllAttempts || deletingAttemptId !== null} onClick={() => void deleteSavedAttempts(attempt.id)}>
-                        {deletingAttemptId === attempt.id ? "Deleting…" : "Delete"}
-                      </button>
-                    </div>
-                  ))}
-                </details>
-              </article>
-            );
-          })}
-        {savedAttempts.length > 0 && !attemptsLoading && !attemptsError && (
-          <div className={styles.dangerZone}>
-            <button type="button" className={styles.deleteButton} disabled={deletingAllAttempts || deletingAttemptId !== null} onClick={() => void deleteSavedAttempts()}>
-              {deletingAllAttempts ? "Deleting all attempts…" : "Delete all saved attempts in my account"}
-            </button>
-          </div>
-        )}
-      </section>
+        <RecheckResults papers={resultsPapers} />
+      </>
+    );
+    return (
+      <ResultsPage
+        results={buildResults({ papers: resultsPapers, attempts: savedAttempts })}
+        loading={attemptsLoading || (workspace.libraryLoading && workspace.papers.length === 0)}
+        attemptsError={attemptsLoading ? null : attemptsError}
+        onRetryAttempts={() => void refreshAttempts()}
+        libraryError={workspace.libraryError}
+        onRetryLibrary={() => void workspace.refreshLibrary(workspace.nextCursor ?? undefined)}
+        loadingMorePapers={workspace.nextCursor !== null && workspace.libraryError === null}
+        notices={notices}
+        deletingAttemptId={deletingAttemptId}
+        deletingAll={deletingAllAttempts}
+        onDeleteAttempt={(attemptId) => void deleteSavedAttempts(attemptId)}
+        onDeleteAll={() => void deleteSavedAttempts()}
+      />
     );
   }
 

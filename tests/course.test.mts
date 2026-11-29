@@ -212,13 +212,48 @@ test("up next resolves a recent section that is merged into a larger unit", () =
 
 test("summary mirrors unit mastery", () => {
   const course = buildCourse({ sections: SECTIONS, progress: progress({ s1: finishedSection([5, 4, 4, 4]), s2: section({ guideId: GUIDE }) }, synthesis()) });
-  assert.deepEqual(course.summary, { units: ["mastered", "familiar", "not-started"], paperTest: "in-progress" });
+  assert.deepEqual(course.summary.units, ["mastered", "familiar", "not-started"]);
+  assert.equal(course.summary.paperTest, "in-progress");
+});
+
+test("summary carries each unit's title, background and unit-check detail, plus up next", () => {
+  const background = section({ guideId: GUIDE, beginner: { [GUIDE]: { ...emptyBeginnerProgress(4), backgroundAttempts: [
+    { precheck: 1, precheckCorrect: true, aftercheck: null, aftercheckCorrect: null },
+    { precheck: 0, precheckCorrect: false, aftercheck: 1, aftercheckCorrect: true },
+    { precheck: 0, precheckCorrect: false, aftercheck: 0, aftercheckCorrect: false },
+    { precheck: 0, precheckCorrect: false, aftercheck: null, aftercheckCorrect: null },
+  ] } } });
+  const course = buildCourse({ sections: SECTIONS, progress: { ...progress({ s1: finishedSection([5, 4, 3]), s2: background }), sectionId: "s1" } });
+  assert.deepEqual(course.summary.details, [
+    { sectionId: "s1", title: "Introduction", background: { known: 0, learned: 0, review: 0, learning: 0, unchecked: 0 }, answers: { graded: 3, total: 4, averageShare: 0.6 } },
+    { sectionId: "s2", title: "Methods", background: { known: 1, learned: 1, review: 1, learning: 1, unchecked: 0 }, answers: { graded: 0, total: 4, averageShare: null } },
+    { sectionId: "s3", title: "Results", background: { known: 0, learned: 0, review: 0, learning: 0, unchecked: 0 }, answers: { graded: 0, total: 4, averageShare: null } },
+  ]);
+  assert.deepEqual(course.summary.upNext, { kind: "check", sectionId: "s1" });
+});
+
+test("a challenge that raises a grade above its original maximum still keeps the unit share at most 1", () => {
+  const raised = section({ guideId: GUIDE, stage: "CHECKPOINT", answers: answersOf([5, 5, 5, 5], { challengedGrade: { score: 6, maxScore: 6, correctConcepts: [], missingConcepts: [], misconceptions: [], feedback: "Re-graded." } }) });
+  const course = buildCourse({ sections: SECTIONS, progress: progress({ s1: raised }) });
+  assert.equal(course.summary.details?.[0]?.answers.averageShare, 1);
+});
+
+test("course summaries saved before unit detail still parse, and unreadable or misaligned detail is dropped, keeping mastery", () => {
+  const bare = { units: ["familiar", "not-started"], paperTest: "not-started" };
+  assert.deepEqual(courseFromListColumn(bare), bare);
+  const detail = { sectionId: "s1", title: "Introduction", background: { known: 0, learned: 0, review: 0, learning: 0, unchecked: 0 }, answers: { graded: 0, total: 4, averageShare: null } };
+  assert.deepEqual(courseFromListColumn({ ...bare, details: [detail] }), bare);
+  assert.deepEqual(courseFromListColumn({ ...bare, details: [detail, { ...detail, answers: { ...detail.answers, averageShare: 1.5 } }] }), bare);
+  assert.deepEqual(courseFromListColumn({ ...bare, details: [detail, { ...detail, background: { known: 0, practiced: 0, review: 0, open: 0 } }], upNext: { kind: "lesson", sectionId: "s1" } }), { ...bare, upNext: { kind: "lesson", sectionId: "s1" } });
+  assert.deepEqual(courseFromListColumn({ ...bare, details: [detail, detail], upNext: { kind: "unknown" } }), { ...bare, details: [detail, detail] });
+  assert.equal(courseFromListColumn({ units: ["unknown-level"], paperTest: "not-started" }), undefined);
 });
 
 test("withCourseSummary overwrites a client-sent summary", () => {
   const sent = { ...progress(), courseSummary: { units: ["mastered" as const], paperTest: "graded" as const } };
   const result = withCourseSummary(SECTIONS, sent);
-  assert.deepEqual(result.courseSummary, { units: ["not-started", "not-started", "not-started"], paperTest: "not-started" });
+  assert.deepEqual(result.courseSummary, buildCourse({ sections: SECTIONS, progress: progress() }).summary);
+  assert.deepEqual(result.courseSummary?.units, ["not-started", "not-started", "not-started"]);
   assert.equal(sent.courseSummary.units[0], "mastered");
 });
 

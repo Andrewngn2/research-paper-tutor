@@ -766,6 +766,18 @@ The architecture, data model, contracts and full ticket cards are in [`docs/prop
 - **Requirements:** replace the separate beginner lesson and checkpoint presentation for newly generated units with Background → Vocabulary → Paper → Apply → Feedback. The background is labeled general knowledge, tied to verified paper quotes, and offers a quick check that skips known ideas. Generate content only when a unit starts. Reuse the four paper-grounded graded questions and grade challenges. Preserve saved older guides and progress. Keep navigation open and saved mastery deterministic. The course page presents one selected unit in a focused reading panel with saved Background, Vocabulary, and Paper previews; an unprepared unit explains what appears after starting. A compact chapter rail, mobile picker, and Previous/Next controls reach every unit. Filter by started state or mastery. The Paper test remains accessible from the chapter rail.
 - **Acceptance:** meaningful tests, lint, typecheck, build, and manual software and AI-quality checks in `docs/verification/T0087.md`.
 
+### T0088 — Results that show the whole unit loop
+
+- **Status:** VERIFY · **Branch:** `codex/t0087-unit-learning-loop` (committed on the T0087 branch at the owner's direction; it depends on T0087's unit loop and T0086's course summary) · **Depends on:** T0086, T0087.
+- **Owner request (2026-11-29):** "redesign Results … dive in with your own take." Results had only listed graded checkpoint answers, so it looked empty while the owner worked through lessons and background checks.
+- **Allowed areas:** `src/lib/course.ts` (summary detail), `src/lib/results.ts`, `src/components/results-page.tsx` and its CSS module, the Results wiring in `src/components/paper-upload.tsx`, the shared `CourseProgress` in `src/components/paper-library.tsx`, `src/components/motion/count-up.tsx` (hidden-page fix), their tests, this ticket and `docs/verification/T0088.md`.
+- **Do not touch:** migrations, AI prompts and schemas, grading, the unit loop's steps, Research.
+- **Requirements:**
+  - The server-saved course summary also records, per unit, the title, background check counts (known, learned, to review, not checked) and unit-check counts and share, plus the course's Up next. Older summaries without them still parse.
+  - Results shows: an overview (units proficient or better and mastered, unit-check answers graded and average, background ideas understood, papers in progress and not started); a "Review next" list of units with background to revisit or a unit check below 70%; one card per started paper with its mastery bars, Up next, the started units and their status, answer feedback, and the saved answers with delete.
+  - It is derived only from the paper list and saved attempts: no AI calls, no extra paper loads, no migration.
+- **Acceptance:** meaningful tests, lint, typecheck, build, and manual checks in `docs/verification/T0088.md`.
+
 ## Future work — Not MVP
 
 Do not implement without new tickets: paper recommendations, Semantic Scholar search, OpenAlex integration, vector similarity search and paper-scoped RAG outside Milestone 16 tickets, cross-paper RAG (allowed only through Milestone 16 Phase 6 tickets, which are written after Phase 3 completes), user mastery graphs, adaptive curricula, spaced repetition (T0036's single delayed re-check is the only authorized exception), social features, collaborative annotation, mobile applications, autonomous agents, fine-tuning, or citation graph visualization.
