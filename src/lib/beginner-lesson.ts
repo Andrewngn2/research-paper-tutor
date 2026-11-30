@@ -32,6 +32,18 @@ export function versionedIdFromSrc(src: string): string | null {
   return /^https:\/\/arxiv\.org\/html\/([^/?#]+)\//u.exec(src)?.[1] ?? null;
 }
 
+const FIGURE_ALT_MAX = 250;
+/** Alt text for one image of a figure: its label and caption (never model text), with the panel number when there are several, cut to about 250 characters. */
+export function figureImageAlt(figure: Pick<LessonFigure, "label" | "caption">, index: number, count: number): string {
+  const label = count > 1 ? `${figure.label}, panel ${index + 1} of ${count}` : figure.label;
+  const caption = figure.caption.replace(/\s+/gu, " ").trim();
+  const alt = caption ? `${label}: ${caption}` : label;
+  if (alt.length <= FIGURE_ALT_MAX) return alt;
+  const cut = alt.slice(0, FIGURE_ALT_MAX - 1);
+  const space = cut.lastIndexOf(" ");
+  return `${(space > FIGURE_ALT_MAX * 0.6 ? cut.slice(0, space) : cut).trimEnd()}…`;
+}
+
 export const BeginnerLessonSchema = z.object({
   version: z.union([z.literal(1), z.literal(2)]),
   suitable: z.boolean(),

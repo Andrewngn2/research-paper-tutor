@@ -4,6 +4,7 @@ import { useId, useState, type ReactNode, type RefObject } from "react";
 import { backgroundHandled, recordBackgroundChoice, type BackgroundTopic, type BeginnerChoice, type BeginnerLesson, type BeginnerProgress } from "../lib/beginner-lesson";
 import type { SelectedSection } from "../lib/questions";
 import { ContentFlag } from "./content-flag";
+import LessonFigures from "./lesson-figures";
 import styles from "./unit-lesson.module.css";
 
 export const UNIT_STEPS = ["background", "vocabulary", "reading", "apply", "feedback"] as const;
@@ -91,6 +92,7 @@ export default function UnitLesson({ lesson, section, progress, onChange, onAppl
     {step === "reading" && <div className={styles.card}>
       <div className={styles.intro}><p className={styles.eyebrow}>03 / PAPER</p><h3>Read the section itself.</h3><p>Look for how the ideas and words you just learned are used in this passage.</p></div>
       <blockquote className={styles.mainIdea}>{lesson.mainIdea}</blockquote>
+      {lesson.figures && <LessonFigures figures={lesson.figures} />}
       {passageInPane ? <p className={styles.note}>The passage is open beside this lesson.</p> : <><div ref={passageRef} tabIndex={0} aria-label={`Passage: ${section.title}`} className={styles.passage}>{section.content}</div>{passageExtras}</>}
       <button className={styles.primary} type="button" onClick={() => onApply(true)}>Apply what you read →</button>
     </div>}

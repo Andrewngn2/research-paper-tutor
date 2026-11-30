@@ -780,7 +780,7 @@ The architecture, data model, contracts and full ticket cards are in [`docs/prop
 
 ### T0089 — Figures in lessons
 
-- **Status:** IN_PROGRESS · **Branch:** `codex/t0089-lesson-figures` · **Depends on:** T0087.
+- **Status:** VERIFY · **Branch:** `codex/t0089-lesson-figures` · **Depends on:** T0087.
 - **Design:** `docs/superpowers/specs/2026-11-29-lesson-figures-design.md`. The owner picked approach 1 on 2026-11-29: collect a section's figures when its lesson is generated and send the images in the same AI call.
 - **Allowed areas:** `src/lib/lesson-figures.ts`, `src/lib/lesson-figure-fetch.ts`, `src/lib/beginner-lesson.ts`, `src/lib/generation-cache-identity.ts`, `src/lib/gemini.ts`, `src/lib/generation-cache-store.ts`, `src/lib/paper-workspaces-store.ts`, `src/components/lesson-figures.tsx` and its CSS module, `src/components/unit-lesson.tsx`, their tests, this ticket and `docs/verification/T0089.md`. A fixture README if one is added.
 - **Do not touch:** migrations, content flags, Research, PDF uploads, `parseArxivHtml`.

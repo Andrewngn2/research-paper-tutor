@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { BEGINNER_OUTPUT_SCHEMA, BeginnerLessonSchema, BeginnerProgressSchema, backgroundHandled, emptyBeginnerProgress, parseBeginnerLesson, parseGeneratedUnitLesson, LessonFigureSchema, versionedIdFromSrc, recordBackgroundChoice, recordChoice, requestLessonHelp, finishLesson, choiceOutcome, explainedIndependently, isHelpRequest, shuffleLessonChoices } from "../src/lib/beginner-lesson.ts";
+import { BEGINNER_OUTPUT_SCHEMA, BeginnerLessonSchema, BeginnerProgressSchema, backgroundHandled, emptyBeginnerProgress, parseBeginnerLesson, parseGeneratedUnitLesson, LessonFigureSchema, versionedIdFromSrc, figureImageAlt, recordBackgroundChoice, recordChoice, requestLessonHelp, finishLesson, choiceOutcome, explainedIndependently, isHelpRequest, shuffleLessonChoices } from "../src/lib/beginner-lesson.ts";
 import { SectionProgressSchema, emptySectionProgress } from "../src/lib/paper-workspaces.ts";
 import { SectionGuideSchema } from "../src/lib/guides.ts";
 import { GenerationArtifactSchema } from "../src/lib/generation-cache.ts";
@@ -251,4 +251,15 @@ test("the Gemini output schema has no \"not\" keyword and no figures property", 
   assert.equal(json.includes('"not"'), false);
   assert.equal("figures" in (BEGINNER_OUTPUT_SCHEMA.properties as object), false);
   assert.equal("figureNotes" in (BEGINNER_OUTPUT_SCHEMA.properties as object), true);
+});
+
+test("figureImageAlt uses the label and caption, numbers panels, and stays short", () => {
+  const figure = { label: "Figure 1", caption: "The Transformer -\n model architecture." };
+  assert.equal(figureImageAlt(figure, 0, 1), "Figure 1: The Transformer - model architecture.");
+  assert.equal(figureImageAlt(figure, 1, 2), "Figure 1, panel 2 of 2: The Transformer - model architecture.");
+  assert.equal(figureImageAlt({ label: "Figure 3", caption: "  " }, 0, 1), "Figure 3");
+  const long = figureImageAlt({ label: "Figure 2", caption: "word ".repeat(100) }, 0, 1);
+  assert.ok(long.length <= 250, `alt is ${long.length} characters`);
+  assert.ok(long.endsWith("word…"));
+  assert.ok(long.startsWith("Figure 2: word word"));
 });
