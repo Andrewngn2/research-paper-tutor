@@ -233,6 +233,8 @@
 .breadcrumb { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; color: var(--ws-text-3); font-size: var(--ws-fs-meta); }
 .breadcrumb a { color: var(--ws-text-2); }
 .breadcrumb a:hover { color: var(--ws-text); text-decoration: underline; text-underline-offset: 3px; }
+/* The paper's title in the unit breadcrumb stays on one line. */
+.breadcrumbPaper { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .paperTitleRow { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px 24px; }
 .paperHeading { max-width: 34ch; margin: 0; color: var(--ws-text); font-family: var(--font-display); font-size: var(--ws-fs-page-title); font-weight: 400; line-height: 1.12; letter-spacing: -.015em; overflow-wrap: anywhere; text-wrap: balance; }
 .stagePill { display: inline-flex; flex-shrink: 0; align-items: center; gap: 8px; min-height: 28px; margin-top: 6px; padding: 3px 12px 3px 10px; border: 1px solid var(--ws-line-strong); border-radius: 999px; color: var(--ws-text-2); font-size: var(--ws-fs-meta); white-space: nowrap; }
@@ -419,16 +421,29 @@
 .libraryEmpty { color: var(--ws-text-3); font-size: var(--ws-fs-control); line-height: 1.6; }
 
 /* One link per row, no boxes. */
-.paperRows, .continueLearning ul { margin: 0 0 20px; padding: 0; border-top: 1px solid var(--ws-line); list-style: none; }
-.paperRows li, .continueLearning li { display: block; padding: 0; border-bottom: 1px solid var(--ws-line); animation: ws-row-in 260ms var(--ease-enter) both; animation-delay: calc(var(--i, 0) * var(--stagger)); }
-.paperRows a, .continueLearning li > a { display: flex; align-items: center; gap: 14px; margin: 0 -12px; padding: 14px 12px; border-radius: var(--ws-radius-m); color: var(--ws-text); transition: background-color 120ms ease; }
-.paperRows a:hover, .continueLearning li > a:hover { background: var(--ws-hover); }
-.paperRows .docIcon, .continueLearning li > a > .docIcon { align-self: flex-start; margin-top: 3px; }
-.paperRowText, .continueText { display: grid; flex: 1; gap: 2px; min-width: 0; }
-.paperRowTitle { font-size: var(--ws-fs-body); font-weight: 500; line-height: 1.4; overflow-wrap: anywhere; }
+.continueLearning ul { margin: 0 0 20px; padding: 0; border-top: 1px solid var(--ws-line); list-style: none; }
+.continueLearning li { display: block; padding: 0; border-bottom: 1px solid var(--ws-line); animation: ws-row-in 260ms var(--ease-enter) both; animation-delay: calc(var(--i, 0) * var(--stagger)); }
+.continueLearning li > a { display: flex; align-items: center; gap: 14px; margin: 0 -12px; padding: 14px 12px; border-radius: var(--ws-radius-m); color: var(--ws-text); transition: background-color 120ms ease; }
+.continueLearning li > a:hover { background: var(--ws-hover); }
+.continueLearning li > a > .docIcon { align-self: flex-start; margin-top: 3px; }
+.continueText { display: grid; flex: 1; gap: 2px; min-width: 0; }
 .paperRowMeta { color: var(--ws-text-3); font-size: var(--ws-fs-meta); }
-.rowArrow { color: var(--ws-text-3); transition: transform 160ms var(--ws-ease), color 120ms ease; }
-.paperRows a:hover .rowArrow, .continueLearning li > a:hover .rowArrow { color: var(--ws-text); transform: translateX(2px); }
+
+/* T0086: Library course cards. The title link stretches over the card, so the whole card opens the course. */
+.courseCards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 14px; margin: 0 0 20px; padding: 0; list-style: none; }
+.courseCard { position: relative; display: grid; align-content: start; gap: 8px; padding: 14px 16px; border: 1px solid var(--ws-line); border-radius: var(--ws-radius-m); background: var(--ws-surface); transition: background-color 120ms ease, border-color 120ms ease; animation: ws-row-in 260ms var(--ease-enter) both; animation-delay: calc(var(--i, 0) * var(--stagger)); }
+.courseCard:hover { border-color: var(--ws-line-strong); background: var(--ws-hover); }
+.courseCardLink { color: var(--ws-text); font-size: var(--ws-fs-body); font-weight: 500; line-height: 1.4; overflow-wrap: anywhere; }
+.courseCardLink::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.courseCardNote { color: var(--ws-text-2); font-size: var(--ws-fs-meta); }
+.courseBars { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0 0; padding: 0; list-style: none; }
+.courseBars > li { display: flex; flex: 0 1 36px; min-width: 18px; }
+.courseBars > li:last-child { flex: none; }
+.courseStar { color: var(--ws-line-strong); font-size: var(--ws-fs-meta); line-height: 1; }
+.courseStar[data-state="in-progress"] { color: var(--ws-text-3); }
+.courseStar[data-state="graded"] { color: var(--ws-text-2); }
+.courseStar[data-state="recheck-passed"] { color: var(--ws-success); }
+
 .rowAction { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; color: var(--ws-text-2); font-size: var(--ws-fs-control); font-weight: 500; }
 
 .resultsPage { max-width: 960px; }

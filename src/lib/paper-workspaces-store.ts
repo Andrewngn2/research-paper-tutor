@@ -1,6 +1,5 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 import { createSupabaseAdminClient } from "./supabase-admin";
 import { researchPaperFromPdf, type ResearchPaper } from "./research-paper";
@@ -10,6 +9,7 @@ import {
   PaperSummarySchema, PaperWorkspaceSchema, SaveWorkspaceProgressSchema,
   initialWorkspaceProgress, progressMatchesPaper, type PaperWorkspace, type WorkspaceProgress,
 } from "./paper-workspaces";
+import { courseFromListColumn, sameProgressIgnoringSummary, withCourseSummary } from "./course";
 import { preserveServerChallenges } from "./synthesis-challenge";
 import { WorkspaceError } from "./paper-workspaces-http";
 import { originalPdfPath as pdfPath } from "./paper-deletion";
@@ -25,8 +25,8 @@ const summaryRow = z.object({
   created_at: z.string(), updated_at: z.string(), revision: z.number(),
 });
 /** The list reads only the two synthesis fields the re-check summary needs, not the whole progress JSON. */
-const LIST_COLUMNS = `${SUMMARY_COLUMNS},synthesis_completed_at:progress->synthesis->>completedAt,synthesis_recheck:progress->synthesis->recheck`;
-const listRow = summaryRow.extend({ synthesis_completed_at: z.string().nullable().optional(), synthesis_recheck: z.unknown().optional() });
+const LIST_COLUMNS = `${SUMMARY_COLUMNS},synthesis_completed_at:progress->synthesis->>completedAt,synthesis_recheck:progress->synthesis->recheck,course_summary:progress->courseSummary`;
+const listRow = summaryRow.extend({ synthesis_completed_at: z.string().nullable().optional(), synthesis_recheck: z.unknown().optional(), course_summary: z.unknown().optional() });
 const workspaceRow = summaryRow.extend({ extracted_text: z.string(), sections: z.unknown(), progress: z.unknown(), paper_metadata: z.unknown() });
 
 function summaryFromRow(value: unknown) {
@@ -38,7 +38,8 @@ function listSummaryFromRow(value: unknown, now: Date) {
   const row = listRow.parse(value);
   const recheck = row.synthesis_recheck == null ? undefined : SynthesisRecheckSchema.safeParse(row.synthesis_recheck).data;
   const summary = summarizeRecheck(row.synthesis_completed_at, recheck, now);
-  return summary ? PaperSummarySchema.parse({ ...summaryFromRow(row), recheck: summary }) : summaryFromRow(row);
+  const course = courseFromListColumn(row.course_summary);
+  return PaperSummarySchema.parse({ ...summaryFromRow(row), ...(summary ? { recheck: summary } : {}), ...(course ? { course } : {}) });
 }
 
 function workspaceFromRow(value: unknown): PaperWorkspace {
@@ -136,11 +137,11 @@ export async function saveWorkspaceProgress(userId: string, paperId: string, inp
   for (let attempt = 0; attempt < 3; attempt += 1) {
     const merged = withServerOwnedProgress(current.progress, progress);
     if (current.revision !== expectedRevision) {
-      if (isDeepStrictEqual(current.progress, merged)) return { revision: current.revision, updatedAt: current.updatedAt };
+      if (sameProgressIgnoringSummary(current.progress, merged)) return { revision: current.revision, updatedAt: current.updatedAt };
       throw conflict();
     }
     const { data, error } = await createSupabaseAdminClient().from("paper_workspaces")
-      .update({ progress: merged, revision: expectedRevision + 1, updated_at: new Date().toISOString() })
+      .update({ progress: withCourseSummary(paper.sections, merged), revision: expectedRevision + 1, updated_at: new Date().toISOString() })
       .eq("user_id", userId).eq("id", paperId).eq("revision", expectedRevision).eq("updated_at", current.updatedAt)
       .select("revision,updated_at").maybeSingle();
     if (error) throw error;

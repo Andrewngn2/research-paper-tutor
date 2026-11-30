@@ -30,10 +30,18 @@ export default function CountUp({ to, duration = 1100, suffix = "", className }:
     if (!node) return;
     const state = { value: shown.current };
     let animation: JSAnimation | null = null;
+    const showFinal = () => {
+      node.textContent = format(to, suffix);
+      shown.current = to;
+    };
+    // A hidden page runs neither the in-view check nor anime.js frames, so a count would sit at its first value: show it.
+    if (document.hidden) {
+      showFinal();
+      return;
+    }
     const run = () => {
       if (prefersReducedMotion() || state.value === to) {
-        node.textContent = format(to, suffix);
-        shown.current = to;
+        showFinal();
         return;
       }
       animation = animate(state, {
@@ -41,7 +49,7 @@ export default function CountUp({ to, duration = 1100, suffix = "", className }:
         duration,
         ease: "outExpo",
         onUpdate: () => { node.textContent = format(state.value, suffix); shown.current = state.value; },
-        onComplete: () => { node.textContent = format(to, suffix); shown.current = to; },
+        onComplete: showFinal,
       });
     };
     const observer = new IntersectionObserver(([entry]) => {

@@ -732,7 +732,7 @@ The architecture, data model, contracts and full ticket cards are in [`docs/prop
 
 ### T0083 — Sidebar paper threads
 
-- **Status:** VERIFY · **Branch:** `codex/sidebar-paper-threads` · **Depends on:** none (builds on the accepted research workspace and reader questions).
+- **Status:** COMPLETE — accepted by the owner on 2026-11-26 (already merged to `main` as `ebb6d38`). Two browser checks remain pending in `docs/verification/T0083.md` (open a lesson question from the list; drag a paper row into a folder). · **Branch:** `codex/sidebar-paper-threads` · **Depends on:** none (builds on the accepted research workspace and reader questions).
 - **Spec and plan:** `docs/superpowers/specs/2026-11-26-sidebar-paper-threads-design.md`.
 - **Allowed areas:** `src/lib/paper-threads.ts`, the sidebar and paper-list components and the server code that loads each paper's threads, the research and lesson pages' deep-link handling (`?conversation=`, `?question=`), their tests, `docs/verification/T0083.md`.
 - **Do not touch:** migrations, AI prompts and schemas, retrieval, ingestion, grading, the learning flow's stage logic.
@@ -741,12 +741,42 @@ The architecture, data model, contracts and full ticket cards are in [`docs/prop
 
 ### T0085 — Research page as an agent harness
 
-- **Status:** VERIFY · **Branch:** `codex/t0085-research-harness` · **Depends on:** none (restyles the accepted research workspace).
+- **Status:** COMPLETE — accepted by the owner on 2026-11-26 (already merged to `main` as `d9b4f29`). · **Branch:** `codex/t0085-research-harness` · **Depends on:** none (restyles the accepted research workspace).
 - **Owner request (2026-11-26):** "redesign the research page to literally look like an agent harness with the pdf on the side".
 - **Allowed areas:** `src/components/research/research-workspace.tsx`, `research-chat.tsx`, `research-answer.tsx`, `research-workspace.module.css`, `pdf-document-viewer.module.css`, `docs/verification/T0085.md`.
 - **Do not touch:** the research API, streaming, retrieval, citation verification, answer-view mapping (`answer-view.ts`), the research home page, tests.
 - **Requirements:** the paper page is one full-height window: a one-line status bar (paper, readiness, arXiv id, authors), a monospace transcript on the left with the prompt pinned at its foot, the PDF as a file pane on the right. Each tutor turn reads as tool calls (bullet, step, `⎿` result). Step lines come only from real data: the live stream's stages and passages, and the stored answer's own citations. Light mode and the stacked narrow layout keep working; every handler, label and live region stays.
 - **Acceptance:** lint, typecheck, tests and build pass; manual checks in `docs/verification/T0085.md`.
+
+### T0086 — Library course page and grid
+
+- **Status:** VERIFY · **Branch:** `codex/t0086-library-course` · **Depends on:** T0083, T0085 (both COMPLETE).
+- **Spec and plan:** `docs/superpowers/specs/2026-11-26-library-course-design.md` (§7, ticket 1) and `docs/superpowers/plans/2026-11-26-library-course-ticket-1.md`.
+- **Allowed areas:** `src/lib/course.ts`, `src/lib/workspace-routes.ts`, `src/lib/paper-workspaces.ts`, `src/lib/paper-workspaces-store.ts`, `src/lib/paper-threads.ts`, `src/components/course-page.tsx`, `src/components/course-page.module.css`, `src/components/paper-library.tsx`, `src/components/paper-library-sidebar.tsx`, `src/components/paper-upload.tsx`, `src/components/paper-upload.module.css`, `src/components/use-lesson-link.ts`, `src/app/dashboard/papers/[paperId]/units/[sectionId]/page.tsx`, `src/lib/beginner-lesson.ts` (the optional `reachedRecap` progress flag and `finishLesson` only, not the lesson prompt or output schema), their tests under `tests/`, `docs/verification/T0086.md`, `docs/Known_Issues_And_Followups.md` (T0086 follow-ups), and the spec's status and implementation notes.
+- **Do not touch:** migrations, AI prompts and schemas, grading logic, `learning-flow.ts` stage logic, the research workspace.
+- **Requirements:** per §7 ticket 1 of the spec and the plan's Global Constraints: a course page for each paper and course cards in the Library grid.
+- **Acceptance:** per the spec; lint, typecheck, tests and build pass; manual checks in `docs/verification/T0086.md`.
+
+### T0087 — Continuous Library unit learning loop
+
+- **Status:** VERIFY · **Branch:** `codex/t0087-unit-learning-loop` · **Depends on:** T0086 (currently VERIFY; this branch is based on it).
+- **Design:** `docs/superpowers/specs/2026-11-26-unit-learning-loop-design.md`. The owner approved one continuous flow and per-unit generation on 2026-11-26.
+- **Allowed areas:** beginner lesson schema, generation prompt and UI; unit learning and course components; `course.ts`; related progress, routes, AI call estimate, and tests; this ticket and its verification file.
+- **Do not touch:** Research, migrations, authentication, paper extraction, synthesis grading, unrelated roadmap tickets.
+- **Requirements:** replace the separate beginner lesson and checkpoint presentation for newly generated units with Background → Vocabulary → Paper → Apply → Feedback. The background is labeled general knowledge, tied to verified paper quotes, and offers a quick check that skips known ideas. Generate content only when a unit starts. Reuse the four paper-grounded graded questions and grade challenges. Preserve saved older guides and progress. Keep navigation open and saved mastery deterministic. The course page presents one selected unit in a focused reading panel with saved Background, Vocabulary, and Paper previews; an unprepared unit explains what appears after starting. A compact chapter rail, mobile picker, and Previous/Next controls reach every unit. Filter by started state or mastery. The Paper test remains accessible from the chapter rail.
+- **Acceptance:** meaningful tests, lint, typecheck, build, and manual software and AI-quality checks in `docs/verification/T0087.md`.
+
+### T0088 — Results that show the whole unit loop
+
+- **Status:** VERIFY · **Branch:** `codex/t0087-unit-learning-loop` (committed on the T0087 branch at the owner's direction; it depends on T0087's unit loop and T0086's course summary) · **Depends on:** T0086, T0087.
+- **Owner request (2026-11-29):** "redesign Results … dive in with your own take." Results had only listed graded checkpoint answers, so it looked empty while the owner worked through lessons and background checks.
+- **Allowed areas:** `src/lib/course.ts` (summary detail), `src/lib/results.ts`, `src/components/results-page.tsx` and its CSS module, the Results wiring in `src/components/paper-upload.tsx`, the shared `CourseProgress` in `src/components/paper-library.tsx`, `src/components/motion/count-up.tsx` (hidden-page fix), their tests, this ticket and `docs/verification/T0088.md`.
+- **Do not touch:** migrations, AI prompts and schemas, grading, the unit loop's steps, Research.
+- **Requirements:**
+  - The server-saved course summary also records, per unit, the title, background check counts (known, learned, to review, not checked) and unit-check counts and share, plus the course's Up next. Older summaries without them still parse.
+  - Results shows: an overview (units proficient or better and mastered, unit-check answers graded and average, background ideas understood, papers in progress and not started); a "Review next" list of units with background to revisit or a unit check below 70%; one card per started paper with its mastery bars, Up next, the started units and their status, answer feedback, and the saved answers with delete.
+  - It is derived only from the paper list and saved attempts: no AI calls, no extra paper loads, no migration.
+- **Acceptance:** meaningful tests, lint, typecheck, build, and manual checks in `docs/verification/T0088.md`.
 
 ## Future work — Not MVP
 

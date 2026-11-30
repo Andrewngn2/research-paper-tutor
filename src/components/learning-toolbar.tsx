@@ -13,6 +13,7 @@ type Props = {
   disabled: boolean;
   mode: Mode;
   onModeChange: (mode: Mode) => void;
+  unitFlow?: boolean;
   originalOpen: boolean;
   originalId: string;
   onToggleOriginal: () => void;
@@ -33,7 +34,7 @@ type Props = {
 };
 
 /** The single navigation bar for a paper: where you are, what you're doing, and where the extras live. */
-export default function LearningToolbar({ sections, sectionIndex, onSelectSection, disabled, mode, onModeChange, originalOpen, originalId, onToggleOriginal, passageOpen, onTogglePassage, passageId, onOpenOutline, onOpenSynthesis, synthesisLabel, onOpenOrientation, menu }: Props) {
+export default function LearningToolbar({ sections, sectionIndex, onSelectSection, disabled, mode, onModeChange, unitFlow, originalOpen, originalId, onToggleOriginal, passageOpen, onTogglePassage, passageId, onOpenOutline, onOpenSynthesis, synthesisLabel, onOpenOrientation, menu }: Props) {
   const id = useId();
   const menuRef = useRef<HTMLDetailsElement>(null);
   const modesRef = useRef<HTMLDivElement>(null);
@@ -113,11 +114,11 @@ export default function LearningToolbar({ sections, sectionIndex, onSelectSectio
       <span className={styles.count}>{Math.max(sectionIndex + 1, 1)} of {sections.length}</span>
     </div>
 
-    <div ref={modesRef} className={styles.modes} role="group" aria-label="Learning mode">
+    {!unitFlow && <div ref={modesRef} className={styles.modes} role="group" aria-label="Learning mode">
       <span ref={thumbRef} className={styles.modeThumb} aria-hidden="true" />
       <button type="button" aria-pressed={mode === "guide"} onClick={() => onModeChange("guide")}>Lesson</button>
       <button type="button" aria-pressed={mode === "questions"} onClick={() => onModeChange("questions")}>Checkpoint</button>
-    </div>
+    </div>}
 
     <div className={styles.extras}>
       <button type="button" className={styles.textToggle} disabled={disabled} onClick={onOpenOutline}>

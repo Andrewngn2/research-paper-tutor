@@ -2,6 +2,7 @@ import { z } from "zod";
 import { plainTitle } from "./math-segments.ts";
 import type { WorkspaceProgress } from "./paper-workspaces.ts";
 import { buildSectionOutline, navigableSections, type OutlineSourceSection } from "./section-outline.ts";
+import { unitHref } from "./workspace-routes.ts";
 
 /** Questions shown per group in the sidebar before "Show all". */
 export const THREAD_GROUP_PREVIEW = 5;
@@ -56,9 +57,12 @@ export function lessonQuestionThreads(sections: readonly OutlineSourceSection[],
 
 export type LessonLinkTarget = { sectionId: string; questionId: string | null };
 
-/** What a `?section=&question=` link opens: a navigable outline row, and the question only when that row holds it. */
-export function lessonLinkTarget(params: URLSearchParams, sections: readonly OutlineSourceSection[], progress: WorkspaceProgress): LessonLinkTarget | null {
-  const sectionId = params.get("section");
+/**
+ * What a lesson link opens: a navigable outline row, and the question only when that row holds it. The section is the
+ * unit route's `sectionId`, or the old `?section=` when none is given.
+ */
+export function lessonLinkTarget(pathSectionId: string | null, params: URLSearchParams, sections: readonly OutlineSourceSection[], progress: WorkspaceProgress): LessonLinkTarget | null {
+  const sectionId = pathSectionId ?? params.get("section");
   if (!sectionId) return null;
   const navigable = navigableSections(buildSectionOutline(sections, progress.outline)).some(({ id }) => id === sectionId);
   if (!navigable) return null;
@@ -90,7 +94,7 @@ export function researchChatHref(paperVersionId: string, conversationId: string)
 }
 
 export function lessonQuestionHref(paperId: string, sectionId: string, questionId: string): string {
-  return `/dashboard/papers/${encodeURIComponent(paperId)}?section=${encodeURIComponent(sectionId)}&question=${encodeURIComponent(questionId)}`;
+  return unitHref(paperId, sectionId, { question: questionId });
 }
 
 /** The `?conversation=` id to open, only when the fetched conversation actually includes this paper version. */

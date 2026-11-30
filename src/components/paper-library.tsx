@@ -3,9 +3,11 @@
 import Link from "next/link";
 import { useId, useState, type CSSProperties } from "react";
 import type { SavedAttempt } from "../lib/attempts";
+import type { CourseSummary } from "../lib/course";
 import type { PaperSummary } from "../lib/paper-workspaces";
 import { formatRelativeTime, paperDisplayLabel, paperDisplayName } from "../lib/paper-display";
-import { byRecentActivity, DocumentIcon, paperHref } from "./paper-library-sidebar";
+import { byRecentActivity, paperHref } from "./paper-library-sidebar";
+import { MASTERY_LABELS, MasteryBar, PAPER_TEST_LABELS, proficientLine } from "./course-page";
 import styles from "./paper-upload.module.css";
 
 type Props = {
@@ -19,7 +21,20 @@ type Props = {
   onRetry: () => void;
 };
 
-/** Library page: every saved paper, most recently updated first, with a client-side filter over loaded pages. */
+/** One bar per unit and a star for the Paper test, from the summary the server saved with the paper's progress. Shared with Results. */
+export function CourseProgress({ units, paperTest }: Pick<CourseSummary, "units" | "paperTest">) {
+  return (
+    <>
+      <ol className={styles.courseBars} aria-label="Course progress">
+        {units.map((mastery, index) => <li key={index}><MasteryBar mastery={mastery} label={`Unit ${index + 1}: ${MASTERY_LABELS[mastery]}`} /></li>)}
+        <li><span className={styles.courseStar} data-state={paperTest} role="img" aria-label={`Paper test: ${PAPER_TEST_LABELS[paperTest]}`}>★</span></li>
+      </ol>
+      <span className={styles.courseCardNote}>{proficientLine(units)}</span>
+    </>
+  );
+}
+
+/** Library page: every saved paper as a course card, most recently updated first, with a client-side filter over loaded pages. */
 export default function PaperLibrary({ papers, attempts, attemptsReady, loading, error, hasMore, onLoadMore, onRetry }: Props) {
   const [query, setQuery] = useState("");
   const searchId = useId();
@@ -44,22 +59,18 @@ export default function PaperLibrary({ papers, attempts, attemptsReady, loading,
       )}
       {normalized && matches.length === 0 && <p className={styles.sidebarNote} role="status">No papers match “{query.trim()}”.</p>}
       {matches.length > 0 && (
-        <ul className={styles.paperRows}>
+        <ul className={styles.courseCards}>
           {matches.map((saved, index) => {
             const name = paperDisplayName(saved.filename);
             const answered = attempts.filter(({ paper }) => paper.id === saved.id).length;
             return (
-              <li key={saved.id} style={{ "--i": Math.min(index, 12) } as CSSProperties}>
-                <Link href={paperHref(saved.id)} title={paperDisplayLabel(saved.filename)}>
-                  <DocumentIcon />
-                  <span className={styles.paperRowText}>
-                    <span className={styles.paperRowTitle}>{name.title}</span>
-                    <span className={styles.paperRowMeta}>
-                      {[name.detail, `Updated ${formatRelativeTime(saved.updatedAt)}`, attemptsReady && answered ? `${answered} answer${answered === 1 ? "" : "s"}` : null].filter(Boolean).join(" · ")}
-                    </span>
-                  </span>
-                  <span className={styles.rowArrow} aria-hidden="true">→</span>
-                </Link>
+              <li key={saved.id} className={styles.courseCard} style={{ "--i": Math.min(index, 12) } as CSSProperties}>
+                {/* The title link covers the whole card, so the card has one tab stop named by the title. */}
+                <Link className={styles.courseCardLink} href={paperHref(saved.id)} title={paperDisplayLabel(saved.filename)}>{name.title}</Link>
+                <span className={styles.paperRowMeta}>
+                  {[name.detail, `Updated ${formatRelativeTime(saved.updatedAt)}`, attemptsReady && answered ? `${answered} answer${answered === 1 ? "" : "s"}` : null].filter(Boolean).join(" · ")}
+                </span>
+                {saved.course ? <CourseProgress units={saved.course.units} paperTest={saved.course.paperTest} /> : <span className={styles.courseCardNote}>No saved progress yet</span>}
               </li>
             );
           })}
