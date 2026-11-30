@@ -40,21 +40,58 @@ test("first attempt sends captions then images in order", () => {
   const parts = buildGuideParts(section, input, "first");
   assert.equal(parts.length, 4);
   assert.deepEqual(parts[0], todaysParts(false)[0]);
-  assert.ok("text" in parts[1]);
-  assert.match(parts[1].text, /\[S1\.F1\] Figure 1: The training loop\./);
-  assert.match(parts[1].text, /\[S1\.F2\] Figure 2: Accuracy by epoch\./);
-  assert.ok(parts[1].text.indexOf("[S1.F1]") < parts[1].text.indexOf("[S1.F2]"));
+  assert.deepEqual(parts[1], { text: [
+    "Figures begin:",
+    "[S1.F1] Figure 1 (image attached): The training loop.",
+    "[S1.F2] Figure 2 (no image attached: write no note for it): Accuracy by epoch.",
+    "Figures end.",
+  ].join("\n") });
   assert.deepEqual(parts[2], { text: "Image for [S1.F1]" });
   assert.deepEqual(parts[3], { inlineData: { mimeType: "image/png", data: "iVBORw0KGgo=" } });
 });
 
+const captionsOnly = { text: [
+  "Figures begin:",
+  "[S1.F1] Figure 1 (no image attached: write no note for it): The training loop.",
+  "[S1.F2] Figure 2 (no image attached: write no note for it): Accuracy by epoch.",
+  "Figures end.",
+  "No figure images are attached to this request; return figureNotes as an empty array.",
+].join("\n") };
+
 test("repair and no-images attempts send captions only", () => {
-  const first = buildGuideParts(section, input, "first");
   const repair = buildGuideParts(section, input, "repair");
   const noImages = buildGuideParts(section, input, "no-images");
-  assert.deepEqual(repair, [todaysParts(true)[0], first[1]]);
-  assert.deepEqual(noImages, [todaysParts(false)[0], first[1]]);
+  assert.deepEqual(repair, [todaysParts(true)[0], captionsOnly]);
+  assert.deepEqual(noImages, [todaysParts(false)[0], captionsOnly]);
   for (const parts of [repair, noImages]) assert.ok(parts.every((part) => !("inlineData" in part)));
+});
+
+test("first mode marks which figures have images attached", () => {
+  const [, list] = buildGuideParts(section, input, "first");
+  assert.ok("text" in list);
+  assert.match(list.text, /^\[S1\.F1\] Figure 1 \(image attached\): /m);
+  assert.match(list.text, /^\[S1\.F2\] Figure 2 \(no image attached: write no note for it\): /m);
+  assert.doesNotMatch(list.text, /No figure images are attached/);
+  // First mode with no fetched image: every line says so, and no image parts follow.
+  const none = buildGuideParts(section, { figures: input.figures, images: [] }, "first");
+  assert.equal(none.length, 2);
+  assert.ok("text" in none[1]);
+  assert.equal(none[1].text.match(/\(no image attached: write no note for it\)/g)?.length, 2);
+  assert.doesNotMatch(none[1].text, /\(image attached\)/);
+});
+
+test("repair and no-images modes say no images are attached", () => {
+  for (const mode of ["repair", "no-images"] as const) {
+    const [, list] = buildGuideParts(section, input, mode);
+    assert.ok("text" in list);
+    assert.doesNotMatch(list.text, /\(image attached\)/, mode);
+    assert.match(list.text, /Figures end\.\nNo figure images are attached to this request; return figureNotes as an empty array\.$/, mode);
+  }
+});
+
+test("the prompt tells the model which figures to explain and how to name them", () => {
+  assert.match(BEGINNER_PROMPT, /only for a figure marked "\(image attached\)"/);
+  assert.match(BEGINNER_PROMPT, /figureId is the id inside the square brackets, without the brackets/);
 });
 
 test("only figures whose image is sent may be explained", () => {

@@ -1,7 +1,7 @@
 // Server-only: downloads a paper's arXiv HTML and its figures' images. Never import this from a client component.
 import { extractArxivFigures, figuresForSection, type ArxivFigure, type FigureSectionMember } from "./lesson-figures.ts";
 
-export const FIGURE_BUDGET_MS = 30_000;
+export const FIGURE_BUDGET_MS = 20_000;
 export const MAX_IMAGE_BYTES = 3 * 1024 * 1024;
 export const MAX_TOTAL_IMAGE_BYTES = 8 * 1024 * 1024;
 const MAX_HTML_BYTES = 10 * 1024 * 1024;

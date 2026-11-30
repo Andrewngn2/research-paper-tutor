@@ -2,13 +2,15 @@
 import { BEGINNER_PROMPT } from "./beginner-lesson.ts";
 import { GeminiInvalidResponseError, GeminiProviderError } from "./gemini-errors.ts";
 import type { SectionGuideRequest } from "./guides.ts";
-import type { FigureImagePart } from "./lesson-figure-fetch.ts";
-import type { ArxivFigure } from "./lesson-figures.ts";
+import type { CollectedFigures } from "./lesson-figure-fetch.ts";
 
-export type GuideFigureInput = { figures: ArxivFigure[]; images: FigureImagePart[] };
+export type GuideFigureInput = CollectedFigures;
 export type GuideAttempt = "first" | "repair" | "no-images";
 export type GuidePart = { text: string } | { inlineData: { mimeType: string; data: string } };
 
+const IMAGE_ATTACHED = " (image attached)";
+const NO_IMAGE_ATTACHED = " (no image attached: write no note for it)";
+const NO_IMAGES_INSTRUCTION = "No figure images are attached to this request; return figureNotes as an empty array.";
 const REPAIR_INSTRUCTION = "The previous result failed validation. Check exact quotes, that every vocabulary term is copied exactly as it is written in the section, distinct choices, lengths and suitability. Return the complete corrected lesson.";
 
 /** True when an attempt in this mode carries image parts. */
@@ -22,8 +24,8 @@ export function explainedFigureIds(figures: GuideFigureInput | null, mode: Guide
 }
 
 /**
- * The parts of one lesson request: today's text part, then the figure captions when there are figures,
- * then, on the first attempt only, each image after a short text naming its figure.
+ * The parts of one lesson request: today's text part, then the figure captions when there are figures, each marked
+ * with whether its image is attached, then, on the first attempt only, each image after a short text naming its figure.
  */
 export function buildGuideParts(section: SectionGuideRequest, figures: GuideFigureInput | null, mode: GuideAttempt): GuidePart[] {
   const parts: GuidePart[] = [{ text: [
@@ -33,7 +35,13 @@ export function buildGuideParts(section: SectionGuideRequest, figures: GuideFigu
     `Section content begins:\n${section.content}\nSection content ends.`,
   ].join("\n\n") }];
   if (!figures?.figures.length) return parts;
-  parts.push({ text: `Figures in this section:\n${figures.figures.map(({ figureId, label, caption }) => `[${figureId}] ${label}: ${caption}`).join("\n")}` });
+  const attached = explainedFigureIds(figures, mode);
+  parts.push({ text: [
+    "Figures begin:",
+    ...figures.figures.map(({ figureId, label, caption }) => `[${figureId}] ${label}${attached.has(figureId) ? IMAGE_ATTACHED : NO_IMAGE_ATTACHED}: ${caption}`),
+    "Figures end.",
+    ...(mode === "first" ? [] : [NO_IMAGES_INSTRUCTION]),
+  ].join("\n") });
   if (!sendsImages(figures, mode)) return parts;
   for (const image of figures.images) {
     parts.push({ text: `Image for [${image.figureId}]` }, { inlineData: { mimeType: image.mimeType, data: image.base64 } });
