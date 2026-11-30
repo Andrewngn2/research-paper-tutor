@@ -16,7 +16,7 @@ function Figure({ figure, versionedId, failed, onFail }: { figure: LessonFigure;
           ? <p key={`${index}:${image.src}`} className={styles.failed}>Image could not load from arXiv. <a href={image.src} target="_blank" rel="noopener noreferrer">Open it on arXiv<NewTabNote /></a></p>
           : <a key={`${index}:${image.src}`} className={styles.frame} href={image.src} target="_blank" rel="noopener noreferrer">
             {/* eslint-disable-next-line @next/next/no-img-element -- remote arXiv figure, hotlinked at its own size; next/image has no remote config here */}
-            <img src={image.src} width={image.width ?? undefined} height={image.height ?? undefined} loading="lazy" decoding="async"
+            <img src={image.src} width={image.width ?? undefined} height={image.height ?? undefined} loading="lazy" decoding="async" referrerPolicy="no-referrer"
               alt={figureImageAlt(figure, index, figure.images.length)} onError={() => onFail(image.src)} />
             <NewTabNote />
           </a>)}
