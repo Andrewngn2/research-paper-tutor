@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { BeginnerLessonSchema, BeginnerProgressSchema, backgroundHandled, emptyBeginnerProgress, parseBeginnerLesson, parseGeneratedUnitLesson, LessonFigureSchema, versionedIdFromSrc, recordBackgroundChoice, recordChoice, requestLessonHelp, finishLesson, choiceOutcome, explainedIndependently, isHelpRequest, shuffleLessonChoices } from "../src/lib/beginner-lesson.ts";
+import { BEGINNER_OUTPUT_SCHEMA, BeginnerLessonSchema, BeginnerProgressSchema, backgroundHandled, emptyBeginnerProgress, parseBeginnerLesson, parseGeneratedUnitLesson, LessonFigureSchema, versionedIdFromSrc, recordBackgroundChoice, recordChoice, requestLessonHelp, finishLesson, choiceOutcome, explainedIndependently, isHelpRequest, shuffleLessonChoices } from "../src/lib/beginner-lesson.ts";
 import { SectionProgressSchema, emptySectionProgress } from "../src/lib/paper-workspaces.ts";
 import { SectionGuideSchema } from "../src/lib/guides.ts";
 import { GenerationArtifactSchema } from "../src/lib/generation-cache.ts";
@@ -221,4 +221,34 @@ test("versionedIdFromSrc reads the arXiv id from an image source", () => {
 test("the generation version is guide-5-figures", () => {
   assert.equal(GENERATION_VERSIONS.guide.promptVersion, "guide-5-figures");
   assert.equal(GENERATION_VERSIONS.guide.schemaVersion, "guide-5-figures");
+});
+
+test("malformed figure notes are dropped and the lesson still parses", () => {
+  const good = note("S1.F2", quote);
+  const parsed = parseUnit([
+    good,
+    { ...note("S1.F1", quote), lookFor: "short" },
+    { ...note("S1.F1", quote), explanation: "too short" },
+    { figureId: "S1.F1", explanation: "The plot shows sand falling as the filter runs." },
+    { ...note("S1.F1", quote), sourceEvidence: "x".repeat(601) },
+    { ...note("S1.F1", quote), extra: true },
+  ]);
+  assert.deepEqual(parsed.figures?.map((f) => f.explanation !== null), [false, true]);
+  const five = parseUnit([note("S1.F1", quote), note("S1.F2", quote), good, good, good]);
+  assert.equal(five.figures?.length, 2);
+});
+
+test("oversized figure metadata is clamped, not fatal", () => {
+  const big = { figureId: "S1.F1", label: "L".repeat(100), caption: "c".repeat(1300), images: Array.from({ length: 10 }, () => figureImage) };
+  const parsed = parseUnit([], [big], new Set());
+  assert.equal(parsed.figures?.[0].label.length, 80);
+  assert.equal(parsed.figures?.[0].images.length, 8);
+  assert.equal(parsed.figures?.[0].caption.length, 1200);
+});
+
+test("the Gemini output schema has no \"not\" keyword and no figures property", () => {
+  const json = JSON.stringify(BEGINNER_OUTPUT_SCHEMA);
+  assert.equal(json.includes('"not"'), false);
+  assert.equal("figures" in (BEGINNER_OUTPUT_SCHEMA.properties as object), false);
+  assert.equal("figureNotes" in (BEGINNER_OUTPUT_SCHEMA.properties as object), true);
 });
