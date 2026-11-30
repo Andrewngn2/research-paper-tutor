@@ -98,7 +98,7 @@ The version id comes from the saved paper's metadata (`arxivId` + `version`). Th
   - Other types, including SVG, GIF and PDF, are not sent to the model. The figure is still shown, with its caption only.
   - The bytes are sent as Gemini `inlineData` and never stored.
   - At most 4 images per call.
-- **Time budget.** Collecting figures (HTML plus images) has a **30 s overall deadline**, enforced with one `AbortSignal.timeout`. Whatever is fetched by then is used. A figure whose image wasn't fetched, or a `GATE_BUSY` from the gate, is still shown with its caption only. If the HTML itself isn't fetched in time, the lesson is text only. With the guide call (45 s) and a possible repair (45 s), the total stays inside the route's `maxDuration = 120`.
+- **Time budget.** Collecting figures (HTML plus images) has a **20 s overall deadline**, enforced with one `AbortSignal.timeout`. Whatever is fetched by then is used. A figure whose image wasn't fetched, or a `GATE_BUSY` from the gate, is still shown with its caption only. If the HTML itself isn't fetched in time, the lesson is text only. With the guide call (45 s) and a possible repair (45 s), the total (110 s) stays inside the route's `maxDuration = 120`, with room for overhead.
 
 ### 5.3 Generation
 
@@ -138,7 +138,7 @@ Content flags (T0031) are **not** extended to figure explanations in this ticket
 
 ## 7. Calls made by Claude (the owner may override)
 - At most 4 figures per lesson: those placed in the section, then those it mentions as "Figure N". Only each figure's first image goes to the model; all panels are shown.
-- Server downloads go through the shared arXiv request gate, with a 30 s budget for collecting figures. Late or gated images fall back to caption only.
+- Server downloads go through the shared arXiv request gate, with a 20 s budget for collecting figures. Late or gated images fall back to caption only.
 - A cap of 3 MB per image and 8 MB in total; PNG, JPEG and WebP only. SVG and GIF figures are shown but not sent.
 - If the provider rejects an image-bearing request (HTTP 400), the lesson retries once without images, using the existing repair slot.
 - An invalid figure explanation is dropped, not retried. The repair call sends no images.
@@ -156,7 +156,7 @@ Content flags (T0031) are **not** extended to figure explanations in this ticket
   - `extractArxivFigures` on a saved fixture of `1706.03762v7` HTML: Figures 1–5 (F1 with one image, F2 with two panels, Figures 3–5 in the appendix), with section titles and occurrences, labels and captions, and tables excluded;
   - `src` safety: other hosts, `..` and absolute paths rejected;
   - `figuresForSection`: placed figures, figures referenced as "Figure N", merged units, repeated titles and the 4-figure cap;
-  - the 30 s deadline, and the gate's `GATE_BUSY`, falling back to caption only, using an injected downloader;
+  - the 20 s deadline, and the gate's `GATE_BUSY`, falling back to caption only, using an injected downloader;
   - a provider 400 triggering one image-free retry;
   - response validation: unknown id, duplicate, bad quote;
   - the schema still reading older lessons.
@@ -167,3 +167,15 @@ Content flags (T0031) are **not** extended to figure explanations in this ticket
   - confirm one AI call was used;
   - check at 375px.
 - **AI quality,** recorded separately: are the explanations accurate to the images and grounded in the paper?
+
+## Implementation notes (T0089)
+
+What the build settled, where it differs from or adds to the design above:
+
+- **Budget.** Collecting figures has 20 s, not 30 s, so collection, the first call and a repair (20 + 45 + 45 s) stay under the route's 120 s.
+- **Image types.** Checked by magic bytes only, not by the response header: the arXiv downloader returns bytes only, and the bytes are the stronger check.
+- **Alt text.** A multi-panel figure's images get "label, panel N of M" before the caption, so each panel has a distinct name.
+- **Dark mode.** Figures sit on a light image plate in the dark theme, so transparent PNGs stay readable.
+- **Image markers.** Each figure line in the request is marked `(image attached)` or `(no image attached: write no note for it)`, inside `Figures begin:` … `Figures end.`; attempts without images also say to return `figureNotes` as an empty array. The prompt writes notes only for figures marked `(image attached)`, with the bracketed id as `figureId`.
+- **Mentions.** "Figure N" also matches "Fig. N", "Figs. N", "Figures N" (the first number of a list) and a trailing panel letter; a label without a number is never matched by mention.
+- **Stricter parse.** New lessons are parsed with the generated unit-lesson schema, stricter than the wider schema that still reads saved lessons.
