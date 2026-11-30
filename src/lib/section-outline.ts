@@ -141,8 +141,14 @@ function lastOrder(entry: OutlineEntry): number {
  * of two or more consecutive saved sections. Returns null for anything else.
  */
 export function resolveLearningSection(sections: readonly OutlineSourceSection[], sectionId: string): LearningSection | null {
+  const members = learningSectionMembers(sections, sectionId);
+  return members ? mergeMembers(members) : null;
+}
+
+/** The saved sections that make up a learning-section id, in reading order, or null when it resolves to none. */
+export function learningSectionMembers(sections: readonly OutlineSourceSection[], sectionId: string): OutlineSourceSection[] | null {
   const saved = sections.find(({ id }) => id === sectionId);
-  if (saved) return { id: saved.id, title: saved.title, order: saved.order, content: saved.content };
+  if (saved) return [saved];
   const range = MERGED_ID.exec(sectionId);
   if (!range) return null;
   const first = Number(range[1]);
@@ -150,7 +156,7 @@ export function resolveLearningSection(sections: readonly OutlineSourceSection[]
   if (first >= last) return null;
   const members = byOrder(sections).filter(({ order }) => order >= first && order <= last);
   if (members.length < 2 || members[0].order !== first || members[members.length - 1].order !== last) return null;
-  return mergeMembers(members);
+  return members;
 }
 
 /** True when an outline only names this paper's saved sections. */

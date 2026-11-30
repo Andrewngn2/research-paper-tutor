@@ -1,0 +1,23 @@
+.figures { display: grid; gap: 14px; min-width: 0; }
+.figures h4 { margin: 0; color: var(--ws-text-3); font-size: var(--ws-fs-caption); font-weight: 700; }
+.item { display: grid; gap: 12px; min-width: 0; padding: 16px; border: 1px solid var(--ws-line); border-radius: var(--ws-radius-s); background: var(--ws-sunken); }
+.figure { display: grid; gap: 10px; min-width: 0; margin: 0; }
+.panels { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-start; min-width: 0; }
+/* Paper figures are drawn for white paper and many PNGs are transparent, so every image sits on a light plate:
+   --ws-ink is near-white in the dark theme, and --ws-surface is white in the light theme. */
+.frame { position: relative; display: block; flex: 0 1 auto; min-width: 0; max-width: 100%; padding: 8px; border-radius: var(--ws-radius-s); background: var(--ws-ink); line-height: 0; }
+:global(:root[data-theme="light"]) .frame { background: var(--ws-surface); box-shadow: 0 0 0 1px var(--ws-line); }
+.frame img { display: block; max-width: 100%; height: auto; }
+.caption { display: grid; gap: 4px; color: var(--ws-text-2); font-size: var(--ws-fs-meta); line-height: 1.55; overflow-wrap: anywhere; }
+.caption strong { color: var(--ws-text); }
+.credit { color: var(--ws-text-3); font-size: var(--ws-fs-caption); }
+.failed { margin: 0; color: var(--ws-text-2); font-size: var(--ws-fs-meta); }
+.failed a, .caption a { color: var(--ws-text); }
+.explanation { display: grid; gap: 8px; min-width: 0; }
+.explanation p { margin: 0; }
+.explanation summary { cursor: pointer; }
+.explanation details[open] summary { margin-bottom: 8px; }
+.explanation blockquote { margin: 0; padding-left: 14px; border-left: 3px solid var(--ws-mark); font-family: var(--font-display); white-space: pre-wrap; }
+.figures :is(a, summary):focus-visible { outline: 2px solid var(--ws-highlight); outline-offset: 3px; }
+.visuallyHidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; border: 0; clip-path: inset(50%); white-space: nowrap; }
+@media (max-width: 600px) { .item { padding: 12px; } }

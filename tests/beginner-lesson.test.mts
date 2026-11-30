@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { BeginnerLessonSchema, BeginnerProgressSchema, backgroundHandled, emptyBeginnerProgress, parseBeginnerLesson, recordBackgroundChoice, recordChoice, requestLessonHelp, finishLesson, choiceOutcome, explainedIndependently, isHelpRequest, shuffleLessonChoices } from "../src/lib/beginner-lesson.ts";
+import { BEGINNER_OUTPUT_SCHEMA, BEGINNER_PROMPT, BeginnerLessonSchema, BeginnerProgressSchema, backgroundHandled, emptyBeginnerProgress, parseBeginnerLesson, parseGeneratedUnitLesson, LessonFigureSchema, versionedIdFromSrc, figureImageAlt, recordBackgroundChoice, recordChoice, requestLessonHelp, finishLesson, choiceOutcome, explainedIndependently, isHelpRequest, shuffleLessonChoices } from "../src/lib/beginner-lesson.ts";
 import { SectionProgressSchema, emptySectionProgress } from "../src/lib/paper-workspaces.ts";
 import { SectionGuideSchema } from "../src/lib/guides.ts";
 import { GenerationArtifactSchema } from "../src/lib/generation-cache.ts";
-import { generationFingerprint } from "../src/lib/generation-cache-identity.ts";
+import { GENERATION_VERSIONS, generationFingerprint } from "../src/lib/generation-cache-identity.ts";
 
 const source = "The researchers tested water filters. The filter removed sand from water. The study did not test whether the water was safe to drink.";
 const quote = "The filter removed sand from water.";
@@ -158,4 +158,138 @@ test("progress saved before T0086 parses without reachedRecap", () => {
   assert.equal(BeginnerProgressSchema.parse(legacy).reachedRecap, undefined);
   assert.equal(BeginnerProgressSchema.parse({ ...legacy, reachedRecap: true }).reachedRecap, true);
   assert.equal(BeginnerProgressSchema.safeParse({ ...legacy, reachedRecap: false }).success, false);
+});
+
+const figureImage = { src: "https://arxiv.org/html/2609.00693v1/x1.png", width: 600, height: 400 };
+const sentFigures = [
+  { figureId: "S1.F1", label: "Figure 1", caption: "Sand removed by the filter over time in the lab.", images: [figureImage] },
+  { figureId: "S1.F2", label: "Figure 2", caption: "Water clarity before and after filtering.", images: [figureImage] },
+];
+const unitLesson = { ...lesson, version: 2, help: null, questions: [], writing: null, backgroundTopics: [] };
+const note = (figureId: string, sourceEvidence: string) => ({ figureId, explanation: "The plot shows sand falling as the filter runs.", lookFor: "Where the line drops", sourceEvidence });
+const parseUnit = (figureNotes: unknown[], figures = sentFigures, explained = new Set(["S1.F1", "S1.F2"])) =>
+  parseGeneratedUnitLesson(JSON.stringify({ ...unitLesson, figureNotes }), source, figures, explained);
+
+test("lessons without figures still parse", () => {
+  assert.equal(BeginnerLessonSchema.safeParse(unitLesson).success, true);
+  assert.ok(parseBeginnerLesson(JSON.stringify(unitLesson), source, true));
+  const parsed = parseUnit([], []);
+  assert.equal("figures" in parsed, false);
+  assert.equal("figureNotes" in parsed, false);
+});
+
+test("figure notes attach to the figures that were sent", () => {
+  const parsed = parseUnit([note("S1.F1", quote), note("S1.F2", "Water clarity before and after filtering.")]);
+  assert.equal(parsed.figures?.length, 2);
+  assert.equal(parsed.figures?.[0].explanation, "The plot shows sand falling as the filter runs.");
+  assert.equal(parsed.figures?.[1].sourceEvidence, "Water clarity before and after filtering.");
+  assert.equal(parsed.figures?.[0].caption, sentFigures[0].caption);
+  assert.equal("figureNotes" in parsed, false);
+  assert.ok(BeginnerLessonSchema.safeParse(parsed).success);
+});
+
+test("invalid figure notes are dropped, not fatal", () => {
+  const unknown = parseUnit([note("S9.F9", quote)]);
+  assert.deepEqual(unknown.figures?.map((f) => f.explanation), [null, null]);
+  const duplicate = parseUnit([note("S1.F1", quote), { ...note("S1.F1", quote), explanation: "A second, different explanation of the plot." }]);
+  assert.equal(duplicate.figures?.[0].explanation, "The plot shows sand falling as the filter runs.");
+  const invented = parseUnit([note("S1.F1", "The filter removed all the bacteria."), note("S1.F2", quote)]);
+  assert.equal(invented.figures?.[0].explanation, null);
+  assert.equal(invented.figures?.[0].lookFor, null);
+  assert.equal(invented.figures?.[0].sourceEvidence, null);
+  assert.equal(invented.figures?.[1].explanation !== null, true);
+  const captionOnly = parseUnit([note("S1.F1", quote), note("S1.F2", quote)], sentFigures, new Set(["S1.F1"]));
+  assert.equal(captionOnly.figures?.[0].explanation !== null, true);
+  assert.equal(captionOnly.figures?.[1].explanation, null);
+  assert.equal(captionOnly.figures?.[1].caption, sentFigures[1].caption);
+});
+
+test("a figure image source outside arXiv HTML is rejected by the schema", () => {
+  const figure = { figureId: "F1", label: "Figure 1", caption: "", explanation: null, lookFor: null, sourceEvidence: null };
+  assert.equal(LessonFigureSchema.safeParse({ ...figure, images: [figureImage] }).success, true);
+  assert.equal(LessonFigureSchema.safeParse({ ...figure, images: [{ ...figureImage, src: "https://example.com/html/x1.png" }] }).success, false);
+  assert.equal(LessonFigureSchema.safeParse({ ...figure, images: [{ ...figureImage, src: "javascript:alert(1)" }] }).success, false);
+});
+
+test("versionedIdFromSrc reads the arXiv id from an image source", () => {
+  assert.equal(versionedIdFromSrc("https://arxiv.org/html/2609.00693v1/x1.png"), "2609.00693v1");
+  assert.equal(versionedIdFromSrc("https://example.com/html/2609.00693v1/x1.png"), null);
+  assert.equal(versionedIdFromSrc("https://arxiv.org/abs/2609.00693v1"), null);
+  assert.equal(versionedIdFromSrc("not a url"), null);
+});
+
+test("the generation version is guide-5-figures", () => {
+  assert.equal(GENERATION_VERSIONS.guide.promptVersion, "guide-5-figures");
+  assert.equal(GENERATION_VERSIONS.guide.schemaVersion, "guide-5-figures");
+});
+
+test("malformed figure notes are dropped and the lesson still parses", () => {
+  const good = note("S1.F2", quote);
+  const parsed = parseUnit([
+    good,
+    { ...note("S1.F1", quote), lookFor: "short" },
+    { ...note("S1.F1", quote), explanation: "too short" },
+    { figureId: "S1.F1", explanation: "The plot shows sand falling as the filter runs." },
+    { ...note("S1.F1", quote), sourceEvidence: "x".repeat(601) },
+    { ...note("S1.F1", quote), extra: true },
+  ]);
+  assert.deepEqual(parsed.figures?.map((f) => f.explanation !== null), [false, true]);
+  const five = parseUnit([note("S1.F1", quote), note("S1.F2", quote), good, good, good]);
+  assert.equal(five.figures?.length, 2);
+});
+
+test("oversized figure metadata is clamped, not fatal", () => {
+  const big = { figureId: "S1.F1", label: "L".repeat(100), caption: "c".repeat(1300), images: Array.from({ length: 10 }, () => figureImage) };
+  const parsed = parseUnit([], [big], new Set());
+  assert.equal(parsed.figures?.[0].label.length, 80);
+  assert.equal(parsed.figures?.[0].images.length, 8);
+  assert.equal(parsed.figures?.[0].caption.length, 1200);
+});
+
+test("the Gemini output schema has no \"not\" keyword and no figures property", () => {
+  const json = JSON.stringify(BEGINNER_OUTPUT_SCHEMA);
+  assert.equal(json.includes('"not"'), false);
+  assert.equal("figures" in (BEGINNER_OUTPUT_SCHEMA.properties as object), false);
+  assert.equal("figureNotes" in (BEGINNER_OUTPUT_SCHEMA.properties as object), true);
+});
+
+test("figureImageAlt uses the label and caption, numbers panels, and stays short", () => {
+  const figure = { label: "Figure 1", caption: "The Transformer -\n model architecture." };
+  assert.equal(figureImageAlt(figure, 0, 1), "Figure 1: The Transformer - model architecture.");
+  assert.equal(figureImageAlt(figure, 1, 2), "Figure 1, panel 2 of 2: The Transformer - model architecture.");
+  assert.equal(figureImageAlt({ label: "Figure 3", caption: "  " }, 0, 1), "Figure 3");
+  const long = figureImageAlt({ label: "Figure 2", caption: "word ".repeat(100) }, 0, 1);
+  assert.ok(long.length <= 250, `alt is ${long.length} characters`);
+  assert.ok(long.endsWith("word…"));
+  assert.ok(long.startsWith("Figure 2: word word"));
+});
+
+test("LaTeX quotes whose backslashes the model left unescaped in JSON still match the section", () => {
+  // The section stores inline math as LaTeX. Gemini sometimes writes `\text` in JSON without escaping the backslash,
+  // so JSON.parse turns it into a tab plus "ext" (and `\nabla` into a line break plus "abla").
+  const mathSource = `${source} Instead of a single attention function with d_{\\text{model}}-dimensional keys, we project them. The gradient \\nabla f points uphill.`;
+  const mathQuote = "Instead of a single attention function with d_{\\text{model}}-dimensional keys, we project them.";
+  const gradientQuote = "The gradient \\nabla f points uphill.";
+  const unescaped = (value: string) => value.replaceAll("\\\\", "\\");
+  const raw = unescaped(JSON.stringify({ ...lesson, sourceEvidence: mathQuote, essentialTerms: [{ ...lesson.essentialTerms[0], sourceEvidence: gradientQuote }] }));
+  assert.equal(JSON.parse(raw).sourceEvidence.includes("\t"), true, "fixture reproduces the tab from an unescaped \\text");
+  const parsed = parseBeginnerLesson(raw, mathSource);
+  assert.equal(parsed.sourceEvidence, mathQuote);
+  assert.equal(parsed.essentialTerms[0].sourceEvidence, gradientQuote);
+  assert.match(BEGINNER_PROMPT, /copy any LaTeX in it character for character/);
+  // A quote that is simply not in the section still fails.
+  assert.throws(() => parseBeginnerLesson(unescaped(JSON.stringify({ ...lesson, sourceEvidence: "With d_{\\text{other}} keys we project nothing." })), mathSource));
+});
+
+test("a quote that starts with an unescaped LaTeX command is restored before whitespace is trimmed", () => {
+  const mathSource = `${source} \\text{where} the heads attend in parallel.`;
+  const leading = "\\text{where} the heads attend in parallel.";
+  const raw = JSON.stringify({ ...lesson, sourceEvidence: leading }).replaceAll("\\\\", "\\");
+  assert.equal(JSON.parse(raw).sourceEvidence.startsWith("\t"), true, "fixture starts the quote with a tab, as Gemini's unescaped \\text does");
+  assert.equal(parseBeginnerLesson(raw, mathSource).sourceEvidence, leading);
+});
+
+test("the prompt asks for quotes from ordinary sentences, never displayed equations", () => {
+  assert.match(BEGINNER_PROMPT, /never quote a displayed equation/);
+  assert.match(BEGINNER_PROMPT, /start the quote where its sentence starts/);
 });

@@ -778,6 +778,21 @@ The architecture, data model, contracts and full ticket cards are in [`docs/prop
   - It is derived only from the paper list and saved attempts: no AI calls, no extra paper loads, no migration.
 - **Acceptance:** meaningful tests, lint, typecheck, build, and manual checks in `docs/verification/T0088.md`.
 
+### T0089 — Figures in lessons
+
+- **Status:** VERIFY · **Branch:** `codex/t0089-lesson-figures` · **Depends on:** T0087.
+- **Design:** `docs/superpowers/specs/2026-11-29-lesson-figures-design.md`. The owner picked approach 1 on 2026-11-29: collect a section's figures when its lesson is generated and send the images in the same AI call.
+- **Allowed areas:** `src/lib/lesson-figures.ts`, `src/lib/lesson-figure-fetch.ts`, `src/lib/guide-request.ts`, `src/lib/section-outline.ts` (the `learningSectionMembers` extraction), `src/lib/beginner-lesson.ts`, `src/lib/generation-cache-identity.ts`, `src/lib/gemini.ts`, `src/lib/generation-cache-store.ts`, `src/lib/paper-workspaces-store.ts`, `src/components/lesson-figures.tsx` and its CSS module, `src/components/unit-lesson.tsx`, their tests, this ticket and `docs/verification/T0089.md`. A fixture README if one is added.
+- **Do not touch:** migrations, content flags, Research, PDF uploads, `parseArxivHtml`.
+- **Requirements:**
+  - For arXiv papers imported from arXiv's HTML, a unit lesson includes the section's figures: the image (hotlinked from arxiv.org, never stored), its label and caption, and a short model explanation grounded in the paper that saw the image.
+  - Only `figure.ltx_figure` counts; tables are excluded and nested panels belong to their parent figure. Image sources must resolve under `https://arxiv.org/html/<versionedId>/`.
+  - A figure belongs to a section by its saved title and occurrence, and a section also gets figures its text mentions. A unit shows at most 4 figures.
+  - Existing arXiv imports get figures the next time a lesson is generated. Still one AI call per lesson.
+  - A figure that fails to load degrades to its caption and never blocks the lesson. Older lessons still parse.
+- **Non-goals:** PDF uploads and arXiv LaTeX or PDF fallback imports, tables, figure questions in graded checks, figures in background topics, storing image files, the research workspace.
+- **Acceptance:** meaningful tests, lint, typecheck, build, and manual software and AI-quality checks in `docs/verification/T0089.md` (spec §9).
+
 ## Future work — Not MVP
 
 Do not implement without new tickets: paper recommendations, Semantic Scholar search, OpenAlex integration, vector similarity search and paper-scoped RAG outside Milestone 16 tickets, cross-paper RAG (allowed only through Milestone 16 Phase 6 tickets, which are written after Phase 3 completes), user mastery graphs, adaptive curricula, spaced repetition (T0036's single delayed re-check is the only authorized exception), social features, collaborative annotation, mobile applications, autonomous agents, fine-tuning, or citation graph visualization.

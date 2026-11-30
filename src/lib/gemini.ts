@@ -12,7 +12,8 @@ import { InvalidReaderAnswerError, parseReaderAnswer, READER_ANSWER_OUTPUT_SCHEM
 import { FIGURE_ANSWER_OUTPUT_SCHEMA, buildFigurePromptText, parseFigureAnswer, type FigureAnswer } from "./figure-questions";
 import { SectionGuideSchema, type SectionGuideRequest } from "./guides";
 import { InvalidPaperOrientationError, PAPER_ORIENTATION_OUTPUT_SCHEMA, orientationPrompt, parsePaperOrientation, type OrientationExcerpt, type PaperOrientation } from "./paper-orientation";
-import { BEGINNER_OUTPUT_SCHEMA, BEGINNER_PROMPT, parseBeginnerLesson, shuffleLessonChoices } from "./beginner-lesson";
+import { BEGINNER_OUTPUT_SCHEMA, parseGeneratedUnitLesson, shuffleLessonChoices } from "./beginner-lesson";
+import { buildGuideParts, explainedFigureIds, nextGuideAttempt, sendsImages, type GuideAttempt, type GuideFigureInput } from "./guide-request";
 import {
   InvalidSynthesisOutputError, SYNTHESIS_GRADE_OUTPUT_SCHEMA, SYNTHESIS_RUBRIC_OUTPUT_SCHEMA, SYNTHESIS_RUBRIC_VERSION,
   buildSynthesisGradingPrompt, buildSynthesisRubricPrompt, parseSynthesisGrade, parseSynthesisRubric, sourceRef,
@@ -28,6 +29,8 @@ const GEMINI_API_ROOT = "https://generativelanguage.googleapis.com/v1beta";
 const DEFAULT_GEMINI_MODEL = "gemini-3.1-flash-lite";
 const REQUEST_TIMEOUT_MS = 15_000;
 const QUESTION_GENERATION_RETRY_DELAYS_MS = [800, 1_600] as const;
+
+export { buildGuideParts, nextGuideAttempt, type GuideFigureInput };
 
 export function getGeminiModelId(): string {
   const model = process.env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL;
@@ -164,20 +167,15 @@ export async function generateSectionQuestions(section: SelectedSection, userId:
   }
 }
 
-export async function generateSectionGuide(section: SectionGuideRequest, userId: string) {
+export async function generateSectionGuide(section: SectionGuideRequest, userId: string, figures: GuideFigureInput | null = null) {
   const { apiKey, model } = getGeminiConfiguration();
   const generationUrl = `${GEMINI_API_ROOT}/models/${encodeURIComponent(model)}:generateContent`;
-  async function requestGuide(repair = false) {
+  async function requestGuide(mode: GuideAttempt) {
     const response = await callWithReservation(() => reserveAiCall(userId), () => fetch(generationUrl, {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
       body: JSON.stringify({
-        contents: [{ role: "user", parts: [{ text: [
-        BEGINNER_PROMPT,
-        ...(repair ? ["The previous result failed validation. Check exact quotes, that every vocabulary term is copied exactly as it is written in the section, distinct choices, lengths and suitability. Return the complete corrected lesson."] : []),
-        `Section title: ${section.title}`,
-        `Section content begins:\n${section.content}\nSection content ends.`,
-        ].join("\n\n") }] }],
+        contents: [{ role: "user", parts: buildGuideParts(section, figures, mode) }],
         generationConfig: { responseMimeType: "application/json", responseJsonSchema: BEGINNER_OUTPUT_SCHEMA, maxOutputTokens: 8000, temperature: 0.2 },
       }),
       cache: "no-store",
@@ -191,7 +189,8 @@ export async function generateSectionGuide(section: SectionGuideRequest, userId:
     const generatedText = getGeneratedText(payload);
     if (!generatedText) throw new GeminiInvalidResponseError();
     try {
-      const beginner = shuffleLessonChoices(parseBeginnerLesson(generatedText, section.content, true));
+      const unit = parseGeneratedUnitLesson(generatedText, section.content, figures?.figures ?? [], explainedFigureIds(figures, mode));
+      const beginner = shuffleLessonChoices(unit);
       return SectionGuideSchema.parse({
         objective: { text: beginner.mainIdea, sourceEvidence: beginner.sourceEvidence.slice(0, 320) },
         prerequisiteConcepts: [], keyIdeas: [], terminology: [], readingPrompts: [], beginner,
@@ -203,11 +202,13 @@ export async function generateSectionGuide(section: SectionGuideRequest, userId:
   }
 
   try {
-    return await requestGuide();
+    return await requestGuide("first");
   } catch (error: unknown) {
-    if (!(error instanceof GeminiInvalidResponseError)) throw error;
+    // At most one more reserved call: a repair, or a retry without images after the provider rejected one.
+    const next = nextGuideAttempt(error, "first", sendsImages(figures, "first"));
+    if (!next) throw error;
+    return requestGuide(next);
   }
-  return requestGuide(true);
 }
 
 export async function answerReaderQuestion(

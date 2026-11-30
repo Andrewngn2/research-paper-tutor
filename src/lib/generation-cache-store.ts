@@ -1,8 +1,12 @@
 import "server-only";
 import { z } from "zod";
 import { createSupabaseAdminClient } from "./supabase-admin";
-import { loadOwnedPaperSection } from "./paper-workspaces-store";
-import { generateSectionGuide, generateSectionQuestions, getGeminiModelId } from "./gemini";
+import { loadOwnedPaperForLesson, loadOwnedPaperSection } from "./paper-workspaces-store";
+import { generateSectionGuide, generateSectionQuestions, getGeminiModelId, type GuideFigureInput } from "./gemini";
+import { createArxivDownloader } from "./ingestion/arxiv-fetch";
+import { withArxivRequestLease } from "./arxiv-request-gate";
+import { collectLessonFigures } from "./lesson-figure-fetch";
+import type { FigureSectionMember } from "./lesson-figures";
 import {
   GenerationArtifactSchema, GenerationCacheError, persistGeneratedContent, runCachedGeneration,
   type GeneratedContent, type GenerationArtifact, type GenerationClaim, type GenerationHistory,
@@ -55,8 +59,14 @@ export async function getSavedGenerationHistory(
   return { artifacts, nextBeforeVersion: rows.length > 50 ? artifacts[artifacts.length - 1].version : null };
 }
 
+/** A new lesson's figures from the paper's arXiv HTML; none for other papers. Never throws. */
+async function lessonFigures(versionedId: string | null, members: FigureSectionMember[]): Promise<GuideFigureInput | null> {
+  if (!versionedId) return null;
+  return collectLessonFigures({ versionedId, members }, { download: createArxivDownloader({ gate: withArxivRequestLease }) });
+}
+
 export async function getOrGenerateSavedArtifact(userId: string, kind: GenerationKind, request: GenerationRequest) {
-  const section = await loadOwnedPaperSection(userId, request.paperId, request.sectionId);
+  const { section, versionedId, members } = await loadOwnedPaperForLesson(userId, request.paperId, request.sectionId);
   if (kind === "guide" && section.content.trim().length < 80) {
     throw new GenerationCacheError("SECTION_NOT_SUITABLE", "This passage is too short for a useful lesson. Read the original text or choose a more substantive section; no AI allowance was used.", 422);
   }
@@ -95,7 +105,10 @@ export async function getOrGenerateSavedArtifact(userId: string, kind: Generatio
       if (claimed.data.status === "ready") return { status: "ready", artifact: artifactFromRow(claimed.data.row) };
       return claimed.data;
     },
-    generate: () => kind === "guide" ? generateSectionGuide(section, userId) : generateSectionQuestions(section, userId),
+    // Runs only after a fresh claim, so a cached lesson never fetches figures; the figures are collected before the AI call is reserved.
+    generate: async () => kind === "guide"
+      ? generateSectionGuide(section, userId, await lessonFigures(versionedId, members))
+      : generateSectionQuestions(section, userId),
     complete: save,
     recovery,
     fail: async (artifactId, leaseToken) => {

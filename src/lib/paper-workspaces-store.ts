@@ -15,6 +15,7 @@ import { WorkspaceError } from "./paper-workspaces-http";
 import { originalPdfPath as pdfPath } from "./paper-deletion";
 import { withPlainSectionTitles } from "./paper-display";
 import { resolveLearningSection } from "./section-outline";
+import { lessonMembers, lessonVersionedId, type FigureSectionMember } from "./lesson-figures";
 import { SynthesisRecheckSchema } from "./synthesis";
 import { preserveClosedRecheck, summarizeRecheck } from "./synthesis-recheck";
 
@@ -75,14 +76,24 @@ export async function loadOwnedPaper(userId: string, paperId: string): Promise<P
   return workspaceFromRow(data);
 }
 
-export async function loadOwnedPaperSection(userId: string, paperId: string, sectionId: string): Promise<SelectedSection> {
-  const paper = await loadOwnedPaper(userId, paperId);
+function resolveOwnedSection(paper: PaperWorkspace, sectionId: string): SelectedSection {
   // Merged outline sections are derived from the saved sections, so they need no stored copy.
   const section = resolveLearningSection(paper.sections, sectionId);
   if (!section) throw new WorkspaceError("SECTION_NOT_FOUND", "This section is not part of the saved paper.", 404);
   const parsed = SelectedSectionSchema.safeParse(section);
   if (!parsed.success) throw new WorkspaceError("INVALID_SECTION", "This section is empty or too long to generate learning material.", 400);
   return parsed.data;
+}
+
+export async function loadOwnedPaperSection(userId: string, paperId: string, sectionId: string): Promise<SelectedSection> {
+  return resolveOwnedSection(await loadOwnedPaper(userId, paperId), sectionId);
+}
+
+/** A section with what its lesson needs to find figures: the arXiv HTML version id, if any, and the saved sections it spans. */
+export async function loadOwnedPaperForLesson(userId: string, paperId: string, sectionId: string): Promise<{ section: SelectedSection; versionedId: string | null; members: FigureSectionMember[] }> {
+  const paper = await loadOwnedPaper(userId, paperId);
+  const section = resolveOwnedSection(paper, sectionId);
+  return { section, versionedId: lessonVersionedId(paper.metadata), members: lessonMembers(paper.sections, sectionId) };
 }
 
 export async function createPaperWorkspace(userId: string, input: unknown, imported?: ResearchPaper) {
