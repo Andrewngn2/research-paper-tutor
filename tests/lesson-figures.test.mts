@@ -6,6 +6,8 @@ import {
   MAX_LESSON_FIGURES, extractArxivFigures, figuresForSection, savedSectionTitle, sectionOccurrences,
   type ArxivFigure,
 } from "../src/lib/lesson-figures.ts";
+import { withPlainSectionTitles } from "../src/lib/paper-display.ts";
+import { plainTitle } from "../src/lib/math-segments.ts";
 import { normalizeResearchPaper } from "../src/lib/research-paper.ts";
 
 const ID = "2609.00693v1";
@@ -73,6 +75,31 @@ test("unsafe image sources are dropped", () => {
   assert.deepEqual(figures[0].images.map((i) => i.src), [`${BASE}ok.png`]);
 });
 
+test("protocol-relative, encoded traversal and uppercase image sources", () => {
+  const html = page(`<h2>S</h2>
+    ${fig("F1", "Figure 1", "protocol-relative", ["//evil.example/x.png", `//evil.example/html/${ID}/x.png`])}
+    ${fig("F2", "Figure 2", "encoded traversal", [`${ID}/%2e%2e/2609.99999v1/x.png`, `${ID}/%2E%2E/%2e%2e/x.png`, `https://arxiv.org/html/${ID}/%2e%2e/x.png`])}
+    ${fig("F3", "Figure 3", "uppercase", [`HTTPS://ARXIV.ORG/html/${ID}/x.png`])}`);
+  const figures = extractArxivFigures(html, ID);
+  assert.deepEqual(figures.map((f) => f.figureId), ["F3"]);
+  assert.deepEqual(figures[0].images.map((i) => i.src), [`${BASE}x.png`]);
+});
+
+test("bad or duplicate figure ids are normalized", () => {
+  const noId = `<figure class="ltx_figure"><img class="ltx_graphics" src="${ID}/n.png"><figcaption><span class="ltx_tag">Figure 5: </span>no id</figcaption></figure>`;
+  const html = page(`<h2>S</h2>
+    ${fig("has space", "Figure 1", "a", [`${ID}/1.png`])}
+    ${fig("x".repeat(81), "Figure 2", "b", [`${ID}/2.png`])}
+    ${fig("S1.F3", "Figure 3", "c", [`${ID}/3.png`])}
+    ${fig("S1.F3", "Figure 4", "d", [`${ID}/4.png`])}
+    ${noId}
+    ${fig("x".repeat(80), "Figure 6", "f", [`${ID}/6.png`])}`);
+  const figures = extractArxivFigures(html, ID);
+  assert.deepEqual(figures.map((f) => [f.figureId, f.label]), [
+    ["figure-1", "Figure 1"], ["figure-2", "Figure 2"], ["S1.F3", "Figure 3"], ["figure-4", "Figure 5"], ["x".repeat(80), "Figure 6"],
+  ]);
+});
+
 test("figures match saved titles after plainTitle and the 200-character cut", () => {
   const long = `Long ${"word ".repeat(60)}heading`;
   const html = page(`<h2>Model $\\mu$ results</h2>${fig("F1", "Figure 1", "a", [`${ID}/1.png`])}
@@ -87,6 +114,16 @@ test("figures match saved titles after plainTitle and the 200-character cut", ()
     [{ title: "Model $\\mu$ results", content: "x" }, { title: long, content: "y" }],
   );
   assert.deepEqual(saved.sections.map((s) => s.title), figures.map((f) => f.sectionTitle));
+  // Lesson members carry titles after withPlainSectionTitles, for new imports and for older ones that saved the raw heading.
+  assert.deepEqual(withPlainSectionTitles(saved.sections).map((s) => s.title), figures.map((f) => f.sectionTitle));
+  const oldSaved = ["Model $\\mu$ results", long.trim().slice(0, 200)].map((title) => ({ title }));
+  assert.deepEqual(withPlainSectionTitles(oldSaved).map((s) => s.title), figures.map((f) => f.sectionTitle));
+  // A heading that plainTitle empties keeps its source title, as withPlainSectionTitles does; an empty one is "Full text".
+  assert.equal(plainTitle("\\quad"), "");
+  assert.equal(savedSectionTitle("\\quad"), "\\quad");
+  assert.equal(savedSectionTitle("\\quad"), withPlainSectionTitles([{ title: "\\quad" }])[0].title);
+  const [quad] = extractArxivFigures(page(`<h2><math alttext="\\quad"></math></h2>${fig("F1", "Figure 1", "a", [`${ID}/1.png`])}`), ID);
+  assert.equal(quad.sectionTitle, "\\quad");
   assert.equal(savedSectionTitle("   "), "Full text");
 });
 
@@ -115,6 +152,21 @@ test("a section also gets figures it mentions", () => {
   }
   const only21 = [{ title: "Intro", occurrence: 0, content: "See Figure 21." }];
   assert.deepEqual(figuresForSection([stubFigure("Figure 2", "Other"), stubFigure("Figure 21", "Other")], only21).map((f) => f.label), ["Figure 21"]);
+  // Short and plural forms, the first number of a list, and a trailing panel letter.
+  for (const text of ["see Fig. 2 here", "see fig.\u00a02.", "see Fig 2", "see Figs. 2 and 3", "see Figures 2 and 3", "see Figure 2a", "see Fig. 2(b)", "(Fig. 2b)", "see Figures 2–4"]) {
+    assert.deepEqual(figuresForSection(spaced, [{ title: "Intro", occurrence: 0, content: text }]).map((f) => f.label), ["Figure 2"], text);
+  }
+  for (const text of ["see Fig. 21", "see Figure 21a", "see Figs. 21 and 3", "see Fig. 2ab", "see Configure 2", "see Figure 12"]) {
+    assert.deepEqual(figuresForSection(spaced, [{ title: "Intro", occurrence: 0, content: text }]), [], text);
+  }
+});
+
+test("a figure without a numbered label is never matched by mention", () => {
+  const unnumbered = stubFigure("Figure", "Other");
+  const members = [{ title: "Intro", occurrence: 0, content: "This figure shows the Figure we describe." }];
+  assert.deepEqual(figuresForSection([unnumbered], members), []);
+  // It is still placed in its own section.
+  assert.deepEqual(figuresForSection([unnumbered], [{ title: "Other", occurrence: 0, content: "" }]).map((f) => f.label), ["Figure"]);
 });
 
 test("merged units combine members, capped at 4", () => {

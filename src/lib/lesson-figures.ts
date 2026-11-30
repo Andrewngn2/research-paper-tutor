@@ -5,6 +5,7 @@ import { learningSectionMembers, type OutlineSourceSection } from "./section-out
 /** A unit shows at most this many figures. */
 export const MAX_LESSON_FIGURES = 4;
 const MAX_CAPTION = 1200;
+const FIGURE_ID = /^[\w.:-]{1,80}$/;
 const ARXIV_HTML_BASE = "https://arxiv.org/html/";
 
 export type ArxivFigureImage = { src: string; width: number | null; height: number | null };
@@ -20,10 +21,13 @@ export type FigureSectionMember = { title: string; occurrence: number; content: 
 
 const compact = (value: string) => value.replace(/\s+/g, " ").trim();
 
-/** The title a saved section would carry for this raw heading: compacted, trimmed, cut to 200, then plainTitle, cut to 200, or "Full text". */
+/**
+ * The title a lesson member carries for this raw heading: compacted, cut to 200 or "Full text" when empty, as saved
+ * sections do, then plainTitle cut to 200, keeping the source title when plainTitle empties it, as withPlainSectionTitles does.
+ */
 export function savedSectionTitle(rawHeading: string): string {
-  const heading = compact(rawHeading).slice(0, 200);
-  return plainTitle(heading).slice(0, 200) || "Full text";
+  const heading = compact(rawHeading).slice(0, 200) || "Full text";
+  return plainTitle(heading).slice(0, 200) || heading;
 }
 
 /** Occurrence of each saved section's title, counted in saved section order. */
@@ -84,6 +88,7 @@ export function extractArxivFigures(html: string, versionedId: string): ArxivFig
   type Pending = Omit<ArxivFigure, "sectionOccurrence"> & { section: Section };
   const sections: Section[] = [{ title: "Front matter", hasContent: false }];
   const pending: Pending[] = [];
+  const ids = new Set<string>();
   const nodes = root.contents();
   function visit(node: (typeof nodes)[number], insideFigure: boolean) {
     const current = sections[sections.length - 1];
@@ -100,7 +105,11 @@ export function extractArxivFigures(html: string, versionedId: string): ArxivFig
     if (node.name === "td" || node.name === "th") current.hasContent = true;
     if (node.name === "figure" && !insideFigure && $(node).hasClass("ltx_figure")) {
       const figure = readFigure(node, current, pending.length);
-      if (figure) { pending.push(figure); current.hasContent = true; }
+      if (figure) {
+        current.hasContent = true;
+        // A later figure that repeats an earlier id is dropped, so ids stay unique within a lesson.
+        if (!ids.has(figure.figureId)) { ids.add(figure.figureId); pending.push(figure); }
+      }
     }
     for (const child of node.children) visit(child, insideFigure || node.name === "figure");
   }
@@ -118,7 +127,8 @@ export function extractArxivFigures(html: string, versionedId: string): ArxivFig
     const caption = found.clone();
     const label = compact(caption.find(".ltx_tag").first().text()).replace(/:$/, "").trim() || "Figure";
     caption.find(".ltx_tag").remove();
-    return { figureId: element.attr("id") ?? `figure-${index + 1}`, label, caption: compact(caption.text()).slice(0, MAX_CAPTION), images, sectionTitle: section.title, section };
+    const id = element.attr("id");
+    return { figureId: id && FIGURE_ID.test(id) ? id : `figure-${index + 1}`, label, caption: compact(caption.text()).slice(0, MAX_CAPTION), images, sectionTitle: section.title, section };
   }
   nodes.each((_, node) => visit(node, false));
 
@@ -136,8 +146,22 @@ export function extractArxivFigures(html: string, versionedId: string): ArxivFig
 const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /**
+ * How the text mentions a numbered label, or null for a label without a number ("Figure"), which would match the
+ * plain word. "Figure N" also matches "Fig. N", "Figs. N" and "Figures N" (the first number of a list) and a trailing
+ * panel letter ("Figure 2a", "Fig. 2(b)"); "Figure 21" never matches Figure 2.
+ */
+function mentionPattern(label: string): RegExp | null {
+  if (!/\d/.test(label)) return null;
+  const figure = /^Figure\s+(\S+)$/i.exec(label);
+  const body = figure
+    ? `(?:Figures?|Figs?\\.?)\\s*${escapeRegExp(figure[1])}(?:\\p{L}|\\(\\p{L}\\))?`
+    : label.split(/\s+/).map(escapeRegExp).join("\\s+");
+  return new RegExp(`(?<![\\p{L}\\p{N}_])${body}(?![\\p{L}\\p{N}_])`, "iu");
+}
+
+/**
  * The figures for one unit: those placed in its sections (document order), then those its text mentions by label
- * (order of first mention), without duplicates and at most MAX_LESSON_FIGURES.
+ * (order of first mention, numbered labels only), without duplicates and at most MAX_LESSON_FIGURES.
  */
 export function figuresForSection(figures: readonly ArxivFigure[], members: readonly FigureSectionMember[]): ArxivFigure[] {
   const placed = figures.filter((figure) => members.some((member) => member.title === figure.sectionTitle && member.occurrence === figure.sectionOccurrence));
@@ -145,7 +169,7 @@ export function figuresForSection(figures: readonly ArxivFigure[], members: read
   const mentioned = figures
     .filter((figure) => !placed.includes(figure))
     .flatMap((figure) => {
-      const match = new RegExp(`(?<![\\p{L}\\p{N}_])${figure.label.split(/\s+/).map(escapeRegExp).join("\\s+")}(?![\\p{L}\\p{N}_])`, "iu").exec(text);
+      const match = mentionPattern(figure.label)?.exec(text);
       return match ? [{ figure, at: match.index }] : [];
     })
     .sort((a, b) => a.at - b.at)
