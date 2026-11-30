@@ -92,6 +92,7 @@ test("repair and no-images modes say no images are attached", () => {
 test("the prompt tells the model which figures to explain and how to name them", () => {
   assert.match(BEGINNER_PROMPT, /only for a figure marked "\(image attached\)"/);
   assert.match(BEGINNER_PROMPT, /figureId is the id inside the square brackets, without the brackets/);
+  assert.match(BEGINNER_PROMPT, /Return figureNotes=\[\] when no figure has an image attached\./);
 });
 
 test("only figures whose image is sent may be explained", () => {
