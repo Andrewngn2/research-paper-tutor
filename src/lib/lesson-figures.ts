@@ -1,5 +1,6 @@
 import { load } from "cheerio";
 import { plainTitle } from "./math-segments.ts";
+import { learningSectionMembers, type OutlineSourceSection } from "./section-outline.ts";
 
 /** A unit shows at most this many figures. */
 export const MAX_LESSON_FIGURES = 4;
@@ -35,6 +36,18 @@ export function sectionOccurrences(sections: readonly { id: string; title: strin
     seen.set(section.title, count + 1);
   }
   return result;
+}
+
+/** The unit's saved sections as figure-matching members: one for a saved id, the order range for a merged id. */
+export function lessonMembers(sections: readonly OutlineSourceSection[], sectionId: string): FigureSectionMember[] {
+  const occurrences = sectionOccurrences(sections);
+  return (learningSectionMembers(sections, sectionId) ?? []).map(({ id, title, content }) => ({ title, occurrence: occurrences.get(id) ?? 0, content }));
+}
+
+/** The arXiv version id whose HTML holds a paper's figures, or null when the paper was not read from arXiv HTML. */
+export function lessonVersionedId(metadata: { extractionMethod?: string; arxivId?: string; version?: string } | undefined): string | null {
+  if (metadata?.extractionMethod !== "arxiv_html" || !metadata.arxivId || !metadata.version) return null;
+  return `${metadata.arxivId}${metadata.version}`;
 }
 
 function dimension(value: string | undefined): number | null {
