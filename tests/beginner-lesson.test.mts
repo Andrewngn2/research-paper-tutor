@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { BEGINNER_OUTPUT_SCHEMA, BeginnerLessonSchema, BeginnerProgressSchema, backgroundHandled, emptyBeginnerProgress, parseBeginnerLesson, parseGeneratedUnitLesson, LessonFigureSchema, versionedIdFromSrc, figureImageAlt, recordBackgroundChoice, recordChoice, requestLessonHelp, finishLesson, choiceOutcome, explainedIndependently, isHelpRequest, shuffleLessonChoices } from "../src/lib/beginner-lesson.ts";
+import { BEGINNER_OUTPUT_SCHEMA, BEGINNER_PROMPT, BeginnerLessonSchema, BeginnerProgressSchema, backgroundHandled, emptyBeginnerProgress, parseBeginnerLesson, parseGeneratedUnitLesson, LessonFigureSchema, versionedIdFromSrc, figureImageAlt, recordBackgroundChoice, recordChoice, requestLessonHelp, finishLesson, choiceOutcome, explainedIndependently, isHelpRequest, shuffleLessonChoices } from "../src/lib/beginner-lesson.ts";
 import { SectionProgressSchema, emptySectionProgress } from "../src/lib/paper-workspaces.ts";
 import { SectionGuideSchema } from "../src/lib/guides.ts";
 import { GenerationArtifactSchema } from "../src/lib/generation-cache.ts";
@@ -262,4 +262,34 @@ test("figureImageAlt uses the label and caption, numbers panels, and stays short
   assert.ok(long.length <= 250, `alt is ${long.length} characters`);
   assert.ok(long.endsWith("word…"));
   assert.ok(long.startsWith("Figure 2: word word"));
+});
+
+test("LaTeX quotes whose backslashes the model left unescaped in JSON still match the section", () => {
+  // The section stores inline math as LaTeX. Gemini sometimes writes `\text` in JSON without escaping the backslash,
+  // so JSON.parse turns it into a tab plus "ext" (and `\nabla` into a line break plus "abla").
+  const mathSource = `${source} Instead of a single attention function with d_{\\text{model}}-dimensional keys, we project them. The gradient \\nabla f points uphill.`;
+  const mathQuote = "Instead of a single attention function with d_{\\text{model}}-dimensional keys, we project them.";
+  const gradientQuote = "The gradient \\nabla f points uphill.";
+  const unescaped = (value: string) => value.replaceAll("\\\\", "\\");
+  const raw = unescaped(JSON.stringify({ ...lesson, sourceEvidence: mathQuote, essentialTerms: [{ ...lesson.essentialTerms[0], sourceEvidence: gradientQuote }] }));
+  assert.equal(JSON.parse(raw).sourceEvidence.includes("\t"), true, "fixture reproduces the tab from an unescaped \\text");
+  const parsed = parseBeginnerLesson(raw, mathSource);
+  assert.equal(parsed.sourceEvidence, mathQuote);
+  assert.equal(parsed.essentialTerms[0].sourceEvidence, gradientQuote);
+  assert.match(BEGINNER_PROMPT, /copy any LaTeX in it character for character/);
+  // A quote that is simply not in the section still fails.
+  assert.throws(() => parseBeginnerLesson(unescaped(JSON.stringify({ ...lesson, sourceEvidence: "With d_{\\text{other}} keys we project nothing." })), mathSource));
+});
+
+test("a quote that starts with an unescaped LaTeX command is restored before whitespace is trimmed", () => {
+  const mathSource = `${source} \\text{where} the heads attend in parallel.`;
+  const leading = "\\text{where} the heads attend in parallel.";
+  const raw = JSON.stringify({ ...lesson, sourceEvidence: leading }).replaceAll("\\\\", "\\");
+  assert.equal(JSON.parse(raw).sourceEvidence.startsWith("\t"), true, "fixture starts the quote with a tab, as Gemini's unescaped \\text does");
+  assert.equal(parseBeginnerLesson(raw, mathSource).sourceEvidence, leading);
+});
+
+test("the prompt asks for quotes from ordinary sentences, never displayed equations", () => {
+  assert.match(BEGINNER_PROMPT, /never quote a displayed equation/);
+  assert.match(BEGINNER_PROMPT, /start the quote where its sentence starts/);
 });
