@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { BeginnerLessonSchema, BeginnerProgressSchema, backgroundHandled, emptyBeginnerProgress, parseBeginnerLesson, recordBackgroundChoice, recordChoice, requestLessonHelp, finishLesson, choiceOutcome, explainedIndependently, isHelpRequest, shuffleLessonChoices } from "../src/lib/beginner-lesson.ts";
+import { BeginnerLessonSchema, BeginnerProgressSchema, backgroundHandled, emptyBeginnerProgress, parseBeginnerLesson, parseGeneratedUnitLesson, LessonFigureSchema, versionedIdFromSrc, recordBackgroundChoice, recordChoice, requestLessonHelp, finishLesson, choiceOutcome, explainedIndependently, isHelpRequest, shuffleLessonChoices } from "../src/lib/beginner-lesson.ts";
 import { SectionProgressSchema, emptySectionProgress } from "../src/lib/paper-workspaces.ts";
 import { SectionGuideSchema } from "../src/lib/guides.ts";
 import { GenerationArtifactSchema } from "../src/lib/generation-cache.ts";
-import { generationFingerprint } from "../src/lib/generation-cache-identity.ts";
+import { GENERATION_VERSIONS, generationFingerprint } from "../src/lib/generation-cache-identity.ts";
 
 const source = "The researchers tested water filters. The filter removed sand from water. The study did not test whether the water was safe to drink.";
 const quote = "The filter removed sand from water.";
@@ -158,4 +158,67 @@ test("progress saved before T0086 parses without reachedRecap", () => {
   assert.equal(BeginnerProgressSchema.parse(legacy).reachedRecap, undefined);
   assert.equal(BeginnerProgressSchema.parse({ ...legacy, reachedRecap: true }).reachedRecap, true);
   assert.equal(BeginnerProgressSchema.safeParse({ ...legacy, reachedRecap: false }).success, false);
+});
+
+const figureImage = { src: "https://arxiv.org/html/2609.00693v1/x1.png", width: 600, height: 400 };
+const sentFigures = [
+  { figureId: "S1.F1", label: "Figure 1", caption: "Sand removed by the filter over time in the lab.", images: [figureImage] },
+  { figureId: "S1.F2", label: "Figure 2", caption: "Water clarity before and after filtering.", images: [figureImage] },
+];
+const unitLesson = { ...lesson, version: 2, help: null, questions: [], writing: null, backgroundTopics: [] };
+const note = (figureId: string, sourceEvidence: string) => ({ figureId, explanation: "The plot shows sand falling as the filter runs.", lookFor: "Where the line drops", sourceEvidence });
+const parseUnit = (figureNotes: unknown[], figures = sentFigures, explained = new Set(["S1.F1", "S1.F2"])) =>
+  parseGeneratedUnitLesson(JSON.stringify({ ...unitLesson, figureNotes }), source, figures, explained);
+
+test("lessons without figures still parse", () => {
+  assert.equal(BeginnerLessonSchema.safeParse(unitLesson).success, true);
+  assert.ok(parseBeginnerLesson(JSON.stringify(unitLesson), source, true));
+  const parsed = parseUnit([], []);
+  assert.equal("figures" in parsed, false);
+  assert.equal("figureNotes" in parsed, false);
+});
+
+test("figure notes attach to the figures that were sent", () => {
+  const parsed = parseUnit([note("S1.F1", quote), note("S1.F2", "Water clarity before and after filtering.")]);
+  assert.equal(parsed.figures?.length, 2);
+  assert.equal(parsed.figures?.[0].explanation, "The plot shows sand falling as the filter runs.");
+  assert.equal(parsed.figures?.[1].sourceEvidence, "Water clarity before and after filtering.");
+  assert.equal(parsed.figures?.[0].caption, sentFigures[0].caption);
+  assert.equal("figureNotes" in parsed, false);
+  assert.ok(BeginnerLessonSchema.safeParse(parsed).success);
+});
+
+test("invalid figure notes are dropped, not fatal", () => {
+  const unknown = parseUnit([note("S9.F9", quote)]);
+  assert.deepEqual(unknown.figures?.map((f) => f.explanation), [null, null]);
+  const duplicate = parseUnit([note("S1.F1", quote), { ...note("S1.F1", quote), explanation: "A second, different explanation of the plot." }]);
+  assert.equal(duplicate.figures?.[0].explanation, "The plot shows sand falling as the filter runs.");
+  const invented = parseUnit([note("S1.F1", "The filter removed all the bacteria."), note("S1.F2", quote)]);
+  assert.equal(invented.figures?.[0].explanation, null);
+  assert.equal(invented.figures?.[0].lookFor, null);
+  assert.equal(invented.figures?.[0].sourceEvidence, null);
+  assert.equal(invented.figures?.[1].explanation !== null, true);
+  const captionOnly = parseUnit([note("S1.F1", quote), note("S1.F2", quote)], sentFigures, new Set(["S1.F1"]));
+  assert.equal(captionOnly.figures?.[0].explanation !== null, true);
+  assert.equal(captionOnly.figures?.[1].explanation, null);
+  assert.equal(captionOnly.figures?.[1].caption, sentFigures[1].caption);
+});
+
+test("a figure image source outside arXiv HTML is rejected by the schema", () => {
+  const figure = { figureId: "F1", label: "Figure 1", caption: "", explanation: null, lookFor: null, sourceEvidence: null };
+  assert.equal(LessonFigureSchema.safeParse({ ...figure, images: [figureImage] }).success, true);
+  assert.equal(LessonFigureSchema.safeParse({ ...figure, images: [{ ...figureImage, src: "https://example.com/html/x1.png" }] }).success, false);
+  assert.equal(LessonFigureSchema.safeParse({ ...figure, images: [{ ...figureImage, src: "javascript:alert(1)" }] }).success, false);
+});
+
+test("versionedIdFromSrc reads the arXiv id from an image source", () => {
+  assert.equal(versionedIdFromSrc("https://arxiv.org/html/2609.00693v1/x1.png"), "2609.00693v1");
+  assert.equal(versionedIdFromSrc("https://example.com/html/2609.00693v1/x1.png"), null);
+  assert.equal(versionedIdFromSrc("https://arxiv.org/abs/2609.00693v1"), null);
+  assert.equal(versionedIdFromSrc("not a url"), null);
+});
+
+test("the generation version is guide-5-figures", () => {
+  assert.equal(GENERATION_VERSIONS.guide.promptVersion, "guide-5-figures");
+  assert.equal(GENERATION_VERSIONS.guide.schemaVersion, "guide-5-figures");
 });
