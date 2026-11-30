@@ -109,6 +109,10 @@ test("a section also gets figures it mentions", () => {
   const figures = [stubFigure("Figure 1", "Intro"), stubFigure("Figure 2", "Other"), stubFigure("Figure 21", "Other")];
   const members = [{ title: "Intro", occurrence: 0, content: "As shown in figure 2, we ..." }];
   assert.deepEqual(figuresForSection(figures, members).map((f) => f.label), ["Figure 1", "Figure 2"]);
+  const spaced = [stubFigure("Figure 2", "Other")];
+  for (const text of ["see Figure\u00a02 here", "see Figure\n2 here", "see FIGURE  2."]) {
+    assert.deepEqual(figuresForSection(spaced, [{ title: "Intro", occurrence: 0, content: text }]).map((f) => f.label), ["Figure 2"], text);
+  }
   const only21 = [{ title: "Intro", occurrence: 0, content: "See Figure 21." }];
   assert.deepEqual(figuresForSection([stubFigure("Figure 2", "Other"), stubFigure("Figure 21", "Other")], only21).map((f) => f.label), ["Figure 21"]);
 });
@@ -126,4 +130,20 @@ test("sectionOccurrences counts in saved order", () => {
     { id: "a", title: "Results" }, { id: "b", title: "Method" }, { id: "c", title: "Results" }, { id: "d", title: "Results" },
   ]);
   assert.deepEqual([...map], [["a", 0], ["b", 0], ["c", 1], ["d", 2]]);
+});
+
+test("an empty heading with a repeated title does not shift occurrences", () => {
+  const html = page(`<h2>Results</h2><h2>Method</h2><p>Text.</p>
+    <h2>Results</h2>${fig("F1", "Figure 1", "a", [`${ID}/1.png`])}`);
+  const figures = extractArxivFigures(html, ID);
+  assert.deepEqual(figures.map((f) => [f.sectionTitle, f.sectionOccurrence]), [["Results", 0]]);
+});
+
+test("a multi-panel figure uses its own caption, not a panel's", () => {
+  const panel = (id: string, tag: string) => `<figure class="ltx_figure ltx_figure_panel" id="${id}"><img class="ltx_graphics" src="${ID}/${id}.png"><figcaption><span class="ltx_tag">${tag} </span>panel text</figcaption></figure>`;
+  const html = page(`<h2>S</h2><figure class="ltx_figure" id="F3">${panel("a", "(a)")}${panel("b", "(b)")}<figcaption><span class="ltx_tag">Figure 3: </span>Parent caption</figcaption></figure>`);
+  const [figure] = extractArxivFigures(html, ID);
+  assert.equal(figure.label, "Figure 3");
+  assert.equal(figure.caption, "Parent caption");
+  assert.equal(figure.images.length, 2);
 });
