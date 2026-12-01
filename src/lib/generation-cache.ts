@@ -36,6 +36,24 @@ export const GenerationResponseSchema = z.object({ artifact: GenerationArtifactS
 export const GenerationHistorySchema = z.object({ artifacts: z.array(GenerationArtifactSchema), nextBeforeVersion: z.number().int().positive().nullable() }).strict();
 export type GenerationHistory = z.infer<typeof GenerationHistorySchema>;
 
+/** Sections shorter than this get no lesson or questions: there is too little to teach (no AI call is made). */
+export const MIN_TEACHABLE_SECTION_LENGTH = 80;
+
+/**
+ * Why a section gets no generated material of this kind, or null (T0103, F159). Lessons and questions share the length
+ * rule. Questions also follow the unit's latest saved lesson: when that lesson found nothing to teach (front matter, a
+ * title and author block), graded questions about it would teach nothing either. Asking for a new lesson stays allowed.
+ */
+export function unsuitableSectionReason(kind: GenerationKind, content: string, latestLesson: { suitable: boolean } | null): string | null {
+  if (content.trim().length < MIN_TEACHABLE_SECTION_LENGTH) {
+    return `This passage is too short for a useful ${kind === "guide" ? "lesson" : "checkpoint"}. Read the original text or choose a more substantive section; no AI allowance was used.`;
+  }
+  if (kind === "questions" && latestLesson?.suitable === false) {
+    return "This section's lesson found nothing to practice, so it has no checkpoint. Read the original text or choose another section; no AI allowance was used.";
+  }
+  return null;
+}
+
 export class GenerationCacheError extends Error {
   readonly code: string;
   readonly status: number;

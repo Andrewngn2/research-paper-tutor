@@ -160,20 +160,25 @@ function groundLesson(lesson: BeginnerLesson, source: string): BeginnerLesson {
     if (found === null) throw new Error("Lesson evidence is not present in the section.");
     return found;
   };
-  const groundTerm = (term: BeginnerLesson["essentialTerms"][number]) => ({ ...term, sourceEvidence: ground(term.sourceEvidence) });
+  const lowerSource = source.toLowerCase();
+  // A term that is not in the section, or whose quote is not, is dropped rather than failing the whole lesson (T0103, F158).
+  const groundTerms = (terms: BeginnerLesson["essentialTerms"]) => terms.flatMap((term) => {
+    const quote = groundedQuote(source, term.sourceEvidence);
+    return quote !== null && groundedQuote(lowerSource, term.term.toLowerCase()) !== null ? [{ ...term, sourceEvidence: quote }] : [];
+  });
   const groundChoice = (choice: BeginnerChoice) => ({ ...choice, sourceEvidence: ground(choice.sourceEvidence) });
   const grounded: BeginnerLesson = {
     ...lesson,
     sourceEvidence: ground(lesson.sourceEvidence),
-    essentialTerms: lesson.essentialTerms.map(groundTerm),
-    moreTerms: lesson.moreTerms.map(groundTerm),
+    essentialTerms: groundTerms(lesson.essentialTerms),
+    moreTerms: groundTerms(lesson.moreTerms),
     questions: lesson.questions.map(groundChoice),
     help: lesson.help && { ...lesson.help, check: groundChoice(lesson.help.check) },
     writing: lesson.writing && { ...lesson.writing, sourceEvidence: ground(lesson.writing.sourceEvidence) },
     ...(lesson.backgroundTopics ? { backgroundTopics: lesson.backgroundTopics.map((topic) => ({ ...topic, neededFor: ground(topic.neededFor), precheck: groundChoice(topic.precheck), aftercheck: groundChoice(topic.aftercheck) })) } : {}),
   };
-  const lowerSource = source.toLowerCase();
-  if ([...grounded.essentialTerms, ...grounded.moreTerms].some((t) => groundedQuote(lowerSource, t.term.toLowerCase()) === null)) throw new Error("Vocabulary must occur in the section.");
+  // Zero essential terms is a valid choice; losing every one the model offered means the lesson's vocabulary is unusable.
+  if (lesson.essentialTerms.length > 0 && grounded.essentialTerms.length === 0) throw new Error("Vocabulary must occur in the section.");
   return grounded;
 }
 export function parseBeginnerLesson(raw: string, source: string, requireUnitFlow = false): BeginnerLesson {

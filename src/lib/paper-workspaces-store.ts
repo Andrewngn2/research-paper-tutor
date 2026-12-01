@@ -13,7 +13,7 @@ import { keepServerChallengedGrades, courseFromListColumn, sameProgressIgnoringS
 import { preserveServerChallenges } from "./synthesis-challenge";
 import { WorkspaceError } from "./paper-workspaces-http";
 import { originalPdfPath as pdfPath } from "./paper-deletion";
-import { withPlainSectionTitles, withoutImagePlaceholders } from "./paper-display";
+import { withPlainSectionTitles, withoutImagePlaceholders, withoutTrailingCellLines } from "./paper-display";
 import { resolveLearningSection } from "./section-outline";
 import { lessonMembers, lessonVersionedId, type FigureSectionMember } from "./lesson-figures";
 import { SynthesisRecheckSchema } from "./synthesis";
@@ -48,7 +48,7 @@ function workspaceFromRow(value: unknown): PaperWorkspace {
   const workspace = PaperWorkspaceSchema.parse({ ...summaryFromRow(row), text: row.extracted_text, sections: row.sections, progress: row.progress, metadata: row.paper_metadata ?? undefined });
   // Older imports stored LaTeX in section titles; show them as plain symbols (F106). Ids are unchanged. Older arXiv
   // imports also kept "Refer to caption" image placeholders as text; drop those lines everywhere the paper is used (F141).
-  return { ...workspace, sections: withoutImagePlaceholders(withPlainSectionTitles(workspace.sections)) };
+  return { ...workspace, sections: withoutTrailingCellLines(withoutImagePlaceholders(withPlainSectionTitles(workspace.sections))) };
 }
 
 export function assertPaperId(value: string): string {

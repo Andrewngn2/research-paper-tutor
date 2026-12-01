@@ -7,9 +7,12 @@ import { restoreUnescapedLatex } from "./latex-escapes.ts";
 import { textContainsQuote } from "./quote-match.ts";
 
 export class InvalidQuestionOutputError extends Error {
-  constructor() {
+  /** What failed (a ZodError, or why the JSON could not be read), for the server log only (T0103, F161). */
+  readonly detail: unknown;
+  constructor(detail: unknown = null) {
     super("The generated question set did not match the required structure.");
     this.name = "InvalidQuestionOutputError";
+    this.detail = detail;
   }
 }
 
@@ -23,11 +26,11 @@ export function parseGeneratedQuestions(
     // Single-backslash LaTeX (`\frac`, `\beta`) comes back from JSON.parse as control characters (F156).
     candidate = restoreUnescapedLatex(JSON.parse(text));
   } catch {
-    throw new InvalidQuestionOutputError();
+    throw new InvalidQuestionOutputError("The output was not valid JSON.");
   }
 
   const parsed = GeneratedQuestionDraftSetSchema.safeParse(candidate);
-  if (!parsed.success) throw new InvalidQuestionOutputError();
+  if (!parsed.success) throw new InvalidQuestionOutputError(parsed.error);
 
   const sourceSection = { id: section.id, title: section.title, order: section.order };
   // Proposals are optional: drop any whose quote is not in the section rather than discarding valid questions.

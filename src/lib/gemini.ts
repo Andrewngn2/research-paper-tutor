@@ -6,6 +6,7 @@ import { reserveAiCall } from "./ai-usage";
 import { callWithReservation } from "./ai-usage-policy";
 import { GeminiConfigurationError, GeminiInvalidResponseError, GeminiProviderError } from "./gemini-errors";
 import { parseGeneratedQuestions, questionPromptText } from "./question-generation";
+import { validationSummary } from "./validation-summary";
 import { GEMINI_GRADING_OUTPUT_SCHEMA, InvalidGradingOutputError, parseAnswerGrade, type AnswerGrade, type AnswerGradingRequest } from "./grading";
 import { GEMINI_QUESTION_OUTPUT_SCHEMA, type SelectedSection } from "./questions";
 import { InvalidReaderAnswerError, parseReaderAnswer, READER_ANSWER_OUTPUT_SCHEMA, READER_PROMPT, type ReaderAnswer, type ReaderQuestionRequest } from "./reader-questions";
@@ -150,7 +151,9 @@ export async function generateSectionQuestions(section: SelectedSection, userId:
 
     try {
       return parseGeneratedQuestions(generatedText, section);
-    } catch {
+    } catch (error: unknown) {
+      // Schema paths and rule messages only: no paper text or model output (F161).
+      console.warn("Question output failed validation", { attempt: repair ? "repair" : "first", reason: validationSummary(error) });
       throw new GeminiInvalidResponseError();
     }
   }
@@ -193,7 +196,9 @@ export async function generateSectionGuide(section: SectionGuideRequest, userId:
         prerequisiteConcepts: [], keyIdeas: [], terminology: [], readingPrompts: [], beginner,
         sourceSection: { id: section.id, title: section.title, order: section.order },
       });
-    } catch {
+    } catch (error: unknown) {
+      // Schema paths and rule messages only: no paper text or model output (F161).
+      console.warn("Lesson output failed validation", { attempt: mode, reason: validationSummary(error) });
       throw new GeminiInvalidResponseError();
     }
   }

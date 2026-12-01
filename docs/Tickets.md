@@ -1061,7 +1061,7 @@ The tickets have no functional dependencies on each other. Their branches are st
 
 ### T0103 — Sturdier lesson and question pipeline (F158, F159, F161, F162)
 
-- **Status:** READY · **Branch:** `codex/t0103-pipeline-robustness` · **Depends on:** T0102.
+- **Status:** VERIFY · **Branch:** `codex/t0103-pipeline-robustness` · **Depends on:** T0102.
 - **Owner request (2026-11-30):** "fix everything you possibly can right now in a smart way that doesnt conflict with anything else".
 - **Allowed areas:**
   - `src/lib/beginner-lesson.ts` (`groundLesson`);
@@ -1080,6 +1080,7 @@ The tickets have no functional dependencies on each other. Their branches are st
     - No paper text and no model output are logged.
   - **F162:** trailing empty LaTeXML cell lines (` |`) at the end of a section are removed when a paper is loaded, as F141 does, so every part of the app sees the same text. Stored text is unchanged.
 - **Acceptance:** tests for each rule. `npm run check` passes.
+- **Verification:** `docs/verification/T0103.md`. Deviations: the pure rule `unsuitableSectionReason` lives in `generation-cache.ts` (the store is server-only, so it can't be tested), the summary helper is a new `validation-summary.ts`, and `InvalidQuestionOutputError` in `question-generation.ts` now carries its detail.
 
 ### T0104 — Math in lessons, checks and questions (F160)
 

@@ -8,7 +8,7 @@ import { withArxivRequestLease } from "./arxiv-request-gate";
 import { collectLessonFigures } from "./lesson-figure-fetch";
 import type { FigureSectionMember } from "./lesson-figures";
 import {
-  GenerationArtifactSchema, GenerationCacheError, persistGeneratedContent, runCachedGeneration,
+  GenerationArtifactSchema, GenerationCacheError, persistGeneratedContent, runCachedGeneration, unsuitableSectionReason,
   type GeneratedContent, type GenerationArtifact, type GenerationClaim, type GenerationHistory,
   type GenerationKind, type GenerationRequest,
 } from "./generation-cache";
@@ -59,6 +59,18 @@ export async function getSavedGenerationHistory(
   return { artifacts, nextBeforeVersion: rows.length > 50 ? artifacts[artifacts.length - 1].version : null };
 }
 
+const LessonSuitabilitySchema = z.object({ beginner: z.object({ suitable: z.boolean() }).passthrough() }).passthrough();
+
+/** Whether the unit's latest saved lesson found anything to teach; null when it has no lesson (or an older shape). */
+async function latestLessonSuitability(userId: string, paperId: string, sectionId: string): Promise<{ suitable: boolean } | null> {
+  const { data, error } = await createSupabaseAdminClient().from("paper_generation_versions")
+    .select("content").eq("user_id", userId).eq("paper_id", paperId).eq("section_id", sectionId)
+    .eq("kind", "guide").eq("status", "ready").order("version", { ascending: false }).limit(1);
+  if (error) throw storageError();
+  const parsed = LessonSuitabilitySchema.safeParse(data?.[0]?.content);
+  return parsed.success ? { suitable: parsed.data.beginner.suitable } : null;
+}
+
 /** A new lesson's figures from the paper's arXiv HTML; none for other papers. Never throws. */
 async function lessonFigures(versionedId: string | null, members: FigureSectionMember[]): Promise<GuideFigureInput | null> {
   if (!versionedId) return null;
@@ -67,9 +79,10 @@ async function lessonFigures(versionedId: string | null, members: FigureSectionM
 
 export async function getOrGenerateSavedArtifact(userId: string, kind: GenerationKind, request: GenerationRequest) {
   const { section, versionedId, members } = await loadOwnedPaperForLesson(userId, request.paperId, request.sectionId);
-  if (kind === "guide" && section.content.trim().length < 80) {
-    throw new GenerationCacheError("SECTION_NOT_SUITABLE", "This passage is too short for a useful lesson. Read the original text or choose a more substantive section; no AI allowance was used.", 422);
-  }
+  // Decided before any AI call: too short for either kind, or (for questions) a lesson that found nothing to teach (F159).
+  const latestLesson = kind === "questions" ? await latestLessonSuitability(userId, request.paperId, request.sectionId) : null;
+  const unsuitable = unsuitableSectionReason(kind, section.content, latestLesson);
+  if (unsuitable) throw new GenerationCacheError("SECTION_NOT_SUITABLE", unsuitable, 422);
   const recovery = (artifactId: string, leaseToken: string, content: GeneratedContent) => signGenerationRecovery({
     userId, paperId: request.paperId, sectionId: request.sectionId, requestId: request.requestId,
     kind, artifactId, leaseToken, content, issuedAt: Date.now(),

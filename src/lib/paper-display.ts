@@ -48,6 +48,25 @@ export function withoutImagePlaceholders<T extends { content: string }>(sections
   });
 }
 
+/** A line holding only empty LaTeXML table cells, such as " |" or " | | ". */
+const EMPTY_CELL_LINE = /^[ \t]*\|(?:[ \t]*\|)*[ \t]*$/;
+
+/**
+ * Section text without trailing empty LaTeXML cell lines (T0103, F162): a table after the abstract left the Abstract
+ * ending in " |". Applied at load time like {@link withoutImagePlaceholders}, for the same reason; a section that would be
+ * left empty is kept as it is.
+ */
+export function withoutTrailingCellLines<T extends { content: string }>(sections: readonly T[]): T[] {
+  return sections.map((section) => {
+    const lines = section.content.split("\n");
+    let end = lines.length;
+    while (end > 0 && (EMPTY_CELL_LINE.test(lines[end - 1]) || (lines[end - 1].trim() === "" && end < lines.length))) end -= 1;
+    if (end === lines.length) return section;
+    const content = lines.slice(0, end).join("\n").replace(/\s+$/, "");
+    return content ? { ...section, content } : section;
+  });
+}
+
 const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
   ["year", 365 * 24 * 60 * 60_000],
   ["month", 30 * 24 * 60 * 60_000],
