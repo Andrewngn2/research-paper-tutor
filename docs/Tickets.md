@@ -1106,7 +1106,7 @@ The tickets have no functional dependencies on each other. Their branches are st
 
 ### T0105 — Titles and accessibility follow-ups (F150, F151, F152)
 
-- **Status:** READY · **Branch:** `codex/t0105-a11y-followups` · **Depends on:** T0104.
+- **Status:** VERIFY · **Branch:** `codex/t0105-a11y-followups` · **Depends on:** T0104.
 - **Allowed areas:**
   - `paper-upload.tsx` (document title and the remaining `disabled` buttons);
   - `paper-synthesis.tsx`, `grade-challenge.tsx` (status regions);
@@ -1124,6 +1124,7 @@ The tickets have no functional dependencies on each other. Their branches are st
     - The landing loop diagram's orbiting dot gets the same pause control as the demos, or stops under reduced motion and after a bounded run.
     - The unit view's headings go `h1` → `h2` with no skipped level.
 - **Acceptance:** `npm run check` passes. A keyboard and browser check is recorded.
+- **Verification:** `docs/verification/T0105.md`. The loop diagram makes one bounded turn (all motion ends within 5 s) instead of getting a pause button. The title effect also re-applies when Next streams in the route's static title. Heading skips left outside the allowed areas (the reader panel's and figures' `h4`, the checkpoint view's `h3`) are recorded there as follow-ups.
 
 ### T0106 — LaTeX escape repair in every model parser
 

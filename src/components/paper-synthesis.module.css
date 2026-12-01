@@ -49,3 +49,6 @@
 @media (max-width: 600px) {
   .synthesis { padding: 18px 16px; }
 }
+
+/* Status regions that stay mounted (T0105); the visible copy is aria-hidden. */
+.visuallyHidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; border: 0; clip-path: inset(50%); white-space: nowrap; }

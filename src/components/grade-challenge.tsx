@@ -5,6 +5,8 @@ import { CHALLENGE_REASON_MAX, type ChallengeDecision } from "../lib/grade-chall
 import styles from "./grade-challenge.module.css";
 import PassageText from "./passage-text";
 
+const REGRADING_STATUS = "Re-grading against the same rubric and paper text…";
+
 /** What the challenge control shows, independent of the grade's shape (checkpoint or synthesis). */
 export type ChallengeView =
   | { status: "pending"; reason: string }
@@ -103,7 +105,9 @@ export function GradeChallenge({ challenge, unavailable, onSubmit }: Props) {
         <button type="submit" className={styles.primary} disabled={submitting || !reason.trim()}>{submitting ? "Re-grading…" : "Submit challenge"}</button>
       </span>
     </div>
-    {submitting && <p role="status" className={styles.note}>Re-grading against the same rubric and paper text…</p>}
+    {/* Stays mounted while the form is open, so the re-grade is announced when it starts; the visible copy is hidden from it. */}
+    <p role="status" className={styles.visuallyHidden}>{submitting ? REGRADING_STATUS : ""}</p>
+    {submitting && <p className={styles.note} aria-hidden="true">{REGRADING_STATUS}</p>}
     {error && <p role="alert" className={styles.error}>{error}</p>}
   </form>;
 }

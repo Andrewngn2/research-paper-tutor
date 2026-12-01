@@ -433,7 +433,10 @@ function ResultsMock() {
   );
 }
 
-/** The loop as a circle. A dot travels round it once the diagram scrolls into view; reduced motion keeps it still. */
+/**
+ * The loop as a circle. Once it scrolls into view the circle draws and a dot travels round it one time, all within five
+ * seconds (`landing.css`), so unlike the demos it needs no pause button (WCAG 2.2.2). Reduced motion keeps it still.
+ */
 function LoopDiagram() {
   const ref = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);

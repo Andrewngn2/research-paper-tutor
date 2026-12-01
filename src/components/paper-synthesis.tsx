@@ -27,6 +27,7 @@ type Props = {
 type PartStatus = { kind: "error" | "limited"; message: string };
 
 const FALLBACK_ERROR = "Grading could not be completed. Your answer is kept; try again.";
+const GRADING_STATUS = "Grading against the paper… The first grade also prepares this paper’s rubric, which can take a little longer.";
 const ROLE_LABELS = { abstract: "abstract", introduction: "introduction", conclusion: "conclusion" } as const;
 
 function errorMessage(body: unknown): string {
@@ -137,7 +138,8 @@ export default function PaperSynthesis({ paperId, synthesis, unlock, onChange, e
         {synthesis?.startedEarly && <span className={styles.badge}>Started early</span>}
       </div>
       <p>Answer each part in your own words, then grade it. Grades use the paper’s abstract, introduction and conclusion; quotes shown are copied from the paper.</p>
-      {total.graded > 0 && <p className={styles.total} aria-live="polite">{total.graded} of {SYNTHESIS_PARTS.length} parts graded · {total.score} / {total.maxScore} points{synthesis?.completedAt ? ` · completed ${formatTime(synthesis.completedAt)}` : ""}</p>}
+      {/* Stays mounted, so the first grade's total is announced as well as later ones. */}
+      <p className={total.graded > 0 ? styles.total : styles.visuallyHidden} aria-live="polite">{total.graded > 0 ? `${total.graded} of ${SYNTHESIS_PARTS.length} parts graded · ${total.score} / ${total.maxScore} points${synthesis?.completedAt ? ` · completed ${formatTime(synthesis.completedAt)}` : ""}` : ""}</p>
     </header>
 
     <ol className={styles.parts}>
@@ -168,7 +170,9 @@ export default function PaperSynthesis({ paperId, synthesis, unlock, onChange, e
               {grading ? "Grading…" : graded ? "Graded" : answer?.grade ? "Grade again" : "Grade answer"}
             </button>
           </div>
-          {grading && <p className={styles.pending} role="status">Grading against the paper… The first grade also prepares this paper’s rubric, which can take a little longer.</p>}
+          {/* One status region per part stays mounted, so the start of grading is announced; the visible copy is hidden from it. */}
+          <p role="status" className={styles.visuallyHidden}>{grading ? GRADING_STATUS : ""}</p>
+          {grading && <p className={styles.pending} aria-hidden="true">{GRADING_STATUS}</p>}
           {status && <div className={status.kind === "limited" ? styles.limited : styles.error} role="alert">
             <p>{status.kind === "limited" ? `You’ve reached the AI limit for now. ${status.message} Your answer is kept.` : status.message}</p>
             <button type="button" className={styles.secondary} disabled={pendingPart !== null} onClick={() => void grade(part)}>Retry grading</button>

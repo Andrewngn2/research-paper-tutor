@@ -721,7 +721,8 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
 
   async function loadOlderVersions(kind: "guide" | "questions") {
     const beforeVersion = kind === "guide" ? olderGuides : olderQuestions;
-    if (!paper || !selectedSection || !beforeVersion) return;
+    // The button is aria-disabled (still focusable) while the workspace is busy.
+    if (!paper || !selectedSection || !beforeVersion || busy) return;
     const session = gradingSession.current;
     try {
       const query = new URLSearchParams({ paperId: paper.id, sectionId: selectedSection.id, beforeVersion: String(beforeVersion) });
@@ -914,6 +915,19 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
   const activityCalendar = buildActivityCalendar(savedAttempts, new Date(), ACTIVITY_DISPLAY_WEEKS);
   const rawTitle = paper?.metadata?.title ?? paper?.filename ?? selectedFile?.name ?? null;
   const paperTitle = rawTitle === null ? null : plainTitle(rawTitle);
+  // F150: the browser tab names the open paper and unit. Until the paper opens, the route's own title shows.
+  const openPaperView = (view.name === "paper" || view.name === "unit") && paper?.id === view.paperId;
+  const unitTitle = view.name === "unit" && selectedSection ? `Unit ${sectionIndex + 1}: ${plainTitle(selectedSection.title)} · ` : "";
+  const documentTitle = openPaperView && paperTitle ? `${unitTitle}${paperTitle} | HUGRPT` : null;
+  useEffect(() => {
+    if (!documentTitle) return;
+    const apply = () => { if (document.title !== documentTitle) document.title = documentTitle; };
+    apply();
+    // Next streams in the route's static title ("Unit | HUGRPT") after the page commits, so set ours again when it does.
+    const observer = new MutationObserver(apply);
+    observer.observe(document.head, { childList: true, subtree: true, characterData: true });
+    return () => observer.disconnect();
+  }, [documentTitle]);
   const saveProblem = workspace.saveStatus === "failed" || workspace.saveStatus === "conflict";
   // "Saved" pulses once only when a save actually lands (saving → saved), not when a paper first opens already saved.
   // Adjusting state during render on a change is React's pattern for deriving from a previous value.
@@ -1032,7 +1046,8 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
   function renderPaperStatus() {
     return (
       <section aria-label="Paper">
-        {paperOpening || (!error && !workspace.libraryError) ? <p role="status" className={`${styles.pageStatus} ${styles.working}`}>Opening paper…</p> : null}
+        {/* Announced by the workspace status region, which stays mounted; this is the visible copy. */}
+        {paperOpening || (!error && !workspace.libraryError) ? <p aria-hidden="true" className={`${styles.pageStatus} ${styles.working}`}>{PAPER_OPENING}</p> : null}
         {!paperOpening && (error || workspace.libraryError) && <Link className={styles.textButton} href="/dashboard/papers">Back to your library</Link>}
       </section>
     );
@@ -1114,10 +1129,10 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
             menu={<div className={styles.menuActions}>
               {artifacts.some((item) => item.kind === "guide") && <label>Lesson version<select aria-label="Saved lesson version" value={sectionProgress.guideId ?? ""} disabled={busy || historyLoading} onChange={(event) => { const guideId = event.currentTarget.value; updateSection(selectedSectionId, (current) => ({ ...current, guideId: guideId || null, activeView: "guide", stage: current.stage === "PREVIEW" ? "READING" : current.stage })); }}><option value="" disabled>Choose a saved lesson</option>{artifacts.filter((item) => item.kind === "guide").sort((a,b) => b.version - a.version).map((item) => <option key={item.id} value={item.id}>Version {item.version} · {new Date(item.createdAt).toLocaleString()}</option>)}</select></label>}
               {artifacts.some((item) => item.kind === "questions") && <label>Checkpoint version<select aria-label="Saved checkpoint version" value={sectionProgress.questionSetId ?? ""} disabled={busy || historyLoading} onChange={(event) => { const questionSetId = event.currentTarget.value; updateSection(selectedSectionId, (current) => ({ ...current, questionSetId: questionSetId || null, activeView: "questions", questionIndex: 0, stage: "CHECKPOINT" })); }}><option value="" disabled>Choose a saved checkpoint</option>{artifacts.filter((item) => item.kind === "questions").sort((a,b) => b.version - a.version).map((item) => <option key={item.id} value={item.id}>Version {item.version} · {new Date(item.createdAt).toLocaleString()}</option>)}</select></label>}
-              {olderGuides && <button type="button" className={styles.retryGrade} disabled={busy} onClick={() => void loadOlderVersions("guide")}>Load older lesson versions</button>}
-              {olderQuestions && <button type="button" className={styles.retryGrade} disabled={busy} onClick={() => void loadOlderVersions("questions")}>Load older checkpoint versions</button>}
-              <button type="button" className={styles.retryGrade} disabled={busy || historyLoading} onClick={() => void generate("guide", true)}>New lesson version</button>
-              {(guide || questionSet || paper?.metadata?.arxivId) && <button type="button" className={styles.retryGrade} disabled={busy || historyLoading} onClick={() => void generate("questions", true)}>New checkpoint version</button>}
+              {olderGuides && <button type="button" className={styles.retryGrade} aria-disabled={busy || undefined} onClick={() => void loadOlderVersions("guide")}>Load older lesson versions</button>}
+              {olderQuestions && <button type="button" className={styles.retryGrade} aria-disabled={busy || undefined} onClick={() => void loadOlderVersions("questions")}>Load older checkpoint versions</button>}
+              <button type="button" className={styles.retryGrade} aria-disabled={busy || historyLoading || undefined} onClick={() => void generate("guide", true)}>New lesson version</button>
+              {(guide || questionSet || paper?.metadata?.arxivId) && <button type="button" className={styles.retryGrade} aria-disabled={busy || historyLoading || undefined} onClick={() => void generate("questions", true)}>New checkpoint version</button>}
             </div>}
           />}
           {originalOpen && <section id={`${id}-original`} className={styles.pdfPane} aria-labelledby="original-paper-heading">
@@ -1193,18 +1208,19 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
                         <button type="button" className={styles.retryGrade} onClick={stopGeneration}>Stop</button>
                       </div>
                     )}
-                    {historyLoading && <p role="status" className={`${styles.flowInstruction} ${styles.working}`}>Loading saved versions…</p>}
+                    {/* Announced by the workspace status region, which stays mounted; this is the visible copy. */}
+                    {historyLoading && <p aria-hidden="true" className={`${styles.flowInstruction} ${styles.working}`}>{HISTORY_LOADING}</p>}
                     {historyError && <p className={styles.error} role="alert">{historyError} Reopen this paper to retry loading saved versions.</p>}
                     {questionError && (
                       <div className={styles.guideError} role="alert" data-generation-error="">
                         <p>{questionError}</p>
-                        <button type="button" className={styles.retryGrade} disabled={busy || historyLoading} onClick={() => void handleQuestionGeneration()}>Retry</button>
+                        <button type="button" className={styles.retryGrade} aria-disabled={busy || historyLoading || undefined} onClick={() => void handleQuestionGeneration()}>Retry</button>
                       </div>
                     )}
                     {activeView === "guide" && guideError && (
                       <div className={styles.guideError} role="alert" data-generation-error="">
                         <p>{guideError}</p>
-                        <button type="button" className={styles.retryGrade} disabled={isGeneratingGuide} onClick={() => void handleGuideGeneration()}>Retry</button>
+                        <button type="button" className={styles.retryGrade} aria-disabled={busy || historyLoading || undefined} onClick={() => void handleGuideGeneration()}>Retry</button>
                       </div>
                     )}
                     {activeView === "guide" && guide?.beginner && selectedSection && guideArtifact && <BeginnerLesson
@@ -1339,7 +1355,7 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
                                 {answer.gradingError && (
                                   <div className={styles.gradingError} role="alert">
                                     <p>{answer.gradingError}</p>
-                                    <button type="button" className={styles.retryGrade} disabled={answer.isGrading || answer.submitted === null} onClick={() => void gradeAnswer(question, answer.submitted ?? answer.draft)}>Retry grading</button>
+                                    <button type="button" className={styles.retryGrade} aria-disabled={answer.isGrading || answer.submitted === null || undefined} onClick={() => { if (!answer.isGrading && answer.submitted !== null) void gradeAnswer(question, answer.submitted); }}>Retry grading</button>
                                   </div>
                                 )}
                                 {isCurrentGrade && answer.grade && recordGrade && (
@@ -1355,8 +1371,9 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
                                 {isCurrentGrade && answer.persistenceError && answer.grade && (
                                   <div className={styles.gradingError} role="alert">
                                     <p>{answer.persistenceError}</p>
-                                    <button type="button" className={styles.retryGrade} disabled={answer.persistence === "saving"} onClick={() => {
+                                    <button type="button" className={styles.retryGrade} aria-disabled={answer.persistence === "saving" || undefined} onClick={() => {
                                       const grade = answer.grade;
+                                      if (answer.persistence === "saving") return;
                                       if (grade) void saveCompletedAttempt(question, answer.gradedAnswer ?? answer.submitted ?? answer.draft, grade);
                                     }}>Retry saving</button>
                                   </div>
@@ -1512,6 +1529,8 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
     <div className={styles.dashboardLayout}>
       {sidebar}
       <main ref={mainRef} id="main-content" tabIndex={-1} className={styles.dashboardMain}>
+        {/* Stays mounted across views, so opening a paper and loading its saved versions are announced (T0105). */}
+        <p role="status" className={styles.visuallyHidden}>{paperOpening ? PAPER_OPENING : view.name === "unit" && historyLoading ? HISTORY_LOADING : ""}</p>
         <div key={view.name === "paper" || view.name === "unit" ? `paper-${view.paperId}` : view.name === "summary" ? `${view.name}-${view.paperId}` : view.name} className={styles.viewEnter}>
           {notice && <p className={styles.saveNotice} role="status">{notice}</p>}
           {workspace.recoveryWarning && <p role="alert" className={styles.error}>{workspace.recoveryWarning}</p>}
@@ -1601,6 +1620,8 @@ function OrbDots() {
 }
 
 const GUIDE_THINKING = "Preparing your lesson…";
+const PAPER_OPENING = "Opening paper…";
+const HISTORY_LOADING = "Loading saved versions…";
 const QUESTIONS_THINKING = "Writing questions based on this section…";
 
 /** The visible copy of a long request's status; the paper view's status region announces the same words. */

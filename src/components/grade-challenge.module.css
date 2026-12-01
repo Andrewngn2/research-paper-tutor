@@ -24,3 +24,6 @@
 .secondary:hover:not(:disabled) { background: var(--ws-hover); }
 .primary:disabled, .secondary:disabled { cursor: not-allowed; opacity: .45; }
 .challenge :is(button, textarea):focus-visible, .offer button:focus-visible, .evidence :is(summary, .passage):focus-visible { outline: 2px solid var(--ws-highlight); outline-offset: 2px; }
+
+/* Status regions that stay mounted (T0105); the visible copy is aria-hidden. */
+.visuallyHidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; border: 0; clip-path: inset(50%); white-space: nowrap; }

@@ -109,7 +109,9 @@ html:has(.lp), html:has(.lp) body { background: #141414; }
 .lp-loop-node { fill: var(--lp-bg); stroke: #ffffff66; stroke-width: 1; }
 .lp-loop-runner { transform-origin: 200px 200px; opacity: 0; }
 .lp-loop-runner circle { fill: var(--lp-mark); }
-.lp-loop[data-visible] .lp-loop-runner { opacity: 1; animation: lp-orbit 9s linear 2.4s infinite; }
+/* One turn, then the dot rests on "read the section": all motion ends 4.8s after the diagram appears, inside WCAG
+   2.2.2's five seconds, so it needs no pause control (T0105). Reduced motion keeps it still. */
+.lp-loop[data-visible] .lp-loop-runner { opacity: 1; animation: lp-orbit 2.4s var(--lp-ease) 2.4s 1 both; }
 @keyframes lp-orbit { to { transform: rotate(360deg); } }
 .lp-loop-label { position: absolute; color: var(--lp-text); font-size: 16px; white-space: nowrap; }
 .lp-loop-label--0 { top: 0; left: 50%; transform: translate(-50%, -150%); }
