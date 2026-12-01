@@ -1,10 +1,12 @@
 import { z } from "zod";
+import { isArxivId } from "./arxiv-url.ts";
 import { plainTitle } from "./math-segments.ts";
 import { splitIntoSections, type PaperSection } from "./paper-sections.ts";
 
 export const MAX_RESEARCH_TEXT = 1_000_000;
 export const ResearchPaperMetadataSchema = z.object({
-  arxivId: z.string().max(80).optional(),
+  // Used to build arxiv.org paths (T0093). Saved metadata whose id is not an arXiv id still loads, without the id.
+  arxivId: z.string().max(80).refine(isArxivId).optional().catch(undefined),
   version: z.string().regex(/^v[1-9]\d*$/).optional(),
   title: z.string().min(1).max(2000),
   authors: z.array(z.string().min(1).max(500)).max(5000),

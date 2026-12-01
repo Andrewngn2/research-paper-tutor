@@ -1,6 +1,21 @@
 import type { NextConfig } from "next";
 
+/**
+ * Sent on every response (T0093). The CSP only has directives that can't break the app: no framing (clickjacking),
+ * no plugins, no <base> or form-target hijacking. A script-src policy needs nonces or hashes (F144).
+ */
+export const SECURITY_HEADERS = [
+  { key: "Content-Security-Policy", value: "frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'" },
+  { key: "X-Frame-Options", value: "DENY" },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), browsing-topics=()" },
+];
+
 const nextConfig: NextConfig = {
+  async headers() {
+    return [{ source: "/:path*", headers: SECURITY_HEADERS }];
+  },
   // Keep the repository's maintained AGENTS.md unchanged during development.
   agentRules: false,
   // PDF.js resolves its Node worker relative to the installed package at runtime.

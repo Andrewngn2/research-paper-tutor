@@ -825,7 +825,7 @@ The tickets have no functional dependencies on each other. Their branches are st
 | Ticket | Title | Status |
 | --- | --- | --- |
 | T0092 | Patch the Next.js and Zod security advisories | VERIFY |
-| T0093 | Security headers and same-origin API writes | READY |
+| T0093 | Security headers and same-origin API writes | VERIFY |
 | T0094 | Remove unused packages and the Cloudflare path | READY |
 | T0095 | Easy to run: README, one check command, Dependabot | READY |
 | T0096 | Keyboard focus and screen-reader announcements | READY |
@@ -846,7 +846,7 @@ The tickets have no functional dependencies on each other. Their branches are st
 
 ### T0093 — Security headers and same-origin API writes
 
-- **Status:** READY · **Branch:** `codex/t0093-security-headers` · **Depends on:** none.
+- **Status:** VERIFY · **Branch:** `codex/t0093-security-headers` · **Depends on:** none.
 - **Finding:**
   - hugrpt.com sends only HSTS, which Vercel adds.
   - Any site can frame `/dashboard`, a clickjacking risk for the delete buttons.
@@ -868,6 +868,7 @@ The tickets have no functional dependencies on each other. Their branches are st
   - The proxy matcher covers every `/api/*` route.
   - `arxivId` must match the new-style or old-style arXiv ID pattern already used in `src/lib/arxiv-url.ts`. Older saved metadata that does not match still loads, without the field.
 - **Acceptance:** tests for the request check and the `arxivId` schema. Lint, typecheck, tests and build pass. A local production server shows the headers, and a cross-site POST is refused while the app's own POST still works.
+- **Verification:** `docs/verification/T0093.md`. Deviation: `isArxivId` is exported from `src/lib/arxiv-url.ts`, which is outside the allowed areas, so the existing patterns are reused rather than copied.
 
 ### T0094 — Remove unused packages and the Cloudflare path
 

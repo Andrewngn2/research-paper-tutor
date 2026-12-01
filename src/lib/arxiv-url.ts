@@ -20,6 +20,11 @@ export function parseArxivUrl(input: string): ArxivIdentifier {
 const NEW_STYLE_ID = /^\d{4}\.\d{4,5}(?:v[1-9]\d{0,4})?$/;
 const OLD_STYLE_ID = /^[a-z][a-z.-]*(?:\.[A-Z]{2})?\/\d{7}(?:v[1-9]\d{0,4})?$/;
 
+/** True for a new-style ("2401.12345") or old-style ("hep-th/9901001") arXiv identifier, with or without a version. */
+export function isArxivId(value: string): boolean {
+  return NEW_STYLE_ID.test(value) || OLD_STYLE_ID.test(value);
+}
+
 /**
  * Forgiving client-side input: turns an unambiguous arXiv identifier ("2401.12345", "arXiv:2401.12345v2",
  * "hep-th/9901001") or a scheme-less arXiv link ("arxiv.org/abs/2401.12345") into a full abstract URL.

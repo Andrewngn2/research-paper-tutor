@@ -1,8 +1,15 @@
 import { createServerClient } from "@supabase/ssr";
 import { type NextRequest, NextResponse } from "next/server";
+import { isCrossSiteWrite } from "./lib/cross-site-write";
 import { authConfig } from "./lib/supabase-auth";
 
 export async function proxy(request: NextRequest): Promise<NextResponse> {
+  if (isCrossSiteWrite(request)) {
+    return NextResponse.json(
+      { code: "CROSS_SITE_REQUEST", error: "This request must come from HUGRPT itself. Reload the page and try again." },
+      { status: 403, headers: { "Cache-Control": "private, no-store" } },
+    );
+  }
   const response = NextResponse.next({ request });
   response.headers.set("Cache-Control", "private, no-store");
   const config = authConfig();
@@ -29,5 +36,6 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
 }
 
 export const config = {
-  matcher: ["/dashboard/:path*", "/api/arxiv", "/api/papers/:path*", "/api/guides", "/api/questions", "/api/grade", "/api/attempts/:path*", "/api/folders/:path*", "/api/internal/:path*", "/api/research/:path*"],
+  // Every API route (T0093): authenticated routes get their session refreshed and every write gets the cross-site check.
+  matcher: ["/dashboard/:path*", "/api/:path*"],
 };
