@@ -1,0 +1,23 @@
+# Automated dependency updates (T0095). CI (.github/workflows/ci.yml) runs on every update pull request.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: America/Los_Angeles
+    open-pull-requests-limit: 5
+    groups:
+      # One pull request for routine minor and patch updates. Security updates are opened separately.
+      minor-and-patch:
+        applies-to: version-updates
+        update-types: [minor, patch]
+    # Major versions (for example TypeScript 7, ESLint 10) need a planned ticket, not an automatic bump.
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
