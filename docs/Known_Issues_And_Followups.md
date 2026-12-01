@@ -144,6 +144,7 @@ No application defect remains from T0001 verification. Development-tooling audit
 | F148 | **Public pages size text in px.** Found in the 2026-11-30 audit (`landing.css`, `globals.css`). Browser zoom works, but the user's default font-size setting is ignored | Convert the type scale to rem in one pass, with visual checks | Open |
 | F149 | **Two layout transitions animate `grid-template-columns`.** Found in the 2026-11-30 audit (`split-reader.module.css`, `paper-upload.module.css`). Each frame lays out the whole workspace again | Animate a transform on the pane, or snap the grid and fade the content | Open |
 | F150 | **Workspace page titles are generic.** Found in the 2026-11-30 audit ("Unit \| HUGRPT", "Paper \| HUGRPT"). Browser tabs and history don't name the paper or unit | Set titles from the loaded paper and unit with `generateMetadata`, or `document.title` on the client | Open |
+| F151 | **Some status lines and buttons still lose focus or announcements.** Found in T0096. `paper-synthesis.tsx` (~170) and `grade-challenge.tsx` (~105) render status lines that mount with their text. "New lesson/checkpoint version", the Retry buttons and "Load older versions" still use `disabled`, so focus falls to `<body>` while they run, though it comes back after. "Opening paper…" and "Loading saved versions…" mount with their text | Apply the T0096 patterns (one region that stays mounted; `aria-disabled` plus a guard) in a small follow-up ticket | Open |
 
 These entries are reminders for existing ticket decisions, not authorization to implement them early.
 
