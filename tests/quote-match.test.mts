@@ -41,3 +41,18 @@ test("enforces the minimum length on the normalized quote", () => {
   assert.equal(textContainsQuote(pdfText, "We introduce Kestrel", 12), true);
   assert.equal(textContainsQuote(pdfText, " , . ", 1), false);
 });
+
+test("F142: LaTeX formatting commands are ignored, so a quote that only reformats math still matches", () => {
+  const source = "| \\displaystyle\\text{where}~\\mathrm{head_{i}}\n | \\displaystyle=\\mathrm{Attention}(QW^{Q}_{i},KW^{K}_{i},VW^{V}_{i})\n\nInstead of performing a single attention function with d_{\\text{model}}-dimensional keys, we project them.";
+  assert.equal(textContainsQuote(source, "\\text{where}~\\text{head}_{i}=\\text{Attention}(QW^{Q}_{i},KW^{K}_{i},VW^{V}_{i})"), true);
+  assert.equal(textContainsQuote(source, "Instead of performing a single attention function with d_model-dimensional keys"), true);
+  assert.equal(textContainsQuote(source, "with \\mathbf{d}_{\\textrm{model}}-dimensional keys"), true);
+});
+
+test("F142: symbol commands and words still have to match", () => {
+  const source = "The rate \\alpha increases while \\beta stays fixed, with W\\in\\mathbb{R}^{d}.";
+  assert.equal(textContainsQuote(source, "The rate \\beta increases"), false);
+  assert.equal(textContainsQuote(source, "The rate \\alpha decreases"), false);
+  assert.equal(textContainsQuote(source, "with W\\in\\mathbb{R}^{d}"), true);
+  assert.equal(textContainsQuote(source, "\\displaystyle\\mathrm{}"), false);
+});

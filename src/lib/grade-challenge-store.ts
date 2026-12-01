@@ -1,6 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { createSupabaseAdminClient } from "./supabase-admin";
+import { withCourseSummary } from "./course";
 import { getSavedGenerationHistory } from "./generation-cache-store";
 import { loadOwnedPaper, loadOwnedPaperSection } from "./paper-workspaces-store";
 import { AnswerGradeSchema, type AnswerGrade } from "./grading";
@@ -50,6 +51,8 @@ const attemptRow = z.object({ id: z.string().uuid(), paper_id: z.string(), secti
 
 export type CheckpointChallengeContext = {
   attemptId: string;
+  /** The saved paper the attempt belongs to, so a finished challenge can update that paper's progress (F128). */
+  paperId: string;
   original: AnswerGrade;
   existing: CheckpointChallenge | null;
   question: string;
@@ -81,7 +84,7 @@ export async function loadCheckpointChallengeContext(userId: string, attemptId: 
   if (!question || question.gradingRubric.length !== original.data.maxScore) throw challengeError("CHALLENGE_SOURCE_UNAVAILABLE");
   const section = await loadOwnedPaperSection(userId, row.paper_id, row.section_id);
   return {
-    attemptId: row.id, original: original.data, existing: existing?.success ? existing.data : null,
+    attemptId: row.id, paperId: row.paper_id, original: original.data, existing: existing?.success ? existing.data : null,
     question: row.question, answer: row.answer, rubric: question.gradingRubric, section,
   };
 }
@@ -132,8 +135,10 @@ const MAX_PROGRESS_WRITE_ATTEMPTS = 4;
 export async function mutateSavedProgress(userId: string, paperId: string, mutate: (paper: PaperWorkspace) => WorkspaceProgress | null): Promise<WorkspaceProgress | null> {
   for (let attempt = 0; attempt < MAX_PROGRESS_WRITE_ATTEMPTS; attempt += 1) {
     const paper = await loadOwnedPaper(userId, paperId);
-    const progress = mutate(paper);
-    if (progress === null) return null;
+    const mutated = mutate(paper);
+    if (mutated === null) return null;
+    // The saved course summary is derived from progress, so every server write refreshes it.
+    const progress = withCourseSummary(paper.sections, mutated);
     const { data, error } = await createSupabaseAdminClient().from("paper_workspaces")
       .update({ progress, updated_at: new Date().toISOString() })
       .eq("user_id", userId).eq("id", paperId).eq("revision", paper.revision).eq("updated_at", paper.updatedAt)

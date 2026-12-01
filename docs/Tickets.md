@@ -793,6 +793,18 @@ The architecture, data model, contracts and full ticket cards are in [`docs/prop
 - **Non-goals:** PDF uploads and arXiv LaTeX or PDF fallback imports, tables, figure questions in graded checks, figures in background topics, storing image files, the research workspace.
 - **Acceptance:** meaningful tests, lint, typecheck, build, and manual software and AI-quality checks in `docs/verification/T0089.md` (spec §9).
 
+### T0090 — Follow-up fixes F128, F141 and F142
+
+- **Status:** VERIFY · **Branch:** `codex/t0090-followup-fixes` · **Depends on:** T0089 (merged to local `main`).
+- **Owner request (2026-11-30):** "fix F142, F141 and F128".
+- **Allowed areas:** `src/lib/quote-match.ts`, `src/lib/paper-display.ts`, `src/lib/paper-workspaces-store.ts` (load-time section clean-up; keeping server-written re-grades on save), `src/lib/course.ts` (the F128 helpers), `src/lib/grade-challenge-store.ts` (the challenge context's paper id; summary refresh on server writes), `src/app/api/challenges/route.ts` (writing a finished re-grade into progress), their tests, this card, `docs/verification/T0090.md`, and the follow-up rows in `docs/Known_Issues_And_Followups.md`.
+- **Do not touch:** migrations, AI prompts and schemas, the lesson UI, Research.
+- **Requirements:**
+  - **F142:** quote matching ignores LaTeX formatting commands (`\displaystyle`, `\text`, `\mathrm` and similar), so a quote that only reformats math still matches. Symbol commands (`\alpha`, `\in`) and every word still have to match, and matching stays case-sensitive (T0082).
+  - **F141:** arXiv's "Refer to caption" image placeholders, including the repeated ones from multi-panel figures and image tables, are removed from section text when a paper is loaded, so every part of the app sees the same text. The stored text and the importer are unchanged, because a paper's id is a hash of its imported text and changing it would make a re-import create a second copy. A section that would become empty is left as it is.
+  - **F128:** when a checkpoint challenge finishes, the challenge route also writes the re-grade onto the saved answer (as `challengedGrade`) through `mutateSavedProgress`, which recomputes `courseSummary`. The Library and Results then reflect it even if the tab closed first. A failure there never fails the challenge. A later save from a stale tab keeps that re-grade unless the answer was re-graded since.
+- **Acceptance:** tests, lint, typecheck and build pass; manual checks in `docs/verification/T0090.md`.
+
 ## Future work — Not MVP
 
 Do not implement without new tickets: paper recommendations, Semantic Scholar search, OpenAlex integration, vector similarity search and paper-scoped RAG outside Milestone 16 tickets, cross-paper RAG (allowed only through Milestone 16 Phase 6 tickets, which are written after Phase 3 completes), user mastery graphs, adaptive curricula, spaced repetition (T0036's single delayed re-check is the only authorized exception), social features, collaborative annotation, mobile applications, autonomous agents, fine-tuning, or citation graph visualization.

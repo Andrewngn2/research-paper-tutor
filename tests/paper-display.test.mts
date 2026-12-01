@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { formatRelativeTime, paperDisplayLabel, paperDisplayName, withPlainSectionTitles } from "../src/lib/paper-display.ts";
+import { formatRelativeTime, paperDisplayLabel, paperDisplayName, withPlainSectionTitles, withoutImagePlaceholders } from "../src/lib/paper-display.ts";
 
 test("splits arXiv titles from identifiers and tidies uploaded filenames", () => {
   assert.deepEqual(paperDisplayName("Attention Is All You Need — 1706.03762v7"), { title: "Attention Is All You Need", detail: "arXiv:1706.03762v7" });
@@ -35,4 +35,26 @@ test("the hover label is the plain title and its detail, never the raw LaTeX fil
   assert.equal(paperDisplayLabel("Iso-$\\mu/T$ entropy — 2609.00558v1"), "Iso-μ/T entropy — arXiv:2609.00558v1");
   assert.equal(paperDisplayLabel("notes.pdf"), "notes — Uploaded PDF");
   assert.equal(paperDisplayLabel("Plain text paper"), "Plain text paper");
+});
+
+test("F141: saved section text loses arXiv's \"Refer to caption\" lines and nothing else", () => {
+  const sections = [
+    { id: "s1", title: "Model", content: "The encoder stacks layers.\n\nRefer to caption\n\nFigure 1: The Transformer.\n\nMore text." },
+    { id: "s2", title: "Other", content: "No placeholder here, though we refer to caption styles in prose." },
+    { id: "s3", title: "Only", content: "Refer to caption" },
+  ];
+  const cleaned = withoutImagePlaceholders(sections);
+  assert.equal(cleaned[0].content, "The encoder stacks layers.\n\nFigure 1: The Transformer.\n\nMore text.");
+  assert.equal(cleaned[1], sections[1]);
+  assert.equal(cleaned[2], sections[2], "a section that would become empty is left as it is");
+});
+
+test("F141: multi-image placeholder lines from figures and tables are removed too", () => {
+  const sections = [
+    { id: "s1", title: "Panels", content: "Text before.\n\nRefer to captionRefer to caption\n\nFigure 2: Two panels." },
+    { id: "s2", title: "Spaced", content: "Text before.\nRefer to caption Refer to caption\nFigure 3: Spaced panels." },
+    { id: "s3", title: "Table", content: "Text before.\n | Refer to caption | Refer to caption\nFigure 4: In a table." },
+  ];
+  const cleaned = withoutImagePlaceholders(sections).map(({ content }) => content);
+  assert.deepEqual(cleaned, ["Text before.\n\nFigure 2: Two panels.", "Text before.\nFigure 3: Spaced panels.", "Text before.\nFigure 4: In a table."]);
 });

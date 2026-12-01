@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildCourse, courseFromListColumn, filterCourseUnits, hydrateSectionAnswers, sameProgressIgnoringSummary, unitHasStarted, withCourseSummary } from "../src/lib/course.ts";
+import { buildCourse, keepServerChallengedGrades, withChallengedGrade, courseFromListColumn, filterCourseUnits, hydrateSectionAnswers, sameProgressIgnoringSummary, unitHasStarted, withCourseSummary } from "../src/lib/course.ts";
 import { emptyBeginnerProgress } from "../src/lib/beginner-lesson.ts";
 import { PaperSummarySchema, WorkspaceProgressSchema, emptySectionProgress, type SectionProgress, type WorkspaceAnswer, type WorkspaceProgress } from "../src/lib/paper-workspaces.ts";
 import type { SynthesisProgress } from "../src/lib/synthesis.ts";
@@ -328,4 +328,32 @@ test("a malformed saved course summary is dropped instead of failing the progres
   const row = { id: "a".repeat(64), filename: "paper.pdf", hasPdf: false, createdAt: "2026-11-20T09:00:00.000Z", updatedAt: "2026-11-20T09:00:00.000Z", revision: 1 };
   assert.equal(PaperSummarySchema.parse({ ...row, course: { units: ["bogus"], paperTest: "graded" } }).course, undefined);
   assert.deepEqual(PaperSummarySchema.parse({ ...row, course: valid }).course, valid);
+});
+
+const progress_ = progress;
+
+test("F128: a finished checkpoint challenge writes its re-grade onto the answer saved as that attempt", () => {
+  const attemptId = "50000000-0000-4000-8000-000000000001";
+  const answers = { ...answersOf([2, 4, 4, 4]) };
+  const first = Object.keys(answers)[0];
+  answers[first] = { ...answers[first], attemptId };
+  const progress = { ...progress_({ s1: finishedSection([4]) }), sections: { s1: { ...finishedSection([4]), answers } } };
+  const regrade = { score: 5, maxScore: 5, correctConcepts: [], missingConcepts: [], misconceptions: [], feedback: "Raised." };
+  const updated = withChallengedGrade(progress, attemptId, regrade);
+  assert.deepEqual(updated?.sections.s1.answers[first].challengedGrade, regrade);
+  assert.equal(updated?.sections.s1.answers[first].grade?.score, 2, "the original grade is kept");
+  assert.equal(withChallengedGrade(updated!, attemptId, regrade), null, "an unchanged grade writes nothing");
+  assert.equal(withChallengedGrade(progress, "50000000-0000-4000-8000-000000000999", regrade), null, "an unknown attempt writes nothing");
+});
+
+test("F128: a client save keeps a server-written re-grade unless the answer was re-graded since", () => {
+  const attemptId = "50000000-0000-4000-8000-000000000002";
+  const regrade = { score: 5, maxScore: 5, correctConcepts: [], missingConcepts: [], misconceptions: [], feedback: "Raised." };
+  const base = { ...graded(2), attemptId };
+  const stored = progress_({ s1: section({ answers: { q1: { ...base, challengedGrade: regrade } } }) });
+  const stale = progress_({ s1: section({ answers: { q1: base } }) });
+  assert.deepEqual(keepServerChallengedGrades(stored, stale).sections.s1.answers.q1.challengedGrade, regrade);
+  const regradedSince = progress_({ s1: section({ answers: { q1: { ...graded(3), attemptId: null, challengedGrade: null } } }) });
+  assert.equal(keepServerChallengedGrades(stored, regradedSince).sections.s1.answers.q1.challengedGrade, null);
+  assert.equal(keepServerChallengedGrades(stored, stored), stored, "nothing to keep returns the incoming progress");
 });
