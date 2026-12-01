@@ -32,7 +32,7 @@ All app instances must use the same database for arXiv request coordination; sep
 
 HTML and source extraction preserve text, equations where practical, headings, captions, tables and reference sections. They do not reproduce original layout or figure pixels; use the link back to arXiv. Source parsing accepts simple raw/gzipped TeX and regular tar files, resolves bounded local includes, rejects archive links/traversal/unsupported extensions, and never executes TeX. Custom macros, ambiguous main files, missing includes/bibliographies and unsupported markup fall back to PDF. Scanned PDFs need OCR, which is not provided. Limits: 2 MiB metadata, 10 MiB HTML, 20 MiB downloads/expanded source, 256 archive entries, 500 PDF pages, one million extracted characters, and 100,000 characters per generated section. Oversized sections are not silently truncated. If every format fails, the preview and questions are explicitly marked **abstract-only**.
 
-The server PDF path targets the Node runtime and includes PDF.js's worker in production traces. Cloudflare-specific runtime compatibility and configured signed-in browser verification remain pending; a successful Next.js build is not a Cloudflare deployment check. Evidence quotes are checked against the supplied section, but a human still needs to assess whether each proposed research gap follows from that evidence.
+The server PDF path targets the Node runtime and includes PDF.js's worker in production traces. Configured signed-in browser verification remains pending. Evidence quotes are checked against the supplied section, but a human still needs to assess whether each proposed research gap follows from that evidence.
 
 Retrieval follows the [official arXiv API manual](https://info.arxiv.org/help/api/user-manual.html), [access guidance](https://info.arxiv.org/help/bulk_data.html), and [rate-limit policy](https://info.arxiv.org/help/api/tou.html). This is a user-directed paper-reading workflow, not a general scraper or bulk harvester.
 
@@ -44,9 +44,6 @@ Retrieval follows the [official arXiv API manual](https://info.arxiv.org/help/ap
 | `npm run typecheck` | Generate Next.js route types and run strict TypeScript checks |
 | `npm run build` | Create the production build |
 | `npm start` | Serve the production build after building |
-| `npm run build:cloudflare` | Build the Next.js app for Cloudflare Workers |
-| `npm run preview:cloudflare` | Build and preview the Worker locally |
-| `npm run deploy:cloudflare` | Deploy the previously built Worker with Wrangler |
 
 Use the [T0002 manual checklist](docs/verification/T0002.md) for selection behavior and the [T0001 manual checklist](docs/verification/T0001.md) for the landing page. The runtime packages are Next.js, React, React DOM, GSAP with its React integration, and Three.js. GSAP drives page reveals and desktop scroll pinning; Three.js renders a loss landscape, contour lines, and three computed gradient-descent trajectories in a dynamically loaded WebGL scene. Development packages provide TypeScript, matching type definitions, ESLint, and Next.js lint rules. Exact versions and the dependency tree are pinned in `package.json` and `package-lock.json`.
 
@@ -70,7 +67,7 @@ The setup uses the App Router and plain CSS following the official [installation
 
 ## Deployment target — Vercel
 
-The intended host is Vercel, using the standard Next.js build on Node.js 24. See [the deployment guide](docs/Deployment.md) for project setup, protected previews, server-side runtime variables, production smoke checks, and rollback. The previous Cloudflare Workers configuration and scripts remain in the repository as T0014 history until Vercel is verified; they are not the intended release path.
+The intended host is Vercel, using the standard Next.js build on Node.js 24. See [the deployment guide](docs/Deployment.md) for project setup, protected previews, server-side runtime variables, production smoke checks, and rollback. The Cloudflare Workers configuration from T0014 was removed in T0094; it is recorded in `docs/verification/T0014.md`.
 
 The black-and-white hero shows a real 3D loss surface with a quadrilateral grid, level contours, a marked minimum, and moving particles/trails. Each path is calculated with the analytic gradient of the same loss function; particles interpolate those steps for continuous motion. Trajectories repeat for illustration, with a slow camera-relative turn and mouse parallax. Use the fixed pause button to freeze all motion; the operating system’s reduced-motion preference also disables animation. Rendering stops while the scene is offscreen or the document is hidden. WebGL2 support is needed for the decorative scene; if initialization fails, the page content and controls remain usable. The descriptive panels and example-question carousel are illustrative landing-page interactions.
 

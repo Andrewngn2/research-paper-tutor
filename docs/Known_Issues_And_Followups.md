@@ -166,7 +166,7 @@ These entries are reminders for existing ticket decisions, not authorization to 
 
 - **Observed in:** T0001, `codex/t0001-project-skeleton`.
 - **Status:** Open; accepted as a nonblocking T0001 follow-up on 2026-10-04. Assign to a future scoped tooling ticket when planned.
-- **2026-11-30 recheck (T0092):** with `next`/`eslint-config-next` 16.4.6, the full `npm audit` no longer reports `braces`, `eslint` or `eslint-config-next`. The remaining advisories come from the unused Cloudflare tooling (T0094). ESLint stays on 9.39.5.
+- **2026-11-30 recheck (T0092):** with `next`/`eslint-config-next` 16.4.6, the full `npm audit` no longer reports `braces`, `eslint` or `eslint-config-next`. The remaining advisories come from the unused Cloudflare tooling (T0094). ESLint stays on 9.39.5. After T0094 the production audit is clean, and the full audit shows 7 moderate advisories, all in the `typescript-eslint`/`minimatch` lint chain.
 - **Evidence:** After `npm ci`, `npm audit --json` reports five high-severity development findings originating in `braces` and propagated through the glob and Next.js lint chain. `npm audit --omit=dev --json` reports zero vulnerabilities.
 - **Compatibility:** Next.js and its lint config are 16.3.8. ESLint 9.39.5 matches the React and JSX accessibility plugins' declared ESLint 9 peer ranges, but npm marks ESLint 9 unsupported. ESLint 10 was not forced over incompatible plugin peer ranges.
 - **Available remediation:** The registry reports `braces` 3.0.3 as its latest version; the audit proposes downgrading the Next.js lint config to 14.2.35. Neither an incompatible downgrade nor a forced major lint upgrade was applied. No audit result is being reported as clean except the production-only result.

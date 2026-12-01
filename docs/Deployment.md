@@ -81,7 +81,7 @@ After obtaining the exact production URL, add `https://<production-host>/auth/co
 ## Release sequence
 
 1. Run the local checks below on the reviewed ticket branch and review the diff. Confirm the Vercel project, environment scopes, preview protection, production access mode, Supabase target, and exact URL.
-2. Arrange the existing Cloudflare project's Git build setting so pushing accepted commits to remote `main` will not accidentally deploy the historical Worker. Preserve the Cloudflare project as rollback history; do not delete the account or project.
+2. If the historical Cloudflare Workers project is still connected to GitHub, disconnect its Git builds (the Worker configuration was removed in T0094). Do not delete the Cloudflare account, which hosts DNS.
 3. After ticket review and authorized merge, push the reviewed `main` revision to GitHub. Confirm `origin/main` equals the reviewed commit, then verify the Vercel deployment's source commit matches it. A local commit hash or preview deployment is not proof that production has the reviewed code.
 4. Copy the production URL from Vercel, record the deployed commit and environment above, update the exact Supabase callback allowlist, and create a fresh deployment if settings changed. Run all live checks below before sharing the URL.
 
@@ -112,4 +112,4 @@ Record a known-good **previous production deployment** first. In Vercel's produc
 
 ## Historical Cloudflare setup
 
-T0014's accepted implementation used `open-next.config.ts`, `wrangler.jsonc`, `npm run build:cloudflare`, `npm run preview:cloudflare`, and `npm run deploy:cloudflare`. These files and scripts are retained while the Vercel path is unverified. They do not set Vercel's build command or production route. The Cloudflare account and past verification records remain intact; Cloudflare is not the intended host for this release.
+T0014 deployed to Cloudflare Workers with `open-next.config.ts`, `wrangler.jsonc` and three `*:cloudflare` scripts. Production moved to Vercel, and T0094 (2026-11-30) removed those files, the scripts and the `@opennextjs/cloudflare` and `wrangler` packages. `docs/verification/T0014.md` records how it worked. DNS for `hugrpt.com` is still hosted at Cloudflare (above). If the old Cloudflare Workers project still builds from GitHub, its builds now fail harmlessly; disconnect its Git integration in the Cloudflare dashboard.

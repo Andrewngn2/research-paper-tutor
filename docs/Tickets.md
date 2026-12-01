@@ -826,7 +826,7 @@ The tickets have no functional dependencies on each other. Their branches are st
 | --- | --- | --- |
 | T0092 | Patch the Next.js and Zod security advisories | VERIFY |
 | T0093 | Security headers and same-origin API writes | VERIFY |
-| T0094 | Remove unused packages and the Cloudflare path | READY |
+| T0094 | Remove unused packages and the Cloudflare path | VERIFY |
 | T0095 | Easy to run: README, one check command, Dependabot | READY |
 | T0096 | Keyboard focus and screen-reader announcements | READY |
 | T0097 | Contrast, focus visibility, tap targets and motion control | READY |
@@ -872,7 +872,7 @@ The tickets have no functional dependencies on each other. Their branches are st
 
 ### T0094 — Remove unused packages and the Cloudflare path
 
-- **Status:** READY · **Branch:** `codex/t0094-remove-unused` · **Depends on:** none.
+- **Status:** VERIFY · **Branch:** `codex/t0094-remove-unused` · **Depends on:** none.
 - **Finding:**
   - `three`, `gsap`, `@gsap/react` and `@types/three` are imported nowhere. The landing animations use `animejs`.
   - Production runs on Vercel (`docs/Deployment.md`), but `@opennextjs/cloudflare`, `wrangler`, `open-next.config.ts`, `wrangler.jsonc`, `public/_headers` and three `*:cloudflare` scripts remain. They account for most of the remaining `npm audit` warnings (`body-parser`, `undici`, `sharp`, `glob`).
@@ -881,6 +881,7 @@ The tickets have no functional dependencies on each other. Their branches are st
 - **Do not touch:** `animejs`, `cheerio`'s `undici` override, the Cloudflare DNS notes in `docs/Deployment.md` (DNS is still on Cloudflare), historical verification records.
 - **Requirements:** remove the packages, files and scripts listed above. Nothing in `src/`, `tests/` or `scripts/` references them afterwards.
 - **Acceptance:** lint, typecheck, tests and build pass. `npm audit --omit=dev` is recorded before and after.
+- **Verification:** `docs/verification/T0094.md`. Also changed: the `.open-next/**` ignore in `eslint.config.mjs`.
 
 ### T0095 — Easy to run: README, one check command, Dependabot
 

@@ -8,10 +8,7 @@ next-env.d.ts
 !.env.example
 .DS_Store
 npm-debug.log*
-.open-next/
-.wrangler/
 .vercel/
-.dev.vars
 /dist/
 
 # Supabase CLI local state
