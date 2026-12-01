@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { restoreUnescapedLatex } from "./latex-escapes.ts";
 
 import { PaperSectionReferenceSchema, MAX_SELECTED_SECTION_LENGTH } from "./questions.ts";
 
@@ -53,7 +54,8 @@ export class InvalidGradingOutputError extends Error {
 export function parseAnswerGrade(text: string, expectedMaxScore: number): AnswerGrade {
   let candidate: unknown;
   try {
-    candidate = JSON.parse(text);
+    // Feedback quoting the paper's math loses `\frac`, `\beta` and the like to JSON escapes otherwise (F156).
+    candidate = restoreUnescapedLatex(JSON.parse(text));
   } catch {
     throw new InvalidGradingOutputError();
   }

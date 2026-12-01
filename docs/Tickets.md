@@ -1036,6 +1036,29 @@ The tickets have no functional dependencies on each other. Their branches are st
 - **Acceptance:** tests for the segmenter, including the exact 5.3 Optimizer and 3.2.1 text from arXiv 1706.03762v7. `npm run check` passes. A browser check of the passage, equation numbers, a selection-based question's text and both themes is recorded.
 - **Verification:** `docs/verification/T0101.md`. Also rendered: the lesson's "Where it appears in the paper" quotes (`term.sourceEvidence`) in `unit-lesson.tsx`, which are passage text too.
 
+### T0102 — Reliable question generation (F156, F157)
+
+- **Status:** VERIFY · **Branch:** `codex/t0102-question-parsing` (from the QA report branch `codex/qa-2026-11-30-generation`) · **Depends on:** none.
+- **Owner request (2026-11-30):** "Yes, fix F156 and F157", after the generation QA run (`docs/verification/QA_2026-11-30_Attention_Generation.md`).
+- **Allowed areas:**
+  - a new `src/lib/latex-escapes.ts`;
+  - `src/lib/beginner-lesson.ts` (moving its escape helpers out);
+  - `src/lib/question-generation.ts`, `src/lib/questions.ts` (limits and the Gemini schema);
+  - `src/lib/grading.ts` (`parseAnswerGrade`);
+  - `src/lib/gemini.ts` (`generateSectionQuestions` only);
+  - their tests, this card, `docs/verification/T0102.md`, rows F156/F157.
+- **Do not touch:**
+  - the question prompt's wording, apart from the repair instruction;
+  - lesson prompts, routes, AI usage accounting, the UI.
+- **Requirements:**
+  - **F156:** question, research-question and grade JSON from the model gets the same LaTeX escape repair as lessons. `\f`, `\b` and `\t` read as control characters become `\frac`, `\beta` and `\text` again. A newline or carriage return directly before a LaTeX command name (`\nabla`, `\neq`, `\nu`, `\rho`, `\right`, …) is restored as well. The helpers live in one shared module.
+  - **F157:** the item limits are defined once and used by both the Zod schema and the Gemini response schema: exactly 4 questions, 2–6 expected concepts, 2–5 rubric criteria, at most 3 research questions. A question set that still fails validation gets one repair attempt (one more reserved AI call), as lessons do. A second failure returns the existing error.
+- **Acceptance:**
+  - Tests for the escape repair on questions and grades, the shared limits in both schemas, and the repair prompt.
+  - `npm run check` passes.
+  - Live replays against Gemini with the new schema are recorded.
+- **Verification:** `docs/verification/T0102.md`.
+
 ## Future work — Not MVP
 
 Do not implement without new tickets: paper recommendations, Semantic Scholar search, OpenAlex integration, vector similarity search and paper-scoped RAG outside Milestone 16 tickets, cross-paper RAG (allowed only through Milestone 16 Phase 6 tickets, which are written after Phase 3 completes), user mastery graphs, adaptive curricula, spaced repetition (T0036's single delayed re-check is the only authorized exception), social features, collaborative annotation, mobile applications, autonomous agents, fine-tuning, or citation graph visualization.

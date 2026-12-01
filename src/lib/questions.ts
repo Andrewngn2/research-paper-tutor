@@ -10,12 +10,23 @@ export const PaperSectionReferenceSchema = z.object({
   order: z.number().int().positive(),
 }).strict();
 
+/**
+ * Item limits shared by the Zod validator and the Gemini response schema (T0102, F157). When they differed, Gemini
+ * could return one expected concept, which Zod then rejected, failing the whole set.
+ */
+export const QUESTION_LIMITS = {
+  questions: 4,
+  expectedConcepts: { min: 2, max: 6 },
+  gradingRubric: { min: 2, max: 5 },
+  researchQuestions: { max: 3 },
+} as const;
+
 const QuestionDraftSchema = z.object({
   type: QuestionTypeSchema,
   difficulty: QuestionDifficultySchema,
   question: z.string().trim().min(12).max(800),
-  expectedConcepts: z.array(z.string().trim().min(3).max(300)).min(2).max(6),
-  gradingRubric: z.array(z.string().trim().min(3).max(300)).min(2).max(5),
+  expectedConcepts: z.array(z.string().trim().min(3).max(300)).min(QUESTION_LIMITS.expectedConcepts.min).max(QUESTION_LIMITS.expectedConcepts.max),
+  gradingRubric: z.array(z.string().trim().min(3).max(300)).min(QUESTION_LIMITS.gradingRubric.min).max(QUESTION_LIMITS.gradingRubric.max),
   hint: z.string().trim().min(3).max(240).optional(),
 }).strict();
 
@@ -27,8 +38,8 @@ const ResearchQuestionDraftSchema = z.object({
 }).strict();
 
 export const GeneratedQuestionDraftSetSchema = z.object({
-  questions: z.array(QuestionDraftSchema).length(4),
-  researchQuestions: z.array(ResearchQuestionDraftSchema).max(3).optional(),
+  questions: z.array(QuestionDraftSchema).length(QUESTION_LIMITS.questions),
+  researchQuestions: z.array(ResearchQuestionDraftSchema).max(QUESTION_LIMITS.researchQuestions.max).optional(),
 }).strict().superRefine(({ questions }, context) => {
   const types = new Set(questions.map(({ type }) => type));
   if (types.size !== 4) {
@@ -48,7 +59,7 @@ export const QuestionSchema = QuestionDraftSchema.extend({
 
 export const QuestionSetSchema = z.object({
   sourceSection: PaperSectionReferenceSchema,
-  questions: z.array(QuestionSchema).length(4),
+  questions: z.array(QuestionSchema).length(QUESTION_LIMITS.questions),
   researchQuestions: z.array(ResearchQuestionDraftSchema.extend({ sourceSection: PaperSectionReferenceSchema })).max(3).optional(),
 }).strict();
 
@@ -71,6 +82,7 @@ export const GEMINI_QUESTION_OUTPUT_SCHEMA = {
   properties: {
     researchQuestions: {
       type: "ARRAY",
+      maxItems: QUESTION_LIMITS.researchQuestions.max,
       items: {
         type: "OBJECT",
         properties: { question: { type: "STRING" }, rationale: { type: "STRING" }, researchGap: { type: "STRING" }, sourceEvidence: { type: "STRING" } },
@@ -79,14 +91,16 @@ export const GEMINI_QUESTION_OUTPUT_SCHEMA = {
     },
     questions: {
       type: "ARRAY",
+      minItems: QUESTION_LIMITS.questions,
+      maxItems: QUESTION_LIMITS.questions,
       items: {
         type: "OBJECT",
         properties: {
           type: { type: "STRING", enum: ["understanding", "mechanism", "application", "critique"] },
           difficulty: { type: "STRING", enum: ["developing", "intermediate", "challenging"] },
           question: { type: "STRING" },
-          expectedConcepts: { type: "ARRAY", items: { type: "STRING" } },
-          gradingRubric: { type: "ARRAY", items: { type: "STRING" } },
+          expectedConcepts: { type: "ARRAY", minItems: QUESTION_LIMITS.expectedConcepts.min, maxItems: QUESTION_LIMITS.expectedConcepts.max, items: { type: "STRING" } },
+          gradingRubric: { type: "ARRAY", minItems: QUESTION_LIMITS.gradingRubric.min, maxItems: QUESTION_LIMITS.gradingRubric.max, items: { type: "STRING" } },
           hint: { type: "STRING" },
         },
         required: ["type", "difficulty", "question", "expectedConcepts", "gradingRubric"],

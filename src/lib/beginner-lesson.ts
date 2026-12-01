@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { AnswerGradeSchema } from "./grading.ts";
+import { restoreLatex, restoreUnescapedLatex, UNESCAPED_LATEX, UNESCAPED_LATEX_BREAKS } from "./latex-escapes.ts";
 import { textContainsQuote } from "./quote-match.ts";
 import type { ArxivFigure } from "./lesson-figures.ts";
 
@@ -145,20 +146,6 @@ export function explainedIndependently(progress: BeginnerProgress): boolean {
 // Sections store inline math as LaTeX, and Gemini sometimes writes those backslashes into its JSON unescaped, so
 // JSON.parse turns `\text` into a tab plus "ext", `\beta` into a backspace, `\frac` into a form feed, and `\nabla`
 // or `\rho` into a line break. Each mapping turns one such character back into the command it came from.
-const UNESCAPED_LATEX: readonly [RegExp, string][] = [[/\t/g, "\\t"], [/\u0008/g, "\\b"], [/\f/g, "\\f"]];
-const UNESCAPED_LATEX_BREAKS: readonly [RegExp, string][] = [[/\n(?=[A-Za-z])/g, "\\n"], [/\r(?=[A-Za-z])/g, "\\r"]];
-function restoreLatex(value: string, mappings: readonly [RegExp, string][]): string {
-  return mappings.reduce((text, [pattern, command]) => text.replace(pattern, command), value);
-}
-
-/** Restores tab, backspace and form-feed escapes in every string of parsed model JSON, before the schema trims them. */
-function restoreUnescapedLatex(value: unknown): unknown {
-  if (typeof value === "string") return restoreLatex(value, UNESCAPED_LATEX);
-  if (Array.isArray(value)) return value.map(restoreUnescapedLatex);
-  if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, restoreUnescapedLatex(item)]));
-  return value;
-}
-
 /** The quote as the section has it: as written, else with unescaped LaTeX commands restored; null when neither matches. */
 export function groundedQuote(source: string, quote: string): string | null {
   const commands = restoreLatex(quote, UNESCAPED_LATEX);
