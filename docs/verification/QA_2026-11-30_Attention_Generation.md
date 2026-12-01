@@ -64,3 +64,22 @@
 - New lesson versions for units 2–30 and question sets for all 28 units.
 - The 3.5 lesson and 3.2.1 checkpoint are now selected in that unit's progress, from opening them on screen.
 - Nothing in production changed.
+
+## Re-check after the fixes (2026-12-01)
+
+- **Setup:** local `main` `24ce139` (T0092–T0107), then the T0108 branch, at 127.0.0.1:3130. Test database, signed-in test account, normal limit of 40 a day.
+- **AI calls:** 9 app calls (the usage counter read 9): 6 regenerations, 2 more 3.2.3 lessons for T0108, and 1 grade.
+
+| Check | Fix | Result |
+| --- | --- | --- |
+| Questions for Front matter and "5 Training" | T0103 (F159) | PASS: both `422 SECTION_NOT_SUITABLE`; usage stayed at 0 |
+| Abstract's stored text | T0103 (F162) | PASS: ends "…with large and limited training data." with no ` \|` |
+| Abstract lesson, regenerated | T0103 (F158) | PASS: 200 on the first attempt, 5.2 s (it failed twice in the QA run) |
+| 3.2.1 questions, regenerated | T0102 (F156) | PASS: 200, no control characters, LaTeX intact. Saved as version 2, replacing the corrupted stored research question. On screen, the research question's d_k renders as math |
+| 3.4 and 5.1 questions, regenerated | T0102 (F157) | PASS: 200 on the first attempt each (both failed in the QA run) |
+| Grading a 3.2.1 answer | T0102 (F156) | PASS: 200, 2 / 2, no control characters |
+| 3.2.2 lesson, regenerated | QA note on figures | Figure 2 explained |
+| 3.2.3 lesson, regenerated | QA note on figures | Figure 2 not explained; cause found and fixed in T0108 (F164) |
+| Server log | T0103 (F161) | No validation failures in this run, so the new warnings were not triggered |
+
+**Not re-checked here:** Stop during generation (T0098), saving a PDF (T0107's lazy client), VoiceOver and forced colours.
