@@ -116,9 +116,13 @@ export function extractArxivFigures(html: string, versionedId: string): ArxivFig
   function readFigure(node: Parameters<typeof $>[0], section: Section, index: number): Pending | null {
     const element = $(node);
     const images: ArxivFigureImage[] = [];
-    element.find("img.ltx_graphics").each((_, img) => {
-      const src = safeSrc($(img).attr("src"), versionedId);
-      if (src) images.push({ src, width: dimension($(img).attr("width")), height: dimension($(img).attr("height")) });
+    // arXiv embeds raster figures as <img> and vector figures as SVG through <object data> (T0091); both count.
+    element.find("img.ltx_graphics, object.ltx_graphics").each((_, graphic) => {
+      const tag = $(graphic);
+      const isObject = graphic.type === "tag" && graphic.name === "object";
+      if (isObject && !/^image\//i.test(tag.attr("type") ?? "image/svg+xml")) return;
+      const src = safeSrc(isObject ? tag.attr("data") : tag.attr("src"), versionedId);
+      if (src) images.push({ src, width: dimension(tag.attr("width")), height: dimension(tag.attr("height")) });
     });
     if (!images.length) return null;
     // The figure's own caption, never a nested panel's.

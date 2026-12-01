@@ -28,11 +28,14 @@ function stubFigure(label: string, section: string, occurrence = 0): ArxivFigure
 test("extracts figures from a CC BY fixture", () => {
   const html = fixture(ID);
   const $ = load(html);
-  const expected = $("figure.ltx_figure").filter((_, el) => $(el).parents("figure").length === 0 && $(el).find("img.ltx_graphics").length > 0).length;
+  const expected = $("figure.ltx_figure").filter((_, el) => $(el).parents("figure").length === 0 && $(el).find("img.ltx_graphics, object.ltx_graphics").length > 0).length;
   const figures = extractArxivFigures(html, ID);
-  // 2609.00693v1 excerpt: figures S2.F1 and S2.F2 keep an image; S2.F3 and S3.F5 (4 panels) have none in the excerpt.
-  assert.equal(expected, 2);
+  // 2609.00693v1 excerpt: S2.F1 and S2.F2 are PNG images; S2.F3 (2 panels) and S3.F5 (4 panels) are SVG drawings
+  // embedded with <object>, which arXiv uses for vector figures (T0091).
+  assert.equal(expected, 4);
   assert.equal(figures.length, expected);
+  assert.deepEqual(figures.map((figure) => [figure.figureId, figure.images.length]), [["S2.F1", 1], ["S2.F2", 1], ["S2.F3", 2], ["S3.F5", 4]]);
+  assert.equal(figures[2].images[0].src, `${BASE}ppxf_fit_spectrum_DFUWS68_galaxy.svg`);
   const first = figures[0];
   assert.equal(first.figureId, "S2.F1");
   assert.equal(first.label, "Figure 1");
@@ -44,9 +47,9 @@ test("extracts figures from a CC BY fixture", () => {
 
   const other = fixture("2609.00505v1");
   const $o = load(other);
-  const expectedOther = $o("figure.ltx_figure").filter((_, el) => $o(el).parents("figure").length === 0 && $o(el).find("img.ltx_graphics").length > 0).length;
+  const expectedOther = $o("figure.ltx_figure").filter((_, el) => $o(el).parents("figure").length === 0 && $o(el).find("img.ltx_graphics, object.ltx_graphics").length > 0).length;
   const otherFigures = extractArxivFigures(other, "2609.00505v1");
-  assert.equal(expectedOther, 1);
+  assert.equal(expectedOther, otherFigures.length);
   assert.equal(otherFigures.length, expectedOther);
   assert.equal(otherFigures[0].figureId, "S1.F1");
 });
@@ -198,4 +201,14 @@ test("a multi-panel figure uses its own caption, not a panel's", () => {
   assert.equal(figure.label, "Figure 3");
   assert.equal(figure.caption, "Parent caption");
   assert.equal(figure.images.length, 2);
+});
+
+test("T0091: SVG figures embedded with <object> are kept, with the same source safety as images", () => {
+  const html = page(`<h2>Visualizations</h2><p>Some text about attention heads.</p>
+    <figure class="ltx_figure" id="Sx1.F3"><object type="image/svg+xml" data="${ID}/heads.svg" class="ltx_graphics" width="476" height="241"></object><figcaption><span class="ltx_tag">Figure 3: </span>Attention heads.</figcaption></figure>
+    <figure class="ltx_figure" id="Sx1.F4"><object type="image/svg+xml" data="https://evil.example/x.svg" class="ltx_graphics"></object><figcaption><span class="ltx_tag">Figure 4: </span>Elsewhere.</figcaption></figure>
+    <figure class="ltx_figure" id="Sx1.F5"><object type="application/pdf" data="${ID}/doc.pdf" class="ltx_graphics"></object><figcaption><span class="ltx_tag">Figure 5: </span>Not an image.</figcaption></figure>`);
+  const figures = extractArxivFigures(html, ID);
+  assert.deepEqual(figures.map((figure) => figure.figureId), ["Sx1.F3"]);
+  assert.deepEqual(figures[0].images, [{ src: `${BASE}heads.svg`, width: 476, height: 241 }]);
 });
