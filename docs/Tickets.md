@@ -827,7 +827,7 @@ The tickets have no functional dependencies on each other. Their branches are st
 | T0092 | Patch the Next.js and Zod security advisories | VERIFY |
 | T0093 | Security headers and same-origin API writes | VERIFY |
 | T0094 | Remove unused packages and the Cloudflare path | VERIFY |
-| T0095 | Easy to run: README, one check command, Dependabot | READY |
+| T0095 | Easy to run: README, one check command, Dependabot | VERIFY |
 | T0096 | Keyboard focus and screen-reader announcements | READY |
 | T0097 | Contrast, focus visibility, tap targets and motion control | READY |
 | T0098 | Stop and time out lesson and question generation | READY |
@@ -885,7 +885,7 @@ The tickets have no functional dependencies on each other. Their branches are st
 
 ### T0095 — Easy to run: README, one check command, Dependabot
 
-- **Status:** READY · **Branch:** `codex/t0095-dev-workflow` · **Depends on:** none.
+- **Status:** VERIFY · **Branch:** `codex/t0095-dev-workflow` · **Depends on:** none.
 - **Finding:**
   - `README.md` is a running log of T0001–T0025 notes. It still describes the first landing page and says the model is OpenAI in places.
   - There is no single command that runs every check.
@@ -899,6 +899,7 @@ The tickets have no functional dependencies on each other. Their branches are st
   - Dependabot opens weekly grouped npm updates (minor and patch in one group; security updates separate) and monthly GitHub Actions updates.
   - If `"type": "module"` in `package.json` removes the warning and every check still passes, add it. Otherwise record why not.
 - **Acceptance:** `npm run check` passes. A fresh-clone walkthrough of the README is recorded.
+- **Verification:** `docs/verification/T0095.md`. CI is unchanged: its four named steps are easier to read in the Actions log than one combined step.
 
 ### T0096 — Keyboard focus and screen-reader announcements
 
