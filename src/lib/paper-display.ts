@@ -31,6 +31,23 @@ export function withPlainSectionTitles<T extends { title: string }>(sections: re
   });
 }
 
+/** A line made only of placeholders, which a figure with several panels or a table of images repeats (`Refer to captionRefer to caption`, ` | Refer to caption | Refer to caption`). */
+const PLACEHOLDER_LINE = /^[ \t|]*refer to caption(?:[ \t|]*refer to caption)*[ \t|]*(?:\n|$)/gim;
+
+/**
+ * Section text without arXiv's "Refer to caption" image placeholders (F141), applied when a paper is loaded. The stored
+ * text keeps them, because a paper's id is a hash of its imported text, and changing the importer would make a
+ * re-import create a second copy. Only whole placeholder lines go; a section that would be left empty is kept as it is.
+ */
+export function withoutImagePlaceholders<T extends { content: string }>(sections: readonly T[]): T[] {
+  return sections.map((section) => {
+    if (!/refer to caption/i.test(section.content)) return section;
+    // Removing a line between two blank lines leaves three line breaks; collapse those and the trailing break.
+    const content = section.content.replace(PLACEHOLDER_LINE, "").replace(/\n{3,}/g, "\n\n").replace(/\n+$/, "");
+    return content && content !== section.content ? { ...section, content } : section;
+  });
+}
+
 const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
   ["year", 365 * 24 * 60 * 60_000],
   ["month", 30 * 24 * 60 * 60_000],

@@ -216,6 +216,41 @@ function jsonEqual(a: unknown, b: unknown): boolean {
   return left.length === right.length && left.every(([key, value]) => jsonEqual(value, (b as Record<string, unknown>)[key]));
 }
 
+/**
+ * The progress with a finished checkpoint challenge's re-grade on the answer saved as `attemptId` (F128), so the saved
+ * course summary reflects it even when the learner's tab closed before the result came back. Null when no answer has
+ * that attempt or it already carries this re-grade, so a caller writes nothing.
+ */
+export function withChallengedGrade(progress: WorkspaceProgress, attemptId: string, regrade: NonNullable<WorkspaceAnswer["challengedGrade"]>): WorkspaceProgress | null {
+  for (const [sectionId, section] of Object.entries(progress.sections)) {
+    const entry = Object.entries(section.answers).find(([, answer]) => answer.attemptId === attemptId && answer.grade !== null);
+    if (!entry) continue;
+    const [questionId, answer] = entry;
+    if (jsonEqual(answer.challengedGrade, regrade)) return null;
+    return { ...progress, sections: { ...progress.sections, [sectionId]: { ...section, answers: { ...section.answers, [questionId]: { ...answer, challengedGrade: regrade } } } } };
+  }
+  return null;
+}
+
+/**
+ * Incoming progress with re-grades the server wrote kept (F128): an answer that still belongs to the same saved attempt
+ * keeps the stored `challengedGrade` when the client sent none. An answer re-graded since has a new or cleared attempt
+ * id, so nothing is kept for it. Returns `incoming` itself when there is nothing to keep.
+ */
+export function keepServerChallengedGrades(stored: WorkspaceProgress, incoming: WorkspaceProgress): WorkspaceProgress {
+  let sections: WorkspaceProgress["sections"] | null = null;
+  for (const [sectionId, section] of Object.entries(incoming.sections)) {
+    for (const [questionId, answer] of Object.entries(section.answers)) {
+      const kept = stored.sections[sectionId]?.answers[questionId];
+      if (!kept?.challengedGrade || answer.challengedGrade || !answer.attemptId || answer.attemptId !== kept.attemptId) continue;
+      sections ??= { ...incoming.sections };
+      const current = sections[sectionId];
+      sections[sectionId] = { ...current, answers: { ...current.answers, [questionId]: { ...answer, challengedGrade: kept.challengedGrade } } };
+    }
+  }
+  return sections ? { ...incoming, sections } : incoming;
+}
+
 /** Whether two progress values are the same apart from the server-owned `courseSummary`, so an unchanged save still writes nothing. */
 export function sameProgressIgnoringSummary(a: WorkspaceProgress, b: WorkspaceProgress): boolean {
   return jsonEqual({ ...a, courseSummary: undefined }, { ...b, courseSummary: undefined });

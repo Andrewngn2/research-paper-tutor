@@ -9,11 +9,11 @@ import {
   PaperSummarySchema, PaperWorkspaceSchema, SaveWorkspaceProgressSchema,
   initialWorkspaceProgress, progressMatchesPaper, type PaperWorkspace, type WorkspaceProgress,
 } from "./paper-workspaces";
-import { courseFromListColumn, sameProgressIgnoringSummary, withCourseSummary } from "./course";
+import { keepServerChallengedGrades, courseFromListColumn, sameProgressIgnoringSummary, withCourseSummary } from "./course";
 import { preserveServerChallenges } from "./synthesis-challenge";
 import { WorkspaceError } from "./paper-workspaces-http";
 import { originalPdfPath as pdfPath } from "./paper-deletion";
-import { withPlainSectionTitles } from "./paper-display";
+import { withPlainSectionTitles, withoutImagePlaceholders } from "./paper-display";
 import { resolveLearningSection } from "./section-outline";
 import { lessonMembers, lessonVersionedId, type FigureSectionMember } from "./lesson-figures";
 import { SynthesisRecheckSchema } from "./synthesis";
@@ -46,8 +46,9 @@ function listSummaryFromRow(value: unknown, now: Date) {
 function workspaceFromRow(value: unknown): PaperWorkspace {
   const row = workspaceRow.parse(value);
   const workspace = PaperWorkspaceSchema.parse({ ...summaryFromRow(row), text: row.extracted_text, sections: row.sections, progress: row.progress, metadata: row.paper_metadata ?? undefined });
-  // Older imports stored LaTeX in section titles; show them as plain symbols (F106). Ids and content are unchanged.
-  return { ...workspace, sections: withPlainSectionTitles(workspace.sections) };
+  // Older imports stored LaTeX in section titles; show them as plain symbols (F106). Ids are unchanged. Older arXiv
+  // imports also kept "Refer to caption" image placeholders as text; drop those lines everywhere the paper is used (F141).
+  return { ...workspace, sections: withoutImagePlaceholders(withPlainSectionTitles(workspace.sections)) };
 }
 
 export function assertPaperId(value: string): string {
@@ -165,10 +166,11 @@ export async function saveWorkspaceProgress(userId: string, paperId: string, inp
   throw conflict();
 }
 
-/** The incoming progress with the server-owned parts of the stored progress (synthesis grade challenges) kept. */
+/** The incoming progress with the server-owned parts of the stored progress kept: synthesis grade challenges, and checkpoint re-grades the challenge route wrote (F128). */
 function withServerOwnedProgress(stored: WorkspaceProgress, incoming: WorkspaceProgress): WorkspaceProgress {
-  if (!incoming.synthesis) return incoming;
-  return { ...incoming, synthesis: preserveServerChallenges(stored.synthesis, incoming.synthesis) };
+  const withRegrades = keepServerChallengedGrades(stored, incoming);
+  if (!withRegrades.synthesis) return withRegrades;
+  return { ...withRegrades, synthesis: preserveServerChallenges(stored.synthesis, withRegrades.synthesis) };
 }
 
 export async function prepareOriginalPdfUpload(userId: string, paperId: string, input: unknown) {

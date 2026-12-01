@@ -10,6 +10,7 @@ import {
   ChallengeError, challengeError, claimCheckpointChallenge, finishCheckpointChallenge, loadCheckpointChallengeContext,
   mutateSavedProgress, releaseCheckpointChallenge,
 } from "../../../lib/grade-challenge-store";
+import { withChallengedGrade } from "../../../lib/course";
 import { WorkspaceError } from "../../../lib/paper-workspaces-http";
 import { requireApiUser } from "../../../lib/required-auth";
 import {
@@ -87,6 +88,16 @@ async function challengeCheckpoint(userId: string, attemptId: string, questionId
   }
   const challenge = completeChallenge(pending, verdict, getGeminiModelId(), new Date());
   await finishCheckpointChallenge(context, userId, pending, challenge);
+  // F128: also put the re-grade on the saved answer, which refreshes the paper's course summary, so the Library and
+  // Results reflect it even if this tab closes first. The challenge itself is already stored, so a failure here only
+  // leaves the summary to catch up on the next save; it never fails the challenge.
+  if (challenge.status === "complete") {
+    try {
+      await mutateSavedProgress(userId, context.paperId, (paper) => withChallengedGrade(paper.progress, attemptId, challenge.regrade));
+    } catch (error: unknown) {
+      console.error("Challenge re-grade could not be written to saved progress", error instanceof Error ? error.message : error);
+    }
+  }
   const result: CheckpointChallengeResponse = { kind: "checkpoint", attemptId, challenge };
   return NextResponse.json(result, { headers: NO_STORE });
 }
