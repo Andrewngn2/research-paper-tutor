@@ -1139,6 +1139,15 @@ The tickets have no functional dependencies on each other. Their branches are st
 - **Acceptance:** one test per parser with a single-backslash `\frac`. `npm run check` passes.
 - **Verification:** `docs/verification/T0106.md`.
 
+### T0107 — No pointless Retry, lighter dashboard (F163, F155)
+
+- **Status:** VERIFY · **Branch:** `codex/fixes-2026-11-30-integration` (after T0104/T0105 were combined, since it edits `paper-upload.tsx`) · **Depends on:** T0103, T0105.
+- **Allowed areas:** `src/components/paper-upload.tsx`, this card, `docs/verification/T0107.md`, rows F155/F163.
+- **Requirements:**
+  - **F163:** when a lesson or checkpoint request is refused with `SECTION_NOT_SUITABLE`, the message shows with no Retry button.
+  - **F155 (part):** the Supabase browser client loads only when a PDF is saved, so it is not in the dashboard's first JavaScript.
+- **Verification:** `docs/verification/T0107.md`.
+
 ## Future work — Not MVP
 
 Do not implement without new tickets: paper recommendations, Semantic Scholar search, OpenAlex integration, vector similarity search and paper-scoped RAG outside Milestone 16 tickets, cross-paper RAG (allowed only through Milestone 16 Phase 6 tickets, which are written after Phase 3 completes), user mastery graphs, adaptive curricula, spaced repetition (T0036's single delayed re-check is the only authorized exception), social features, collaborative annotation, mobile applications, autonomous agents, fine-tuning, or citation graph visualization.

@@ -18,7 +18,6 @@ import { summarizePaperAttempts } from "../lib/paper-results";
 import { buildResults } from "../lib/results";
 import { plainTitle } from "../lib/math-segments";
 import { paperDisplayName } from "../lib/paper-display";
-import { createAuthBrowserClient } from "../lib/supabase-auth";
 import { emptySectionProgress, emptyWorkspaceAnswer, MAX_ORIGINAL_PDF_BYTES, PAPER_PDF_BUCKET, type WorkspaceAnswer, type PaperWorkspace, type WorkspaceProgress } from "../lib/paper-workspaces";
 import { GenerationHistorySchema, GenerationResponseSchema, type GenerationArtifact } from "../lib/generation-cache";
 import { generationRecoveryKey, generationRecoveryPrefix, readPendingGeneration, shouldRetainPendingGeneration, type PendingGeneration } from "../lib/workspace-recovery";
@@ -117,6 +116,8 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
   const [isGenerating, setIsGenerating] = useState(false);
   const [guideError, setGuideError] = useState<string | null>(null);
   const [questionError, setQuestionError] = useState<string | null>(null);
+  // A refusal the server will repeat (SECTION_NOT_SUITABLE: too short, nothing to teach) shows no Retry (F163).
+  const [generationErrorFinal, setGenerationErrorFinal] = useState(false);
   const [isGeneratingGuide, setIsGeneratingGuide] = useState(false);
   const [savedAttempts, setSavedAttempts] = useState<SavedAttempt[]>([]);
   const [attemptsError, setAttemptsError] = useState<string | null>(null);
@@ -472,6 +473,7 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
     setStoppedGeneration(null);
     setGuideError(null);
     setQuestionError(null);
+    setGenerationErrorFinal(false);
   }
 
   async function handleSelection(event: ChangeEvent<HTMLInputElement>) {
@@ -496,6 +498,8 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
     setPdfError(null);
     try {
       if (file.size > MAX_ORIGINAL_PDF_BYTES) throw new Error("Original PDF storage supports files up to 20 MB. Your extracted text and learning work can still be saved.");
+      // Loaded only when a PDF is saved, so the Supabase client is not in the dashboard's first JavaScript (F155).
+      const { createAuthBrowserClient } = await import("../lib/supabase-auth");
       const client = createAuthBrowserClient();
       if (!client) throw new Error("PDF storage is unavailable. Your extracted text and learning work are still saved.");
       const upload = PdfUploadSchema.parse(await readApiResponse(await fetch(`/api/papers/${loaded.id}/pdf/upload`, {
@@ -755,6 +759,7 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
     setStoppedGeneration(null);
     setGuideError(null);
     setQuestionError(null);
+    setGenerationErrorFinal(false);
     try {
       const response = await fetch(`/api/${kind === "guide" ? "guides" : "questions"}`, {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -776,7 +781,7 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
           pendingOperations.current.delete(key);
           try { localStorage.removeItem(key); } catch { /* Nothing else to clear. */ }
         }
-        throw new Error(typeof result === "object" && result !== null && "error" in result && typeof result.error === "string" ? result.error : "Generation could not finish. Retry the same request to recover saved work.");
+        throw Object.assign(new Error(typeof result === "object" && result !== null && "error" in result && typeof result.error === "string" ? result.error : "Generation could not finish. Retry the same request to recover saved work."), { code });
       }
       const saved = GenerationResponseSchema.parse(result);
       pendingOperations.current.delete(key);
@@ -793,7 +798,10 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
       if (failure.kind === "stopped") {
         stoppedGenerationTrigger.current = trigger;
         setStoppedGeneration(kind);
-      } else if (kind === "guide") setGuideError(failure.message); else setQuestionError(failure.message);
+      } else {
+        setGenerationErrorFinal(generationError instanceof Error && "code" in generationError && generationError.code === "SECTION_NOT_SUITABLE");
+        if (kind === "guide") setGuideError(failure.message); else setQuestionError(failure.message);
+      }
     } finally {
       if (generationStop.current === stop) generationStop.current = null;
       notifyAiUsageChanged();
@@ -1214,13 +1222,13 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
                     {questionError && (
                       <div className={styles.guideError} role="alert" data-generation-error="">
                         <p>{questionError}</p>
-                        <button type="button" className={styles.retryGrade} aria-disabled={busy || historyLoading || undefined} onClick={() => void handleQuestionGeneration()}>Retry</button>
+                        {!generationErrorFinal && <button type="button" className={styles.retryGrade} aria-disabled={busy || historyLoading || undefined} onClick={() => void handleQuestionGeneration()}>Retry</button>}
                       </div>
                     )}
                     {activeView === "guide" && guideError && (
                       <div className={styles.guideError} role="alert" data-generation-error="">
                         <p>{guideError}</p>
-                        <button type="button" className={styles.retryGrade} aria-disabled={busy || historyLoading || undefined} onClick={() => void handleGuideGeneration()}>Retry</button>
+                        {!generationErrorFinal && <button type="button" className={styles.retryGrade} aria-disabled={busy || historyLoading || undefined} onClick={() => void handleGuideGeneration()}>Retry</button>}
                       </div>
                     )}
                     {activeView === "guide" && guide?.beginner && selectedSection && guideArtifact && <BeginnerLesson
