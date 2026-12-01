@@ -1059,6 +1059,70 @@ The tickets have no functional dependencies on each other. Their branches are st
   - Live replays against Gemini with the new schema are recorded.
 - **Verification:** `docs/verification/T0102.md`.
 
+### T0103 — Sturdier lesson and question pipeline (F158, F159, F161, F162)
+
+- **Status:** READY · **Branch:** `codex/t0103-pipeline-robustness` · **Depends on:** T0102.
+- **Owner request (2026-11-30):** "fix everything you possibly can right now in a smart way that doesnt conflict with anything else".
+- **Allowed areas:**
+  - `src/lib/beginner-lesson.ts` (`groundLesson`);
+  - `src/lib/generation-cache-store.ts` (the suitability gate);
+  - `src/lib/gemini.ts` (logging in the lesson and question catch blocks);
+  - `src/lib/paper-display.ts` with its load-time cleanup caller;
+  - their tests, this card, `docs/verification/T0103.md`, rows F158/F159/F161/F162.
+- **Do not touch:** components, prompts, stored paper text, paper ids, the course outline.
+- **Requirements:**
+  - **F158:** a vocabulary term that doesn't occur in the section is dropped instead of failing the lesson. The lesson fails only if a suitable lesson is left with no essential term.
+  - **F159:** question generation refuses with `422 SECTION_NOT_SUITABLE` before any AI call when:
+    - the section is under 80 characters, the same rule as lessons; or
+    - the unit's latest saved lesson has `suitable: false`.
+  - **F161:**
+    - A lesson or question set that fails validation logs `console.warn` with the failing schema paths and messages, or the thrown error's message.
+    - No paper text and no model output are logged.
+  - **F162:** trailing empty LaTeXML cell lines (` |`) at the end of a section are removed when a paper is loaded, as F141 does, so every part of the app sees the same text. Stored text is unchanged.
+- **Acceptance:** tests for each rule. `npm run check` passes.
+
+### T0104 — Math in lessons, checks and questions (F160)
+
+- **Status:** READY · **Branch:** `codex/t0104-lesson-math` · **Depends on:** T0101, T0102.
+- **Allowed areas:**
+  - the components that print these model or paper fields as plain text: `unit-lesson.tsx`, `beginner-lesson.tsx`, the checkpoint and research-question parts of `paper-upload.tsx`, `results-page.tsx`, `paper-synthesis.tsx`, `reader-questions.tsx` (answers);
+  - their CSS modules;
+  - `passage-text.tsx` if a small extension is needed;
+  - this card, `docs/verification/T0104.md`.
+- **Do not touch:** `src/lib/` (owned by T0103 in parallel), prompts, schemas.
+- **Requirements:**
+  - Every field that can carry LaTeX renders through `PassageText`. That covers:
+    - "Why this paper needs it" quotes;
+    - quick-check questions and options, with their explanations and feedback;
+    - checkpoint question text, hints and rubrics;
+    - research questions, rationales and gaps;
+    - grading feedback and concepts;
+    - reader answers.
+  - Text without math renders exactly as before.
+  - Selections inside an answer box are unaffected.
+- **Acceptance:** `npm run check` passes. A browser check on existing test data records Positional Encoding Background and the 3.2.1 checkpoint and research question.
+
+### T0105 — Titles and accessibility follow-ups (F150, F151, F152)
+
+- **Status:** READY · **Branch:** `codex/t0105-a11y-followups` · **Depends on:** T0104.
+- **Allowed areas:**
+  - `paper-upload.tsx` (document title and the remaining `disabled` buttons);
+  - `paper-synthesis.tsx`, `grade-challenge.tsx` (status regions);
+  - `unit-lesson.tsx` (heading levels);
+  - `landing-experience.tsx`, `landing-demo.ts`, `landing.css` (the loop diagram);
+  - their CSS modules and tests, this card, `docs/verification/T0105.md`.
+- **Do not touch:** `src/lib/` outside `landing-demo.ts`, routes, data.
+- **Requirements:**
+  - **F150:** the browser tab names the paper and unit, for example "Unit 20: 5.3 Optimizer · Attention Is All You Need | HUGRPT".
+  - **F151:**
+    - The synthesis and grade-challenge status lines use regions that stay mounted.
+    - "New lesson/checkpoint version", Retry and "Load older versions" use `aria-disabled` plus guards, so focus isn't lost while they run.
+    - "Opening paper…" and "Loading saved versions…" are announced through regions that stay mounted.
+  - **F152:**
+    - The landing loop diagram's orbiting dot gets the same pause control as the demos, or stops under reduced motion and after a bounded run.
+    - The unit view's headings go `h1` → `h2` with no skipped level.
+- **Acceptance:** `npm run check` passes. A keyboard and browser check is recorded.
+
 ## Future work — Not MVP
 
 Do not implement without new tickets: paper recommendations, Semantic Scholar search, OpenAlex integration, vector similarity search and paper-scoped RAG outside Milestone 16 tickets, cross-paper RAG (allowed only through Milestone 16 Phase 6 tickets, which are written after Phase 3 completes), user mastery graphs, adaptive curricula, spaced repetition (T0036's single delayed re-check is the only authorized exception), social features, collaborative annotation, mobile applications, autonomous agents, fine-tuning, or citation graph visualization.
