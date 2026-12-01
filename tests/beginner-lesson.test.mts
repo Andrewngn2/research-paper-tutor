@@ -293,3 +293,31 @@ test("the prompt asks for quotes from ordinary sentences, never displayed equati
   assert.match(BEGINNER_PROMPT, /never quote a displayed equation/);
   assert.match(BEGINNER_PROMPT, /start the quote where its sentence starts/);
 });
+
+test("each figure reports why it has or lacks a note (T0108)", () => {
+  const outcomes: unknown[] = [];
+  const report = (list: readonly unknown[]) => { outcomes.push(...list); };
+  const three = [...sentFigures, { figureId: "S1.F3", label: "Figure 3", caption: "A third plot.", images: [figureImage] }];
+  const four = [...three, { figureId: "S1.F4", label: "Figure 4", caption: "A fourth plot.", images: [figureImage] }];
+  parseGeneratedUnitLesson(
+    JSON.stringify({ ...unitLesson, figureNotes: [note("S1.F1", quote), note("S1.F2", "The filter removed all the bacteria."), { ...note("S1.F3", quote), explanation: "short" }] }),
+    source, four, new Set(["S1.F1", "S1.F2", "S1.F3"]), report,
+  );
+  assert.deepEqual(outcomes, [
+    { figureId: "S1.F1", outcome: "explained" },
+    { figureId: "S1.F2", outcome: "quote-not-found" },
+    { figureId: "S1.F3", outcome: "invalid-note" },
+    { figureId: "S1.F4", outcome: "no-image" },
+  ]);
+  const missing: unknown[] = [];
+  parseGeneratedUnitLesson(JSON.stringify({ ...unitLesson, figureNotes: [] }), source, sentFigures, new Set(["S1.F1"]), (list) => { missing.push(...list); });
+  assert.deepEqual(missing, [{ figureId: "S1.F1", outcome: "no-note" }, { figureId: "S1.F2", outcome: "no-image" }]);
+});
+
+test("a note quoting the caption with its label in front counts, as the paper prints it (T0108)", () => {
+  const parsed = parseUnit([note("S1.F2", "Figure 2: Water clarity before and after filtering.")]);
+  assert.equal(parsed.figures?.[1].explanation, "The plot shows sand falling as the filter runs.");
+  assert.equal(parsed.figures?.[1].sourceEvidence, "Figure 2: Water clarity before and after filtering.");
+  const wrongLabel = parseUnit([note("S1.F2", "Figure 7: Water clarity before and after filtering.")]);
+  assert.equal(wrongLabel.figures?.[1].explanation, null);
+});

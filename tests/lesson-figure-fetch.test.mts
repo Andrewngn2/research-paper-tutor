@@ -163,3 +163,18 @@ test("imageTypeOf recognises PNG, JPEG and WebP only", () => {
   assert.equal(imageTypeOf(enc("<svg></svg>")), null);
   assert.equal(imageTypeOf(new Uint8Array()), null);
 });
+
+test("a figure image that is skipped is logged with its reason, not its bytes (T0108)", async (t) => {
+  clearFigureHtmlCacheForTests();
+  const warn = t.mock.method(console, "warn", () => {});
+  const { download } = fake({
+    [HTML_URL]: enc(html(fig("F1", "Figure 1", "x1.png"), fig("F2", "Figure 2", "x2.gif"))),
+    [`${BASE}x2.gif`]: bytes(GIF, 20),
+  });
+  const result = await collectLessonFigures({ versionedId: ID, members }, { download });
+  assert.equal(result.images.length, 0);
+  assert.deepEqual(warn.mock.calls.map((call) => call.arguments), [
+    ["Figure image skipped", { figureId: "F1", reason: "NOT_AVAILABLE" }],
+    ["Figure image skipped", { figureId: "F2", reason: "unsupported-type" }],
+  ]);
+});

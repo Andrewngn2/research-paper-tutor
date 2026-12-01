@@ -187,32 +187,48 @@ export function parseBeginnerLesson(raw: string, source: string, requireUnitFlow
   return groundLesson(lesson, source);
 }
 
+/** Why a figure has an explanation or not, for the server log (T0108). */
+export type FigureNoteOutcome = { figureId: string; outcome: "explained" | "no-image" | "no-note" | "invalid-note" | "quote-not-found" };
+
 /**
  * Parses a new unit lesson with the model's figure notes. A note only counts when its figure's
- * image was sent, it is the first note for that figure, and its quote is in the section or caption.
+ * image was sent, it is the first note for that figure, and its quote is in the section or in the caption
+ * as the paper prints it ("Figure 2: …", T0108).
  * Anything else leaves that figure's notes null, so a bad note never fails the lesson.
+ * `report`, when given, receives each figure's outcome, so a figure left unexplained can be logged.
  */
-export function parseGeneratedUnitLesson(raw: string, source: string, figures: readonly Pick<ArxivFigure, "figureId" | "label" | "caption" | "images">[], explained: ReadonlySet<string>): BeginnerLesson {
+export function parseGeneratedUnitLesson(
+  raw: string, source: string, figures: readonly Pick<ArxivFigure, "figureId" | "label" | "caption" | "images">[], explained: ReadonlySet<string>,
+  report?: (outcomes: readonly FigureNoteOutcome[]) => void,
+): BeginnerLesson {
   const input = z.record(z.string(), z.unknown()).parse(restoreUnescapedLatex(JSON.parse(raw)));
   const { figureNotes: rawNotes, ...lessonInput } = input;
   const figureNotes = Array.isArray(rawNotes) ? rawNotes : [];
   const parsed = groundLesson(GeneratedLessonBodySchema.parse(lessonInput), source);
   if (!figures.length) return parsed;
   const firstNote = new Map<string, z.infer<typeof FigureNoteSchema>>();
+  const offered = new Set<string>();
   for (const raw of figureNotes.slice(0, 4)) {
     const checked = FigureNoteSchema.safeParse(raw);
     if (checked.success && !firstNote.has(checked.data.figureId)) firstNote.set(checked.data.figureId, checked.data);
+    const figureId = typeof raw === "object" && raw !== null && "figureId" in raw ? raw.figureId : null;
+    if (typeof figureId === "string") offered.add(figureId);
   }
   const kept: LessonFigure[] = [];
+  const outcomes: FigureNoteOutcome[] = [];
   for (const figure of figures.slice(0, 4)) {
     const note = firstNote.get(figure.figureId);
-    const evidence = note && explained.has(figure.figureId) ? groundedQuote(source, note.sourceEvidence) ?? groundedQuote(figure.caption, note.sourceEvidence) : null;
+    const evidence = note && explained.has(figure.figureId) ? groundedQuote(source, note.sourceEvidence) ?? groundedQuote(`${figure.label}: ${figure.caption}`, note.sourceEvidence) : null;
     const grounded = note && evidence !== null;
     // Figure metadata never fails a lesson: clamp it, and leave out a figure that still does not fit.
     const checked = LessonFigureSchema.safeParse({ figureId: figure.figureId, label: figure.label.slice(0, 80), caption: figure.caption.slice(0, 1200), images: figure.images.slice(0, 8),
       explanation: grounded ? note.explanation : null, lookFor: grounded ? note.lookFor : null, sourceEvidence: grounded ? evidence : null });
     if (checked.success) kept.push(checked.data);
+    const outcome: FigureNoteOutcome["outcome"] = !explained.has(figure.figureId) ? "no-image" : grounded ? "explained"
+      : note ? "quote-not-found" : offered.has(figure.figureId) ? "invalid-note" : "no-note";
+    outcomes.push({ figureId: figure.figureId, outcome });
   }
+  report?.(outcomes);
   return { ...parsed, figures: kept };
 }
 

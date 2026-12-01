@@ -41,6 +41,12 @@ async function paperHtml(versionedId: string, download: Download, signal: AbortS
   return html;
 }
 
+function skipReason(error: unknown, signal: AbortSignal): string {
+  if (signal.aborted) return "out-of-time";
+  if (error instanceof Error && "code" in error && typeof error.code === "string") return error.code;
+  return "download-failed";
+}
+
 /** A section's figures and the first image of each, within one deadline. Never throws. */
 export async function collectLessonFigures(
   input: { versionedId: string; members: readonly FigureSectionMember[] },
@@ -61,11 +67,15 @@ export async function collectLessonFigures(
       try {
         const bytes = await dependencies.download(src, MAX_IMAGE_BYTES, signal);
         const mimeType = imageTypeOf(bytes);
-        if (!mimeType || total + bytes.length > MAX_TOTAL_IMAGE_BYTES) continue;
+        if (!mimeType || total + bytes.length > MAX_TOTAL_IMAGE_BYTES) {
+          console.warn("Figure image skipped", { figureId: figure.figureId, reason: mimeType ? "over-budget" : "unsupported-type" });
+          continue;
+        }
         total += bytes.length;
         images.push({ figureId: figure.figureId, mimeType, base64: Buffer.from(bytes).toString("base64") });
-      } catch {
-        // This figure goes without an image.
+      } catch (error: unknown) {
+        // This figure goes without an image. Log the reason only (T0108).
+        console.warn("Figure image skipped", { figureId: figure.figureId, reason: skipReason(error, signal) });
       }
     }
   } catch {

@@ -189,7 +189,11 @@ export async function generateSectionGuide(section: SectionGuideRequest, userId:
     const generatedText = getGeneratedText(payload);
     if (!generatedText) throw new GeminiInvalidResponseError();
     try {
-      const unit = parseGeneratedUnitLesson(generatedText, section.content, figures?.figures ?? [], explainedFigureIds(figures, mode));
+      const unit = parseGeneratedUnitLesson(generatedText, section.content, figures?.figures ?? [], explainedFigureIds(figures, mode), (outcomes) => {
+        // Figure ids and outcomes only (T0108): a figure shown without an explanation says why.
+        const unexplained = outcomes.filter(({ outcome }) => outcome !== "explained");
+        if (unexplained.length) console.warn("Lesson figure left unexplained", { attempt: mode, figures: unexplained });
+      });
       const beginner = shuffleLessonChoices(unit);
       return SectionGuideSchema.parse({
         objective: { text: beginner.mainIdea, sourceEvidence: beginner.sourceEvidence.slice(0, 320) },

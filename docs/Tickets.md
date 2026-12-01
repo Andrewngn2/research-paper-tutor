@@ -1148,6 +1148,16 @@ The tickets have no functional dependencies on each other. Their branches are st
   - **F155 (part):** the Supabase browser client loads only when a PDF is saved, so it is not in the dashboard's first JavaScript.
 - **Verification:** `docs/verification/T0107.md`.
 
+### T0108 — Say why a figure goes unexplained, accept labelled caption quotes (F164)
+
+- **Status:** VERIFY · **Branch:** `codex/t0108-figure-note-diagnostics` · **Depends on:** T0107 (on `main`).
+- **Allowed areas:** `src/lib/beginner-lesson.ts`, `src/lib/lesson-figure-fetch.ts`, `src/lib/gemini.ts`, `tests/beginner-lesson.test.mts`, `tests/lesson-figure-fetch.test.mts`, this card, `docs/verification/T0108.md`, row F164.
+- **Requirements:**
+  - Each lesson figure gets an outcome (explained, no image, no note, invalid note, quote not found). The server logs the figure ids and outcomes of any figure left unexplained, with no paper text or model output.
+  - A skipped figure image is logged with its figure id and reason only.
+  - A figure note's quote also counts when it matches the caption as the paper prints it ("Figure 2: …").
+- **Verification:** `docs/verification/T0108.md`.
+
 ## Future work — Not MVP
 
 Do not implement without new tickets: paper recommendations, Semantic Scholar search, OpenAlex integration, vector similarity search and paper-scoped RAG outside Milestone 16 tickets, cross-paper RAG (allowed only through Milestone 16 Phase 6 tickets, which are written after Phase 3 completes), user mastery graphs, adaptive curricula, spaced repetition (T0036's single delayed re-check is the only authorized exception), social features, collaborative annotation, mobile applications, autonomous agents, fine-tuning, or citation graph visualization.
