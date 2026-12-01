@@ -1168,6 +1168,16 @@ The tickets have no functional dependencies on each other. Their branches are st
   - No visual change: each heading keeps its computed font, weight, line height, margins, colour and size. An h4 that relied on browser-default margins gets the same margins explicitly.
 - **Verification:** `docs/verification/T0109.md`.
 
+### T0110 — No layout jump on narrow screens (F155 rest)
+
+- **Status:** VERIFY · **Branch:** `codex/t0110-dashboard-weight-cls` · **Depends on:** T0109 (stacked).
+- **Allowed areas:** `src/components/paper-upload.module.css` (the narrow-width layout rule), this card, `docs/verification/T0110.md`, row F155.
+- **Requirements:**
+  - At 860 px and below, the dashboard grid's rows pack at the top, so `<main>` starts right under the mobile bar and doesn't move as content loads.
+  - Desktop layout is unchanged.
+  - The F155 `GradeView` split is measured and recorded, and made only if it reduces the first load meaningfully.
+- **Verification:** `docs/verification/T0110.md`.
+
 ## Future work — Not MVP
 
 Do not implement without new tickets: paper recommendations, Semantic Scholar search, OpenAlex integration, vector similarity search and paper-scoped RAG outside Milestone 16 tickets, cross-paper RAG (allowed only through Milestone 16 Phase 6 tickets, which are written after Phase 3 completes), user mastery graphs, adaptive curricula, spaced repetition (T0036's single delayed re-check is the only authorized exception), social features, collaborative annotation, mobile applications, autonomous agents, fine-tuning, or citation graph visualization.

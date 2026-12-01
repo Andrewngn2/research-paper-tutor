@@ -614,7 +614,8 @@
   .detailsSidebar > * { max-width: 680px; }
 }
 @media (max-width: 860px) {
-  .dashboardLayout, .dashboardLayout:has(> .librarySidebar[data-collapsed]) { grid-template-columns: minmax(0, 1fr); }
+  /* Rows pack at the top: stretched rows put the min-height's spare space above <main>, so it jumped as content loaded (T0110, F155). */
+  .dashboardLayout, .dashboardLayout:has(> .librarySidebar[data-collapsed]) { grid-template-columns: minmax(0, 1fr); align-content: start; }
   .mobileBar { position: sticky; top: 0; z-index: 35; display: flex; align-items: center; gap: 6px; height: 56px; padding: 0 10px; border-bottom: 1px solid var(--ws-line); background: color-mix(in srgb, var(--ws-bg) 92%, transparent); backdrop-filter: blur(10px); }
   .mobileBar .iconButton { color: var(--ws-text); }
   .reopen, .collapseButton { display: none; }
