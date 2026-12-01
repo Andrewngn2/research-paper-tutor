@@ -1158,6 +1158,16 @@ The tickets have no functional dependencies on each other. Their branches are st
   - A figure note's quote also counts when it matches the caption as the paper prints it ("Figure 2: …").
 - **Verification:** `docs/verification/T0108.md`.
 
+### T0109 — Workspace headings start at h2 (F152 rest)
+
+- **Status:** VERIFY · **Branch:** `codex/t0109-heading-levels` · **Depends on:** T0108 (stacked).
+- **Allowed areas:** `paper-upload.tsx`, `paper-synthesis.tsx`, `paper-recheck.tsx`, `grade-challenge.tsx`, `reader-questions.tsx`, `lesson-figures.tsx` and their CSS modules (heading selectors only), this card, `docs/verification/T0109.md`, row F152.
+- **Requirements:**
+  - Every heading in the unit workspace's main column moves up one level, so the page reads h1 → h2 → h3 with no skips. This covers the start cards, checkpoint feedback, research questions, synthesis, re-check, grade challenge, the reader panel and figures.
+  - The section title under "Original paper" (already h2 → h3) stays h3.
+  - No visual change: each heading keeps its computed font, weight, line height, margins, colour and size. An h4 that relied on browser-default margins gets the same margins explicitly.
+- **Verification:** `docs/verification/T0109.md`.
+
 ## Future work — Not MVP
 
 Do not implement without new tickets: paper recommendations, Semantic Scholar search, OpenAlex integration, vector similarity search and paper-scoped RAG outside Milestone 16 tickets, cross-paper RAG (allowed only through Milestone 16 Phase 6 tickets, which are written after Phase 3 completes), user mastery graphs, adaptive curricula, spaced repetition (T0036's single delayed re-check is the only authorized exception), social features, collaborative annotation, mobile applications, autonomous agents, fine-tuning, or citation graph visualization.

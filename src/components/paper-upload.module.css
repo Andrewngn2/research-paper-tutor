@@ -295,15 +295,15 @@
 
 /* Start card: what happens next, and one button that does it. */
 .startCard { display: grid; gap: 10px; max-width: 680px; padding: 24px 24px 22px; border: 1px solid var(--ws-line); border-radius: var(--ws-radius-l); background: var(--ws-surface); }
-.startCard h3 { margin: 0; color: var(--ws-text); font-family: var(--font-display); font-size: var(--ws-fs-heading); font-weight: 400; line-height: 1.2; letter-spacing: -.01em; }
+.startCard h2 { margin: 0; color: var(--ws-text); font-family: var(--font-display); font-size: var(--ws-fs-heading); font-weight: 400; line-height: 1.2; letter-spacing: -.01em; }
 .startCard > p { margin: 0; max-width: 60ch; color: var(--ws-text-2); font-size: var(--ws-fs-body); line-height: 1.6; }
 .startCard > .generateButton { justify-self: start; min-height: 44px; margin-top: 8px; padding-inline: 22px; }
 .startCard > .textButton { justify-self: start; }
 
 /* Reading guide (older saved guides) */
 .sectionGuide { display: grid; max-width: 68ch; color: var(--ws-text); font-size: var(--ws-fs-input); line-height: 1.7; }
-.sectionGuide h3 { margin: 28px 0 8px; color: var(--ws-text-3); font-size: var(--ws-fs-meta); font-weight: 500; }
-.sectionGuide h3:first-of-type { margin-top: 0; }
+.sectionGuide h2 { margin: 28px 0 8px; color: var(--ws-text-3); font-size: var(--ws-fs-meta); font-weight: 500; }
+.sectionGuide h2:first-of-type { margin-top: 0; }
 .sectionGuide ul, .sectionGuide ol { display: grid; gap: 10px; margin: 0; padding-left: 18px; }
 .sectionGuide li::marker { color: var(--ws-text-3); }
 .sectionGuide > .generateButton { justify-self: start; margin-top: 24px; }
@@ -342,16 +342,16 @@
 .answerForm > .gradingError { margin-left: 20px; }
 /* Feedback reads as text in the flow of the question, not another box inside it. */
 .gradingFeedback { padding: 4px 8px 6px; color: var(--ws-text); font-size: var(--ws-fs-body); line-height: 1.7; }
-.gradingFeedback h3 { margin-bottom: 8px; color: var(--ws-text); font-size: var(--ws-fs-body); font-weight: 600; }
+.gradingFeedback h2 { margin-bottom: 8px; color: var(--ws-text); font-size: var(--ws-fs-body); font-weight: 600; }
 .gradingFeedback > p { overflow-wrap: anywhere; }
 .feedbackColumns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--ws-line); }
-.feedbackColumns h4 { margin-bottom: 6px; color: var(--ws-text-2); font-size: var(--ws-fs-meta); font-weight: 600; }
+.feedbackColumns h3 { margin: 1.33em 0 6px; color: var(--ws-text-2); font-size: var(--ws-fs-meta); font-weight: 600; }
 .feedbackColumns ul { margin: 0; padding-left: 16px; font-size: var(--ws-fs-control); }
 .feedbackColumns > div > p { color: var(--ws-text-3); font-size: var(--ws-fs-control); }
-.feedbackColumns > div:first-child h4::before, .feedbackColumns > div:not(:first-child) h4::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; vertical-align: 1px; }
-.feedbackColumns > div:first-child h4::before { background: var(--ws-success); }
-.feedbackColumns > div:nth-child(2) h4::before { background: var(--ws-warn); }
-.feedbackColumns > div:nth-child(3) h4::before { background: var(--ws-danger); }
+.feedbackColumns > div:first-child h3::before, .feedbackColumns > div:not(:first-child) h3::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; vertical-align: 1px; }
+.feedbackColumns > div:first-child h3::before { background: var(--ws-success); }
+.feedbackColumns > div:nth-child(2) h3::before { background: var(--ws-warn); }
+.feedbackColumns > div:nth-child(3) h3::before { background: var(--ws-danger); }
 .questionNavigation { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 4px 8px; border-top: 1px solid var(--ws-line); color: var(--ws-text-3); font-variant-numeric: tabular-nums; font-size: var(--ws-fs-caption); }
 .questionNavigation button { min-height: 40px; padding: 0 12px; border: 0; border-radius: 8px; background: none; color: var(--ws-text); font-family: var(--font-ui), sans-serif; font-size: var(--ws-fs-control); font-weight: 500; }
 .questionNavigation button:hover:not(:disabled) { background: var(--ws-hover); }
@@ -362,7 +362,7 @@
 
 /* Paper complete: the end of the paper is a moment, not a footnote. */
 .completion { max-width: 680px; padding: 28px; border: 1px solid var(--ws-line); border-radius: var(--ws-radius-l); background: var(--ws-surface); color: var(--ws-text-2); font-size: var(--ws-fs-body); line-height: 1.6; }
-.completion h3 { margin-bottom: 8px; color: var(--ws-text); font-family: var(--font-display); font-size: var(--ws-fs-title); font-weight: 400; line-height: 1.1; letter-spacing: -.015em; }
+.completion h2 { margin-bottom: 8px; color: var(--ws-text); font-family: var(--font-display); font-size: var(--ws-fs-title); font-weight: 400; line-height: 1.1; letter-spacing: -.015em; }
 .completion strong { color: var(--ws-text); font-weight: 500; }
 .completionActions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin-top: 20px; }
 
@@ -371,7 +371,7 @@
 .researchQuestions > details > p { margin-top: 8px; color: var(--ws-text-3); font-size: var(--ws-fs-meta); }
 .researchQuestions article { padding: 16px 0; border-bottom: 1px solid var(--ws-line); }
 .researchQuestions article:last-child { border-bottom: 0; }
-.researchQuestions h4 { color: var(--ws-text); font-family: var(--font-display); font-size: var(--ws-fs-reading); font-weight: 400; line-height: 1.45; }
+.researchQuestions h3 { margin: 1.33em 0; color: var(--ws-text); font-family: var(--font-display); font-size: var(--ws-fs-reading); font-weight: 400; line-height: 1.45; }
 .researchQuestions article p { margin-top: 8px; color: var(--ws-text-2); font-size: var(--ws-fs-control); line-height: 1.65; }
 
 .textFallback, .advanced { margin-top: 0; font-size: var(--ws-fs-control); }

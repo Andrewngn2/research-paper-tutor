@@ -466,7 +466,7 @@ export function ReaderQuestions({ paperId, section, history, onSave, passageRef,
       {!collapsible && <header className={styles.chatHead}>
         <AgentMark />
         <div>
-          <h4 id={`${id}-title`} className={styles.title}>Ask the tutor</h4>
+          <h3 id={`${id}-title`} className={styles.title}>Ask the tutor</h3>
           <p className={styles.note}>{`Answers come from “${section.title}” and quote it.`}</p>
         </div>
       </header>}
@@ -596,7 +596,7 @@ export function FigureQuestion({ paperId, section, crop, onSave, onClose }: {
 
   return <section className={styles.root} aria-labelledby={`${id}-title`}>
     <div className={styles.card}>
-      <h4 id={`${id}-title`} className={styles.title}>{`Ask about this region of page ${crop.page}`}</h4>
+      <h3 id={`${id}-title`} className={styles.title}>{`Ask about this region of page ${crop.page}`}</h3>
       <Image className={styles.figurePreview} src={`data:image/png;base64,${crop.image}`} alt={`Selected region of PDF page ${crop.page}`} width={crop.width} height={crop.height} unoptimized />
       <p className={styles.note}>{`The answer uses this image and the text of “${section.title}”. Only the page number is saved with your question, not the image.`}</p>
       <label htmlFor={`${id}-question`} className={styles.fieldLabel}>Your question</label>

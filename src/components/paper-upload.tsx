@@ -1195,7 +1195,7 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
                     {guide && !guide.beginner && <StageSteps stage={stage} />}
                     {activeView === "guide" && !guide?.beginner && !guideError && (stage === "PREVIEW" || (!guide && !historyLoading && !historyError)) && (
                       <div className={styles.startCard}>
-                        <h3>{guide ? "Your saved guide is ready" : "Learn this section step by step"}</h3>
+                        <h2>{guide ? "Your saved guide is ready" : "Learn this section step by step"}</h2>
                         <p>{guide ? "Open it to pick up where you left off." : "Build the background, learn the vocabulary, read the paper, then apply what you learned."}</p>
                         <button type="button" className={styles.generateButton} disabled={!selectedSection} aria-disabled={busy || historyLoading || undefined} onClick={() => void handleGuideGeneration()}>{isGeneratingGuide ? "Preparing lesson…" : guide ? "Open saved guide" : "Prepare lesson"}</button>
                       </div>
@@ -1203,7 +1203,7 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
                     {/* Beginner lessons replace the legacy READING-stage button, so the checkpoint starts here. */}
                     {activeView === "questions" && !hasQuestions && stage !== "NEXT_SECTION" && (
                       <div className={styles.startCard}>
-                        <h3>{unitFlowEnabled ? "Apply what you learned" : "Check your understanding"}</h3>
+                        <h2>{unitFlowEnabled ? "Apply what you learned" : "Check your understanding"}</h2>
                         <p>Four open questions about this section. Answer in your own words and get feedback based on the paper.</p>
                         {canStartCheckpoint
                           ? !questionError && <button type="button" className={styles.generateButton} disabled={!selectedSection} aria-disabled={busy || historyLoading || undefined} onClick={() => void handleQuestionGeneration()}>{isGenerating ? "Preparing questions…" : unitFlowEnabled ? "Start application questions" : questionSet ? "Open checkpoint" : "Start checkpoint"}</button>
@@ -1250,22 +1250,22 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
                     {activeView === "guide" && guide && !guide.beginner && stage !== "PREVIEW" && (
                       <section className={styles.sectionGuide} aria-label={`Reading guide for ${guide.sourceSection.title}`}>
                         <p className={styles.legacyNote}>This is an older saved guide, so help wasn’t tracked for it. For the step-by-step lesson, choose “New lesson version” in the ⋯ menu. This guide and its answers stay saved.</p>
-                        <h3>Objective</h3>
+                        <h2>Objective</h2>
                         <GuideItem item={guide.objective} />
-                        <h3>Prerequisite concepts</h3>
+                        <h2>Prerequisite concepts</h2>
                         {guide.prerequisiteConcepts.length ? <ul>{guide.prerequisiteConcepts.map((item, index) => <li key={`prerequisite-${index}`}><GuideItem item={item} /></li>)}</ul> : <p className={styles.guideEmpty}>No prerequisite concepts were identified from this section.</p>}
-                        <h3>Key ideas to watch for</h3>
+                        <h2>Key ideas to watch for</h2>
                         <ul>{guide.keyIdeas.map((item, index) => <li key={`idea-${index}`}><GuideItem item={item} /></li>)}</ul>
-                        <h3>Important terminology</h3>
+                        <h2>Important terminology</h2>
                         {guide.terminology.length ? <ul>{guide.terminology.map((item, index) => <li key={`term-${index}`}><strong>{item.term}</strong> — {item.meaning}<details className={styles.guideEvidence}><summary>Source evidence</summary><blockquote>{item.sourceEvidence}</blockquote></details></li>)}</ul> : <p className={styles.guideEmpty}>No section-specific terminology was identified.</p>}
-                        <h3>Reading prompts</h3>
+                        <h2>Reading prompts</h2>
                         <ol>{guide.readingPrompts.map((item, index) => <li key={`prompt-${index}`}><GuideItem item={item} /></li>)}</ol>
                         {stage === "READING" && <button type="button" className={styles.generateButton} disabled={!selectedSection} aria-disabled={busy || historyLoading || undefined} onClick={() => void handleQuestionGeneration()}>{isGenerating ? "Opening checkpoint…" : "Start comprehension checkpoint"}</button>}
                       </section>
                     )}
                     {activeView === "questions" && unitFlowEnabled && <UnitFlowProgress step={unitAllGraded ? "feedback" : "apply"} onSelect={selectUnitStep} />}
                     {activeView === "questions" && unitFlowEnabled && unitAllGraded && questionSet && <section className={styles.startCard} aria-label="Unit feedback">
-                      <h3>What you understood</h3>
+                      <h2>What you understood</h2>
                       <p>Review feedback for each paper question. You can return to any step or revise an answer.</p>
                       <ol>{questionSet.questions.map((question, index) => { const grade = answers[question.id]?.challengedGrade ?? answers[question.id]?.grade; return <li key={question.id}><button type="button" className={styles.textButton} onClick={() => setQuestionIndex(() => index)}>Question {index + 1}: {grade?.score ?? 0}/{grade?.maxScore ?? 5} · {question.type}</button></li>; })}</ol>
                       <button type="button" className={styles.generateButton} onClick={() => hasNextSection ? openSection(sections[sectionIndex + 1].id) : router.push(paper ? paperHref(paper.id) : "/dashboard/papers")}>{hasNextSection ? "Continue to next unit" : "Back to course"}</button>
@@ -1368,7 +1368,7 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
                                 )}
                                 {isCurrentGrade && answer.grade && recordGrade && (
                                   <section className={styles.gradingFeedback} aria-label="Answer feedback">
-                                    <h3>Feedback · {recordGrade.score} / {recordGrade.maxScore}{challenge ? " · re-graded after your challenge" : ""}</h3>
+                                    <h2>Feedback · {recordGrade.score} / {recordGrade.maxScore}{challenge ? " · re-graded after your challenge" : ""}</h2>
                                     <AnswerGradeDetails key={`${question.id}:${answer.gradedAnswer}`} grade={recordGrade} stream={streamingGrade === question.id && !challenge} onStreamed={() => setStreamingGrade(null)} />
                                     {challenge && <details className={styles.questionHint}>
                                       <summary>Original grade · {answer.grade.score} / {answer.grade.maxScore}</summary>
@@ -1413,7 +1413,7 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
                     }}>{hasNextSection ? "Continue to next section" : "Finish paper"}</button>}
                     {stage === "NEXT_SECTION" && (
                       <section className={styles.completion} aria-labelledby={`${id}-complete-heading`}>
-                        <h3 id={`${id}-complete-heading`}>Paper complete.</h3>
+                        <h2 id={`${id}-complete-heading`}>Paper complete.</h2>
                         {paperResults?.questionsAnswered ? <p>{paperResults.questionsAnswered} saved answer{paperResults.questionsAnswered === 1 ? "" : "s"} · {paperResults.averageScorePercent}% average</p> : null}
                         {paperResults && paperResults.conceptsNeedingReview.length > 0 && <p><strong>Worth revisiting:</strong> <PassageText text={paperResults.conceptsNeedingReview.join(", ")} /></p>}
                         <div className={styles.completionActions}>
@@ -1429,7 +1429,7 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
                       <p>Proposals grounded in {questionSet.sourceSection.title}{paper?.metadata?.fullTextAvailable === false ? " (abstract only)" : ""}.</p>
                       {questionSet.researchQuestions.length === 0 && <p>No explicit research gap was supported by this section. Try the discussion, limitations, or conclusion section.</p>}
                       {questionSet.researchQuestions.map((question) => <article key={question.question}>
-                        <h4><PassageText text={question.question} /></h4><p><PassageText text={question.rationale} /></p><p><strong>Research gap:</strong> <PassageText text={question.researchGap} /></p>
+                        <h3><PassageText text={question.question} /></h3><p><PassageText text={question.rationale} /></p><p><strong>Research gap:</strong> <PassageText text={question.researchGap} /></p>
                         <blockquote><PassageText text={question.sourceEvidence} /></blockquote><p>Source: {question.sourceSection.title}</p>
                       </article>)}
                     </details></section>}
@@ -1611,9 +1611,9 @@ function AnswerGradeDetails({ grade, stream = false, onStreamed }: { grade: Answ
     {/* Streams as plain words; once written, the feedback shows with its math rendered (T0104). */}
     {written || !stream ? <p><PassageText text={grade.feedback} /></p> : <StreamText text={grade.feedback} play onDone={() => { setWritten(true); onStreamed?.(); }} />}
     {written && <div className={styles.feedbackColumns} data-settle="">
-      <div><h4>Correct concepts</h4>{grade.correctConcepts.length ? <ul>{grade.correctConcepts.map((concept, index) => <li key={`correct-${index}`}><PassageText text={concept} /></li>)}</ul> : <p>None identified yet.</p>}</div>
-      <div><h4>Missing concepts</h4>{grade.missingConcepts.length ? <ul>{grade.missingConcepts.map((concept, index) => <li key={`missing-${index}`}><PassageText text={concept} /></li>)}</ul> : <p>None identified.</p>}</div>
-      <div><h4>Misconceptions</h4>{grade.misconceptions.length ? <ul>{grade.misconceptions.map((concept, index) => <li key={`misconception-${index}`}><PassageText text={concept} /></li>)}</ul> : <p>None identified.</p>}</div>
+      <div><h3>Correct concepts</h3>{grade.correctConcepts.length ? <ul>{grade.correctConcepts.map((concept, index) => <li key={`correct-${index}`}><PassageText text={concept} /></li>)}</ul> : <p>None identified yet.</p>}</div>
+      <div><h3>Missing concepts</h3>{grade.missingConcepts.length ? <ul>{grade.missingConcepts.map((concept, index) => <li key={`missing-${index}`}><PassageText text={concept} /></li>)}</ul> : <p>None identified.</p>}</div>
+      <div><h3>Misconceptions</h3>{grade.misconceptions.length ? <ul>{grade.misconceptions.map((concept, index) => <li key={`misconception-${index}`}><PassageText text={concept} /></li>)}</ul> : <p>None identified.</p>}</div>
     </div>}
   </>);
 }

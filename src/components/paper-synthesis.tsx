@@ -116,7 +116,7 @@ export default function PaperSynthesis({ paperId, synthesis, unlock, onChange, e
   if (!started) {
     return <section className={styles.synthesis} aria-labelledby={`${id}-heading`}>
       <header className={styles.header}>
-        <h3 id={`${id}-heading`}>Paper synthesis</h3>
+        <h2 id={`${id}-heading`}>Paper synthesis</h2>
         <p>Explain the whole paper in four short answers: the problem, the approach, the main result, and one limitation or open question. Each answer is graded against the paper’s abstract, introduction and conclusion.</p>
       </header>
       {unlock.unlocked
@@ -134,7 +134,7 @@ export default function PaperSynthesis({ paperId, synthesis, unlock, onChange, e
   return <section className={styles.synthesis} aria-labelledby={`${id}-heading`}>
     <header className={styles.header}>
       <div className={styles.titleRow}>
-        <h3 id={`${id}-heading`}>Paper synthesis</h3>
+        <h2 id={`${id}-heading`}>Paper synthesis</h2>
         {synthesis?.startedEarly && <span className={styles.badge}>Started early</span>}
       </div>
       <p>Answer each part in your own words, then grade it. Grades use the paper’s abstract, introduction and conclusion; quotes shown are copied from the paper.</p>
@@ -211,10 +211,10 @@ export function GradeView({ grade, original, gradedAt, stale }: { grade: Synthes
 function GradeDetails({ grade }: { grade: SynthesisGrade }) {
   return <>
     <p><PassageText text={grade.feedback} /></p>
-    {grade.missingPoints.length > 0 && <div><h5>Still missing</h5><ul>{grade.missingPoints.map((item) => <li key={item}><PassageText text={item} /></li>)}</ul></div>}
-    {grade.misconceptions.length > 0 && <div><h5>Check this</h5><ul>{grade.misconceptions.map((item) => <li key={item}><PassageText text={item} /></li>)}</ul></div>}
+    {grade.missingPoints.length > 0 && <div><h3>Still missing</h3><ul>{grade.missingPoints.map((item) => <li key={item}><PassageText text={item} /></li>)}</ul></div>}
+    {grade.misconceptions.length > 0 && <div><h3>Check this</h3><ul>{grade.misconceptions.map((item) => <li key={item}><PassageText text={item} /></li>)}</ul></div>}
     {grade.supportingQuotes.length > 0 && <div className={styles.quotes}>
-      <h5>From the paper</h5>
+      <h3>From the paper</h3>
       {grade.supportingQuotes.map(({ quote, explanation, source }) => <figure key={quote}>
         <blockquote><PassageText text={quote} /></blockquote>
         <figcaption>{source.title} ({ROLE_LABELS[source.role]}){explanation ? <> · <PassageText text={explanation} /></> : ""}</figcaption>

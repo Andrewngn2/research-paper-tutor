@@ -1,5 +1,5 @@
 .challenge, .evidence { display: grid; gap: 8px; padding: 14px 16px; border: 1px solid var(--ws-line); border-radius: 10px; background: var(--ws-surface); color: var(--ws-text); font-size: var(--ws-fs-control); line-height: 1.6; }
-.challenge h4, .evidence h4 { margin: 0; font-size: var(--ws-fs-control); font-weight: 600; }
+.challenge h3, .evidence h3 { margin: 0; font-size: var(--ws-fs-control); font-weight: 600; }
 .challenge p, .evidence ol { margin: 0; }
 .challenge[data-decision="revised"] { border-left: 3px solid var(--ws-highlight); }
 .evidence ol { padding-left: 20px; }

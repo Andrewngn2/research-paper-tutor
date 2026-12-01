@@ -97,7 +97,7 @@ export default function PaperRecheck({ paperId, status, onChange, ensureSaved, o
 
   const heading = <header className={synthesisStyles.header}>
     <div className={synthesisStyles.titleRow}>
-      <h3 id={`${id}-heading`}>Synthesis re-check</h3>
+      <h2 id={`${id}-heading`}>Synthesis re-check</h2>
       <span className={synthesisStyles.badge}>One question</span>
     </div>
     <p>A few days have passed since you finished this paper’s synthesis. Answer one of its questions again from memory. Your earlier answer stays hidden until this one is graded, then you’ll see both side by side.</p>
@@ -167,7 +167,7 @@ type ComparedAnswer = RecheckResult["previous"];
 function AnswerColumns({ previous, recheck }: { previous: ComparedAnswer; recheck: ComparedAnswer }) {
   return <div className={styles.comparison}>
     {([["Earlier answer", previous], ["Re-check answer", recheck]] as const).map(([title, { answer, score, maxScore, gradedAt }]) => <div key={title} className={styles.column}>
-      <h4>{title}</h4>
+      <h3>{title}</h3>
       <p className={styles.columnScore}><strong>{score} / {maxScore}</strong>{gradedAt ? ` · ${formatDate(gradedAt)}` : ""}</p>
       <p className={styles.answerText}>{answer}</p>
     </div>)}
@@ -179,7 +179,7 @@ function Comparison({ recheck, onDone }: { recheck: SynthesisRecheck; onDone: ()
   if (!recheck.grade || !recheck.previous) return null;
   return <section className={`${synthesisStyles.synthesis} ${styles.recheck}`} aria-labelledby={`${id}-heading`}>
     <header className={synthesisStyles.header}>
-      <h3 id={`${id}-heading`}>Re-check: {SYNTHESIS_PROMPTS[recheck.part].label.toLowerCase()}</h3>
+      <h2 id={`${id}-heading`}>Re-check: {SYNTHESIS_PROMPTS[recheck.part].label.toLowerCase()}</h2>
       <p>{SYNTHESIS_PROMPTS[recheck.part].prompt}</p>
     </header>
     <AnswerColumns

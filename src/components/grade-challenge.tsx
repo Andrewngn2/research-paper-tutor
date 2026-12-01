@@ -50,9 +50,9 @@ export function GradeChallenge({ challenge, unavailable, onSubmit }: Props) {
   if (challenge?.status === "complete") {
     const revised = challenge.decision === "revised";
     return <section className={styles.challenge} aria-labelledby={`${id}-outcome`} data-decision={challenge.decision}>
-      <h4 id={`${id}-outcome`}>{revised
+      <h3 id={`${id}-outcome`}>{revised
         ? `Challenge accepted: score raised from ${challenge.originalScore} to ${challenge.regradeScore} / ${challenge.maxScore}`
-        : `Challenge reviewed: grade upheld at ${challenge.originalScore} / ${challenge.maxScore}`}</h4>
+        : `Challenge reviewed: grade upheld at ${challenge.originalScore} / ${challenge.maxScore}`}</h3>
       <p><PassageText text={challenge.explanation} /></p>
       <p className={styles.note}><strong>Your reason:</strong> {challenge.reason}</p>
       <p className={styles.note}>{revised ? "The re-grade is now the score of record; the original grade is kept below for reference." : "The re-grade kept the original score. This answer’s challenge has been used."}</p>
@@ -115,7 +115,7 @@ export function GradeChallenge({ challenge, unavailable, onSubmit }: Props) {
 /** The checkpoint rubric and the section text the grade was based on. */
 export function CheckpointRubricEvidence({ rubric, section }: { rubric: readonly string[]; section: { title: string; content: string } }) {
   return <section className={styles.evidence} aria-label="Rubric and paper text">
-    <h4>Rubric used for this grade</h4>
+    <h3>Rubric used for this grade</h3>
     <ol>{rubric.map((criterion, index) => <li key={`criterion-${index}`}><PassageText text={criterion} /></li>)}</ol>
     <details>
       <summary>Paper text used for grading · {section.title}</summary>
@@ -127,7 +127,7 @@ export function CheckpointRubricEvidence({ rubric, section }: { rubric: readonly
 /** A synthesis part's rubric, each criterion with the verbatim paper quote that grounds it. */
 export function SynthesisRubricEvidence({ criteria }: { criteria: readonly { criterion: string; sourceQuote: string }[] }) {
   return <section className={styles.evidence} aria-label="Rubric and paper support">
-    <h4>Rubric used for this grade</h4>
+    <h3>Rubric used for this grade</h3>
     <ol>{criteria.map(({ criterion, sourceQuote }, index) => <li key={`criterion-${index}`}>
       <PassageText text={criterion} />
       <blockquote><PassageText text={sourceQuote} /></blockquote>

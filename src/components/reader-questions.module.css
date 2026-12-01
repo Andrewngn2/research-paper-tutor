@@ -1,6 +1,6 @@
 /* Reader questions: ask about the passage or a highlighted part of it. Colours come from the workspace --ws-* tokens (light and dark). */
 .root { --ease: cubic-bezier(.22, 1, .36, 1); position: relative; flex: 0 0 auto; display: grid; gap: 16px; min-width: 0; color: var(--ws-text); font-size: var(--ws-fs-control); line-height: 1.6; overflow-wrap: anywhere; }
-.root p, .root h4, .root ol, .root blockquote, .root figure { margin: 0; }
+.root p, .root h3, .root ol, .root blockquote, .root figure { margin: 0; }
 
 .card { display: grid; gap: 10px; padding: 16px 18px; border: 1px solid var(--ws-line); border-radius: 12px; background: var(--ws-surface); }
 .title { font-size: var(--ws-fs-body); font-weight: 600; letter-spacing: -.01em; line-height: 1.3; }

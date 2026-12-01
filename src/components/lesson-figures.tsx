@@ -42,7 +42,7 @@ export default function LessonFigures({ figures }: { figures: readonly LessonFig
   const versionedId = versionedIdFromSrc(figures[0].images[0].src);
   const onFail = (src: string) => setFailed((current) => current.has(src) ? current : new Set(current).add(src));
   return <section className={styles.figures} aria-labelledby={headingId}>
-    <h4 id={headingId}>Figures in this section</h4>
+    <h3 id={headingId}>Figures in this section</h3>
     {figures.map((figure) => <Figure key={figure.figureId} figure={figure} versionedId={versionedId} failed={failed} onFail={onFail} />)}
   </section>;
 }

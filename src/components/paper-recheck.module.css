@@ -4,7 +4,7 @@
 
 .comparison { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 12px; }
 .column { display: grid; align-content: start; gap: 6px; min-width: 0; padding: 14px 16px; border: 1px solid var(--ws-line); border-radius: 10px; background: var(--ws-bg); }
-.column h4 { margin: 0; color: var(--ws-text-3); font-size: var(--ws-fs-caption); font-weight: 600; }
+.column h3 { margin: 0; color: var(--ws-text-3); font-size: var(--ws-fs-caption); font-weight: 600; }
 .columnScore { margin: 0; color: var(--ws-text-2); font-size: var(--ws-fs-meta); }
 .columnScore strong { color: var(--ws-text); font-size: var(--ws-fs-input); }
 .answerText { margin: 0; color: var(--ws-text); font-size: var(--ws-fs-control); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
