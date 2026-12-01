@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { flushSync } from "react-dom";
 import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent } from "react";
 import type { PaperSummary } from "../lib/paper-workspaces";
 import StreakCounter from "./streak-counter";
@@ -106,6 +107,24 @@ function SearchResults({ papers, query, activePaperId }: { papers: PaperSummary[
   );
 }
 
+/**
+ * Makes everything on the page except the open drawer and its backdrop `inert`, walking up from the drawer so content
+ * rendered elsewhere (the research page, the main column) is covered too. Returns a function that undoes it.
+ */
+function inertOutside(drawer: HTMLElement, backdrop: HTMLElement | null): () => void {
+  const changed: HTMLElement[] = [];
+  for (let node: HTMLElement = drawer; node.parentElement && node !== document.body; node = node.parentElement) {
+    for (const sibling of node.parentElement.children) {
+      if (sibling === node || sibling === backdrop || !(sibling instanceof HTMLElement) || sibling.inert) continue;
+      sibling.inert = true;
+      changed.push(sibling);
+    }
+  }
+  return () => { for (const element of changed) element.inert = false; };
+}
+
+const DRAWER_QUERY = "(max-width: 860px)";
+
 function SidebarIcon() {
   return <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2.5" width="12" height="11" rx="2" /><path d="M6 2.5v11" /></svg>;
 }
@@ -119,6 +138,8 @@ export default function WorkspaceNav({ view, papers, loading, error, activePaper
   const [drawerOpen, setDrawerOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
   const drawer = useRef<HTMLElement>(null);
+  const backdrop = useRef<HTMLDivElement>(null);
+  const drawerClose = useRef<HTMLButtonElement>(null);
   const drawerId = useId();
   const searchId = useId();
   const searchInput = useRef<HTMLInputElement>(null);
@@ -146,20 +167,41 @@ export default function WorkspaceNav({ view, papers, loading, error, activePaper
     return () => window.cancelAnimationFrame(frame);
   }, [view.name, researchEnabled, markerReady]);
 
+  // The open drawer is modal: focus moves in, the page behind is inert, and closing it (Escape, the backdrop, the close
+  // button, a link) hands focus back to the menu button unless something else already took it. A passive effect: React
+  // restores the pre-commit focus after layout cleanups, and a close sent through flushSync still runs it synchronously.
+  useEffect(() => {
+    const aside = drawer.current;
+    if (!drawerOpen || !aside) return;
+    const restore = inertOutside(aside, backdrop.current);
+    if (!aside.contains(document.activeElement)) drawerClose.current?.focus();
+    const wide = window.matchMedia(DRAWER_QUERY);
+    const closeWhenWide = () => { if (!wide.matches) setDrawerOpen(false); };
+    wide.addEventListener("change", closeWhenWide);
+    const menu = menuButton.current;
+    return () => {
+      wide.removeEventListener("change", closeWhenWide);
+      restore();
+      const active = document.activeElement;
+      if (!active || active === document.body || aside.contains(active)) menu?.focus({ preventScroll: true });
+    };
+  }, [drawerOpen]);
+
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
       if ((event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "b") {
         event.preventDefault();
-        if (window.matchMedia("(max-width: 860px)").matches) setDrawerOpen((open) => !open);
+        if (window.matchMedia(DRAWER_QUERY).matches) setDrawerOpen((open) => !open);
         else writeCollapsed(!readCollapsed());
       } else if (event.key === "/" && !event.metaKey && !event.ctrlKey && !isTyping(event.target)) {
         event.preventDefault();
-        if (window.matchMedia("(max-width: 860px)").matches) setDrawerOpen(true);
+        if (window.matchMedia(DRAWER_QUERY).matches) setDrawerOpen(true);
         else if (readCollapsed()) writeCollapsed(false);
         window.requestAnimationFrame(() => searchInput.current?.focus());
-      } else if (event.key === "Escape" && drawer.current?.dataset.open !== undefined) {
+      } else if (event.key === "Escape" && !event.defaultPrevented && drawer.current?.dataset.open !== undefined) {
+        // React's handlers share this document listener's target, so a control that used Escape itself (the search
+        // field, a folder menu, the folder name field) marks it with preventDefault rather than stopping propagation.
         setDrawerOpen(false);
-        menuButton.current?.focus();
       }
     }
     document.addEventListener("keydown", onKey);
@@ -188,19 +230,21 @@ export default function WorkspaceNav({ view, papers, loading, error, activePaper
         </button>
       )}
 
-      <div className={styles.drawerBackdrop} data-open={drawerOpen || undefined} aria-hidden="true" onClick={() => setDrawerOpen(false)} />
-      <aside ref={drawer} id={drawerId} className={styles.librarySidebar} aria-label="Workspace" data-collapsed={collapsed || undefined} data-open={drawerOpen || undefined} onClick={closeOnNavigate}>
+      <div ref={backdrop} className={styles.drawerBackdrop} data-open={drawerOpen || undefined} aria-hidden="true" onClick={() => setDrawerOpen(false)} />
+      {/* Only the open mobile drawer is a dialog; on wide screens the sidebar stays a complementary landmark. */}
+      <aside ref={drawer} id={drawerId} className={styles.librarySidebar} aria-label="Workspace" role={drawerOpen ? "dialog" : undefined} aria-modal={drawerOpen || undefined}
+        data-collapsed={collapsed || undefined} data-open={drawerOpen || undefined} onClick={closeOnNavigate}>
         <div className={styles.sidebarTop}>
           <Link className={styles.brand} href="/dashboard" aria-label="HUGRPT home"><BrandLogo variant="mark" decorative /></Link>
           <button type="button" className={`${styles.iconButton} ${styles.collapseButton}`} aria-label={toggleLabel} title={toggleLabel} onClick={() => writeCollapsed(true)}>
             <SidebarIcon />
           </button>
-          <button type="button" className={`${styles.iconButton} ${styles.drawerClose}`} aria-label="Close menu" onClick={() => { setDrawerOpen(false); menuButton.current?.focus(); }}>
+          <button ref={drawerClose} type="button" className={`${styles.iconButton} ${styles.drawerClose}`} aria-label="Close menu" onClick={() => setDrawerOpen(false)}>
             <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8" /></svg>
           </button>
         </div>
 
-        <button type="button" className={styles.sidebarNew} onClick={() => { setDrawerOpen(false); onNewPaper(); }}>
+        <button type="button" className={styles.sidebarNew} onClick={() => { flushSync(() => setDrawerOpen(false)); onNewPaper(); }}>
           <svg className={styles.plusIcon} viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>
           New paper
         </button>
@@ -225,7 +269,7 @@ export default function WorkspaceNav({ view, papers, loading, error, activePaper
         <div className={styles.sidebarSearch}>
           <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5" /><path d="m10.5 10.5 3 3" /></svg>
           <label className={styles.visuallyHidden} htmlFor={searchId}>Search your papers</label>
-          <input ref={searchInput} id={searchId} type="search" placeholder="Search papers" autoComplete="off" value={query} onChange={(event) => setQuery(event.currentTarget.value)} onKeyDown={(event) => { if (event.key === "Escape" && query) { event.stopPropagation(); setQuery(""); } }} />
+          <input ref={searchInput} id={searchId} type="search" placeholder="Search papers" autoComplete="off" value={query} onChange={(event) => setQuery(event.currentTarget.value)} onKeyDown={(event) => { if (event.key === "Escape" && query) { event.preventDefault(); event.stopPropagation(); setQuery(""); } }} />
           {!query && <kbd aria-hidden="true">/</kbd>}
         </div>
 

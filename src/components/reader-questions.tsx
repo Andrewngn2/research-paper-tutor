@@ -144,7 +144,7 @@ function submitOnShortcut(event: KeyboardEvent<HTMLTextAreaElement>, submit: () 
 
 /** The chat box sends on Enter, as chats do; Shift+Enter adds a line. Never while an IME is composing a word. */
 function sendOnEnter(event: KeyboardEvent<HTMLTextAreaElement>, submit: () => void) {
-  if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+  if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
   event.preventDefault();
   submit();
 }

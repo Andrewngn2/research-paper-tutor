@@ -89,6 +89,10 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
   const [isImporting, setIsImporting] = useState(false);
   const arxivInputRef = useRef<HTMLInputElement>(null);
   const learningPanelRef = useRef<HTMLElement>(null);
+  const mainRef = useRef<HTMLElement>(null);
+  // T0096: a finished request can unmount the control that started it. These hand focus to the result instead.
+  const pendingMainFocus = useRef(false);
+  const pendingGenerationFocus = useRef(false);
   // Measure main and sidebar together: hiding the sidebar widens the main column, which would make the split flicker.
   const paperLayoutRef = useRef<HTMLDivElement>(null);
   const passageRef = useRef<HTMLDivElement>(null);
@@ -500,6 +504,7 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
       if (result.status !== "success") return;
       const saved = await workspace.savePaper(result.filename, result.text);
       if (request !== extractionRequest.current) return;
+      pendingMainFocus.current = true;
       router.push(paperHref(saved.paper.id));
       setNotice(saved.duplicate ? "Already in your library — your saved work is restored." : null);
       if (storeOriginal && !saved.paper.hasPdf) await saveOriginalPdf(saved.paper, selectedFile);
@@ -533,6 +538,7 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
       setPdfError(null);
       setExtraction({ filename: saved.paper.filename, text: saved.paper.text, status: "success" });
       setArxivProgress(null);
+      pendingMainFocus.current = true;
       router.push(paperHref(saved.paper.id));
       setNotice(saved.paper.metadata?.fullTextAvailable ? null : "Only the abstract was available. Upload the PDF for full coverage.");
       // The outline opens first, so no lesson is generated until the learner has chosen their sections.
@@ -544,6 +550,8 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
     } catch (reason) {
       if (controller.signal.aborted) setNotice("Import cancelled.");
       else setArxivError(reason instanceof Error ? reason.message : "The arXiv paper could not be retrieved.");
+      // The field holds the link to fix or retry, and its error is read with it.
+      arxivInputRef.current?.focus();
     } finally {
       arxivController.current = null;
       setIsImporting(false);
@@ -756,7 +764,10 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
       if (request !== requests.current) return;
       const message = generationError instanceof Error ? generationError.message : "Generation could not finish. Retry to recover your result.";
       if (kind === "guide") setGuideError(message); else setQuestionError(message);
-    } finally { notifyAiUsageChanged(); if (request === requests.current) setGenerating(false); }
+    } finally {
+      notifyAiUsageChanged();
+      if (request === requests.current) { pendingGenerationFocus.current = true; setGenerating(false); }
+    }
   }
 
   function handleGuideGeneration() { return generate("guide"); }
@@ -846,6 +857,20 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
     pendingExploreFocus.current = false;
     arxivInputRef.current?.focus();
   }, [view.name]);
+  // An import that opens its paper leaves the home page, so focus goes to the page it opened.
+  useEffect(() => {
+    if (view.name === "home" || !pendingMainFocus.current) return;
+    pendingMainFocus.current = false;
+    if (focusDropped()) mainRef.current?.focus({ preventScroll: true });
+  }, [view.name]);
+  // A finished lesson or question request replaces its start card: focus goes to the error's Retry or the new content.
+  useEffect(() => {
+    if (isGenerating || isGeneratingGuide || !pendingGenerationFocus.current) return;
+    pendingGenerationFocus.current = false;
+    if (!focusDropped()) return;
+    const panel = learningPanelRef.current;
+    (panel?.querySelector<HTMLElement>("[data-generation-error] button") ?? panel)?.focus();
+  }, [isGenerating, isGeneratingGuide]);
 
   const activityCalendar = buildActivityCalendar(savedAttempts, new Date(), ACTIVITY_DISPLAY_WEEKS);
   const rawTitle = paper?.metadata?.title ?? paper?.filename ?? selectedFile?.name ?? null;
@@ -862,6 +887,7 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
   const saveLabel = workspace.saveStatus === "saved" ? "All changes saved to your account" : workspace.saveStatus === "saving" ? "Saving your progress…" : workspace.saveStatus === "conflict" ? "Conflicting saved versions" : workspace.saveStatus === "failed" ? "Save failed" : "";
 
   function renderHome() {
+    const arxivStatus = arxivProgress ? ARXIV_PROGRESS[arxivProgress] : "Retrieving the paper from arXiv…";
     return (
       <>
         <header className={styles.workspaceGreeting}>
@@ -884,18 +910,20 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
                 maxLength={500}
                 value={arxivUrl}
                 onChange={(event) => { setArxivUrl(event.currentTarget.value); setArxivError(null); }}
-                disabled={busy}
+                readOnly={busy}
                 placeholder="arXiv link or ID, e.g. 2401.12345"
                 aria-describedby={arxivError ? `${id}-arxiv-error` : undefined}
                 aria-invalid={arxivError ? true : undefined}
               />
-              <button className={styles.extractButton} disabled={busy} type="submit">{isImporting ? "Importing…" : "Explore paper"}</button>
+              <button className={styles.extractButton} aria-disabled={busy || undefined} type="submit">{isImporting ? "Importing…" : "Explore paper"}</button>
             </div>
             {arxivError && <p id={`${id}-arxiv-error`} className={styles.error} role="alert">{arxivError}</p>}
           </form>
+          {/* Stays mounted so each import or extraction step is announced; the lines below are the visible copy. */}
+          <p role="status" className={styles.visuallyHidden}>{isImporting ? arxivStatus : isExtracting && selectedFile ? "Extracting text…" : ""}</p>
           {isImporting && (
             <div className={styles.importStatus}>
-              <p role="status" aria-live="polite" className={styles.working}>{arxivProgress ? ARXIV_PROGRESS[arxivProgress] : "Retrieving the paper from arXiv…"}</p>
+              <p aria-hidden="true" className={styles.working}>{arxivStatus}</p>
               {arxivProgress && arxivProgress !== "saving" && <button type="button" className={styles.retryGrade} onClick={() => arxivController.current?.abort()}>Cancel import</button>}
             </div>
           )}
@@ -937,12 +965,12 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
             {selectedFile && !paper?.hasPdf && <label className={styles.pdfOptIn}><input type="checkbox" checked={storeOriginal} disabled={busy} onChange={(event) => setStoreOriginal(event.currentTarget.checked)} />Also save the original PDF (up to 20 MB)</label>}
             {paper && selectedFile && storeOriginal && !paper.hasPdf && <button type="button" className={styles.retryGrade} disabled={busy} onClick={() => void saveOriginalPdf(paper, selectedFile)}>{pdfSaving ? "Saving original PDF…" : "Save original PDF"}</button>}
             {selectedFile && !paper && (
-              <button type="button" className={styles.extractButton} disabled={busy} onClick={() => void handleExtraction()}>
+              <button type="button" className={styles.extractButton} aria-disabled={busy || undefined} onClick={() => void handleExtraction()}>
                 {isExtracting ? "Extracting and saving…" : extraction?.status === "success" ? "Retry saving paper" : "Extract and save paper"}
               </button>
             )}
             {selectedFile && !paper && extraction && extraction.status !== "success" && <p className={styles.error} role="alert">{extraction.error.message}</p>}
-            {isExtracting && selectedFile && <p role="status" className={`${styles.description} ${styles.working}`}>Extracting text…</p>}
+            {isExtracting && selectedFile && <p aria-hidden="true" className={`${styles.description} ${styles.working}`}>Extracting text…</p>}
           </details>
           <p id={descriptionId} className={styles.dataDisclosure}>
             Use only public, published papers. Selected text and your answers are sent to Google Gemini. <Link href="/data-handling" target="_blank" rel="noopener noreferrer">Data handling</Link>
@@ -1004,16 +1032,20 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
             <h2 className={styles.paperHeading}>{selectedSection ? `Unit ${sectionIndex + 1}: ${selectedSection.title}` : paperTitle ?? "Untitled paper"}</h2>
           </div>
           <div className={styles.paperBarMeta}>
-            {paper && !saveProblem && saveLabel && <span key={workspace.saveStatus} className={styles.saveStatus} data-state={workspace.saveStatus} data-pulse={justSaved || undefined} aria-live="polite" title={saveLabel}><strong>{workspace.saveStatus === "saving" ? "Saving…" : "Saved"}</strong></span>}
+            {/* One status region that stays mounted carries the full label; the keyed pill only restarts its pulse. */}
+            {paper && <span role="status" className={styles.visuallyHidden}>{saveLabel}</span>}
+            {paper && !saveProblem && saveLabel && <span key={workspace.saveStatus} className={styles.saveStatus} data-state={workspace.saveStatus} data-pulse={justSaved || undefined} aria-hidden="true" title={saveLabel}><strong>{workspace.saveStatus === "saving" ? "Saving…" : "Saved"}</strong></span>}
             {selectedSection && <p className={styles.stagePill}><span aria-hidden="true" />{STAGE_LABELS[stage]}</p>}
             {paper && <Link className={styles.textButton} href={paperSummaryHref(paper.id)}>Summary</Link>}
             {paper && <button type="button" className={styles.deletePaperButton} disabled={busy || deletingPaper} onClick={() => void deleteOpenPaper(paper.id, paperTitle ?? "this paper")}>{deletingPaper ? "Deleting…" : "Delete"}</button>}
           </div>
         </header>
         <div className={styles.paperMain}>
+        {/* Stays mounted so a lesson or question request is announced when it starts; the orbs are the visible copy. */}
+        <p role="status" className={styles.visuallyHidden}>{isGeneratingGuide ? GUIDE_THINKING : isGenerating ? QUESTIONS_THINKING : ""}</p>
         {paperDeleteError && <p role="alert" className={styles.error}>{paperDeleteError}</p>}
         {paper && (saveProblem || workspace.saveError) && (
-          <div className={styles.saveProblem} aria-live="polite">
+          <div className={styles.saveProblem}>
             {saveLabel && <strong>{saveLabel}</strong>}
             {workspace.saveError && <p role="alert">{workspace.saveError}</p>}
             {workspace.saveStatus === "failed" && <button type="button" className={styles.retryGrade} onClick={() => void workspace.flush()}>Retry saving progress</button>}
@@ -1103,7 +1135,7 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
                       <div className={styles.startCard}>
                         <h3>{guide ? "Your saved guide is ready" : "Learn this section step by step"}</h3>
                         <p>{guide ? "Open it to pick up where you left off." : "Build the background, learn the vocabulary, read the paper, then apply what you learned."}</p>
-                        <button type="button" className={styles.generateButton} disabled={!selectedSection || busy || historyLoading} onClick={() => void handleGuideGeneration()}>{isGeneratingGuide ? "Preparing lesson…" : guide ? "Open saved guide" : "Prepare lesson"}</button>
+                        <button type="button" className={styles.generateButton} disabled={!selectedSection} aria-disabled={busy || historyLoading || undefined} onClick={() => void handleGuideGeneration()}>{isGeneratingGuide ? "Preparing lesson…" : guide ? "Open saved guide" : "Prepare lesson"}</button>
                       </div>
                     )}
                     {/* Beginner lessons replace the legacy READING-stage button, so the checkpoint starts here. */}
@@ -1112,22 +1144,22 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
                         <h3>{unitFlowEnabled ? "Apply what you learned" : "Check your understanding"}</h3>
                         <p>Four open questions about this section. Answer in your own words and get feedback based on the paper.</p>
                         {canStartCheckpoint
-                          ? !questionError && <button type="button" className={styles.generateButton} disabled={!selectedSection || busy || historyLoading} onClick={() => void handleQuestionGeneration()}>{isGenerating ? "Preparing questions…" : unitFlowEnabled ? "Start application questions" : questionSet ? "Open checkpoint" : "Start checkpoint"}</button>
+                          ? !questionError && <button type="button" className={styles.generateButton} disabled={!selectedSection} aria-disabled={busy || historyLoading || undefined} onClick={() => void handleQuestionGeneration()}>{isGenerating ? "Preparing questions…" : unitFlowEnabled ? "Start application questions" : questionSet ? "Open checkpoint" : "Start checkpoint"}</button>
                           : <><p className={styles.flowInstruction}>Start with the unit lesson. Application questions open after the paper step.</p><button type="button" className={styles.textButton} onClick={() => setActiveView("guide")}>Go to the lesson</button></>}
                       </div>
                     )}
-                    {isGeneratingGuide && <ThinkingOrbs label="Preparing your lesson…" />}
-                    {isGenerating && <ThinkingOrbs label="Writing questions based on this section…" />}
+                    {isGeneratingGuide && <ThinkingOrbs label={GUIDE_THINKING} />}
+                    {isGenerating && <ThinkingOrbs label={QUESTIONS_THINKING} />}
                     {historyLoading && <p role="status" className={`${styles.flowInstruction} ${styles.working}`}>Loading saved versions…</p>}
                     {historyError && <p className={styles.error} role="alert">{historyError} Reopen this paper to retry loading saved versions.</p>}
                     {questionError && (
-                      <div className={styles.guideError} role="alert">
+                      <div className={styles.guideError} role="alert" data-generation-error="">
                         <p>{questionError}</p>
                         <button type="button" className={styles.retryGrade} disabled={busy || historyLoading} onClick={() => void handleQuestionGeneration()}>Retry</button>
                       </div>
                     )}
                     {activeView === "guide" && guideError && (
-                      <div className={styles.guideError} role="alert">
+                      <div className={styles.guideError} role="alert" data-generation-error="">
                         <p>{guideError}</p>
                         <button type="button" className={styles.retryGrade} disabled={isGeneratingGuide} onClick={() => void handleGuideGeneration()}>Retry</button>
                       </div>
@@ -1161,7 +1193,7 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
                         {guide.terminology.length ? <ul>{guide.terminology.map((item, index) => <li key={`term-${index}`}><strong>{item.term}</strong> — {item.meaning}<details className={styles.guideEvidence}><summary>Source evidence</summary><blockquote>{item.sourceEvidence}</blockquote></details></li>)}</ul> : <p className={styles.guideEmpty}>No section-specific terminology was identified.</p>}
                         <h3>Reading prompts</h3>
                         <ol>{guide.readingPrompts.map((item, index) => <li key={`prompt-${index}`}><GuideItem item={item} /></li>)}</ol>
-                        {stage === "READING" && <button type="button" className={styles.generateButton} disabled={!selectedSection || busy || historyLoading} onClick={() => void handleQuestionGeneration()}>{isGenerating ? "Opening checkpoint…" : "Start comprehension checkpoint"}</button>}
+                        {stage === "READING" && <button type="button" className={styles.generateButton} disabled={!selectedSection} aria-disabled={busy || historyLoading || undefined} onClick={() => void handleQuestionGeneration()}>{isGenerating ? "Opening checkpoint…" : "Start comprehension checkpoint"}</button>}
                       </section>
                     )}
                     {activeView === "questions" && unitFlowEnabled && <UnitFlowProgress step={unitAllGraded ? "feedback" : "apply"} onSelect={selectUnitStep} />}
@@ -1228,6 +1260,8 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
                                 className={styles.answerForm}
                                 onSubmit={(event) => {
                                   event.preventDefault();
+                                  // The button is aria-disabled (still focusable) while grading or once graded.
+                                  if (answer.isGrading || isCurrentGrade) return;
                                   void gradeAnswer(question, answer.draft);
                                 }}
                               >
@@ -1253,7 +1287,7 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
                                 />
                                 <div className={styles.answerActions}>
                                   <span className={styles.kbdHint} aria-hidden="true"><kbd>{modKey}</kbd> <kbd>↵</kbd> submits</span>
-                                  <button type="submit" className={styles.submitAnswer} disabled={answer.isGrading || isCurrentGrade}>{answer.isGrading ? "Grading answer…" : isCurrentGrade ? "Feedback saved for this answer" : answer.submitted === null ? "Submit and grade" : "Grade revised answer"}</button>
+                                  <button type="submit" className={styles.submitAnswer} aria-disabled={answer.isGrading || isCurrentGrade || undefined}>{answer.isGrading ? "Grading answer…" : isCurrentGrade ? "Feedback saved for this answer" : answer.submitted === null ? "Submit and grade" : "Grade revised answer"}</button>
                                   <span role="status" aria-live="polite" className={answer.isGrading ? styles.thinkingInline : undefined}>
                                   {answer.isGrading && <OrbDots />}
                                     {answer.isGrading ? "Grading against the paper…" : isCurrentGrade ? answer.persistence === "saving" ? "Saving…" : answer.persistence === "saved" ? "Saved" : answer.persistence === "failed" ? "Not saved" : "Feedback is ready." : isSaved ? "Submitted" : answer.submitted !== null ? "Unsubmitted changes" : ""}
@@ -1434,7 +1468,7 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
   return (
     <div className={styles.dashboardLayout}>
       {sidebar}
-      <main id="main-content" tabIndex={-1} className={styles.dashboardMain}>
+      <main ref={mainRef} id="main-content" tabIndex={-1} className={styles.dashboardMain}>
         <div key={view.name === "paper" || view.name === "unit" ? `paper-${view.paperId}` : view.name === "summary" ? `${view.name}-${view.paperId}` : view.name} className={styles.viewEnter}>
           {notice && <p className={styles.saveNotice} role="status">{notice}</p>}
           {workspace.recoveryWarning && <p role="alert" className={styles.error}>{workspace.recoveryWarning}</p>}
@@ -1456,6 +1490,11 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
       </main>
     </div>
   );
+}
+
+/** True when focus fell back to the page body, as it does when the focused control is removed. */
+function focusDropped() {
+  return !document.activeElement || document.activeElement === document.body;
 }
 
 const STAGE_LABELS: Record<LearningStage, string> = {
@@ -1517,6 +1556,10 @@ function OrbDots() {
   return <span className={styles.orbs} aria-hidden="true"><span /><span /><span /></span>;
 }
 
+const GUIDE_THINKING = "Preparing your lesson…";
+const QUESTIONS_THINKING = "Writing questions based on this section…";
+
+/** The visible copy of a long request's status; the paper view's status region announces the same words. */
 function ThinkingOrbs({ label }: { label: string }) {
-  return <p role="status" aria-live="polite" className={styles.thinking}><OrbDots />{label}</p>;
+  return <p aria-hidden="true" className={styles.thinking}><OrbDots />{label}</p>;
 }

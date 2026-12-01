@@ -35,7 +35,7 @@
   border: 1px solid var(--ws-ink); border-radius: var(--ws-radius-m); background: var(--ws-ink); color: var(--ws-ink-contrast);
   font-size: var(--ws-fs-control); font-weight: 500; line-height: 1.2; white-space: nowrap; transition: background-color 140ms ease, border-color 140ms ease, transform 100ms ease;
 }
-:is(.generateButton, .extractButton, .submitAnswer):hover:not(:disabled) { border-color: var(--ws-ink-hover); background: var(--ws-ink-hover); }
+:is(.generateButton, .extractButton, .submitAnswer):hover:not(:disabled, [aria-disabled="true"]) { border-color: var(--ws-ink-hover); background: var(--ws-ink-hover); }
 .retryGrade, .chooseButton, .deleteButton {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 36px; padding: 6px 14px;
   border: 1px solid var(--ws-line-strong); border-radius: var(--ws-radius-m); background: var(--ws-surface); color: var(--ws-text);
@@ -44,7 +44,7 @@
 :is(.retryGrade, .chooseButton):hover:not(:disabled) { border-color: var(--ws-text-3); background: var(--ws-hover); }
 .deleteButton { border-color: color-mix(in srgb, var(--ws-danger) 40%, var(--ws-line)); color: var(--ws-danger-text); }
 .deleteButton:hover:not(:disabled) { border-color: var(--ws-danger); background: var(--ws-danger-soft); }
-:is(.generateButton, .extractButton, .submitAnswer, .retryGrade, .chooseButton, .deleteButton):active:not(:disabled) { transform: scale(.98); }
+:is(.generateButton, .extractButton, .submitAnswer, .retryGrade, .chooseButton, .deleteButton):active:not(:disabled, [aria-disabled="true"]) { transform: scale(.98); }
 .textButton, .openPdf, .sidebarMore, .deletePaperButton {
   display: inline-flex; align-items: center; min-height: 32px; padding: 0; border: 0; background: none; color: var(--ws-text-2);
   font: inherit; font-size: var(--ws-fs-control); font-weight: 500; text-decoration: underline; text-decoration-color: var(--ws-line-strong); text-decoration-thickness: 1px; text-underline-offset: 4px; cursor: pointer;
@@ -53,7 +53,7 @@
 :is(.textButton, .openPdf, .sidebarMore):hover:not(:disabled) { color: var(--ws-text); text-decoration-color: currentColor; }
 .deletePaperButton { color: var(--ws-danger-text); text-decoration-color: color-mix(in srgb, var(--ws-danger) 40%, transparent); }
 .deletePaperButton:hover:not(:disabled) { text-decoration-color: currentColor; }
-:is(.generateButton, .extractButton, .submitAnswer, .retryGrade, .deleteButton, .deletePaperButton, .textButton, .sidebarMore, .chooseButton):disabled { cursor: not-allowed; opacity: .5; }
+:is(.generateButton, .extractButton, .submitAnswer, .retryGrade, .deleteButton, .deletePaperButton, .textButton, .sidebarMore, .chooseButton):is(:disabled, [aria-disabled="true"]) { cursor: not-allowed; opacity: .5; }
 .arrowIcon { display: inline-block; }
 
 /* ---------- Status and messages: a left rule, never a box ---------- */

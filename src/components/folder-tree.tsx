@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent } from "react";
 import { buildFolderTree, wouldCreateCycle, type FolderNode, type PaperFolder } from "../lib/paper-folders";
+import { isImeComposing } from "../lib/ime-enter";
 import { formatRelativeTime, paperDisplayLabel, paperDisplayName } from "../lib/paper-display";
 import type { PaperThreads } from "../lib/paper-threads";
 import type { PaperSummary } from "../lib/paper-workspaces";
@@ -19,6 +20,11 @@ type Editing = { mode: "create"; parentId: string | null } | { mode: "rename"; f
 type Menu = { kind: "paper" | "folder"; id: string } | null;
 
 type Props = { papers: PaperSummary[]; activePaperId: string | null; onViewPaper: boolean; collapsed?: boolean };
+
+/** `data-focus-key` values: where keyboard focus goes back to after a menu or rename closes the control holding it. */
+const menuTriggerKey = (kind: "paper" | "folder", id: string) => `menu:${kind}:${id}`;
+const folderKey = (id: string) => `folder:${id}`;
+const NEW_FOLDER_KEY = "new-folder";
 
 function readOpen(): Set<string> {
   try { return new Set(JSON.parse(localStorage.getItem(OPEN_KEY) ?? "[]") as string[]); } catch { return new Set(); }
@@ -45,6 +51,16 @@ export default function FolderTree({ papers, activePaperId, onViewPaper, collaps
   const [dropTarget, setDropTarget] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const treeRef = useRef<HTMLElement>(null);
+  // Closing a menu or the rename field unmounts the focused control, so focus is handed back after the next render.
+  const pendingFocus = useRef<string | null>(null);
+
+  useEffect(() => {
+    const key = pendingFocus.current;
+    if (!key) return;
+    pendingFocus.current = null;
+    treeRef.current?.querySelector<HTMLElement>(`[data-focus-key="${CSS.escape(key)}"]`)?.focus();
+  });
 
   useEffect(() => {
     if (!menu) return;
@@ -80,6 +96,20 @@ export default function FolderTree({ papers, activePaperId, onViewPaper, collaps
     });
   }
 
+  /** Closes the open menu and, for keyboard users, puts focus back on the given control once it re-renders. */
+  function closeMenu(focusKey: string) {
+    setMenu(null);
+    pendingFocus.current = focusKey;
+  }
+
+  /** Escape closes the menu from its trigger or its items; preventDefault keeps the mobile drawer around it open. */
+  function onMenuKey(event: KeyboardEvent<HTMLElement>, kind: "paper" | "folder", id: string) {
+    if (event.key !== "Escape" || menu?.kind !== kind || menu.id !== id) return;
+    event.preventDefault();
+    event.stopPropagation();
+    closeMenu(menuTriggerKey(kind, id));
+  }
+
   function startCreate(parentId: string | null) {
     setMenu(null);
     if (parentId) toggle(parentId, true);
@@ -93,23 +123,38 @@ export default function FolderTree({ papers, activePaperId, onViewPaper, collaps
     setEditing({ mode: "rename", folderId: folder.id });
   }
 
-  async function commit() {
+  /** Where focus returns when the name field closes from the keyboard: the renamed folder, or where creating began. */
+  function editReturnKey(current: NonNullable<Editing>) {
+    if (current.mode === "rename") return folderKey(current.folderId);
+    return current.parentId ? folderKey(current.parentId) : NEW_FOLDER_KEY;
+  }
+
+  async function commit(returnFocus = false) {
     const current = editing;
     const name = draft.trim();
     setEditing(null);
+    if (current && returnFocus) pendingFocus.current = editReturnKey(current);
     if (!current || !name) return;
     if (current.mode === "create") await tree.create(name, current.parentId);
     else if (name !== folderName(current.folderId)) await tree.rename(current.folderId, name);
   }
 
   function onEditKey(event: KeyboardEvent<HTMLInputElement>) {
-    if (event.key === "Enter") { event.preventDefault(); void commit(); }
-    if (event.key === "Escape") { event.preventDefault(); setEditing(null); }
+    // Enter and Escape also confirm or cancel an IME conversion; the name field acts only once composing has ended.
+    if (isImeComposing(event.nativeEvent)) return;
+    if (event.key === "Enter") { event.preventDefault(); void commit(true); }
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      if (editing) pendingFocus.current = editReturnKey(editing);
+      setEditing(null);
+    }
   }
 
   function remove(folder: PaperFolder) {
-    setMenu(null);
-    if (window.confirm(`Delete “${folder.name}” and any folders inside it? Papers inside move to Unfiled; no paper is deleted.`)) void tree.remove(folder.id);
+    const confirmed = window.confirm(`Delete “${folder.name}” and any folders inside it? Papers inside move to Unfiled; no paper is deleted.`);
+    closeMenu(confirmed ? NEW_FOLDER_KEY : menuTriggerKey("folder", folder.id));
+    if (confirmed) void tree.remove(folder.id);
   }
 
   function moveItem(item: DragItem, folderId: string | null) {
@@ -185,15 +230,16 @@ export default function FolderTree({ papers, activePaperId, onViewPaper, collaps
               <span className={styles.treeMeta}>{formatRelativeTime(paper.updatedAt)}</span>
             </span>
           </Link>
-          <button type="button" className={styles.treeMore} aria-label={`Actions for ${name.title}`} aria-expanded={menu?.kind === "paper" && menu.id === paperId} onClick={() => setMenu(menu?.id === paperId ? null : { kind: "paper", id: paperId })}>⋯</button>
+          <button type="button" className={styles.treeMore} data-focus-key={menuTriggerKey("paper", paperId)} aria-label={`Actions for ${name.title}`} aria-expanded={menu?.kind === "paper" && menu.id === paperId}
+            onKeyDown={(event) => onMenuKey(event, "paper", paperId)} onClick={() => setMenu(menu?.id === paperId ? null : { kind: "paper", id: paperId })}>⋯</button>
         </div>
         {!collapsed && threadsOpen.has(paperId) && <PaperThreadsList id={threadsId} paperId={paperId} paperTitle={name.title} cached={threadsCache.get(paperId) ?? null} onLoaded={rememberThreads} />}
         {menu?.kind === "paper" && menu.id === paperId && (
-          <div ref={menuRef} className={styles.treeMenu} role="group" aria-label={`Move ${name.title}`}>
+          <div ref={menuRef} className={styles.treeMenu} role="group" aria-label={`Move ${name.title}`} onKeyDown={(event) => onMenuKey(event, "paper", paperId)}>
             <p>Move to</p>
-            <button type="button" onClick={() => { setMenu(null); moveItem({ kind: "paper", id: paperId }, null); }}>Unfiled</button>
+            <button type="button" onClick={() => { closeMenu(menuTriggerKey("paper", paperId)); moveItem({ kind: "paper", id: paperId }, null); }}>Unfiled</button>
             {tree.folders.slice().sort((a, b) => a.name.localeCompare(b.name)).map((folder) => (
-              <button key={folder.id} type="button" onClick={() => { setMenu(null); moveItem({ kind: "paper", id: paperId }, folder.id); }}>{folder.name}</button>
+              <button key={folder.id} type="button" onClick={() => { closeMenu(menuTriggerKey("paper", paperId)); moveItem({ kind: "paper", id: paperId }, folder.id); }}>{folder.name}</button>
             ))}
           </div>
         )}
@@ -210,20 +256,21 @@ export default function FolderTree({ papers, activePaperId, onViewPaper, collaps
       <li key={folder.id} className={styles.treeItem} style={{ "--depth": depth } as CSSProperties}>
         <div className={styles.treeRow} data-drop={dropTarget === folder.id || undefined}
           onDragOver={(event) => dragOver(event, folder.id)} onDragLeave={() => setDropTarget(null)} onDrop={(event) => drop(event, folder.id)}>
-          <button type="button" className={styles.treeLabel} aria-expanded={expanded} onClick={() => toggle(folder.id)}
+          <button type="button" className={styles.treeLabel} data-focus-key={folderKey(folder.id)} aria-expanded={expanded} onClick={() => toggle(folder.id)}
             draggable onDragStart={(event) => dragStart(event, { kind: "folder", id: folder.id })} onDragEnd={dragEnd}>
             <span className={styles.treeChevron} data-open={expanded || undefined} aria-hidden="true">▸</span>
             <FolderIcon open={expanded} />
             <span className={styles.treeName}>{folder.name}</span>
             {count > 0 && <span className={styles.treeCount}>{count}</span>}
           </button>
-          <button type="button" className={styles.treeMore} aria-label={`Actions for folder ${folder.name}`} aria-expanded={menu?.kind === "folder" && menu.id === folder.id} onClick={() => setMenu(menu?.id === folder.id ? null : { kind: "folder", id: folder.id })}>⋯</button>
+          <button type="button" className={styles.treeMore} data-focus-key={menuTriggerKey("folder", folder.id)} aria-label={`Actions for folder ${folder.name}`} aria-expanded={menu?.kind === "folder" && menu.id === folder.id}
+            onKeyDown={(event) => onMenuKey(event, "folder", folder.id)} onClick={() => setMenu(menu?.id === folder.id ? null : { kind: "folder", id: folder.id })}>⋯</button>
         </div>
         {menu?.kind === "folder" && menu.id === folder.id && (
-          <div ref={menuRef} className={styles.treeMenu} role="group" aria-label={`Folder ${folder.name}`}>
+          <div ref={menuRef} className={styles.treeMenu} role="group" aria-label={`Folder ${folder.name}`} onKeyDown={(event) => onMenuKey(event, "folder", folder.id)}>
             <button type="button" onClick={() => startCreate(folder.id)}>New folder inside</button>
             <button type="button" onClick={() => startRename(folder)}>Rename</button>
-            {folder.parentId && <button type="button" onClick={() => { setMenu(null); moveItem({ kind: "folder", id: folder.id }, null); }}>Move to top level</button>}
+            {folder.parentId && <button type="button" onClick={() => { closeMenu(menuTriggerKey("folder", folder.id)); moveItem({ kind: "folder", id: folder.id }, null); }}>Move to top level</button>}
             <button type="button" className={styles.treeDanger} onClick={() => remove(folder)}>Delete folder</button>
           </div>
         )}
@@ -240,11 +287,11 @@ export default function FolderTree({ papers, activePaperId, onViewPaper, collaps
   }
 
   return (
-    <section className={styles.tree} aria-labelledby="files-heading">
+    <section ref={treeRef} className={styles.tree} aria-labelledby="files-heading">
       <div className={styles.treeHeader} data-drop={dropTarget === "root" || undefined}
         onDragOver={(event) => dragOver(event, "root")} onDragLeave={() => setDropTarget(null)} onDrop={(event) => drop(event, null)}>
         <p className={styles.sidebarLabel} id="files-heading">Papers</p>
-        <button type="button" className={styles.treeAdd} aria-label="New folder" title="New folder" disabled={tree.status !== "ready"} onClick={() => startCreate(null)}>
+        <button type="button" className={styles.treeAdd} data-focus-key={NEW_FOLDER_KEY} aria-label="New folder" title="New folder" disabled={tree.status !== "ready"} onClick={() => startCreate(null)}>
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.8 3.5h4.3l1.4 1.6h6.7v7.4H1.8zM8 7v4M6 9h4" /></svg>
         </button>
       </div>

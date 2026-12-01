@@ -8,6 +8,7 @@ import { useStickToBottom } from "../motion/use-stick-to-bottom";
 import { MAX_QUESTION_CHARS, type ApiError, type Conversation, type ConversationDetail, type ResearchMessage } from "../../lib/research/contracts";
 import { newestAfterRequestedFailure, requestedConversationFor, researchChatHref, researchPaperHref } from "../../lib/paper-threads";
 import { notifyAiUsageChanged } from "../../lib/usage-events";
+import { isImeComposing } from "../../lib/ime-enter";
 import { answerView, evidenceSource } from "./answer-view";
 import { EMPTY_CHAT, chatReducer, isAskActive, type AskState, type EvidenceSummary } from "./ask-state";
 import { MessageStreamFormatError } from "./message-stream";
@@ -411,7 +412,7 @@ export default function ResearchChat({ paperVersionId, initialConversationId = n
           rows={1}
           onKeyDown={(event) => {
             // Enter sends, as chats do; Shift+Enter adds a line. Never while an IME is composing a word.
-            if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+            if (event.key === "Enter" && !event.shiftKey && !isImeComposing(event.nativeEvent)) {
               event.preventDefault();
               ask();
             }

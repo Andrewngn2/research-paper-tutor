@@ -828,7 +828,7 @@ The tickets have no functional dependencies on each other. Their branches are st
 | T0093 | Security headers and same-origin API writes | VERIFY |
 | T0094 | Remove unused packages and the Cloudflare path | VERIFY |
 | T0095 | Easy to run: README, one check command, Dependabot | VERIFY |
-| T0096 | Keyboard focus and screen-reader announcements | READY |
+| T0096 | Keyboard focus and screen-reader announcements | VERIFY |
 | T0097 | Contrast, focus visibility, tap targets and motion control | READY |
 | T0098 | Stop and time out lesson and question generation | READY |
 | T0099 | Lighter first load: fonts and the landing auth check | READY |
@@ -903,7 +903,7 @@ The tickets have no functional dependencies on each other. Their branches are st
 
 ### T0096 — Keyboard focus and screen-reader announcements
 
-- **Status:** READY · **Branch:** `codex/t0096-focus-announcements` · **Depends on:** none.
+- **Status:** VERIFY · **Branch:** `codex/t0096-focus-announcements` · **Depends on:** none.
 - **Finding:** UX audit items 1–3, 5, 7, 10 and 14.
 - **Allowed areas:** `src/components/paper-library-sidebar.tsx`, `src/components/folder-tree.tsx`, `src/components/auth-form.tsx`, `src/components/reset-password-form.tsx`, `src/components/paper-upload.tsx` (status regions and focus only), `src/components/research/research-chat.tsx` (the IME check only), the CSS modules these use, their tests, this card, `docs/verification/T0096.md`.
 - **Do not touch:** AI routes, prompts, saved data shapes, visual design beyond what focus handling needs.
@@ -919,6 +919,10 @@ The tickets have no functional dependencies on each other. Their branches are st
   - Folder rename ignores Enter during IME composition (`isComposing` or `keyCode === 229`). Answer and chat submission get the same `keyCode === 229` check for Safari.
   - Save status and the long-operation status lines are announced through live regions that stay mounted. They are not regions that remount with each message.
 - **Acceptance:** tests for any extracted logic. Lint, typecheck, tests and build pass. A keyboard-only walkthrough of each item is recorded in a browser.
+- **Verification:** `docs/verification/T0096.md`. Deviations:
+  - The IME check is a new `src/lib/ime-enter.ts` with `tests/ime-enter.test.mts`, because the node tests cannot import `.tsx`.
+  - `src/components/reader-questions.tsx` gets the one-line `keyCode === 229` check.
+  - `src/app/workspace.css` (the auth styles, not a CSS module) gets `[aria-disabled="true"]` beside the `.auth-submit` disabled rules.
 
 ### T0097 — Contrast, focus visibility, tap targets and motion control
 
