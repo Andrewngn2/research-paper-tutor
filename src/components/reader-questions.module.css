@@ -20,7 +20,7 @@
 .attached .selection { flex: 1; min-width: 0; }
 .chip { justify-self: start; min-height: 32px; padding: 4px 12px; border: 1px solid color-mix(in srgb, var(--ws-highlight) 45%, transparent); border-radius: 999px; background: var(--ws-highlight-soft); color: var(--ws-highlight); font: inherit; font-size: var(--ws-fs-meta); font-weight: 600; cursor: pointer; }
 .chip:hover { border-color: var(--ws-highlight); }
-.textarea { width: 100%; box-sizing: border-box; min-height: 72px; padding: 10px 12px; resize: vertical; border: 1px solid var(--ws-line-strong); border-radius: 10px; background: var(--ws-bg); color: var(--ws-text); font: inherit; font-size: var(--ws-fs-body); line-height: 1.55; }
+.textarea { width: 100%; box-sizing: border-box; min-height: 72px; padding: 10px 12px; resize: vertical; border: 1px solid var(--ws-field-border); border-radius: 10px; background: var(--ws-bg); color: var(--ws-text); font: inherit; font-size: var(--ws-fs-body); line-height: 1.55; }
 .textarea::placeholder { color: var(--ws-text-3); }
 .textarea:read-only { opacity: .8; }
 .textarea:focus-visible { border-color: var(--ws-highlight); }
@@ -68,7 +68,7 @@
 .suggestion:hover { border-color: var(--ws-text-3); color: var(--ws-text); }
 
 /* ---------- Composer: docked at the foot of the conversation ---------- */
-.composer { display: grid; gap: 8px; margin: 8px 12px 12px; padding: 10px 10px 8px 14px; border: 1px solid var(--ws-line-strong); border-radius: 12px; background: var(--ws-bg); transition: border-color 140ms ease, box-shadow 160ms ease; }
+.composer { display: grid; gap: 8px; margin: 8px 12px 12px; padding: 10px 10px 8px 14px; border: 1px solid var(--ws-field-border); border-radius: 12px; background: var(--ws-bg); transition: border-color 140ms ease, box-shadow 160ms ease; }
 .composer:focus-within { border-color: var(--ws-highlight); box-shadow: 0 0 0 3px var(--ws-mark-soft); }
 .composerInput { width: 100%; min-height: 24px; max-height: 160px; padding: 2px 0; resize: none; border: 0; background: transparent; color: var(--ws-text); font: inherit; font-size: var(--ws-fs-body); line-height: 1.5; field-sizing: content; }
 .composerInput::placeholder { color: var(--ws-text-3); }

@@ -3,15 +3,16 @@
 import Link from "next/link";
 import { stagger } from "animejs";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import { useDemo, type Demo } from "./landing-demo";
+import { useDemo, type Demo, type DemoPlayback } from "./landing-demo";
 import AuthNav from "./auth-nav";
 import BrandLogo from "./brand-logo";
 import GuideLinks from "./guide-links";
 
 /*
  * The landing page walks through the learning loop in the order a reader meets it: paste a paper, learn the words,
- * explain the section, see what stuck, and go round again. Every illustration is a static mock of the real
- * workspace, hidden from assistive technology; the surrounding copy says what each one shows.
+ * explain the section, see what stuck, and go round again. Every illustration is a mock of the real workspace, hidden
+ * from assistive technology; a visually hidden description beside it says what it shows. Each demo has a pause button
+ * in its window bar (WCAG 2.2.2), the one part of the mock that stays in the accessibility tree.
  */
 
 const ARXIV_CATEGORIES = ["cs.LG", "cs.CL", "cs.CV", "stat.ML", "q-bio.NC", "physics.comp-ph", "math.PR", "econ.EM", "astro-ph.CO", "quant-ph"];
@@ -23,15 +24,26 @@ const LOOP = [
   { key: "review", label: "review what slipped" },
 ] as const;
 
-/** One window of the app: traffic lights, a tab strip and a body, plus the demo cursor that "uses" it. */
-function AppWindow({ tabs, children, className, demoRef }: { tabs: string[]; children: ReactNode; className?: string; demoRef?: RefObject<HTMLDivElement | null> }) {
+/** The demo's pause/play button. Its label names the action and the demo, so no `aria-pressed` (it would read "pressed, Play"). */
+function DemoToggle({ name, playback }: { name: string; playback: DemoPlayback }) {
+  return (
+    <button type="button" className="lp-demo-toggle" onClick={playback.toggle}>
+      <svg viewBox="0 0 10 10" aria-hidden="true">{playback.paused ? <path d="M2.5 1.5v7l6-3.5z" /> : <path d="M2 1.5h2v7H2zm4 0h2v7H6z" />}</svg>
+      <span className="lp-sr">{playback.paused ? "Play" : "Pause"} {name} demo</span>
+    </button>
+  );
+}
+
+/** One window of the app: traffic lights, a tab strip and a body, plus the demo cursor that "uses" it and its pause button. */
+function AppWindow({ tabs, children, className, demoRef, demo }: { tabs: string[]; children: ReactNode; className?: string; demoRef?: RefObject<HTMLDivElement | null>; demo?: { name: string; playback: DemoPlayback } }) {
   return (
     <div ref={demoRef} className={`lp-window${className ? ` ${className}` : ""}`}>
       <div className="lp-window-bar">
-        <span className="lp-lights"><i /><i /><i /></span>
-        <span className="lp-tabs">{tabs.map((tab, index) => <span key={tab} data-active={index === 0 || undefined}>{tab}</span>)}</span>
+        <span className="lp-lights" aria-hidden="true"><i /><i /><i /></span>
+        <span className="lp-tabs" aria-hidden="true">{tabs.map((tab, index) => <span key={tab} data-active={index === 0 || undefined}>{tab}</span>)}</span>
+        {demo && <DemoToggle name={demo.name} playback={demo.playback} />}
       </div>
-      <div className="lp-window-body">{children}</div>
+      <div className="lp-window-body" aria-hidden="true">{children}</div>
       {demoRef && <span className="lp-cursor" data-demo-cursor="" aria-hidden="true"><svg viewBox="0 0 16 20"><path d="M1 1v15l4-3.6 2.7 6.1 2.4-1-2.7-6H14z" /></svg></span>}
     </div>
   );
@@ -96,7 +108,7 @@ const HERO_FEEDBACK = "Right idea: the weight comes from how well the query matc
 /** Hero: answering a checkpoint question, getting feedback, then moving on to the next section. */
 function HeroMock() {
   const ref = useRef<HTMLDivElement>(null);
-  useDemo(ref, async (demo) => {
+  const playback = useDemo(ref, async (demo) => {
     await demo.wait(700);
     const field = demo.el("field");
     await demo.point(field, { dx: -60 });
@@ -145,7 +157,7 @@ function HeroMock() {
     },
   });
   return (
-    <AppWindow tabs={["Attention Is All You Need", "Library", "Results"]} className="lp-window--hero" demoRef={ref}>
+    <AppWindow tabs={["Attention Is All You Need", "Library", "Results"]} className="lp-window--hero" demoRef={ref} demo={{ name: "workspace", playback }}>
       <div className="lp-m-app">
         <MockSidebar active="Attention Is All You Need" />
         <div className="lp-m-main">
@@ -196,7 +208,7 @@ const OUTLINE = [
 /** Step one: pasting an arXiv link and watching the paper split into sections. */
 function ImportMock() {
   const ref = useRef<HTMLDivElement>(null);
-  useDemo(ref, async (demo) => {
+  const playback = useDemo(ref, async (demo) => {
     await demo.wait(600);
     const composer = demo.el("composer");
     await demo.point(composer, { dx: -80 });
@@ -237,7 +249,7 @@ function ImportMock() {
     },
   });
   return (
-    <AppWindow tabs={["New paper"]} demoRef={ref}>
+    <AppWindow tabs={["New paper"]} demoRef={ref} demo={{ name: "import", playback }}>
       <div className="lp-m-import">
         <p className="lp-m-display">Which paper are you reading?</p>
         <div className="lp-composer" data-d="composer"><span data-d="url" data-placeholder="Paste an arXiv link">{IMPORT_URL}</span><span className="lp-btn-ink" data-d="explore">Explore paper</span></div>
@@ -253,7 +265,7 @@ function ImportMock() {
 /** Step two: the lesson marks its key terms one by one, then moves on to the reading. */
 function LessonMock() {
   const ref = useRef<HTMLDivElement>(null);
-  useDemo(ref, async (demo) => {
+  const playback = useDemo(ref, async (demo) => {
     await demo.wait(500);
     for (const term of demo.all("term")) {
       await reveal(demo, term, 6);
@@ -290,7 +302,7 @@ function LessonMock() {
     { name: "softmax", body: "Turns match scores into weights that add up to one." },
   ];
   return (
-    <AppWindow tabs={["Lesson: 3.2 Attention"]} demoRef={ref}>
+    <AppWindow tabs={["Lesson: 3.2 Attention"]} demoRef={ref} demo={{ name: "lesson", playback }}>
       <div className="lp-m-lesson">
         <ol className="lp-steps"><li data-d="step-words" data-state="done">Words</li><li data-d="step-read" data-state="current">Read</li><li>Check</li><li>Recap</li></ol>
         <div className="lp-terms">
@@ -308,7 +320,7 @@ const FEEDBACK_BODY = "You have the core idea: the weight comes from how well th
 /** Step three: feedback written out against the paper, then its concepts and the quote it relies on. */
 function FeedbackMock() {
   const ref = useRef<HTMLDivElement>(null);
-  useDemo(ref, async (demo) => {
+  const playback = useDemo(ref, async (demo) => {
     await demo.wait(400);
     const status = demo.el("checking");
     await reveal(demo, status, 3);
@@ -339,7 +351,7 @@ function FeedbackMock() {
     },
   });
   return (
-    <AppWindow tabs={["Checkpoint: 3.2 Attention"]} demoRef={ref}>
+    <AppWindow tabs={["Checkpoint: 3.2 Attention"]} demoRef={ref} demo={{ name: "feedback", playback }}>
       <div className="lp-m-feedback">
         <div className="lp-dock lp-dock--flat">
           <span className="lp-dock-meta">Question 2 of 4 / conceptual / feedback 2 of 3</span>
@@ -368,7 +380,7 @@ const RESULTS_STATS = [{ key: "answered", value: 42, suffix: "" }, { key: "avera
 /** Step four: the numbers count up, the year fills in, and a day is checked. */
 function ResultsMock() {
   const ref = useRef<HTMLDivElement>(null);
-  useDemo(ref, async (demo) => {
+  const playback = useDemo(ref, async (demo) => {
     await demo.wait(400);
     const counts = RESULTS_STATS.map((stat) => ({ node: demo.el(stat.key), stat }));
     const cells = demo.all("cell");
@@ -404,7 +416,7 @@ function ResultsMock() {
     },
   });
   return (
-    <AppWindow tabs={["Results"]} demoRef={ref}>
+    <AppWindow tabs={["Results"]} demoRef={ref} demo={{ name: "results", playback }}>
       <div className="lp-m-results">
         <div className="lp-stats">
           <div><em>Answered</em><b data-d="answered">42</b></div>
@@ -456,7 +468,7 @@ function Captions({ items }: { items: { title: string; body: string }[] }) {
   );
 }
 
-function Step({ id, kicker, title, lede, align = "left", mock, captions }: { id: string; kicker: string; title: [string, string]; lede: string; align?: "left" | "center"; mock: ReactNode; captions: { title: string; body: string }[] }) {
+function Step({ id, kicker, title, lede, align = "left", mock, description, captions }: { id: string; kicker: string; title: [string, string]; lede: string; align?: "left" | "center"; mock: ReactNode; description: string; captions: { title: string; body: string }[] }) {
   return (
     <section id={id} className="lp-section" data-align={align} aria-labelledby={`${id}-title`}>
       <div className="lp-section-head">
@@ -464,6 +476,7 @@ function Step({ id, kicker, title, lede, align = "left", mock, captions }: { id:
         <h2 id={`${id}-title`}><span>{title[0]}</span><span>{title[1]}</span></h2>
         <p className="lp-lede">{lede}</p>
       </div>
+      <p className="lp-sr">{description}</p>
       <div className="lp-mock">{mock}</div>
       <Captions items={captions} />
     </section>
@@ -509,6 +522,7 @@ export default function LandingExperience() {
           title={["paste a link, get a paper", "you can finish, section by section"]}
           lede="HUGRPT pulls the full text from arXiv, splits it into sections and skips the references. You choose what to read and in what order."
           mock={<ImportMock />}
+          description="Illustration: an arXiv link pasted into the new-paper box, and the paper split into its sections with the references skipped."
           captions={[
             { title: "sections you can finish", body: "Each section is a sitting: a lesson, a passage, four questions. Merge short ones or skip the ones you don’t need." },
             { title: "the original stays beside you", body: "Open the PDF or the passage next to your questions at any point, and ask about a figure by drawing a box around it." },
@@ -520,6 +534,7 @@ export default function LandingExperience() {
           title={["a short lesson before", "the hard reading starts"]}
           lede="Every section opens with the terms you need, defined from the paper itself, then the passage, then two quick checks."
           mock={<LessonMock />}
+          description="Illustration: a lesson defining three key terms, query, key and softmax, with the line from the paper they come from."
           captions={[
             { title: "definitions from the source", body: "Each term links to the sentence it came from, so you can see where the paper says it." },
             { title: "help that’s honest", body: "Ask for help when you’re stuck. It’s marked as help in your recap, so practice and independent answers stay separate." },
@@ -531,6 +546,7 @@ export default function LandingExperience() {
           title={["answer in your own words,", "checked against the paper"]}
           lede="Open questions, not multiple choice. Your answer is graded against a rubric built from the section, and every point of feedback quotes the passage it relies on."
           mock={<FeedbackMock />}
+          description="Illustration: feedback on an answer that lists what was correct, what was missing and any misconception, with the quote from the paper it relies on."
           captions={[
             { title: "what you got, what you missed", body: "Feedback separates correct ideas, missing ones and misconceptions, so you know exactly what to reread." },
             { title: "disagree with a grade", body: "Challenge any grade with your reasoning. It’s re-checked against the same passage and both grades are kept." },
@@ -543,6 +559,7 @@ export default function LandingExperience() {
           title={["a record of what you understood,", "not just what you read"]}
           lede="Every answer is saved. Results show what you’ve answered well and what is worth revisiting, and a paper synthesis ties the sections together at the end."
           mock={<ResultsMock />}
+          description="Illustration: results showing 42 questions answered, a 78% average, the concepts worth revisiting and a year of daily activity."
           captions={[
             { title: "worth revisiting", body: "Concepts you missed are collected per paper, and a delayed re-check asks about them again a few days later." },
             { title: "one summary per paper", body: "Your answers, the feedback and the paper’s key quotes, gathered on one printable page." },

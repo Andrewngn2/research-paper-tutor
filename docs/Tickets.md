@@ -829,7 +829,7 @@ The tickets have no functional dependencies on each other. Their branches are st
 | T0094 | Remove unused packages and the Cloudflare path | VERIFY |
 | T0095 | Easy to run: README, one check command, Dependabot | VERIFY |
 | T0096 | Keyboard focus and screen-reader announcements | VERIFY |
-| T0097 | Contrast, focus visibility, tap targets and motion control | READY |
+| T0097 | Contrast, focus visibility, tap targets and motion control | VERIFY |
 | T0098 | Stop and time out lesson and question generation | READY |
 | T0099 | Lighter first load: fonts and the landing auth check | READY |
 | T0100 | Smoother typing and lighter dashboard views | READY |
@@ -926,7 +926,7 @@ The tickets have no functional dependencies on each other. Their branches are st
 
 ### T0097 — Contrast, focus visibility, tap targets and motion control
 
-- **Status:** READY · **Branch:** `codex/t0097-visual-a11y` · **Depends on:** none.
+- **Status:** VERIFY · **Branch:** `codex/t0097-visual-a11y` · **Depends on:** none.
 - **Finding:** UX audit items 6, 8, 9 and 13 (heading), plus the live check: "Log in" is 20 px tall and the footer links are 22 px.
 - **Allowed areas:** `src/app/workspace.css`, `src/app/landing.css`, `src/app/globals.css`, `src/components/landing-experience.tsx`, `src/components/landing-demo.ts`, `src/components/content-page-layout.tsx`, `src/components/auth-nav.tsx` (markup only), the unit view's heading markup in `src/components/paper-upload.tsx`, this card, `docs/verification/T0097.md`.
 - **Do not touch:** the colour palette apart from the field-border token, layout, copy.
@@ -937,6 +937,10 @@ The tickets have no functional dependencies on each other. Their branches are st
   - The unit view has exactly one `<h1>`.
   - Each looping landing demo has a keyboard-operable pause/play control. The changing mock DOM is `aria-hidden`, because the `.lp-sr` text already describes it.
 - **Acceptance:** contrast ratios computed and recorded. Lint, typecheck, tests and build pass. Visual checks in light, dark and forced-colors modes at phone and desktop width are recorded.
+- **Verification:** `docs/verification/T0097.md`. Deviations:
+  - The new `--ws-field-border` token is applied in the CSS modules that style fields: `paper-upload`, `reader-questions`, `beginner-lesson`, `content-flag`, `course-page`, `learning-toolbar` and `research/research-workspace` (`.module.css`). Each is a one-token swap, plus hover colours that moved from `--ws-line-strong` to `--ws-text-3` so hover still shows.
+  - The four step demos had no `.lp-sr` description, so each gets one (screen-reader only; visible copy unchanged).
+  - New tests: `tests/landing-demo.test.mts` (pause/play gate) and `tests/field-contrast.test.mts` (ratios read from `workspace.css`).
 
 ### T0098 — Stop and time out lesson and question generation
 

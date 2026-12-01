@@ -1,13 +1,13 @@
 "use client";
 
 import { animate, type JSAnimation } from "animejs";
-import { useEffect, useEffectEvent, type RefObject } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type RefObject } from "react";
 
 /*
  * Plays the landing page's product mocks as if someone were using them: a cursor glides (on a gentle arc) to a
  * control, presses it, types, and the mock responds. Each demo is a small async script over its own DOM. Scripts run
- * only while the demo is on screen, loop, and stop when it scrolls away. With reduced motion nothing plays and the
- * mock keeps its finished, static markup, which is also what renders on the server.
+ * only while the demo is on screen, loop, and stop when it scrolls away or the reader pauses them. With reduced motion
+ * nothing plays and the mock keeps its finished, static markup, which is also what renders on the server.
  */
 
 class DemoStopped extends Error {}
@@ -130,10 +130,6 @@ function demoApi(root: HTMLElement, cursor: HTMLElement, signal: AbortSignal, ru
   };
 }
 
-/**
- * Loops `script` over the demo inside `ref` while it is at least a third on screen. `reset` puts the demo back in
- * its starting state before every run (and `finish` back in the finished, static state when it stops).
- */
 /** Clears the passing states a run sets (pressed, typing, focused, busy), so a demo stopped mid-step restarts clean. */
 function clearTransient(root: HTMLElement) {
   for (const name of ["pressed", "typing", "focus", "busy"]) {
@@ -141,7 +137,39 @@ function clearTransient(root: HTMLElement) {
   }
 }
 
-export function useDemo(ref: RefObject<HTMLElement | null>, script: (demo: Demo) => Promise<void>, { reset, finish }: { reset: (demo: Demo) => void; finish: (demo: Demo) => void }) {
+export type PlaybackState = { onScreen: boolean; hidden: boolean; paused: boolean };
+
+/**
+ * Tracks what decides whether a demo plays (on screen, tab visible, not paused by the reader) and calls `start` or
+ * `stop` only when that answer changes, so pausing an off-screen demo or scrolling a paused one does nothing.
+ */
+export function createPlaybackGate({ start, stop }: { start: () => void; stop: () => void }, initial: PlaybackState) {
+  const state = { ...initial };
+  let playing = false;
+  const settle = () => {
+    const shouldPlay = state.onScreen && !state.hidden && !state.paused;
+    if (shouldPlay === playing) return;
+    playing = shouldPlay;
+    if (playing) start(); else stop();
+  };
+  settle();
+  return {
+    update(change: Partial<PlaybackState>) { Object.assign(state, change); settle(); },
+    get playing() { return playing; },
+  };
+}
+
+export type DemoPlayback = { paused: boolean; toggle: () => void };
+
+/**
+ * Loops `script` over the demo inside `ref` while it is at least a third on screen and not paused. `reset` puts the
+ * demo back in its starting state before every run (and `finish` back in the finished, static state when it stops).
+ * Returns the pause control's state: pausing stops the loop and its timers and shows the finished mock; playing
+ * starts it again from the beginning.
+ */
+export function useDemo(ref: RefObject<HTMLElement | null>, script: (demo: Demo) => Promise<void>, { reset, finish }: { reset: (demo: Demo) => void; finish: (demo: Demo) => void }): DemoPlayback {
+  const [paused, setPaused] = useState(false);
+  const gate = useRef<ReturnType<typeof createPlaybackGate> | null>(null);
   const run = useEffectEvent(script);
   const resetDemo = useEffectEvent(reset);
   const finishDemo = useEffectEvent(finish);
@@ -180,20 +208,19 @@ export function useDemo(ref: RefObject<HTMLElement | null>, script: (demo: Demo)
       finishDemo(demoApi(root as HTMLElement, cursor as HTMLElement, new AbortController().signal, running));
     }
 
-    let onScreen = false;
     function start() {
-      if (controller || !onScreen || document.hidden) return;
       controller = new AbortController();
       void loop(controller.signal);
     }
-    const observer = new IntersectionObserver(([entry]) => {
-      onScreen = entry.isIntersecting;
-      if (onScreen) start(); else stop();
-    }, { threshold: 0.35 });
+    const playback = createPlaybackGate({ start, stop }, { onScreen: false, hidden: document.hidden, paused: false });
+    gate.current = playback;
+    const observer = new IntersectionObserver(([entry]) => playback.update({ onScreen: entry.isIntersecting }), { threshold: 0.35 });
     observer.observe(root);
     // Leaving the tab stops the demo; coming back starts it again if it is still on screen.
-    const onVisibility = () => { if (document.hidden) stop(); else start(); };
+    const onVisibility = () => playback.update({ hidden: document.hidden });
     document.addEventListener("visibilitychange", onVisibility);
-    return () => { observer.disconnect(); document.removeEventListener("visibilitychange", onVisibility); stop(); };
+    return () => { gate.current = null; observer.disconnect(); document.removeEventListener("visibilitychange", onVisibility); stop(); };
   }, [ref]);
+  useEffect(() => { gate.current?.update({ paused }); }, [paused]);
+  return { paused, toggle: () => setPaused((current) => !current) };
 }

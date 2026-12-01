@@ -20,6 +20,8 @@
   --ws-bg: #141414; --ws-sidebar: #181818; --ws-surface: #1d1d1d; --ws-sunken: #0f0f0f;
   --ws-text: #ecebe6; --ws-text-2: #b9b8b2; --ws-text-3: #8e8d88;
   --ws-line: #2a2a2a; --ws-line-strong: #3b3b3b; --ws-hover: #212121; --ws-selected: #262626;
+  /* Form field borders: at least 3:1 against every workspace surface (WCAG 1.4.11; ratios in docs/verification/T0097.md). */
+  --ws-field-border: #706f6a;
   --ws-ink: #ecebe6; --ws-ink-hover: #ffffff; --ws-ink-contrast: #141414;
   --ws-accent: #f0c94a; --ws-accent-soft: #2e2814;
   --ws-danger: #ef7d6d; --ws-danger-text: #f4b2a8; --ws-danger-soft: #2b1715;
@@ -53,6 +55,7 @@
   --ws-bg: #fbfbf9; --ws-sidebar: #f3f3ef; --ws-surface: #ffffff; --ws-sunken: #efefea;
   --ws-text: #1b1b19; --ws-text-2: #4a4a45; --ws-text-3: #6b6b65;
   --ws-line: #e4e3dd; --ws-line-strong: #cfcec6; --ws-hover: #efeee9; --ws-selected: #e9e8e1;
+  --ws-field-border: #86857e;
   --ws-ink: #1b1b19; --ws-ink-hover: #3a3a36; --ws-ink-contrast: #fbfbf9;
   --ws-accent: #8f6a00; --ws-accent-soft: #fbf1c9;
   --ws-danger: #b4392c; --ws-danger-text: #8f2a20; --ws-danger-soft: #fbeae6;
@@ -149,7 +152,7 @@ body:has(:is(.dashboard, .auth-page)) { background: #141414; }
 .auth-mode button[aria-pressed="true"] { background: var(--ws-surface); color: var(--ws-text); box-shadow: 0 0 0 1px var(--ws-line-strong); }
 .auth-card form { display: flex; flex-direction: column; }
 .auth-card label { margin-bottom: 6px; color: var(--ws-text-2); font-size: var(--ws-fs-meta); font-weight: 500; }
-.auth-card input { width: 100%; min-height: 46px; margin-bottom: 18px; padding: 10px 12px; border: 1px solid var(--ws-line-strong); border-radius: var(--ws-radius-m); background: var(--ws-surface); color: var(--ws-text); font: inherit; font-size: var(--ws-fs-input); transition: border-color 140ms ease, box-shadow 160ms ease; }
+.auth-card input { width: 100%; min-height: 46px; margin-bottom: 18px; padding: 10px 12px; border: 1px solid var(--ws-field-border); border-radius: var(--ws-radius-m); background: var(--ws-surface); color: var(--ws-text); font: inherit; font-size: var(--ws-fs-input); transition: border-color 140ms ease, box-shadow 160ms ease; }
 .auth-card input:hover:not(:disabled) { border-color: var(--ws-text-3); }
 .auth-card input:focus-visible { border-color: var(--ws-highlight); outline: none; box-shadow: 0 0 0 3px var(--ws-mark-soft); }
 .auth-card input:disabled { opacity: .6; }
@@ -171,6 +174,16 @@ body:has(:is(.dashboard, .auth-page)) { background: #141414; }
   .auth-page .site-header { padding: 0 16px; }
   .auth-page .header-nav > a:first-child { display: none; }
   .auth-demo { display: none; }
+}
+
+/*
+ * Forced colors (Windows High Contrast) remove box-shadow and repaint borders in one system colour, so the focus
+ * styles that rely on them (fields and composers that set outline: none and light their border or a ring instead)
+ * would show nothing. Every focusable control gets a system-coloured outline there. Elements focused only by script
+ * (tabindex="-1" regions) keep no ring, as they do in normal colours.
+ */
+@media (forced-colors: active) {
+  :is(.dashboard, .auth-page) :is(a, button, summary, select, input, textarea, [tabindex]:not([tabindex="-1"])):focus-visible { outline: 2px solid Highlight; outline-offset: 2px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

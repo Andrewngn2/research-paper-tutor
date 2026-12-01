@@ -19,7 +19,7 @@
 .notice a { color:inherit; text-decoration:underline; text-underline-offset:4px; }
 .courseToolbar { display:flex; align-items:center; gap:12px; min-height:40px; }
 .courseToolbar label { color:var(--ws-text-2); font-size:var(--ws-fs-control); }
-.courseToolbar select,.picker select { min-height:40px; padding:7px 12px; border:1px solid var(--ws-line-strong); border-radius:var(--ws-radius-m); background:var(--ws-surface); color:var(--ws-text); font:inherit; font-size:var(--ws-fs-control); }
+.courseToolbar select,.picker select { min-height:40px; padding:7px 12px; border:1px solid var(--ws-field-border); border-radius:var(--ws-radius-m); background:var(--ws-surface); color:var(--ws-text); font:inherit; font-size:var(--ws-fs-control); }
 .courseToolbar select { min-width:180px; }
 .toolbarCount { margin-left:auto; color:var(--ws-text-3); font-family:var(--font-mono),ui-monospace,monospace; font-size:var(--ws-fs-meta); font-variant-numeric:tabular-nums; }
 .layout { display:grid; grid-template-columns:232px minmax(0,1fr); align-items:start; gap:24px; min-width:0; }

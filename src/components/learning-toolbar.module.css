@@ -19,8 +19,8 @@
 .iconButton:hover:not(:disabled) { background: var(--ws-hover); color: var(--ws-text); }
 .iconButton:disabled { cursor: not-allowed; opacity: .35; }
 .selectWrap { position: relative; flex: 1 1 auto; min-width: 0; max-width: 380px; }
-.selectWrap select { width: 100%; min-height: 36px; padding: 6px 32px 6px 12px; border: 1px solid var(--ws-line); border-radius: 8px; background: var(--ws-surface); color: var(--ws-text); font: inherit; font-size: var(--ws-fs-control); font-weight: 500; text-overflow: ellipsis; appearance: none; cursor: pointer; transition: border-color 120ms ease; }
-.selectWrap select:hover:not(:disabled) { border-color: var(--ws-line-strong); }
+.selectWrap select { width: 100%; min-height: 36px; padding: 6px 32px 6px 12px; border: 1px solid var(--ws-field-border); border-radius: 8px; background: var(--ws-surface); color: var(--ws-text); font: inherit; font-size: var(--ws-fs-control); font-weight: 500; text-overflow: ellipsis; appearance: none; cursor: pointer; transition: border-color 120ms ease; }
+.selectWrap select:hover:not(:disabled) { border-color: var(--ws-text-3); }
 .selectWrap select:disabled { cursor: not-allowed; opacity: .6; }
 .selectWrap svg { position: absolute; top: 50%; right: 10px; color: var(--ws-text-3); pointer-events: none; transform: translateY(-50%); }
 .count { flex-shrink: 0; margin-left: 6px; color: var(--ws-text-3); font-variant-numeric: tabular-nums; font-size: var(--ws-fs-caption); white-space: nowrap; }

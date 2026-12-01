@@ -19,7 +19,7 @@
 .reason input { margin-top: 4px; accent-color: var(--ws-highlight); }
 .fieldLabel { font-weight: 600; }
 .hint { color: var(--ws-text-3); font-size: var(--ws-fs-caption); font-weight: 400; }
-.textarea { width: 100%; min-height: 56px; padding: 8px 10px; border: 1px solid var(--ws-line-strong); border-radius: 8px; background: var(--ws-bg); color: var(--ws-text); font: inherit; resize: vertical; }
+.textarea { width: 100%; min-height: 56px; padding: 8px 10px; border: 1px solid var(--ws-field-border); border-radius: 8px; background: var(--ws-bg); color: var(--ws-text); font: inherit; resize: vertical; }
 .error { color: var(--ws-danger-text); }
 
 .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
