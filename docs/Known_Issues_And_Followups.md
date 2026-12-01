@@ -1,6 +1,6 @@
 # Known Issues and Follow-ups
 
-Last updated: 2026-11-26 (America/Los_Angeles).
+Last updated: 2026-11-30 (America/Los_Angeles).
 
 ## Observed implementation issues
 
@@ -137,6 +137,13 @@ No application defect remains from T0001 verification. Development-tooling audit
 | F141 | **The arXiv importer leaves "Refer to caption" in section text.** Found in the T0089 live check. `parseArxivHtml` replaces each figure image with its alt text, which arXiv sets to "Refer to caption", so the passage shows that line above each figure caption | Drop alt text equal to "Refer to caption" in the importer (affects new imports only) | Fixed in T0090: removed from section text on load (stored text unchanged, so re-imports still find the existing paper) |
 | F142 | **Lessons for equation-heavy sections can still fail their quote check.** Found in the T0089 live check. After the escape fix and prompt change the model must still quote exactly; quote matching is case-sensitive (T0082) and equations are stored as `\displaystyle` table rows | Watch the failure rate; consider a quote check that ignores LaTeX formatting differences | Fixed in T0090: quote matching ignores LaTeX formatting commands |
 | F143 | **A stored quote that spanned a "Refer to caption" line no longer matches after F141.** Found in the T0090 review. Section text now loads without those lines, so a saved synthesis rubric quote or orientation quote that crossed one would stop matching; an orientation that stops matching makes `progressMatchesPaper` reject saves. Very unlikely, since those quotes come from aims and criteria, not figure areas  Related: the lesson-cache fingerprint hashes section content, so for those older sections a new guide or question-set request won't reuse an earlier cached result (saved lessons still load by id) | If it happens, regenerate the orientation or synthesis rubric for that paper | Open |
+| F144 | **No `script-src` Content-Security-Policy.** Found in the 2026-11-30 audit. T0093 adds the directives that cannot break the app (`frame-ancestors`, `object-src`, `base-uri`, `form-action`). A policy that also limits scripts needs a per-request nonce, which would make every statically prerendered page dynamic, or hashes for the theme bootstrap and JSON-LD scripts plus `'strict-dynamic'` | Try a `Content-Security-Policy-Report-Only` with hashes first and watch the console on each page; enforce once it is clean | Open |
+| F145 | **The ingestion hand-off signature can be replayed.** Found in the 2026-11-30 audit. `verifyIngestionRunSignature` signs only the job id, so a captured header can re-kick that job later. Steps are leased and fenced, so the impact is negligible | Sign `jobId.timestamp` and reject signatures older than a few minutes | Open |
+| F146 | **"/" focuses library search from anywhere.** Found in the 2026-11-30 audit (WCAG 2.1.4). It already skips text fields | Keep, or add a way to turn it off if a speech-input user reports it | Open |
+| F147 | **The section and conversation selects act on every change.** Found in the 2026-11-30 audit (`learning-toolbar.tsx`, `research-chat.tsx`). On Windows, arrowing through a closed select fires `change` on each step (WCAG 3.2.2) | Navigate on a confirmed choice (blur or a Go button), or replace them with a listbox-style menu | Open |
+| F148 | **Public pages size text in px.** Found in the 2026-11-30 audit (`landing.css`, `globals.css`). Browser zoom works, but the user's default font-size setting is ignored | Convert the type scale to rem in one pass, with visual checks | Open |
+| F149 | **Two layout transitions animate `grid-template-columns`.** Found in the 2026-11-30 audit (`split-reader.module.css`, `paper-upload.module.css`). Each frame lays out the whole workspace again | Animate a transform on the pane, or snap the grid and fade the content | Open |
+| F150 | **Workspace page titles are generic.** Found in the 2026-11-30 audit ("Unit \| HUGRPT", "Paper \| HUGRPT"). Browser tabs and history don't name the paper or unit | Set titles from the loaded paper and unit with `generateMetadata`, or `document.title` on the client | Open |
 
 These entries are reminders for existing ticket decisions, not authorization to implement them early.
 

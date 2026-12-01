@@ -814,6 +814,171 @@ The architecture, data model, contracts and full ticket cards are in [`docs/prop
 - **Requirements:** figure images come from `img.ltx_graphics` and from `object.ltx_graphics` with an `image/*` (or missing) type, using `data` as the source, with the same arxiv.org/html source check. SVGs are shown with a plain `<img>`, which cannot run scripts. Gemini does not read SVG, so these figures get a caption but no AI explanation; converting them would need a new dependency.
 - **Acceptance:** tests, lint, typecheck and build pass; the Attention Visualizations lesson, regenerated, shows Figures 3–5.
 
+## Best-practices audit (2026-11-30)
+
+**Owner request (2026-11-30):** "make sure my repo and website is following all best practices … make sure there are no mistakes", then "Write up tickets on all of the fixes and start working on the fixes".
+
+The audit ran against `main` at `6bd7229` and the live site. It checked lint, typecheck, tests and the build (all passed), `npm audit`, the response headers on hugrpt.com and the modern-web-guidance legacy scan, and included code reviews of security, accessibility/UX and front-end performance. The findings are split into the tickets below. Smaller items that no ticket covers are F144–F150 in `Known_Issues_And_Followups.md`.
+
+The tickets have no functional dependencies on each other. Their branches are stacked in order (each one starts from the one before) so they merge in sequence without lock-file conflicts. Merge them in number order.
+
+| Ticket | Title | Status |
+| --- | --- | --- |
+| T0092 | Patch the Next.js and Zod security advisories | READY |
+| T0093 | Security headers and same-origin API writes | READY |
+| T0094 | Remove unused packages and the Cloudflare path | READY |
+| T0095 | Easy to run: README, one check command, Dependabot | READY |
+| T0096 | Keyboard focus and screen-reader announcements | READY |
+| T0097 | Contrast, focus visibility, tap targets and motion control | READY |
+| T0098 | Stop and time out lesson and question generation | READY |
+| T0099 | Lighter first load: fonts and the landing auth check | READY |
+| T0100 | Smoother typing and lighter dashboard views | READY |
+
+### T0092 — Patch the Next.js and Zod security advisories
+
+- **Status:** READY · **Branch:** `codex/t0092-security-upgrades` · **Depends on:** none.
+- **Finding:** `npm audit --omit=dev` reports nine advisories for `next@16.3.8`. They include two unauthenticated remote-code-execution bugs: GHSA-2464-fhr4-w9xw (image optimizer with SVG) and GHSA-673q-mjm6-r5xr (`use cache`). It also reports GHSA-mrhx-c7xc-m3w5 (memory exhaustion) for `zod@4.6.5`. `next@16.4.6` and `zod@4.6.7` fix all of them.
+- **Allowed areas:** `package.json`, `package-lock.json`, code changes the upgrade itself requires, this card, `docs/verification/T0092.md`, F008 in `Known_Issues_And_Followups.md`.
+- **Do not touch:** other packages, apart from what npm resolves for these; React, TypeScript and ESLint major versions; application behaviour.
+- **Requirements:** pin `next` and `eslint-config-next` to `16.4.6` and require `zod` `^4.6.7`. `npm audit --omit=dev` then shows no `next` or `zod` advisory.
+- **Acceptance:** lint, typecheck, tests and build pass. A local production server serves the landing page, `/login`, and the `/dashboard` → `/login` redirect.
+
+### T0093 — Security headers and same-origin API writes
+
+- **Status:** READY · **Branch:** `codex/t0093-security-headers` · **Depends on:** none.
+- **Finding:**
+  - hugrpt.com sends only HSTS, which Vercel adds.
+  - Any site can frame `/dashboard`, a clickjacking risk for the delete buttons.
+  - Nothing limits `<object>`/`<base>` injection.
+  - JSON API writes rely only on `SameSite=Lax` cookies.
+  - `src/proxy.ts` misses eight authenticated routes, although `required-auth.ts` says the proxy refreshes them.
+  - `arxivId` in saved paper metadata is only length-checked before it is used to build an arxiv.org path.
+- **Allowed areas:** `next.config.ts`, `src/proxy.ts`, a small helper under `src/lib/` for the request checks, `src/lib/research-paper.ts` (the `arxivId` schema), their tests, this card, `docs/verification/T0093.md`.
+- **Do not touch:** route handlers' business logic, Supabase cookie settings, the ingestion HMAC scheme (F145).
+- **Requirements:**
+  - Every response carries:
+    - `Content-Security-Policy: frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'`
+    - `X-Frame-Options: DENY`
+    - `X-Content-Type-Options: nosniff`
+    - `Referrer-Policy: strict-origin-when-cross-origin`
+    - a `Permissions-Policy` that turns off camera, microphone, geolocation and browsing topics
+  - A full `script-src` policy needs per-request nonces, which would make the static pages dynamic. It is F144.
+  - Non-GET `/api/*` requests are refused with 403 when `Sec-Fetch-Site` is present and is not `same-origin` or `none`, or, when that header is absent, when `Origin` is present and differs from the request's origin. `/api/internal/*` is exempt, because cron and the signed job hand-off are server-to-server.
+  - The proxy matcher covers every `/api/*` route.
+  - `arxivId` must match the new-style or old-style arXiv ID pattern already used in `src/lib/arxiv-url.ts`. Older saved metadata that does not match still loads, without the field.
+- **Acceptance:** tests for the request check and the `arxivId` schema. Lint, typecheck, tests and build pass. A local production server shows the headers, and a cross-site POST is refused while the app's own POST still works.
+
+### T0094 — Remove unused packages and the Cloudflare path
+
+- **Status:** READY · **Branch:** `codex/t0094-remove-unused` · **Depends on:** none.
+- **Finding:**
+  - `three`, `gsap`, `@gsap/react` and `@types/three` are imported nowhere. The landing animations use `animejs`.
+  - Production runs on Vercel (`docs/Deployment.md`), but `@opennextjs/cloudflare`, `wrangler`, `open-next.config.ts`, `wrangler.jsonc`, `public/_headers` and three `*:cloudflare` scripts remain. They account for most of the remaining `npm audit` warnings (`body-parser`, `undici`, `sharp`, `glob`).
+  - `public/fonts/Outfit-Variable.ttf` and `helvetiker-regular.typeface.json` are not referenced, but they are deployed.
+- **Allowed areas:** `package.json`, `package-lock.json`, `open-next.config.ts`, `wrangler.jsonc`, `public/_headers`, the unused files under `public/fonts/` and their licence files, Cloudflare-only `.gitignore` entries, the Cloudflare rows and paragraphs in `README.md` and `docs/Deployment.md`, this card, `docs/verification/T0094.md`.
+- **Do not touch:** `animejs`, `cheerio`'s `undici` override, the Cloudflare DNS notes in `docs/Deployment.md` (DNS is still on Cloudflare), historical verification records.
+- **Requirements:** remove the packages, files and scripts listed above. Nothing in `src/`, `tests/` or `scripts/` references them afterwards.
+- **Acceptance:** lint, typecheck, tests and build pass. `npm audit --omit=dev` is recorded before and after.
+
+### T0095 — Easy to run: README, one check command, Dependabot
+
+- **Status:** READY · **Branch:** `codex/t0095-dev-workflow` · **Depends on:** none.
+- **Finding:**
+  - `README.md` is a running log of T0001–T0025 notes. It still describes the first landing page and says the model is OpenAI in places.
+  - There is no single command that runs every check.
+  - No automated dependency updates exist, which is how T0092's advisories went unnoticed.
+  - `npm test` prints a `MODULE_TYPELESS_PACKAGE_JSON` warning on every run.
+- **Allowed areas:** `README.md`, a new `docs/archive/README_History.md` for the old README notes, the `scripts` in `package.json`, `.github/dependabot.yml`, `.github/workflows/ci.yml` (only to call the shared command if that keeps the steps readable), this card, `docs/verification/T0095.md`.
+- **Do not touch:** application code, other docs' content.
+- **Requirements:**
+  - `README.md` becomes a short guide: what the app is, prerequisites, first-time setup (env variables by purpose, migrations), daily commands, how to check before merging, how deploys work, and where the docs live. The old README text moves verbatim to `docs/archive/README_History.md`.
+  - `npm run check` runs lint, typecheck, tests and the build, and stops at the first failure.
+  - Dependabot opens weekly grouped npm updates (minor and patch in one group; security updates separate) and monthly GitHub Actions updates.
+  - If `"type": "module"` in `package.json` removes the warning and every check still passes, add it. Otherwise record why not.
+- **Acceptance:** `npm run check` passes. A fresh-clone walkthrough of the README is recorded.
+
+### T0096 — Keyboard focus and screen-reader announcements
+
+- **Status:** READY · **Branch:** `codex/t0096-focus-announcements` · **Depends on:** none.
+- **Finding:** UX audit items 1–3, 5, 7, 10 and 14.
+- **Allowed areas:** `src/components/paper-library-sidebar.tsx`, `src/components/folder-tree.tsx`, `src/components/auth-form.tsx`, `src/components/reset-password-form.tsx`, `src/components/paper-upload.tsx` (status regions and focus only), `src/components/research/research-chat.tsx` (the IME check only), the CSS modules these use, their tests, this card, `docs/verification/T0096.md`.
+- **Do not touch:** AI routes, prompts, saved data shapes, visual design beyond what focus handling needs.
+- **Requirements:**
+  - The mobile library drawer behaves as a modal:
+    - focus moves into it when it opens;
+    - the content behind it is `inert`;
+    - Escape and the backdrop close it;
+    - focus returns to the menu button.
+  - Controls that start long operations (import, Prepare lesson, Start questions, answer submit, auth submit) no longer drop keyboard focus to `<body>`. After the request, focus is on the control, or on the result or error.
+  - Auth errors are tied to their fields with `aria-invalid` and `aria-describedby`, announced through a live region that stays mounted, and the relevant field is focused.
+  - The folder menu returns focus to its trigger after Escape or an action, and rename returns focus to the folder row.
+  - Folder rename ignores Enter during IME composition (`isComposing` or `keyCode === 229`). Answer and chat submission get the same `keyCode === 229` check for Safari.
+  - Save status and the long-operation status lines are announced through live regions that stay mounted. They are not regions that remount with each message.
+- **Acceptance:** tests for any extracted logic. Lint, typecheck, tests and build pass. A keyboard-only walkthrough of each item is recorded in a browser.
+
+### T0097 — Contrast, focus visibility, tap targets and motion control
+
+- **Status:** READY · **Branch:** `codex/t0097-visual-a11y` · **Depends on:** none.
+- **Finding:** UX audit items 6, 8, 9 and 13 (heading), plus the live check: "Log in" is 20 px tall and the footer links are 22 px.
+- **Allowed areas:** `src/app/workspace.css`, `src/app/landing.css`, `src/app/globals.css`, `src/components/landing-experience.tsx`, `src/components/landing-demo.ts`, `src/components/content-page-layout.tsx`, `src/components/auth-nav.tsx` (markup only), the unit view's heading markup in `src/components/paper-upload.tsx`, this card, `docs/verification/T0097.md`.
+- **Do not touch:** the colour palette apart from the field-border token, layout, copy.
+- **Requirements:**
+  - Form field borders reach at least 3:1 against their background in light and dark themes.
+  - Auth inputs keep a visible focus indicator, including in `forced-colors` mode.
+  - "Log in" and the footer links are at least 24 px tall.
+  - The unit view has exactly one `<h1>`.
+  - Each looping landing demo has a keyboard-operable pause/play control. The changing mock DOM is `aria-hidden`, because the `.lp-sr` text already describes it.
+- **Acceptance:** contrast ratios computed and recorded. Lint, typecheck, tests and build pass. Visual checks in light, dark and forced-colors modes at phone and desktop width are recorded.
+
+### T0098 — Stop and time out lesson and question generation
+
+- **Status:** READY · **Branch:** `codex/t0098-generation-cancel` · **Depends on:** none.
+- **Finding:** UX audit item 4. Lesson and question requests in `paper-upload.tsx` have no `AbortSignal` and no client timeout. While they run, most workspace actions are disabled, so a hung call leaves reload as the only way out. Research chat already has a Stop button.
+- **Allowed areas:** `src/components/paper-upload.tsx` (the generation request and its status UI), a small helper under `src/lib/` if extracted, its CSS module, their tests, this card, `docs/verification/T0098.md`.
+- **Do not touch:** the API routes, AI usage accounting, prompts.
+- **Requirements:**
+  - Lesson and question generation show a Stop button while running. Stop aborts the request and returns the workspace to its previous state, with a short "Stopped" status.
+  - A client timeout (longer than the server's own provider timeout plus retries) aborts the request and shows the existing error with Retry.
+  - An aborted request never shows an error toast.
+- **Acceptance:** tests for the timeout and abort helper. Lint, typecheck, tests and build pass. Manual Stop and timeout checks are recorded.
+
+### T0099 — Lighter first load: fonts and the landing auth check
+
+- **Status:** READY · **Branch:** `codex/t0099-first-load` · **Depends on:** none.
+- **Finding:**
+  - Every page preloads seven font files, about 356 KB:
+    - Geist as a 169 KB TTF;
+    - Pixelify Sans, which is unused;
+    - workspace-only Plex Sans and Newsreader italic.
+  - The landing and guide pages ship the full Supabase browser client (about 63 KB gzipped) just to choose between "Log in" and "Dashboard" in the nav.
+- **Allowed areas:** `src/app/layout.tsx`, `src/app/dashboard/layout.tsx` (font variables only), `public/fonts/` (the Geist file format), `src/components/auth-nav.tsx`, CSS that references removed font variables, this card, `docs/verification/T0099.md`.
+- **Do not touch:** typography choices, the landing design, auth flows.
+- **Requirements:**
+  - Geist is served as woff2.
+  - Pixelify Sans is removed.
+  - Fonts used only in the workspace are not preloaded on public pages.
+  - `AuthNav` loads the Supabase client only after first paint (dynamic `import()` inside its effect and sign-out handler), so it is not in the landing page's initial JavaScript.
+  - The rendered pages look the same.
+- **Acceptance:** before/after font preload count and landing JS size, from the build or a live measurement, are recorded. Lint, typecheck, tests and build pass. A visual comparison of the landing page, a guide page, `/login` and the dashboard is recorded.
+
+### T0100 — Smoother typing and lighter dashboard views
+
+- **Status:** READY · **Branch:** `codex/t0100-typing-dashboard` · **Depends on:** none.
+- **Finding:** performance audit items 4–6 and 8:
+  - Each keystroke in an answer serialises the whole workspace progress to `localStorage`, twice.
+  - The dashboard layout statically loads every view.
+  - Typing in research chat re-renders the whole conversation.
+  - The PDF viewer re-renders every page on each scroll frame.
+- **Allowed areas:** `src/components/use-paper-workspace.ts` (or wherever `keepRecovery` lives), `src/components/paper-upload.tsx` (the answer `onChange` and view imports), `src/components/research/research-chat.tsx`, `src/components/research/pdf-document-viewer.tsx`, their tests, this card, `docs/verification/T0100.md`.
+- **Do not touch:** saved data shapes, the server save timing, view designs.
+- **Requirements:**
+  - The local recovery copy is written at most once per save debounce and is flushed on `visibilitychange`/`pagehide`, so recovery after a crash loses no more than that window.
+  - Unchanged stage transitions are skipped.
+  - Views not on screen at first (results, profile, activity, synthesis) load with `next/dynamic` and a sized placeholder.
+  - The chat composer keeps its own draft state.
+  - `PdfDocumentPage` is memoised with stable props, so scrolling re-renders only pages whose visible state changes.
+- **Acceptance:** tests for the recovery debounce and flush. Lint, typecheck, tests and build pass. Manual checks of typing, recovery after reload, view switching, chat and PDF scrolling are recorded.
+
 ## Future work — Not MVP
 
 Do not implement without new tickets: paper recommendations, Semantic Scholar search, OpenAlex integration, vector similarity search and paper-scoped RAG outside Milestone 16 tickets, cross-paper RAG (allowed only through Milestone 16 Phase 6 tickets, which are written after Phase 3 completes), user mastery graphs, adaptive curricula, spaced repetition (T0036's single delayed re-check is the only authorized exception), social features, collaborative annotation, mobile applications, autonomous agents, fine-tuning, or citation graph visualization.
