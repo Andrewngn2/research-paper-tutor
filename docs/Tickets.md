@@ -824,7 +824,7 @@ The tickets have no functional dependencies on each other. Their branches are st
 
 | Ticket | Title | Status |
 | --- | --- | --- |
-| T0092 | Patch the Next.js and Zod security advisories | READY |
+| T0092 | Patch the Next.js and Zod security advisories | VERIFY |
 | T0093 | Security headers and same-origin API writes | READY |
 | T0094 | Remove unused packages and the Cloudflare path | READY |
 | T0095 | Easy to run: README, one check command, Dependabot | READY |
@@ -836,12 +836,13 @@ The tickets have no functional dependencies on each other. Their branches are st
 
 ### T0092 — Patch the Next.js and Zod security advisories
 
-- **Status:** READY · **Branch:** `codex/t0092-security-upgrades` · **Depends on:** none.
+- **Status:** VERIFY · **Branch:** `codex/t0092-security-upgrades` · **Depends on:** none.
 - **Finding:** `npm audit --omit=dev` reports nine advisories for `next@16.3.8`. They include two unauthenticated remote-code-execution bugs: GHSA-2464-fhr4-w9xw (image optimizer with SVG) and GHSA-673q-mjm6-r5xr (`use cache`). It also reports GHSA-mrhx-c7xc-m3w5 (memory exhaustion) for `zod@4.6.5`. `next@16.4.6` and `zod@4.6.7` fix all of them.
 - **Allowed areas:** `package.json`, `package-lock.json`, code changes the upgrade itself requires, this card, `docs/verification/T0092.md`, F008 in `Known_Issues_And_Followups.md`.
 - **Do not touch:** other packages, apart from what npm resolves for these; React, TypeScript and ESLint major versions; application behaviour.
 - **Requirements:** pin `next` and `eslint-config-next` to `16.4.6` and require `zod` `^4.6.7`. `npm audit --omit=dev` then shows no `next` or `zod` advisory.
 - **Acceptance:** lint, typecheck, tests and build pass. A local production server serves the landing page, `/login`, and the `/dashboard` → `/login` redirect.
+- **Verification:** `docs/verification/T0092.md`.
 
 ### T0093 — Security headers and same-origin API writes
 
