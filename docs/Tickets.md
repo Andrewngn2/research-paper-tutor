@@ -805,6 +805,15 @@ The architecture, data model, contracts and full ticket cards are in [`docs/prop
   - **F128:** when a checkpoint challenge finishes, the challenge route also writes the re-grade onto the saved answer (as `challengedGrade`) through `mutateSavedProgress`, which recomputes `courseSummary`. The Library and Results then reflect it even if the tab closed first. A failure there never fails the challenge. A later save from a stale tab keeps that re-grade unless the answer was re-graded since.
 - **Acceptance:** tests, lint, typecheck and build pass; manual checks in `docs/verification/T0090.md`.
 
+### T0091 — SVG figures in lessons
+
+- **Status:** VERIFY · **Branch:** `codex/t0091-svg-figures` · **Depends on:** T0089.
+- **Owner request (2026-11-30):** the "Attention Visualizations" unit of Attention Is All You Need showed no pictures. Its Figures 3–5 are SVG drawings that arXiv embeds with `<object type="image/svg+xml" data="…">`, and T0089 only read `<img>`, so those figures were dropped. Vector figures are common on arXiv.
+- **Allowed areas:** `src/lib/lesson-figures.ts`, `tests/lesson-figures.test.mts`, this card, `docs/verification/T0091.md`.
+- **Do not touch:** the fetch, prompt, lesson schema and UI, which already handle a figure whose image is not sent.
+- **Requirements:** figure images come from `img.ltx_graphics` and from `object.ltx_graphics` with an `image/*` (or missing) type, using `data` as the source, with the same arxiv.org/html source check. SVGs are shown with a plain `<img>`, which cannot run scripts. Gemini does not read SVG, so these figures get a caption but no AI explanation; converting them would need a new dependency.
+- **Acceptance:** tests, lint, typecheck and build pass; the Attention Visualizations lesson, regenerated, shows Figures 3–5.
+
 ## Future work — Not MVP
 
 Do not implement without new tickets: paper recommendations, Semantic Scholar search, OpenAlex integration, vector similarity search and paper-scoped RAG outside Milestone 16 tickets, cross-paper RAG (allowed only through Milestone 16 Phase 6 tickets, which are written after Phase 3 completes), user mastery graphs, adaptive curricula, spaced repetition (T0036's single delayed re-check is the only authorized exception), social features, collaborative annotation, mobile applications, autonomous agents, fine-tuning, or citation graph visualization.
