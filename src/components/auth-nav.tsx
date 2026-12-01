@@ -4,10 +4,19 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { authErrorMessage } from "../lib/auth-feedback";
-import { createAuthBrowserClient } from "../lib/supabase-auth";
 import { parseThemePreference, THEME_STORAGE_KEY, type ThemePreference } from "../lib/theme";
 
 const WORKSPACE_THEMES: readonly ThemePreference[] = ["dark", "light"];
+
+/** Loads the Supabase client on demand, after the page has rendered, so it is not in the public pages' first JavaScript. */
+async function loadAuthClient() {
+  try {
+    const { createAuthBrowserClient } = await import("../lib/supabase-auth");
+    return createAuthBrowserClient();
+  } catch {
+    return null;
+  }
+}
 
 export default function AuthNav({ variant = "link" }: { variant?: "link" | "menu" }) {
   const router = useRouter();
@@ -16,35 +25,38 @@ export default function AuthNav({ variant = "link" }: { variant?: "link" | "menu
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    const supabase = createAuthBrowserClient();
-    if (!supabase) return;
     let active = true;
-    const refresh = async () => {
-      try {
-        const { data, error: authError } = await supabase.auth.getUser();
-        if (active) {
-          setEmail(authError ? null : (data.user?.email ?? null));
-          if ((authError || !data.user) && window.location.pathname.startsWith("/dashboard")) router.replace("/login?next=%2Fdashboard");
+    let unsubscribe: (() => void) | undefined;
+    void loadAuthClient().then((supabase) => {
+      if (!supabase || !active) return;
+      const refresh = async () => {
+        try {
+          const { data, error: authError } = await supabase.auth.getUser();
+          if (active) {
+            setEmail(authError ? null : (data.user?.email ?? null));
+            if ((authError || !data.user) && window.location.pathname.startsWith("/dashboard")) router.replace("/login?next=%2Fdashboard");
+          }
+        } catch {
+          if (active) {
+            setEmail(null);
+            if (window.location.pathname.startsWith("/dashboard")) router.replace("/login?next=%2Fdashboard");
+          }
         }
-      } catch {
-        if (active) {
-          setEmail(null);
-          if (window.location.pathname.startsWith("/dashboard")) router.replace("/login?next=%2Fdashboard");
-        }
-      }
-    };
-    void refresh();
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(() => {
-      window.setTimeout(() => void refresh(), 0);
+      };
+      void refresh();
+      const { data: { subscription } } = supabase.auth.onAuthStateChange(() => {
+        window.setTimeout(() => void refresh(), 0);
+      });
+      unsubscribe = () => subscription.unsubscribe();
     });
     return () => {
       active = false;
-      subscription.unsubscribe();
+      unsubscribe?.();
     };
   }, [router]);
 
   async function signOut() {
-    const supabase = createAuthBrowserClient();
+    const supabase = await loadAuthClient();
     if (!supabase) return;
     setBusy(true);
     setError(null);

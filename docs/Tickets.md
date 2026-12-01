@@ -831,7 +831,7 @@ The tickets have no functional dependencies on each other. Their branches are st
 | T0096 | Keyboard focus and screen-reader announcements | VERIFY |
 | T0097 | Contrast, focus visibility, tap targets and motion control | VERIFY |
 | T0098 | Stop and time out lesson and question generation | VERIFY |
-| T0099 | Lighter first load: fonts and the landing auth check | READY |
+| T0099 | Lighter first load: fonts and the landing auth check | VERIFY |
 | T0100 | Smoother typing and lighter dashboard views | READY |
 
 ### T0092 — Patch the Next.js and Zod security advisories
@@ -958,7 +958,7 @@ The tickets have no functional dependencies on each other. Their branches are st
 
 ### T0099 — Lighter first load: fonts and the landing auth check
 
-- **Status:** READY · **Branch:** `codex/t0099-first-load` · **Depends on:** none.
+- **Status:** VERIFY · **Branch:** `codex/t0099-first-load` · **Depends on:** none.
 - **Finding:**
   - Every page preloads seven font files, about 356 KB:
     - Geist as a 169 KB TTF;
@@ -974,6 +974,10 @@ The tickets have no functional dependencies on each other. Their branches are st
   - `AuthNav` loads the Supabase client only after first paint (dynamic `import()` inside its effect and sign-out handler), so it is not in the landing page's initial JavaScript.
   - The rendered pages look the same.
 - **Acceptance:** before/after font preload count and landing JS size, from the build or a live measurement, are recorded. Lint, typecheck, tests and build pass. A visual comparison of the landing page, a guide page, `/login` and the dashboard is recorded.
+- **Verification:** `docs/verification/T0099.md`. Public pages now preload 4 font files (148 KB) instead of 7 (364 KB), and the landing page's first JavaScript is 213.5 KB gzipped instead of 281.6 KB, without the Supabase chunk. Deviations:
+  - Plex Sans is not "workspace-only": `/login` sets its interface in Plex Sans too. It stays in the root layout with `preload: false`, so neither `/login` nor `/dashboard` preloads it now. Each page still downloads it once, from the CSS. Declaring it again with a preload in `dashboard/layout.tsx` made the dashboard download the same 40 KB file twice, under two URLs, so that was dropped.
+  - Newsreader italic moved to `dashboard/layout.tsx`, which declares Newsreader again with both styles. The root layout keeps upright Newsreader. Next.js names the family the same in both, and the upright file is shared, so it is downloaded once.
+  - New test file `tests/first-load.test.mts`, outside the allowed areas, as the handoff allowed.
 
 ### T0100 — Smoother typing and lighter dashboard views
 
