@@ -28,10 +28,10 @@ function TopicCheck({ question, answer, onAnswer, label }: { question: BeginnerC
   const [warning, setWarning] = useState(false);
   return <div className={styles.check}>
     <fieldset disabled={answer !== null}>
-      <legend>{label}: {question.question}</legend>
+      <legend>{label}: <PassageText text={question.question} /></legend>
       {question.options.map((option, index) => <label key={index} data-result={answer === null ? undefined : index === question.correctIndex ? "correct" : index === answer ? "chosen" : undefined}>
         <input type="radio" name={name} checked={(answer ?? selection) === index} onChange={() => { setSelection(index); setWarning(false); }} />
-        <span>{option.text}{answer !== null && <small>{option.explanation}</small>}</span>
+        <span><PassageText text={option.text} />{answer !== null && <small><PassageText text={option.explanation} /></small>}</span>
       </label>)}
     </fieldset>
     {warning && <p role="alert" className={styles.warning}>Choose an answer first.</p>}
@@ -47,13 +47,13 @@ function Topic({ topic, index, progress, onChange }: { topic: BackgroundTopic; i
   return <article className={styles.topic}>
     <div className={styles.topicHead}><h4>{topic.title}</h4><span>{known ? "Known · passed check" : taught ? "Practiced" : `Idea ${index + 1}`}</span></div>
     <p className={styles.sourceLabel}>Why this paper needs it</p>
-    <blockquote>{topic.neededFor}</blockquote>
+    <blockquote><PassageText text={topic.neededFor} /></blockquote>
     {!known && <TopicCheck question={topic.precheck} answer={attempt?.precheck ?? null} label="Quick check" onAnswer={(selection) => onChange((current) => recordBackgroundChoice(current, topic, index, "precheck", selection))} />}
     {attempt?.precheckCorrect === false && <div className={styles.teaching}>
       <p className={styles.sourceLabel}>General background · not a finding of this paper</p>
-      <p>{topic.explanation}</p>
-      <p><strong>Example.</strong> {topic.example}</p>
-      <p><strong>In this paper.</strong> {topic.paperConnection}</p>
+      <p><PassageText text={topic.explanation} /></p>
+      <p><strong>Example.</strong> <PassageText text={topic.example} /></p>
+      <p><strong>In this paper.</strong> <PassageText text={topic.paperConnection} /></p>
       <TopicCheck question={topic.aftercheck} answer={attempt.aftercheck} label="Try it again" onAnswer={(selection) => onChange((current) => recordBackgroundChoice(current, topic, index, "aftercheck", selection))} />
     </div>}
   </article>;
@@ -71,7 +71,7 @@ export default function UnitLesson({ lesson, section, progress, onChange, onAppl
   const topics = lesson.backgroundTopics ?? [];
   const setStep = (next: "background" | "vocabulary" | "reading") => onChange((current) => ({ ...current, unitStep: next }));
   const selectStep = (next: UnitStep) => next === "apply" || next === "feedback" ? onApply(false) : setStep(next);
-  if (!lesson.suitable) return <section className={styles.unit}><div className={styles.card}><h3>Nothing to practice in this section</h3><p>{lesson.reason}</p><div className={styles.passage}><PassageText text={section.content} /></div><button className={styles.primary} type="button" onClick={onContinue}>Choose another section</button></div></section>;
+  if (!lesson.suitable) return <section className={styles.unit}><div className={styles.card}><h3>Nothing to practice in this section</h3><p><PassageText text={lesson.reason} /></p><div className={styles.passage}><PassageText text={section.content} /></div><button className={styles.primary} type="button" onClick={onContinue}>Choose another section</button></div></section>;
   return <section className={styles.unit} aria-label={`Unit lesson for ${section.title}`}>
     <UnitFlowProgress step={step} onSelect={selectStep} />
     {step === "background" && <div className={styles.card}>
@@ -84,7 +84,7 @@ export default function UnitLesson({ lesson, section, progress, onChange, onAppl
       <div className={styles.intro}><p className={styles.eyebrow}>02 / VOCABULARY</p><h3>Words you will meet in the paper.</h3><p>Plain meanings for the words used here. These definitions are general background.</p></div>
       {lesson.essentialTerms.length === 0 && <p>No special terms are needed for this section.</p>}
       {[...lesson.essentialTerms, ...lesson.moreTerms].map((term, index) => <article key={term.term} className={styles.term}>
-        <h4>{term.term}</h4><p>{term.definition}</p>{term.example && <p><strong>Example.</strong> {term.example}</p>}
+        <h4><PassageText text={term.term} /></h4><p><PassageText text={term.definition} /></p>{term.example && <p><strong>Example.</strong> <PassageText text={term.example} /></p>}
         <details><summary>Where it appears in the paper</summary><blockquote><PassageText text={term.sourceEvidence} /></blockquote></details>
         {flagSourceId && <ContentFlag itemKind="lesson_term" sourceId={flagSourceId} itemIndex={index} label="word explanation" />}
       </article>)}
@@ -92,7 +92,7 @@ export default function UnitLesson({ lesson, section, progress, onChange, onAppl
     </div>}
     {step === "reading" && <div className={styles.card}>
       <div className={styles.intro}><p className={styles.eyebrow}>03 / PAPER</p><h3>Read the section itself.</h3><p>Look for how the ideas and words you just learned are used in this passage.</p></div>
-      <blockquote className={styles.mainIdea}>{lesson.mainIdea}</blockquote>
+      <blockquote className={styles.mainIdea}><PassageText text={lesson.mainIdea} /></blockquote>
       {lesson.figures && <LessonFigures figures={lesson.figures} />}
       {passageInPane ? <p className={styles.note}>The passage is open beside this lesson.</p> : <><div ref={passageRef} tabIndex={0} aria-label={`Passage: ${section.title}`} className={styles.passage}><PassageText text={section.content} /></div>{passageExtras}</>}
       <button className={styles.primary} type="button" onClick={() => onApply(true)}>Apply what you read →</button>

@@ -11,6 +11,7 @@ import CountUp from "./motion/count-up";
 import { CourseProgress } from "./paper-library";
 import shared from "./paper-upload.module.css";
 import styles from "./results-page.module.css";
+import PassageText from "./passage-text";
 
 /** How many review items show before the rest are summarized as a count. */
 const REVIEW_SHOWN = 6;
@@ -170,8 +171,8 @@ function PaperCard({ result, deletingAttemptId, deletingAll, onDeleteAttempt }: 
         <dl className={styles.answers}>
           <div><dt>Answers graded</dt><dd>{answers.questionsAnswered}</dd></div>
           <div><dt>Average</dt><dd>{answers.averageScorePercent}%</dd></div>
-          <div><dt>Answered well</dt><dd>{answers.conceptsAnsweredWell.length ? answers.conceptsAnsweredWell.join(", ") : "None yet"}</dd></div>
-          <div><dt>Needs review</dt><dd>{answers.conceptsNeedingReview.length ? answers.conceptsNeedingReview.join(", ") : "None"}</dd></div>
+          <div><dt>Answered well</dt><dd>{answers.conceptsAnsweredWell.length ? <PassageText text={answers.conceptsAnsweredWell.join(", ")} /> : "None yet"}</dd></div>
+          <div><dt>Needs review</dt><dd>{answers.conceptsNeedingReview.length ? <PassageText text={answers.conceptsNeedingReview.join(", ")} /> : "None"}</dd></div>
         </dl>
       )}
 
@@ -187,9 +188,9 @@ function PaperCard({ result, deletingAttemptId, deletingAll, onDeleteAttempt }: 
             return (
             <div key={attempt.id} className={shared.savedAttempt}>
               <p className={shared.questionSetSource}>{attempt.section.title} · {grade.score} / {grade.maxScore}{attempt.challenge?.status === "complete" ? ` (challenged; originally ${attempt.grade.score} / ${attempt.grade.maxScore})` : ""} · {new Date(attempt.createdAt).toLocaleDateString()}</p>
-              <p><strong>{attempt.question}</strong></p>
+              <p><strong><PassageText text={attempt.question} /></strong></p>
               <p>{attempt.answer}</p>
-              <p className={styles.feedback}><span>Feedback</span>{grade.feedback}</p>
+              <p className={styles.feedback}><span>Feedback</span><PassageText text={grade.feedback} /></p>
               <button type="button" className={shared.deleteButton} disabled={deletingAll || deletingAttemptId !== null} onClick={() => onDeleteAttempt(attempt.id)}>
                 {deletingAttemptId === attempt.id ? "Deleting…" : "Delete"}
               </button>

@@ -57,6 +57,7 @@ import PaperOrientationCard from "./paper-orientation";
 import type { SavedPaperOrientation } from "../lib/paper-orientation";
 import { buildCourse, hydrateSectionAnswers } from "../lib/course";
 import CoursePage from "./course-page";
+import PassageText from "./passage-text";
 
 /** Holds a view's space while its code loads, so the page doesn't jump. These views are all at least a screen tall. */
 function ViewPlaceholder() {
@@ -1296,8 +1297,8 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
                                 <span>{question.type}</span>
                                 <span>{question.difficulty}</span>
                               </div>
-                              <p className={styles.questionText}>{question.question}</p>
-                              {question.hint && <details className={styles.questionHint}><summary>Show hint</summary><p>{question.hint}</p></details>}
+                              <p className={styles.questionText}><PassageText text={question.question} /></p>
+                              {question.hint && <details className={styles.questionHint}><summary>Show hint</summary><p><PassageText text={question.hint} /></p></details>}
                               <form
                                 className={styles.answerForm}
                                 onSubmit={(event) => {
@@ -1389,7 +1390,7 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
                       <section className={styles.completion} aria-labelledby={`${id}-complete-heading`}>
                         <h3 id={`${id}-complete-heading`}>Paper complete.</h3>
                         {paperResults?.questionsAnswered ? <p>{paperResults.questionsAnswered} saved answer{paperResults.questionsAnswered === 1 ? "" : "s"} · {paperResults.averageScorePercent}% average</p> : null}
-                        {paperResults && paperResults.conceptsNeedingReview.length > 0 && <p><strong>Worth revisiting:</strong> {paperResults.conceptsNeedingReview.join(", ")}</p>}
+                        {paperResults && paperResults.conceptsNeedingReview.length > 0 && <p><strong>Worth revisiting:</strong> <PassageText text={paperResults.conceptsNeedingReview.join(", ")} /></p>}
                         <div className={styles.completionActions}>
                           <button type="button" className={styles.generateButton} onClick={() => { if (paper) setSynthesisPaperId(paper.id); }}>{synthesisStarted ? "Continue paper synthesis" : "Start paper synthesis"}</button>
                           <Link className={styles.retryGrade} href="/dashboard/results">See your results</Link>
@@ -1403,8 +1404,8 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
                       <p>Proposals grounded in {questionSet.sourceSection.title}{paper?.metadata?.fullTextAvailable === false ? " (abstract only)" : ""}.</p>
                       {questionSet.researchQuestions.length === 0 && <p>No explicit research gap was supported by this section. Try the discussion, limitations, or conclusion section.</p>}
                       {questionSet.researchQuestions.map((question) => <article key={question.question}>
-                        <h4>{question.question}</h4><p>{question.rationale}</p><p><strong>Research gap:</strong> {question.researchGap}</p>
-                        <blockquote>{question.sourceEvidence}</blockquote><p>Source: {question.sourceSection.title}</p>
+                        <h4><PassageText text={question.question} /></h4><p><PassageText text={question.rationale} /></p><p><strong>Research gap:</strong> <PassageText text={question.researchGap} /></p>
+                        <blockquote><PassageText text={question.sourceEvidence} /></blockquote><p>Source: {question.sourceSection.title}</p>
                       </article>)}
                     </details></section>}
                     {activeView === "guide" && !guide?.beginner && <details className={styles.textFallback}>
@@ -1580,11 +1581,12 @@ function researchSection(paper: PaperWorkspace) {
 function AnswerGradeDetails({ grade, stream = false, onStreamed }: { grade: AnswerGrade; stream?: boolean; onStreamed?: () => void }) {
   const [written, setWritten] = useState(!stream);
   return (<>
-    <StreamText text={grade.feedback} play={stream && !written} onDone={() => { setWritten(true); onStreamed?.(); }} />
+    {/* Streams as plain words; once written, the feedback shows with its math rendered (T0104). */}
+    {written || !stream ? <p><PassageText text={grade.feedback} /></p> : <StreamText text={grade.feedback} play onDone={() => { setWritten(true); onStreamed?.(); }} />}
     {written && <div className={styles.feedbackColumns} data-settle="">
-      <div><h4>Correct concepts</h4>{grade.correctConcepts.length ? <ul>{grade.correctConcepts.map((concept, index) => <li key={`correct-${index}`}>{concept}</li>)}</ul> : <p>None identified yet.</p>}</div>
-      <div><h4>Missing concepts</h4>{grade.missingConcepts.length ? <ul>{grade.missingConcepts.map((concept, index) => <li key={`missing-${index}`}>{concept}</li>)}</ul> : <p>None identified.</p>}</div>
-      <div><h4>Misconceptions</h4>{grade.misconceptions.length ? <ul>{grade.misconceptions.map((concept, index) => <li key={`misconception-${index}`}>{concept}</li>)}</ul> : <p>None identified.</p>}</div>
+      <div><h4>Correct concepts</h4>{grade.correctConcepts.length ? <ul>{grade.correctConcepts.map((concept, index) => <li key={`correct-${index}`}><PassageText text={concept} /></li>)}</ul> : <p>None identified yet.</p>}</div>
+      <div><h4>Missing concepts</h4>{grade.missingConcepts.length ? <ul>{grade.missingConcepts.map((concept, index) => <li key={`missing-${index}`}><PassageText text={concept} /></li>)}</ul> : <p>None identified.</p>}</div>
+      <div><h4>Misconceptions</h4>{grade.misconceptions.length ? <ul>{grade.misconceptions.map((concept, index) => <li key={`misconception-${index}`}><PassageText text={concept} /></li>)}</ul> : <p>None identified.</p>}</div>
     </div>}
   </>);
 }

@@ -11,6 +11,7 @@ import { GradeChallenge, SynthesisRubricEvidence, challengeErrorMessage, challen
 import { notifyAiUsageChanged } from "../lib/usage-events";
 import { requireSignedInResponse } from "./use-paper-workspace";
 import styles from "./paper-synthesis.module.css";
+import PassageText from "./passage-text";
 
 type SynthesisUpdate = (current: SynthesisProgress | undefined) => SynthesisProgress;
 type Props = {
@@ -205,16 +206,16 @@ export function GradeView({ grade, original, gradedAt, stale }: { grade: Synthes
 
 function GradeDetails({ grade }: { grade: SynthesisGrade }) {
   return <>
-    <p>{grade.feedback}</p>
-    {grade.missingPoints.length > 0 && <div><h5>Still missing</h5><ul>{grade.missingPoints.map((item) => <li key={item}>{item}</li>)}</ul></div>}
-    {grade.misconceptions.length > 0 && <div><h5>Check this</h5><ul>{grade.misconceptions.map((item) => <li key={item}>{item}</li>)}</ul></div>}
+    <p><PassageText text={grade.feedback} /></p>
+    {grade.missingPoints.length > 0 && <div><h5>Still missing</h5><ul>{grade.missingPoints.map((item) => <li key={item}><PassageText text={item} /></li>)}</ul></div>}
+    {grade.misconceptions.length > 0 && <div><h5>Check this</h5><ul>{grade.misconceptions.map((item) => <li key={item}><PassageText text={item} /></li>)}</ul></div>}
     {grade.supportingQuotes.length > 0 && <div className={styles.quotes}>
       <h5>From the paper</h5>
       {grade.supportingQuotes.map(({ quote, explanation, source }) => <figure key={quote}>
-        <blockquote>{quote}</blockquote>
-        <figcaption>{source.title} ({ROLE_LABELS[source.role]}){explanation ? ` · ${explanation}` : ""}</figcaption>
+        <blockquote><PassageText text={quote} /></blockquote>
+        <figcaption>{source.title} ({ROLE_LABELS[source.role]}){explanation ? <> · <PassageText text={explanation} /></> : ""}</figcaption>
       </figure>)}
     </div>}
-    {grade.generalKnowledge && <p className={styles.background}><strong>General knowledge, not from the paper:</strong> {grade.generalKnowledge}</p>}
+    {grade.generalKnowledge && <p className={styles.background}><strong>General knowledge, not from the paper:</strong> <PassageText text={grade.generalKnowledge} /></p>}
   </>;
 }

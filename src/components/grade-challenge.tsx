@@ -51,7 +51,7 @@ export function GradeChallenge({ challenge, unavailable, onSubmit }: Props) {
       <h4 id={`${id}-outcome`}>{revised
         ? `Challenge accepted: score raised from ${challenge.originalScore} to ${challenge.regradeScore} / ${challenge.maxScore}`
         : `Challenge reviewed: grade upheld at ${challenge.originalScore} / ${challenge.maxScore}`}</h4>
-      <p>{challenge.explanation}</p>
+      <p><PassageText text={challenge.explanation} /></p>
       <p className={styles.note}><strong>Your reason:</strong> {challenge.reason}</p>
       <p className={styles.note}>{revised ? "The re-grade is now the score of record; the original grade is kept below for reference." : "The re-grade kept the original score. This answer’s challenge has been used."}</p>
     </section>;
@@ -112,7 +112,7 @@ export function GradeChallenge({ challenge, unavailable, onSubmit }: Props) {
 export function CheckpointRubricEvidence({ rubric, section }: { rubric: readonly string[]; section: { title: string; content: string } }) {
   return <section className={styles.evidence} aria-label="Rubric and paper text">
     <h4>Rubric used for this grade</h4>
-    <ol>{rubric.map((criterion, index) => <li key={`criterion-${index}`}>{criterion}</li>)}</ol>
+    <ol>{rubric.map((criterion, index) => <li key={`criterion-${index}`}><PassageText text={criterion} /></li>)}</ol>
     <details>
       <summary>Paper text used for grading · {section.title}</summary>
       <div className={styles.passage} tabIndex={0}><PassageText text={section.content} /></div>
@@ -125,8 +125,8 @@ export function SynthesisRubricEvidence({ criteria }: { criteria: readonly { cri
   return <section className={styles.evidence} aria-label="Rubric and paper support">
     <h4>Rubric used for this grade</h4>
     <ol>{criteria.map(({ criterion, sourceQuote }, index) => <li key={`criterion-${index}`}>
-      {criterion}
-      <blockquote>{sourceQuote}</blockquote>
+      <PassageText text={criterion} />
+      <blockquote><PassageText text={sourceQuote} /></blockquote>
     </li>)}</ol>
   </section>;
 }

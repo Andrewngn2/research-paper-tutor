@@ -34,7 +34,7 @@ function Chip({ tone, children }: { tone: Tone; children: ReactNode }) {
 }
 
 function Evidence({ quote, label = "Show where the paper says this" }: { quote: string; label?: string }) {
-  return <details className={styles.evidence}><summary>{label}</summary><blockquote>{quote}</blockquote></details>;
+  return <details className={styles.evidence}><summary>{label}</summary><blockquote><PassageText text={quote} /></blockquote></details>;
 }
 
 function Check({ question, answer, onSubmit, children }: { question: BeginnerChoice; answer: number | null; onSubmit: (selection: number) => void; children?: ReactNode }) {
@@ -49,15 +49,15 @@ function Check({ question, answer, onSubmit, children }: { question: BeginnerCho
   }
   return <div className={styles.check}>
     <fieldset disabled={answer !== null}>
-      <legend className={styles.question}>{question.question}</legend>
+      <legend className={styles.question}><PassageText text={question.question} /></legend>
       <div className={styles.options}>
         {question.options.map((option, index) => <label key={index} className={styles.option} data-state={optionState(index)}>
           <input type="radio" name={id} checked={shown === index} onChange={() => { setSelected(index); setWarning(false); }} />
           <span className={styles.optionBody}>
-            <span>{option.text}</span>
+            <span><PassageText text={option.text} /></span>
             {answer !== null && <>
               <span className={styles.optionTag}>{index === question.correctIndex ? "Supported by the passage" : index === answer ? "Your choice · not supported" : "Not supported"}</span>
-              <span className={styles.optionExplanation}>{option.explanation}</span>
+              <span className={styles.optionExplanation}><PassageText text={option.explanation} /></span>
             </>}
           </span>
         </label>)}
@@ -145,7 +145,7 @@ export default function BeginnerLesson({ lesson, section, progress, onChange, on
       <h3 id={`${id}-heading`} className={styles.visuallyHidden}>Lesson for {section.title}</h3>
       <div className={styles.card}>
         <h4 className={styles.stepTitle}>Nothing to practice in this section</h4>
-        <p className={styles.lead}>{lesson.reason}</p>
+        <p className={styles.lead}><PassageText text={lesson.reason} /></p>
         <p className={styles.note}>You can still read it. There’s no quiz here.</p>
         {passage}
         <div className={styles.actions}><span /><button type="button" className={styles.primary} onClick={onContinue}>{hasNext ? "Go to the next section" : "Choose another section"}</button></div>
@@ -156,9 +156,9 @@ export default function BeginnerLesson({ lesson, section, progress, onChange, on
   const current = STEPS.findIndex(({ key }) => key === progress.step);
   // Flags number terms across both lists: essential terms first, then the extra terms (`offset`).
   const termList = (terms: Lesson["essentialTerms"], withEvidence: boolean, offset = 0) => <ul className={styles.terms}>{terms.map((term, index) => <li key={term.term} className={styles.term}>
-    <p className={styles.termName}>{term.term}</p>
-    <p>{term.definition}</p>
-    {term.example && <p className={styles.example}><span>Example</span>{term.example}</p>}
+    <p className={styles.termName}><PassageText text={term.term} /></p>
+    <p><PassageText text={term.definition} /></p>
+    {term.example && <p className={styles.example}><span>Example</span><PassageText text={term.example} /></p>}
     {withEvidence && <Evidence quote={term.sourceEvidence} label="Where it appears" />}
     {withEvidence && flagSourceId && <div><ContentFlag itemKind="lesson_term" sourceId={flagSourceId} itemIndex={offset + index} label="word explanation" /></div>}
   </li>)}</ul>;
@@ -185,10 +185,10 @@ export default function BeginnerLesson({ lesson, section, progress, onChange, on
         <button type="button" className={styles.close} aria-label="Close help" onClick={() => onChange((p) => ({ ...p, helpOpen: false }))}>×</button>
       </div>
       <p className={styles.note}>General background to help you get started. It isn’t a finding from the paper.</p>
-      <p>{lesson.help.background}</p>
-      <p><strong>Example.</strong> {lesson.help.example}</p>
-      <p className={styles.note}><strong>Where the example falls short.</strong> {lesson.help.limits}</p>
-      <blockquote className={styles.quote}>{lesson.help.check.sourceEvidence}</blockquote>
+      <p><PassageText text={lesson.help.background} /></p>
+      <p><strong>Example.</strong> <PassageText text={lesson.help.example} /></p>
+      <p className={styles.note}><strong>Where the example falls short.</strong> <PassageText text={lesson.help.limits} /></p>
+      <blockquote className={styles.quote}><PassageText text={lesson.help.check.sourceEvidence} /></blockquote>
       <p className={styles.helpCheckLabel}>Try an easier question. This is practice with help, not a test.</p>
       <Check question={lesson.help.check} answer={progress.helpSelection} onSubmit={(selection) => onChange((p) => ({ ...p, helpSelection: selection }))} />
       <div className={styles.helpReturn}>
@@ -254,12 +254,12 @@ export default function BeginnerLesson({ lesson, section, progress, onChange, on
       {shownPage === 2 && ready && lesson.writing && <div className={styles.card}>
         <p className={styles.kicker}>Optional</p>
         <h4 className={styles.stepTitle}>Put it in your own words</h4>
-        <p className={styles.lead}>{lesson.writing.question} One sentence is enough.</p>
+        <p className={styles.lead}><PassageText text={lesson.writing.question} /> One sentence is enough.</p>
         <label htmlFor={`${id}-writing`} className={styles.fieldLabel}>Your sentence</label>
         <textarea id={`${id}-writing`} className={styles.textarea} rows={3} maxLength={1200} placeholder={lesson.writing.starter} value={progress.writing} disabled={busy || progress.submittedWriting !== null} onChange={(event) => { const writing = event.target.value; onChange((p) => ({ ...p, writing })); }} />
         {error && <p className={styles.errorText} role="alert">{error}</p>}
         {progress.writingGrade && <div role="status" className={styles.writingFeedback}>
-          <p>{progress.writingGrade.feedback}</p>
+          <p><PassageText text={progress.writingGrade.feedback} /></p>
           <Evidence quote={lesson.writing.sourceEvidence} />
           {progress.writingReview && <p className={styles.note}>Marked for review. You can try a smaller step or finish for now.</p>}
         </div>}
@@ -280,7 +280,7 @@ export default function BeginnerLesson({ lesson, section, progress, onChange, on
       <h4 className={styles.stepTitle}>What you covered</h4>
       <div className={styles.idea}>
         <p className={styles.kicker}>The idea</p>
-        <p className={styles.ideaText}>{lesson.mainIdea}</p>
+        <p className={styles.ideaText}><PassageText text={lesson.mainIdea} /></p>
         <Evidence quote={lesson.sourceEvidence} />
       </div>
       <ul className={styles.outcomes}>

@@ -1084,7 +1084,7 @@ The tickets have no functional dependencies on each other. Their branches are st
 
 ### T0104 — Math in lessons, checks and questions (F160)
 
-- **Status:** READY · **Branch:** `codex/t0104-lesson-math` · **Depends on:** T0101, T0102.
+- **Status:** VERIFY · **Branch:** `codex/t0104-lesson-math` · **Depends on:** T0101, T0102.
 - **Allowed areas:**
   - the components that print these model or paper fields as plain text: `unit-lesson.tsx`, `beginner-lesson.tsx`, the checkpoint and research-question parts of `paper-upload.tsx`, `results-page.tsx`, `paper-synthesis.tsx`, `reader-questions.tsx` (answers);
   - their CSS modules;
@@ -1102,6 +1102,7 @@ The tickets have no functional dependencies on each other. Their branches are st
   - Text without math renders exactly as before.
   - Selections inside an answer box are unaffected.
 - **Acceptance:** `npm run check` passes. A browser check on existing test data records Positional Encoding Background and the 3.2.1 checkpoint and research question.
+- **Verification:** `docs/verification/T0104.md`. Deviation: the checkpoint rubric is printed by `CheckpointRubricEvidence` in `grade-challenge.tsx`, outside the allowed areas, so it (with the synthesis rubric and the re-grade explanation) got the same `PassageText` wraps. Streamed text (grade feedback, reader answers) streams as plain words and renders math once written, since `StreamText` is outside the allowed areas.
 
 ### T0105 — Titles and accessibility follow-ups (F150, F151, F152)
 

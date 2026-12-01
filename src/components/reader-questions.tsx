@@ -17,6 +17,7 @@ import { formatResetTime } from "./usage-meter";
 import { readApiResponse } from "./use-paper-workspace";
 import AgentMark from "./agent-mark";
 import StreamText from "./motion/stream-text";
+import PassageText from "./passage-text";
 import { useStreamReplay, type StreamPhase } from "./motion/use-stream-replay";
 import { useStickToBottom } from "./motion/use-stick-to-bottom";
 import ShinyText from "./motion/shiny-text";
@@ -173,11 +174,13 @@ function AnswerView({ entry, streaming = false, speed = 1, onFinished }: { entry
   const notCovered = figure ? "This section's text doesn't discuss that directly." : "This section doesn't cover that directly.";
   return <div className={styles.answer}>
     {answer.notInSection && <p className={styles.notice}>{answer.paperEvidence.length > 0 ? "This section only partly covers that." : notCovered}</p>}
-    <StreamText className={styles.answerText} text={answer.answer} play={streaming} speed={speed} onDone={() => setTextDone(true)} />
+    {/* Streams as plain words; once written, the answer shows with its math rendered (T0104). */}
+    {textDone || !streaming ? <p className={styles.answerText}><PassageText text={answer.answer} /></p>
+      : <StreamText className={styles.answerText} text={answer.answer} play speed={speed} onDone={() => setTextDone(true)} />}
     {textDone && <div ref={restRef} className={styles.answerRest}>
     {figure && <div className={styles.group} data-rise="">
       <p className={styles.kicker}>Read from the figure</p>
-      <p>{figure.fromImage}</p>
+      <p><PassageText text={figure.fromImage} /></p>
     </div>}
     {answer.paperEvidence.length > 0 && <div className={styles.sources} data-rise="">
       <p className={styles.kicker}>{answer.paperEvidence.length === 1 ? "Source in the paper" : `${answer.paperEvidence.length} sources in the paper`}</p>
@@ -185,15 +188,15 @@ function AnswerView({ entry, streaming = false, speed = 1, onFinished }: { entry
         {answer.paperEvidence.map((item, index) => <li key={index} className={styles.evidence}>
           <span className={styles.sourceIndex} aria-hidden="true">{index + 1}</span>
           <figure>
-            <blockquote>{item.quote}</blockquote>
-            {item.explanation && <figcaption>{item.explanation}</figcaption>}
+            <blockquote><PassageText text={item.quote} /></blockquote>
+            {item.explanation && <figcaption><PassageText text={item.explanation} /></figcaption>}
           </figure>
         </li>)}
       </ol>
     </div>}
     {answer.background !== null && <div className={styles.background} data-rise="">
       <p className={styles.kicker}>General background, not from the paper</p>
-      <p>{answer.background}</p>
+      <p><PassageText text={answer.background} /></p>
     </div>}
     </div>}
   </div>;
