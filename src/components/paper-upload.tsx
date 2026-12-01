@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useEffectEvent, useId, useMemo, useRef, useState, type ChangeEvent } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { z } from "zod";
@@ -8,7 +9,8 @@ import { formatFileSize, validatePaperFile } from "../lib/paper-file";
 import { extractPaper, type PaperExtractionResult } from "../lib/pdf-extraction";
 import { AnswerGradeSchema, type AnswerGrade } from "../lib/grading";
 import type { Question } from "../lib/questions";
-import { transitionLearningStage, type LearningStage } from "../lib/learning-flow";
+import type { LearningFlowAction, LearningStage } from "../lib/learning-flow";
+import { withStageTransition } from "../lib/workspace-updates";
 import { SavedAttemptSchema, attemptGradeOfRecord, findAttemptForAnswer, type SavedAttempt } from "../lib/attempts";
 import { CheckpointChallengeResponseSchema } from "../lib/grade-challenge";
 import { CheckpointRubricEvidence, GradeChallenge, challengeErrorMessage, challengeView } from "./grade-challenge";
@@ -27,11 +29,9 @@ import { useLessonLink } from "./use-lesson-link";
 import PdfViewer, { type FigureAskRenderer } from "./pdf-viewer";
 import { unitHref } from "../lib/workspace-routes";
 import WorkspaceNav, { paperHref, paperSummaryHref, useModifierLabel, workspaceView } from "./paper-library-sidebar";
-import PaperSummary from "./paper-summary";
 import PaperLibrary from "./paper-library";
 import ActivityTracker from "./activity-tracker";
 import StreamText from "./motion/stream-text";
-import ProfilePanel from "./profile-panel";
 import { ACTIVITY_DISPLAY_WEEKS, buildActivityCalendar } from "../lib/activity";
 import ContinueLearning from "./continue-learning";
 import PaperDetailsPanel from "./paper-details-panel";
@@ -51,13 +51,23 @@ import { buildSectionOutline, detectBadSplit, isBackMatterTitle, markOutlineRevi
 import SectionOutlinePanel from "./section-outline";
 import PaperSynthesis from "./paper-synthesis";
 import PaperRecheck, { RecheckHomePrompt, RecheckResults } from "./paper-recheck";
-import ResultsPage from "./results-page";
 import { synthesisUnlock, type SynthesisProgress } from "../lib/synthesis";
 import { recheckStatus, withLiveRecheck } from "../lib/synthesis-recheck";
 import PaperOrientationCard from "./paper-orientation";
 import type { SavedPaperOrientation } from "../lib/paper-orientation";
 import { buildCourse, hydrateSectionAnswers } from "../lib/course";
 import CoursePage from "./course-page";
+
+/** Holds a view's space while its code loads, so the page doesn't jump. These views are all at least a screen tall. */
+function ViewPlaceholder() {
+  return <div aria-busy="true" style={{ minHeight: "100dvh" }} />;
+}
+
+// T0100: views that are never on the first screen of /dashboard or of a unit page load their code when first shown.
+// Server rendering stays on, so a direct visit renders the same HTML as before and hydrates without a mismatch.
+const PaperSummary = dynamic(() => import("./paper-summary"), { loading: () => <ViewPlaceholder /> });
+const ProfilePanel = dynamic(() => import("./profile-panel"), { loading: () => <ViewPlaceholder /> });
+const ResultsPage = dynamic(() => import("./results-page"), { loading: () => <ViewPlaceholder /> });
 
 type AnswerActivity = { isGrading: boolean; gradingError: string | null; persistenceError: string | null; saving: boolean };
 type LocalAnswer = Omit<WorkspaceAnswer, "persistence"> & Omit<AnswerActivity, "saving"> & { persistence: "idle" | "saving" | "saved" | "failed" };
@@ -269,7 +279,8 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
   }
   function setActiveView(view: "guide" | "questions") { updateSection(selectedSectionId, (current) => ({ ...current, activeView: view })); }
   function setQuestionIndex(update: (current: number) => number) { updateSection(selectedSectionId, (current) => ({ ...current, questionIndex: update(current.questionIndex) })); }
-  function transition(action: Parameters<typeof transitionLearningStage>[1]) { updateSection(selectedSectionId, (current) => ({ ...current, stage: transitionLearningStage(current.stage, action) })); }
+  // An action that leaves the stage as it is changes nothing, so it is skipped (T0100).
+  function transition(action: LearningFlowAction) { updateSection(selectedSectionId, (current) => withStageTransition(current, action)); }
   function updateAnswer(questionId: string, changes: Partial<WorkspaceAnswer> & Partial<AnswerActivity>) {
     const { isGrading, gradingError, persistenceError, saving, ...savedChanges } = changes;
     updateSection(selectedSectionId, (current) => ({ ...current, answers: { ...current.answers, [questionId]: { ...(current.answers[questionId] ?? emptyWorkspaceAnswer()), ...savedChanges } } }));

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useEffectEvent, useId, useReducer, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useId, useImperativeHandle, useReducer, useRef, useState, type Ref } from "react";
 import { useStreamReplay, type StreamPhase } from "../motion/use-stream-replay";
 import { useStickToBottom } from "../motion/use-stick-to-bottom";
 import { MAX_QUESTION_CHARS, type ApiError, type Conversation, type ConversationDetail, type ResearchMessage } from "../../lib/research/contracts";
@@ -179,6 +179,77 @@ function LiveEntry({ ask, onRetry, onAskAgain, ...props }: EntryProps & { ask: A
   );
 }
 
+type ComposerHandle = {
+  /** Puts `text` in the box and focuses it. */
+  fill: (text: string) => void;
+  focus: () => void;
+};
+
+/**
+ * The question box with its own draft (T0100), so typing re-renders only the box and not the conversation above it.
+ * `onAsk` gets the trimmed question and returns true when it was sent, which empties the box.
+ */
+function Composer({ ref, id, hintId, askable, readable, active, disabled, stopLabel, formError, onClearError, onAsk, onStop }: {
+  ref: Ref<ComposerHandle>;
+  id: string;
+  hintId: string;
+  askable: boolean;
+  readable: boolean;
+  active: boolean;
+  disabled: boolean;
+  stopLabel: string;
+  formError: string | null;
+  onClearError: () => void;
+  onAsk: (question: string) => boolean;
+  onStop: () => void;
+}) {
+  const [draft, setDraft] = useState("");
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  useImperativeHandle(ref, () => ({
+    fill(text) { setDraft(text); textareaRef.current?.focus(); },
+    focus() { textareaRef.current?.focus(); },
+  }), []);
+
+  function submit() {
+    if (onAsk(draft.trim())) setDraft("");
+  }
+
+  return (
+    <form className={styles.askForm} noValidate onSubmit={(event) => { event.preventDefault(); submit(); }}>
+      <label className={styles.visuallyHidden} htmlFor={`${id}-question`}>Your question</label>
+      <textarea
+        ref={textareaRef}
+        id={`${id}-question`}
+        className={styles.textarea}
+        value={draft}
+        maxLength={MAX_QUESTION_CHARS}
+        disabled={!askable}
+        placeholder={askable ? "What does the paper claim about…?" : readable ? "Questions open when indexing finishes" : "Questions open once the paper is processed"}
+        aria-describedby={formError ? `${id}-error ${hintId}` : hintId}
+        aria-invalid={formError ? true : undefined}
+        onChange={(event) => { setDraft(event.currentTarget.value); if (formError !== null) onClearError(); }}
+        rows={1}
+        onKeyDown={(event) => {
+          // Enter sends, as chats do; Shift+Enter adds a line. Never while an IME is composing a word.
+          if (event.key === "Enter" && !event.shiftKey && !isImeComposing(event.nativeEvent)) {
+            event.preventDefault();
+            submit();
+          }
+        }}
+      />
+      {formError && <p id={`${id}-error`} className={styles.error} role="alert">{formError}</p>}
+      <div className={styles.askActions}>
+        <span className={styles.counter} aria-hidden="true"><span>↵ send</span><span>⇧↵ new line</span><span>{draft.length} / {MAX_QUESTION_CHARS}</span></span>
+        {active && <button type="button" className={styles.secondary} onClick={onStop}>{stopLabel}</button>}
+        <button type="submit" className={styles.send} data-pending={active || undefined} disabled={disabled} aria-label={active ? "Answering" : "Send question"}>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5" /></svg>
+          <span className={styles.sendSpin} aria-hidden="true"><i /></span>
+        </button>
+      </div>
+    </form>
+  );
+}
+
 /**
  * The chat panel (T0053; plan §8.7, §10.2). It opens the paper's most recent conversation (or creates one on the
  * first question), asks with a fresh `requestId`, renders the NDJSON stream as it arrives, stops on request
@@ -199,10 +270,9 @@ export default function ResearchChat({ paperVersionId, initialConversationId = n
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [switching, setSwitching] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
-  const [draft, setDraft] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const composerRef = useRef<ComposerHandle>(null);
   const entriesRef = useRef<HTMLDivElement>(null);
   const last = chat.asked.at(-1);
   const active = isAskActive(last);
@@ -296,21 +366,21 @@ export default function ResearchChat({ paperVersionId, initialConversationId = n
     }
   }
 
-  function ask() {
-    const question = draft.trim();
+  /** Returns true when the question was sent, so the composer empties its box. */
+  function ask(question: string): boolean {
     if (!question) {
       setFormError("Type a question first.");
-      textareaRef.current?.focus();
-      return;
+      composerRef.current?.focus();
+      return false;
     }
-    if (active || !askable) return;
+    if (active || !askable) return false;
     // A new question finishes any replay at once, so the new exchange is the one that streams.
     replay.skip();
     const requestId = crypto.randomUUID();
     dispatch({ type: "ask_started", requestId, question });
-    setDraft("");
     setFormError(null);
     void run(requestId, question);
+    return true;
   }
 
   function retry(target: AskState) {
@@ -320,8 +390,7 @@ export default function ResearchChat({ paperVersionId, initialConversationId = n
   }
 
   function askAgain(target: AskState) {
-    setDraft(target.question);
-    textareaRef.current?.focus();
+    composerRef.current?.fill(target.question);
   }
 
   async function openConversation(conversationId: string) {
@@ -329,7 +398,7 @@ export default function ResearchChat({ paperVersionId, initialConversationId = n
     if (!conversationId) {
       dispatch({ type: "new_conversation" });
       showInUrl(null);
-      textareaRef.current?.focus();
+      composerRef.current?.focus();
       return;
     }
     setSwitching(true);
@@ -388,7 +457,7 @@ export default function ResearchChat({ paperVersionId, initialConversationId = n
         {chat.nextBefore !== null && <p><button type="button" className={styles.textButton} disabled={loadingOlder} onClick={() => void loadOlder()}>{loadingOlder ? "Loading…" : "Show earlier questions"}</button></p>}
         {load.status === "ready" && empty && <div className={styles.empty}>
           <p>{askable ? "Ask anything about the paper. Answers quote the paper and link each claim to its place in the PDF." : "Questions open when the paper finishes indexing."}</p>
-          {askable && <div className={styles.suggestions}>{SUGGESTIONS.map((text) => <button key={text} type="button" className={styles.suggestion} onClick={() => { setDraft(text); setFormError(null); textareaRef.current?.focus(); }}>{text}</button>)}</div>}
+          {askable && <div className={styles.suggestions}>{SUGGESTIONS.map((text) => <button key={text} type="button" className={styles.suggestion} onClick={() => { composerRef.current?.fill(text); setFormError(null); }}>{text}</button>)}</div>}
         </div>}
         {replay.replaying && chat.history.length > 1 && <button type="button" className={styles.skipReplay} onClick={replay.skip}>Show all</button>}
         {chat.history.map((message) => <StoredEntry key={message.id} message={message} question={message.question} paperVersionId={paperVersionId} onJump={onJump} onCheck={(messageId) => void checkStored(messageId)} phase={replay.phaseOf(message.id)} speed={REPLAY_SPEED} onFinished={() => replay.finish(message.id)} />)}
@@ -396,38 +465,20 @@ export default function ResearchChat({ paperVersionId, initialConversationId = n
       </div>
       <p className={styles.visuallyHidden} role="status" aria-live="polite">{last ? liveText(last) : ""}</p>
 
-      <form className={styles.askForm} noValidate onSubmit={(event) => { event.preventDefault(); ask(); }}>
-        <label className={styles.visuallyHidden} htmlFor={`${id}-question`}>Your question</label>
-        <textarea
-          ref={textareaRef}
-          id={`${id}-question`}
-          className={styles.textarea}
-          value={draft}
-          maxLength={MAX_QUESTION_CHARS}
-          disabled={!askable}
-          placeholder={askable ? "What does the paper claim about…?" : readable ? "Questions open when indexing finishes" : "Questions open once the paper is processed"}
-          aria-describedby={formError ? `${id}-error ${hintId}` : hintId}
-          aria-invalid={formError ? true : undefined}
-          onChange={(event) => { setDraft(event.currentTarget.value); setFormError(null); }}
-          rows={1}
-          onKeyDown={(event) => {
-            // Enter sends, as chats do; Shift+Enter adds a line. Never while an IME is composing a word.
-            if (event.key === "Enter" && !event.shiftKey && !isImeComposing(event.nativeEvent)) {
-              event.preventDefault();
-              ask();
-            }
-          }}
-        />
-        {formError && <p id={`${id}-error`} className={styles.error} role="alert">{formError}</p>}
-        <div className={styles.askActions}>
-          <span className={styles.counter} aria-hidden="true"><span>↵ send</span><span>⇧↵ new line</span><span>{draft.length} / {MAX_QUESTION_CHARS}</span></span>
-          {active && <button type="button" className={styles.secondary} onClick={() => abortRef.current?.abort()}>{last?.phase === "recovering" ? "Stop waiting" : "Stop"}</button>}
-          <button type="submit" className={styles.send} data-pending={active || undefined} disabled={disabled} aria-label={active ? "Answering" : "Send question"}>
-            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5" /></svg>
-            <span className={styles.sendSpin} aria-hidden="true"><i /></span>
-          </button>
-        </div>
-      </form>
+      <Composer
+        ref={composerRef}
+        id={id}
+        hintId={hintId}
+        askable={askable}
+        readable={readable}
+        active={active}
+        disabled={disabled}
+        stopLabel={last?.phase === "recovering" ? "Stop waiting" : "Stop"}
+        formError={formError}
+        onClearError={() => setFormError(null)}
+        onAsk={ask}
+        onStop={() => abortRef.current?.abort()}
+      />
       <p id={hintId} className={styles.note}>
           Enter sends, Shift+Enter adds a line. Your question and the passages found for it are sent to Google&apos;s Gemini API on its unpaid tier, where Google may use them to improve its products and people may review them. Don&apos;t include confidential or personal information. <Link href="/data-handling">How your data is handled</Link>
       </p>

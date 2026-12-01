@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type Ref } from "react";
+import { memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type Ref } from "react";
 import type { PDFDocumentLoadingTask, PDFDocumentProxy, PDFPageProxy } from "pdfjs-dist";
 import type { Rect, Rotation, ViewportSpec } from "../../lib/anchors/coords";
 import { viewportSize } from "../../lib/anchors/coords";
@@ -11,7 +11,7 @@ import PdfDocumentPage, { type PageOverlays } from "./pdf-document-page";
 import { checkPdfHash } from "./pdf-hash";
 import {
   MAX_ZOOM, MIN_ZOOM, PAGE_GAP, PAGE_PADDING, addRotation, currentPageIndex, fitWidthScale, layoutPages, readingPosition,
-  renderWindow, scrollTopFor, toRotation, visiblePageRange, zoomIn, zoomOut, type ReadingPosition,
+  renderWindow, scrollTopFor, toRotation, visiblePageRange, zoomIn, zoomOut, type PageLayout, type ReadingPosition,
 } from "./viewer-layout";
 import styles from "./pdf-document-viewer.module.css";
 
@@ -35,7 +35,7 @@ export type PdfDocumentViewerHandle = {
 type PageInfo = { proxy: PDFPageProxy; viewBox: Rect; rotate: Rotation; userUnit: number };
 type LoadedDocument = { pdfjs: Pdfjs; document: PDFDocumentProxy; pages: PageInfo[]; sha256: string };
 type LoadResult = { key: string; status: ViewerStatus; loaded: LoadedDocument | null };
-type ScrollState = { top: number; left: number; width: number; height: number };
+type ScrollState = { top: number; width: number; height: number };
 type Flash = { anchor: PdfAnchor; id: number };
 
 /** How long the citation flash stays on screen. Matches the CSS animation. */
@@ -53,6 +53,26 @@ function asRect(view: readonly number[]): Rect {
 
 function prefersReducedMotion(): boolean {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+/** A page re-renders only when its own props change; scrolling changes only the pages entering or leaving the window. */
+const MemoPage = memo(PdfDocumentPage);
+
+/** What a scroll position shows: the pages drawn (visible ±2) and the reader's current page. */
+function viewOf(layout: PageLayout, scroll: ScrollState) {
+  return {
+    rendered: renderWindow(visiblePageRange(layout, scroll.top, scroll.height), layout.tops.length),
+    current: currentPageIndex(layout, scroll.top, scroll.height),
+  };
+}
+
+/** True when two scroll positions show the same pages and the same current page, so the newer one needs no render (T0100). */
+function showsSameView(layout: PageLayout | null, a: ScrollState, b: ScrollState): boolean {
+  if (a.width !== b.width || a.height !== b.height) return false;
+  if (!layout) return a.top === b.top;
+  const before = viewOf(layout, a);
+  const after = viewOf(layout, b);
+  return before.current === after.current && before.rendered?.first === after.rendered?.first && before.rendered?.last === after.rendered?.last;
 }
 
 /**
@@ -85,7 +105,9 @@ export default function PdfDocumentViewer({ url, expectedSha256, label, highligh
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const pageRefs = useRef<(HTMLDivElement | null)[]>([]);
-  const [scroll, setScroll] = useState<ScrollState>({ top: 0, left: 0, width: 0, height: 0 });
+  /** The layout of the last render, read when a scroll frame decides whether anything on screen changed. */
+  const layoutRef = useRef<PageLayout | null>(null);
+  const [scroll, setScroll] = useState<ScrollState>({ top: 0, width: 0, height: 0 });
   /** `null` until the reader zooms: the viewer then fits narrow screens and shows 100% on wide ones. */
   const [chosenScale, setChosenScale] = useState<number | null>(null);
   const [viewerRotation, setViewerRotation] = useState<Rotation>(0);
@@ -146,11 +168,12 @@ export default function PdfDocumentViewer({ url, expectedSha256, label, highligh
     onStatusChangeRef.current?.(status);
   }, [status]);
 
-  // Track the scroll container's size and position.
+  // Track the scroll container's size and position. A frame that shows the same pages keeps the old state, so it doesn't render.
   const readScroll = useCallback(() => {
     const element = scrollRef.current;
     if (!element) return;
-    setScroll({ top: element.scrollTop, left: element.scrollLeft, width: element.clientWidth, height: element.clientHeight });
+    const next = { top: element.scrollTop, width: element.clientWidth, height: element.clientHeight };
+    setScroll((previous) => (showsSameView(layoutRef.current, previous, next) ? previous : next));
   }, []);
 
   useEffect(() => {
@@ -185,9 +208,12 @@ export default function PdfDocumentViewer({ url, expectedSha256, label, highligh
     [pages, scale, viewerRotation],
   );
   const layout = useMemo(() => layoutPages(specs.map((spec) => viewportSize(spec))), [specs]);
-  const visible = visiblePageRange(layout, scroll.top, scroll.height);
-  const rendered = renderWindow(visible, pages.length);
-  const currentIndex = currentPageIndex(layout, scroll.top, scroll.height);
+  const { rendered, current: currentIndex } = viewOf(layout, scroll);
+  // One ref callback per page, stable across scroll renders, so the memoised pages keep equal props.
+  const pageRefCallbacks = useMemo(
+    () => pages.map((_, index) => (element: HTMLDivElement | null) => { pageRefs.current[index] = element; }),
+    [pages],
+  );
 
   // After a zoom or rotation, restore the reading position in the new layout.
   useLayoutEffect(() => {
@@ -198,6 +224,12 @@ export default function PdfDocumentViewer({ url, expectedSha256, label, highligh
     element.scrollTop = scrollTopFor(layout, pending.position);
     element.scrollLeft = Math.max(0, pending.leftRatio * element.scrollWidth - element.clientWidth / 2);
   }, [layout]);
+
+  // The stored scroll position is the last one that changed the view; with a new layout, read it again.
+  useLayoutEffect(() => {
+    layoutRef.current = layout;
+    readScroll();
+  }, [layout, readScroll]);
 
   function changeView(next: { scale?: number; rotateClockwise?: boolean }) {
     const element = scrollRef.current;
@@ -248,14 +280,14 @@ export default function PdfDocumentViewer({ url, expectedSha256, label, highligh
 
   const fileHighlights = useMemo(() => (loaded ? highlights.filter((anchor) => anchorMatchesFile(anchor, loaded.sha256)) : []), [highlights, loaded]);
 
-  function overlaysFor(index: number): PageOverlays {
-    const spec = specs[index];
+  // Computed once per layout, highlight or flash change, so a scroll render passes each page the same overlays object.
+  const overlaysByPage = useMemo(() => specs.map((spec, index): PageOverlays => {
     const pageNumber = index + 1;
     const highlightRects = fileHighlights.flatMap((anchor) => overlayRects(anchor, pageNumber, spec));
     const flashRects = flash ? overlayRects(flash.anchor, pageNumber, spec) : [];
     if (highlightRects.length === 0 && flashRects.length === 0) return NO_OVERLAYS;
     return { highlights: highlightRects, flash: flashRects, flashId: flash?.id ?? 0 };
-  }
+  }), [specs, fileHighlights, flash]);
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
@@ -307,7 +339,7 @@ export default function PdfDocumentViewer({ url, expectedSha256, label, highligh
             const spec = specs[index];
             const size = viewportSize(spec);
             const active = rendered !== null && index >= rendered.first && index <= rendered.last;
-            return <PdfDocumentPage
+            return <MemoPage
               key={index}
               pdfjs={loaded.pdfjs}
               page={page.proxy}
@@ -317,8 +349,8 @@ export default function PdfDocumentViewer({ url, expectedSha256, label, highligh
               width={size.width}
               height={size.height}
               active={active}
-              overlays={active ? overlaysFor(index) : NO_OVERLAYS}
-              pageRef={(element) => { pageRefs.current[index] = element; }}
+              overlays={active ? overlaysByPage[index] : NO_OVERLAYS}
+              pageRef={pageRefCallbacks[index]}
             />;
           })}
         </div>

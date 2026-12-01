@@ -3,11 +3,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import {
-  PaperWorkspaceSchema, PaperSummarySchema, emptyWorkspaceProgress, emptySectionProgress,
+  PaperWorkspaceSchema, PaperSummarySchema, emptyWorkspaceProgress,
   type PaperWorkspace, type PaperSummary, type WorkspaceProgress, type SectionProgress,
 } from "../lib/paper-workspaces";
 import { generationRecoveryPrefix, readWorkspaceRecovery, workspaceRecoveryKey } from "../lib/workspace-recovery";
 import { readArxivStream, type ArxivProgress } from "../lib/arxiv-stream";
+import { SAVE_DELAY_MS, browserTimers, createRecoveryScheduler, updateSectionIn, type RecoveryScheduler } from "../lib/workspace-updates";
 
 const LibrarySchema = z.object({ userId: z.string().uuid(), papers: z.array(PaperSummarySchema), nextCursor: z.string().nullable() });
 const SavedProgressSchema = z.object({ revision: z.number().int().nonnegative(), updatedAt: z.string() });
@@ -57,6 +58,9 @@ export function usePaperWorkspace() {
       setRecoveryWarning("This browser cannot keep an offline recovery copy. Keep this page open until your work says Saved.");
     }
   }, []);
+  // T0100: edits write the recovery copy once per save window instead of on every keystroke. Made on first use, outside render.
+  const recoveryScheduler = useRef<RecoveryScheduler | null>(null);
+  const recovery = useCallback(() => (recoveryScheduler.current ??= createRecoveryScheduler(keepRecovery, SAVE_DELAY_MS, browserTimers)), [keepRecovery]);
 
   // Initial load relies on libraryLoading starting as true, so it sets state only after the request.
   const loadLibrary = useCallback((cursor?: string): Promise<string | null> => (
@@ -97,7 +101,7 @@ export function usePaperWorkspace() {
       return true;
     }
     setSaveStatus("saving");
-    keepRecovery();
+    recovery().flush();
     const operation = (async () => {
       try {
         const response = await fetch(`/api/papers/${current.paper.id}/progress`, {
@@ -115,6 +119,8 @@ export function usePaperWorkspace() {
         current.saved = snapshot;
         if (active.current === current) {
           const clean = JSON.stringify(current.progress) === snapshot;
+          // A waiting write is now either unneeded (clean) or replaced by this one with the new base revision.
+          recovery().cancel();
           if (clean) {
             try { localStorage.removeItem(workspaceRecoveryKey(current.userId, current.paper.id)); } catch { /* Remote save succeeded. */ }
           } else {
@@ -138,26 +144,28 @@ export function usePaperWorkspace() {
     })();
     saving.current = operation;
     return operation;
-  }, [keepRecovery]);
+  }, [keepRecovery, recovery]);
 
-  /** With `paperId`, the update is dropped unless that paper is still the open one. */
+  /** With `paperId`, the update is dropped unless that paper is still the open one. An update that returns the same progress is skipped. */
   const updateProgress = useCallback((update: (current: WorkspaceProgress) => WorkspaceProgress, paperId?: string) => {
     const current = active.current;
     if (!current || (paperId !== undefined && current.paper.id !== paperId)) return;
-    current.progress = update(current.progress);
-    setProgress(current.progress);
-    keepRecovery();
+    const next = update(current.progress);
+    if (next === current.progress) return;
+    current.progress = next;
+    setProgress(next);
+    recovery().schedule();
     if (!current.conflict) setSaveStatus("saving");
-  }, [keepRecovery]);
+  }, [recovery]);
 
   /** With `paperId`, the update is dropped unless that paper is still the open one (section ids repeat across papers). */
   const updateSection = useCallback((sectionId: string, update: (section: SectionProgress) => SectionProgress, paperId?: string) => {
     if (paperId !== undefined && active.current?.paper.id !== paperId) return;
-    updateProgress((current) => ({ ...current, sections: { ...current.sections, [sectionId]: update(current.sections[sectionId] ?? emptySectionProgress()) } }));
+    updateProgress((current) => updateSectionIn(current, sectionId, update));
   }, [updateProgress]);
 
   useEffect(() => {
-    const timeout = setTimeout(() => { void flush(); }, 650);
+    const timeout = setTimeout(() => { void flush(); }, SAVE_DELAY_MS);
     return () => clearTimeout(timeout);
   }, [progress, flush]);
 
@@ -170,15 +178,24 @@ export function usePaperWorkspace() {
         event.returnValue = "";
       }
     }
-    function saveOnHide() { if (document.visibilityState === "hidden") void flush(); }
+    function saveOnHide() {
+      if (document.visibilityState !== "hidden") return;
+      recovery().flush();
+      void flush();
+    }
+    // `pagehide` also covers a reload or close where `visibilitychange` doesn't fire first; neither blocks the bfcache.
+    function keepOnPageHide() { recovery().flush(); }
     window.addEventListener("beforeunload", warn);
     document.addEventListener("visibilitychange", saveOnHide);
+    window.addEventListener("pagehide", keepOnPageHide);
     return () => {
       mounted.current = false;
+      recovery().flush();
       window.removeEventListener("beforeunload", warn);
       document.removeEventListener("visibilitychange", saveOnHide);
+      window.removeEventListener("pagehide", keepOnPageHide);
     };
-  }, [flush]);
+  }, [flush, recovery]);
 
   const installPaper = useCallback((loaded: PaperWorkspace, owner: string, recover = true) => {
     let recovered: ReturnType<typeof readWorkspaceRecovery> = null;
@@ -186,6 +203,7 @@ export function usePaperWorkspace() {
       try { recovered = readWorkspaceRecovery(localStorage.getItem(workspaceRecoveryKey(owner, loaded.id)), owner, loaded.id, loaded.revision); } catch { /* Browser storage may be disabled. */ }
     }
     const next = recovered?.progress ?? loaded.progress;
+    recovery().flush();
     active.current = { userId: owner, paper: loaded, progress: next, revision: loaded.revision, saved: JSON.stringify(loaded.progress), conflict: recovered?.conflict ?? false };
     setPaper(loaded);
     setProgress(next);
@@ -194,7 +212,7 @@ export function usePaperWorkspace() {
     if (!recover) {
       try { localStorage.removeItem(workspaceRecoveryKey(owner, loaded.id)); } catch { /* Remote copy is still available. */ }
     }
-  }, []);
+  }, [recovery]);
 
   const openPaper = useCallback(async (paperId: string): Promise<PaperWorkspace> => {
     if (!await flush()) throw new Error("Resolve the save problem before switching papers. Your draft has been retained.");
@@ -250,12 +268,13 @@ export function usePaperWorkspace() {
 
   const clearPaper = useCallback(async () => {
     if (!await flush()) return false;
+    recovery().flush();
     active.current = null;
     setPaper(null);
     setProgress(emptyWorkspaceProgress());
     setSaveStatus("idle");
     return true;
-  }, [flush]);
+  }, [flush, recovery]);
 
   /**
    * T0079: permanently deletes a saved paper. Unsaved progress for that paper is discarded rather than flushed, and its
@@ -269,6 +288,7 @@ export function usePaperWorkspace() {
     if (response.status !== 404) await readApiResponse(response);
     const current = active.current;
     if (current?.paper.id === paperId) {
+      recovery().cancel();
       active.current = null;
       setPaper(null);
       setProgress(emptyWorkspaceProgress());
@@ -285,7 +305,7 @@ export function usePaperWorkspace() {
       } catch { /* Browser storage may be disabled. */ }
     }
     setPapers((list) => list.filter(({ id }) => id !== paperId));
-  }, [userId]);
+  }, [userId, recovery]);
 
   const markPdfSaved = useCallback(() => {
     const current = active.current;

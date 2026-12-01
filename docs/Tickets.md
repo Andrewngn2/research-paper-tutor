@@ -832,7 +832,7 @@ The tickets have no functional dependencies on each other. Their branches are st
 | T0097 | Contrast, focus visibility, tap targets and motion control | VERIFY |
 | T0098 | Stop and time out lesson and question generation | VERIFY |
 | T0099 | Lighter first load: fonts and the landing auth check | VERIFY |
-| T0100 | Smoother typing and lighter dashboard views | READY |
+| T0100 | Smoother typing and lighter dashboard views | VERIFY |
 
 ### T0092 — Patch the Next.js and Zod security advisories
 
@@ -981,7 +981,7 @@ The tickets have no functional dependencies on each other. Their branches are st
 
 ### T0100 — Smoother typing and lighter dashboard views
 
-- **Status:** READY · **Branch:** `codex/t0100-typing-dashboard` · **Depends on:** none.
+- **Status:** VERIFY · **Branch:** `codex/t0100-typing-dashboard` · **Depends on:** none.
 - **Finding:** performance audit items 4–6 and 8:
   - Each keystroke in an answer serialises the whole workspace progress to `localStorage`, twice.
   - The dashboard layout statically loads every view.
@@ -996,6 +996,16 @@ The tickets have no functional dependencies on each other. Their branches are st
   - The chat composer keeps its own draft state.
   - `PdfDocumentPage` is memoised with stable props, so scrolling re-renders only pages whose visible state changes.
 - **Acceptance:** tests for the recovery debounce and flush. Lint, typecheck, tests and build pass. Manual checks of typing, recovery after reload, view switching, chat and PDF scrolling are recorded.
+- **Verification:** `docs/verification/T0100.md`.
+  - The scheduler and the skip-unchanged helpers are in `src/lib/workspace-updates.ts`, tested in `tests/workspace-updates.test.mts`.
+  - 21 key presses in an answer now write the recovery copy 2 times instead of 43.
+  - `/dashboard` first-load JavaScript is 345,149 bytes gzipped instead of 346,448.
+  - Typing in the research composer re-renders only the composer.
+  - A scroll step inside a page re-renders no PDF page, instead of all 7.
+  - Deviations:
+    - The activity tracker stays static: it is on the `/dashboard` home's first screen, and the profile view that also shows it is split.
+    - Synthesis stays static: `paper-recheck.tsx` (on the home) imports `GradeView` from it, so splitting it saves nothing without moving `GradeView`.
+    - New files `src/lib/workspace-updates.ts` and `tests/workspace-updates.test.mts`, outside the allowed areas, as the handoff allowed.
 
 ## Future work — Not MVP
 
