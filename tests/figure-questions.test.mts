@@ -211,3 +211,8 @@ test("fitWithin scales large crops down to the side limit and never scales up", 
   const tall = fitWithin(500, 4000);
   assert.equal(tall.height, FIGURE_IMAGE_MAX_SIDE);
 });
+
+test("T0106: a figure answer keeps LaTeX the model wrote with one backslash", () => {
+  const raw = JSON.stringify({ ...good, answer: "Scores grow like MATH." }).replace("MATH", "\\frac{1}{\\\\sqrt{d_{k}}}");
+  assert.equal(parseFigureAnswer(raw, section).answer, `Scores grow like ${"\\frac{1}{\\sqrt{d_{k}}}"}.`);
+});

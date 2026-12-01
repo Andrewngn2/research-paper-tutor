@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { AnswerGradeSchema, type AnswerGrade } from "./grading.ts";
+import { restoreUnescapedLatex } from "./latex-escapes.ts";
 
 /**
  * T0033 grade challenges: the learner may challenge each graded answer once, with a short reason. The re-grade uses
@@ -107,7 +108,7 @@ export class InvalidChallengeOutputError extends Error {
 
 export function parseChallengeJson(raw: string): unknown {
   try {
-    return JSON.parse(raw);
+    return restoreUnescapedLatex(JSON.parse(raw));
   } catch {
     throw new InvalidChallengeOutputError("The challenge result was not JSON.");
   }

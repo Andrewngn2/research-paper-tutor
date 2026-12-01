@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { textContainsQuote } from "./quote-match.ts";
 import { isBackMatterTitle, type OutlineSourceSection } from "./section-outline.ts";
+import { restoreUnescapedLatex } from "./latex-escapes.ts";
 
 /** Character budgets for the orientation input: the abstract (or opening section), then the introduction. */
 export const ORIENTATION_ABSTRACT_MAX = 3_000;
@@ -87,7 +88,7 @@ export function quoteInTexts(quote: string, texts: readonly string[]): boolean {
 export function parsePaperOrientation(raw: string, excerpts: readonly OrientationExcerpt[]): PaperOrientation {
   let parsed: PaperOrientation;
   try {
-    parsed = PaperOrientationSchema.parse(JSON.parse(raw));
+    parsed = PaperOrientationSchema.parse(restoreUnescapedLatex(JSON.parse(raw)));
   } catch (error) {
     throw new InvalidPaperOrientationError(error instanceof Error ? error.message : "Invalid paper orientation.");
   }

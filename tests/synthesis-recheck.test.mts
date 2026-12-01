@@ -266,3 +266,8 @@ test("the open paper's summary follows its live progress", () => {
   const fresh: { id: string; recheck?: RecheckSummary } = { id: "p1" };
   assert.deepEqual(withLiveRecheck([fresh], "p1", completed(scores), at(3 * DAY))[0].recheck, { due: true, result: null });
 });
+
+test("T0106: a synthesis grade keeps LaTeX the model wrote with one backslash", () => {
+  const raw = JSON.stringify({ score: 1, maxScore: 2, feedback: "Explain why scores are scaled by MATH.", missingPoints: [], misconceptions: [], supportingQuotes: [], generalKnowledge: null }).replace("MATH", "\\frac{1}{\\\\sqrt{d_{k}}}");
+  assert.equal(parseSynthesisGrade(raw, 2, sources).feedback, `Explain why scores are scaled by ${"\\frac{1}{\\sqrt{d_{k}}}"}.`);
+});

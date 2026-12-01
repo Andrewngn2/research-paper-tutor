@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { FROM_IMAGE_MAX, InvalidReaderAnswerError, QUESTION_MAX, keepVerbatimQuotes, type ReaderQuestionEntry } from "./reader-questions.ts";
+import { restoreUnescapedLatex } from "./latex-escapes.ts";
 
 /** Decoded PNG size limit, enforced in the browser before sending and again on the server. */
 export const FIGURE_IMAGE_MAX_BYTES = 1_000_000;
@@ -143,7 +144,7 @@ export type FigureAnswer = z.infer<typeof FigureAnswerSchema>;
 export function parseFigureAnswer(raw: string, sectionText: string): FigureAnswer {
   let parsed: FigureAnswer;
   try {
-    parsed = FigureAnswerSchema.parse(JSON.parse(raw));
+    parsed = FigureAnswerSchema.parse(restoreUnescapedLatex(JSON.parse(raw)));
   } catch (error) {
     throw new InvalidReaderAnswerError(error instanceof Error ? error.message : "Invalid figure answer.");
   }

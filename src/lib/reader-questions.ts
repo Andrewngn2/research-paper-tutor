@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { textContainsQuote } from "./quote-match.ts";
+import { restoreUnescapedLatex } from "./latex-escapes.ts";
 
 export const MAX_READER_HISTORY = 20;
 export const QUESTION_MAX = 500;
@@ -68,7 +69,7 @@ export function keepVerbatimQuotes<T extends { quote: string }>(evidence: T[], s
 export function parseReaderAnswer(raw: string, sectionText: string): ReaderAnswer {
   let parsed: ReaderAnswer;
   try {
-    parsed = ReaderAnswerSchema.parse(JSON.parse(raw));
+    parsed = ReaderAnswerSchema.parse(restoreUnescapedLatex(JSON.parse(raw)));
   } catch (error) {
     throw new InvalidReaderAnswerError(error instanceof Error ? error.message : "Invalid reader answer.");
   }

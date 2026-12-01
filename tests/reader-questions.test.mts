@@ -93,3 +93,8 @@ test("parseReaderAnswer keeps a correctly copied quote from PDF-extracted text (
   const parsed = parseReaderAnswer(JSON.stringify(good), pdfSection);
   assert.equal(parsed.paperEvidence.length, 1);
 });
+
+test("T0106: a reader answer keeps LaTeX the model wrote with one backslash", () => {
+  const raw = JSON.stringify({ ...good, answer: "Scale by MATH before the softmax." }).replace("MATH", "\\frac{1}{\\\\sqrt{d_{k}}}");
+  assert.equal(parseReaderAnswer(raw, section).answer, `Scale by ${"\\frac{1}{\\sqrt{d_{k}}}"} before the softmax.`);
+});

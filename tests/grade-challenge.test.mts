@@ -4,7 +4,7 @@ import {
   CHALLENGE_LEASE_MS, CHALLENGE_REASON_MAX, CHECKPOINT_CHALLENGE_OUTPUT_SCHEMA, CheckpointChallengeRequestSchema, CheckpointChallengeSchema,
   InvalidChallengeOutputError, LEARNER_ANSWER_BEGIN, LEARNER_ANSWER_END, LEARNER_CHALLENGE_BEGIN, LEARNER_CHALLENGE_END,
   buildCheckpointChallengePrompt, completeChallenge, decisionMatchesScores, delimitChallengeReason, evaluateChallengeClaim, gradeOfRecord,
-  parseCheckpointChallenge, pendingChallenge, splitStoredAttemptGrade, storedAttemptGrade,
+  parseChallengeJson, parseCheckpointChallenge, pendingChallenge, splitStoredAttemptGrade, storedAttemptGrade,
 } from "../src/lib/grade-challenge.ts";
 import {
   SYNTHESIS_CHALLENGE_OUTPUT_SCHEMA, SynthesisChallengeRequestSchema, applySynthesisChallenge, buildSynthesisChallengePrompt,
@@ -361,4 +361,9 @@ test("the synthesis challenge prompt uses the saved rubric criteria with their q
   assert.ok(prompt.indexOf(LEARNER_ANSWER_BEGIN) > prompt.lastIndexOf("Paper excerpt ends."));
   assert.equal(prompt.split(LEARNER_CHALLENGE_END).length, 2);
   assert.ok(prompt.trimEnd().endsWith(LEARNER_CHALLENGE_END));
+});
+
+test("T0106: challenge JSON keeps LaTeX the model wrote with one backslash", () => {
+  const parsed = parseChallengeJson('{"feedback": "Scale by \\frac{1}{\\\\sqrt{d_{k}}} and \\beta."}') as { feedback: string };
+  assert.equal(parsed.feedback, "Scale by \\frac{1}{\\sqrt{d_{k}}} and \\beta.");
 });

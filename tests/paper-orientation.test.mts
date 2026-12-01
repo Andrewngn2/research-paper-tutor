@@ -168,3 +168,11 @@ describe("orientation persistence", () => {
     assert.equal(orientationMatchesPaper(saved, paper), true);
   });
 });
+
+describe("T0106 LaTeX escapes", () => {
+  const excerpts = selectOrientationSource(paper) ?? [];
+  it("keeps LaTeX the model wrote with one backslash", () => {
+    const raw = JSON.stringify({ ...good, difficultyReason: "It assumes you know why scores are scaled by MATH." }).replace("MATH", "\\frac{1}{\\\\sqrt{d_{k}}}");
+    assert.equal(parsePaperOrientation(raw, excerpts).difficultyReason, `It assumes you know why scores are scaled by ${"\\frac{1}{\\sqrt{d_{k}}}"}.`);
+  });
+});

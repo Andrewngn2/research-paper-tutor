@@ -1124,6 +1124,19 @@ The tickets have no functional dependencies on each other. Their branches are st
     - The unit view's headings go `h1` → `h2` with no skipped level.
 - **Acceptance:** `npm run check` passes. A keyboard and browser check is recorded.
 
+### T0106 — LaTeX escape repair in every model parser
+
+- **Status:** VERIFY · **Branch:** `codex/t0106-latex-all-parsers` · **Depends on:** T0102, T0103.
+- **Finding (2026-11-30):**
+  - F156's cause (`JSON.parse` turning a single-backslash `\frac`, `\beta` or `\text` into control characters) also applies to five more parsers of model JSON: reader answers, figure answers, grade challenges, paper orientation and synthesis rubrics and grades.
+  - Research answers already reject broken LaTeX on purpose (`hasBrokenLatex`, which triggers their repair path), so they are left alone.
+- **Allowed areas:**
+  - `src/lib/reader-questions.ts`, `figure-questions.ts`, `grade-challenge.ts`, `paper-orientation.ts`, `synthesis.ts` (their JSON parse line only);
+  - their test files, this card, `docs/verification/T0106.md`.
+- **Requirements:** each parser runs the parsed model JSON through `restoreUnescapedLatex` from `latex-escapes.ts` before its schema.
+- **Acceptance:** one test per parser with a single-backslash `\frac`. `npm run check` passes.
+- **Verification:** `docs/verification/T0106.md`.
+
 ## Future work — Not MVP
 
 Do not implement without new tickets: paper recommendations, Semantic Scholar search, OpenAlex integration, vector similarity search and paper-scoped RAG outside Milestone 16 tickets, cross-paper RAG (allowed only through Milestone 16 Phase 6 tickets, which are written after Phase 3 completes), user mastery graphs, adaptive curricula, spaced repetition (T0036's single delayed re-check is the only authorized exception), social features, collaborative annotation, mobile applications, autonomous agents, fine-tuning, or citation graph visualization.

@@ -3,6 +3,7 @@ import { challengeRecordSchema, delimitLearnerAnswer, gradeOfRecord } from "./gr
 import type { LearningStage } from "./learning-flow.ts";
 import { textContainsQuote } from "./quote-match.ts";
 import { isBackMatterTitle, type OutlineSourceSection } from "./section-outline.ts";
+import { restoreUnescapedLatex } from "./latex-escapes.ts";
 
 /**
  * T0032 four-part paper synthesis: the prompts, the bounded paper sources the rubric is grounded in,
@@ -176,7 +177,7 @@ export class InvalidSynthesisOutputError extends Error {
 
 function parseJson(raw: string): unknown {
   try {
-    return JSON.parse(raw);
+    return restoreUnescapedLatex(JSON.parse(raw));
   } catch {
     throw new InvalidSynthesisOutputError("The synthesis result was not JSON.");
   }
