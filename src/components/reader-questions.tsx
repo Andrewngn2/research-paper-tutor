@@ -261,12 +261,27 @@ type LiveSelection = { text: string; position: { top: number; left: number } | n
 /** Marks the controls that use the remembered selection (`data-uses-selection`), so pressing them doesn't dismiss it. */
 const USES_SELECTION = "[data-uses-selection]";
 
+/**
+ * The selected passage text as stored (T0101). Rendered formulas carry their stored source in `data-source`;
+ * `toString()` would give KaTeX's MathML and HTML text instead, which the server's `selectionInSection` check
+ * can't find in the section. A selection that starts or ends inside a formula takes the whole formula.
+ */
+function selectedPassageText(selection: Selection): string {
+  const range = selection.getRangeAt(0);
+  const container = range.commonAncestorContainer;
+  const inFormula = (container instanceof Element ? container : container.parentElement)?.closest("[data-source]");
+  if (inFormula) return inFormula.getAttribute("data-source") ?? "";
+  const fragment = range.cloneContents();
+  for (const formula of fragment.querySelectorAll("[data-source]")) formula.replaceWith(formula.getAttribute("data-source") ?? "");
+  return fragment.textContent ?? "";
+}
+
 /** True when the passage has a selection inside it that is longer than a question can carry. */
 function isSelectionTooLong(passage: HTMLElement): boolean {
   const selection = document.getSelection();
   if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return false;
   if (!selection.anchorNode || !selection.focusNode || !passage.contains(selection.anchorNode) || !passage.contains(selection.focusNode)) return false;
-  return selection.toString().trim().length > SELECTION_MAX;
+  return selectedPassageText(selection).trim().length > SELECTION_MAX;
 }
 
 /** The current passage selection, when both ends are inside the passage and its length can be asked about. */
@@ -274,7 +289,7 @@ function readPassageSelection(passage: HTMLElement): RememberedSelection | null 
   const selection = document.getSelection();
   if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return null;
   if (!selection.anchorNode || !selection.focusNode || !passage.contains(selection.anchorNode) || !passage.contains(selection.focusNode)) return null;
-  const text = askableSelection(selection.toString());
+  const text = askableSelection(selectedPassageText(selection));
   return text ? { text, range: selection.getRangeAt(0).cloneRange() } : null;
 }
 

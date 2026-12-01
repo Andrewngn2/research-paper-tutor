@@ -1007,6 +1007,35 @@ The tickets have no functional dependencies on each other. Their branches are st
     - Synthesis stays static: `paper-recheck.tsx` (on the home) imports `GradeView` from it, so splitting it saves nothing without moving `GradeView`.
     - New files `src/lib/workspace-updates.ts` and `tests/workspace-updates.test.mts`, outside the allowed areas, as the handoff allowed.
 
+### T0101 — Render math in the reading passage
+
+- **Status:** VERIFY · **Branch:** `codex/t0101-passage-math` · **Depends on:** T0059 (KaTeX renderer).
+- **Owner report (2026-11-30):** the Attention Is All You Need passage "5.3 Optimizer" shows raw LaTeX (`\beta_{1}=0.9`, `d_{\text{model}}^{-0.5}`, `warmup\_steps`) and stray ` | ` lines around equation (3): "it still has this showing up in the reading section".
+- **Root cause:**
+  - `parseArxivHtml` replaces each `<math>` with its LaTeX alt text but no delimiters.
+  - LaTeXML lays out display equations as tables, whose cells are serialized as ` | ` lines with the number in the last cell.
+  - Every reading passage prints `section.content` as plain text. KaTeX rendering (T0059) exists only in the research workspace, and it only handles delimited math.
+- **Allowed areas:**
+  - a new pure `src/lib/passage-math.ts` and its test;
+  - a new passage component under `src/components/` and its CSS module;
+  - the passage render sites in `split-reader.tsx`, `unit-lesson.tsx`, `beginner-lesson.tsx` and `grade-challenge.tsx`;
+  - the selection-text helpers in `reader-questions.tsx`;
+  - this card, `docs/verification/T0101.md`.
+- **Do not touch:**
+  - stored paper text, the importer, paper ids or quote matching (stored text is hashed into the paper id; see F141);
+  - AI prompts;
+  - the research workspace renderer, apart from reusing `renderLatex`.
+- **Requirements:**
+  - **Display equations:** LaTeXML equation rows become display math, with the number shown beside it.
+  - **Inline math:** bare LaTeX in prose (a token with a `\command`, `\_`, or `_{`/`^{`) becomes inline math. Delimited math keeps working.
+  - **Safe fallback:** whatever KaTeX cannot parse stays exactly as it was, as plain text.
+  - **Exact source:** joining every segment's source gives back the stored text exactly.
+  - **Data tables:** tables whose cells are not all formulas stay as text.
+  - **Lazy loading:** KaTeX loads only when a passage contains math.
+  - **Selections:** selecting text in the passage copies the stored source, so "Ask about this" still passes `selectionInSection`.
+- **Acceptance:** tests for the segmenter, including the exact 5.3 Optimizer and 3.2.1 text from arXiv 1706.03762v7. `npm run check` passes. A browser check of the passage, equation numbers, a selection-based question's text and both themes is recorded.
+- **Verification:** `docs/verification/T0101.md`. Also rendered: the lesson's "Where it appears in the paper" quotes (`term.sourceEvidence`) in `unit-lesson.tsx`, which are passage text too.
+
 ## Future work — Not MVP
 
 Do not implement without new tickets: paper recommendations, Semantic Scholar search, OpenAlex integration, vector similarity search and paper-scoped RAG outside Milestone 16 tickets, cross-paper RAG (allowed only through Milestone 16 Phase 6 tickets, which are written after Phase 3 completes), user mastery graphs, adaptive curricula, spaced repetition (T0036's single delayed re-check is the only authorized exception), social features, collaborative annotation, mobile applications, autonomous agents, fine-tuning, or citation graph visualization.

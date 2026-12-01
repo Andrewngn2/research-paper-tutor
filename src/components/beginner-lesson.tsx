@@ -10,6 +10,7 @@ import { ContentFlag } from "./content-flag";
 import { readApiResponse } from "./use-paper-workspace";
 import styles from "./beginner-lesson.module.css";
 import UnitLesson from "./unit-lesson";
+import PassageText from "./passage-text";
 
 const STEPS: { key: BeginnerProgress["step"]; label: string }[] = [
   { key: "vocabulary", label: "Words" },
@@ -134,7 +135,7 @@ export default function BeginnerLesson({ lesson, section, progress, onChange, on
   }
 
   const helpLink = (label = "Need a simpler explanation?") => lesson.help ? <button type="button" className={styles.quiet} aria-expanded={helpOpen} aria-controls={`${id}-help`} onClick={help}>{label}</button> : null;
-  const passageElement = (ref?: RefObject<HTMLDivElement | null>) => <div ref={ref} className={styles.passage} tabIndex={0} aria-label={`Passage: ${section.title}`}>{section.content}</div>;
+  const passageElement = (ref?: RefObject<HTMLDivElement | null>) => <div ref={ref} className={styles.passage} tabIndex={0} aria-label={`Passage: ${section.title}`}><PassageText text={section.content} /></div>;
   const passage = passageElement();
 
   if (lesson.version === 2) return <UnitLesson lesson={lesson} section={section} progress={progress} onChange={onChange} onApply={onApply} onContinue={onContinue} passageInPane={passageInPane} passageRef={passageRef} passageExtras={passageExtras} flagSourceId={flagSourceId} />;

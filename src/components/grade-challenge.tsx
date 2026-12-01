@@ -3,6 +3,7 @@
 import { useId, useState } from "react";
 import { CHALLENGE_REASON_MAX, type ChallengeDecision } from "../lib/grade-challenge";
 import styles from "./grade-challenge.module.css";
+import PassageText from "./passage-text";
 
 /** What the challenge control shows, independent of the grade's shape (checkpoint or synthesis). */
 export type ChallengeView =
@@ -114,7 +115,7 @@ export function CheckpointRubricEvidence({ rubric, section }: { rubric: readonly
     <ol>{rubric.map((criterion, index) => <li key={`criterion-${index}`}>{criterion}</li>)}</ol>
     <details>
       <summary>Paper text used for grading · {section.title}</summary>
-      <div className={styles.passage} tabIndex={0}>{section.content}</div>
+      <div className={styles.passage} tabIndex={0}><PassageText text={section.content} /></div>
     </details>
   </section>;
 }

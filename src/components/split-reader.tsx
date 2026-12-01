@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from "react";
 import { SPLIT_DEFAULT, SPLIT_MAX, SPLIT_MIN, SPLIT_STORAGE_KEY, clampSplit, parseSplitWidth } from "../lib/split-width";
 import styles from "./split-reader.module.css";
+import PassageText from "./passage-text";
 
 const KEY_STEP = 5;
 
@@ -154,7 +155,7 @@ export function PassagePane({ id, section, passageRef, children }: { id?: string
   const headingId = useId();
   return <section id={id} className={styles.passagePane} aria-labelledby={headingId}>
     <h3 id={headingId} className={styles.passageTitle}>{section.title}</h3>
-    <div ref={passageRef} className={styles.passage} data-passage tabIndex={0} role="region" aria-label={`Passage: ${section.title}`}>{section.content}</div>
+    <div ref={passageRef} className={styles.passage} data-passage tabIndex={0} role="region" aria-label={`Passage: ${section.title}`}><PassageText text={section.content} /></div>
     {children}
   </section>;
 }

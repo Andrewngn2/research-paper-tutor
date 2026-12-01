@@ -6,6 +6,7 @@ import type { SelectedSection } from "../lib/questions";
 import { ContentFlag } from "./content-flag";
 import LessonFigures from "./lesson-figures";
 import styles from "./unit-lesson.module.css";
+import PassageText from "./passage-text";
 
 export const UNIT_STEPS = ["background", "vocabulary", "reading", "apply", "feedback"] as const;
 const STEP_LABELS = ["Background", "Vocabulary", "Paper", "Apply", "Feedback"] as const;
@@ -70,7 +71,7 @@ export default function UnitLesson({ lesson, section, progress, onChange, onAppl
   const topics = lesson.backgroundTopics ?? [];
   const setStep = (next: "background" | "vocabulary" | "reading") => onChange((current) => ({ ...current, unitStep: next }));
   const selectStep = (next: UnitStep) => next === "apply" || next === "feedback" ? onApply(false) : setStep(next);
-  if (!lesson.suitable) return <section className={styles.unit}><div className={styles.card}><h3>Nothing to practice in this section</h3><p>{lesson.reason}</p><div className={styles.passage}>{section.content}</div><button className={styles.primary} type="button" onClick={onContinue}>Choose another section</button></div></section>;
+  if (!lesson.suitable) return <section className={styles.unit}><div className={styles.card}><h3>Nothing to practice in this section</h3><p>{lesson.reason}</p><div className={styles.passage}><PassageText text={section.content} /></div><button className={styles.primary} type="button" onClick={onContinue}>Choose another section</button></div></section>;
   return <section className={styles.unit} aria-label={`Unit lesson for ${section.title}`}>
     <UnitFlowProgress step={step} onSelect={selectStep} />
     {step === "background" && <div className={styles.card}>
@@ -84,7 +85,7 @@ export default function UnitLesson({ lesson, section, progress, onChange, onAppl
       {lesson.essentialTerms.length === 0 && <p>No special terms are needed for this section.</p>}
       {[...lesson.essentialTerms, ...lesson.moreTerms].map((term, index) => <article key={term.term} className={styles.term}>
         <h4>{term.term}</h4><p>{term.definition}</p>{term.example && <p><strong>Example.</strong> {term.example}</p>}
-        <details><summary>Where it appears in the paper</summary><blockquote>{term.sourceEvidence}</blockquote></details>
+        <details><summary>Where it appears in the paper</summary><blockquote><PassageText text={term.sourceEvidence} /></blockquote></details>
         {flagSourceId && <ContentFlag itemKind="lesson_term" sourceId={flagSourceId} itemIndex={index} label="word explanation" />}
       </article>)}
       <button className={styles.primary} type="button" onClick={() => setStep("reading")}>Continue to paper →</button>
@@ -93,7 +94,7 @@ export default function UnitLesson({ lesson, section, progress, onChange, onAppl
       <div className={styles.intro}><p className={styles.eyebrow}>03 / PAPER</p><h3>Read the section itself.</h3><p>Look for how the ideas and words you just learned are used in this passage.</p></div>
       <blockquote className={styles.mainIdea}>{lesson.mainIdea}</blockquote>
       {lesson.figures && <LessonFigures figures={lesson.figures} />}
-      {passageInPane ? <p className={styles.note}>The passage is open beside this lesson.</p> : <><div ref={passageRef} tabIndex={0} aria-label={`Passage: ${section.title}`} className={styles.passage}>{section.content}</div>{passageExtras}</>}
+      {passageInPane ? <p className={styles.note}>The passage is open beside this lesson.</p> : <><div ref={passageRef} tabIndex={0} aria-label={`Passage: ${section.title}`} className={styles.passage}><PassageText text={section.content} /></div>{passageExtras}</>}
       <button className={styles.primary} type="button" onClick={() => onApply(true)}>Apply what you read →</button>
     </div>}
   </section>;

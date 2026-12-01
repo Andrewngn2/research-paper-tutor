@@ -1,0 +1,19 @@
+/* Math inside stored passages (T0101). Passages use white-space: pre-wrap; KaTeX's own markup must not inherit it. */
+.inline { white-space: normal; }
+
+/* KaTeX sets math at 1.21em of the surrounding text, which towers over the serif passage; 1.08em matches its x-height. */
+.inline :global(.katex), .formula :global(.katex) { font-size: 1.08em; }
+
+/* Inline-level so the blank lines stored before and after a display equation stay symmetric in pre-wrap text. */
+.display {
+  display: inline-flex;
+  align-items: center;
+  gap: 1rem;
+  width: 100%;
+  overflow-x: auto;
+  white-space: normal;
+}
+
+.formula { flex: 1 1 auto; min-width: 0; text-align: center; }
+.formula :global(.katex-display) { margin: .25em 0; }
+.label { flex: none; color: var(--ws-text-3); font-variant-numeric: tabular-nums; }
