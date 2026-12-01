@@ -21,6 +21,7 @@ import { emptySectionProgress, emptyWorkspaceAnswer, MAX_ORIGINAL_PDF_BYTES, PAP
 import { GenerationHistorySchema, GenerationResponseSchema, type GenerationArtifact } from "../lib/generation-cache";
 import { generationRecoveryKey, generationRecoveryPrefix, readPendingGeneration, shouldRetainPendingGeneration, type PendingGeneration } from "../lib/workspace-recovery";
 import { notifyAiUsageChanged } from "../lib/usage-events";
+import { classifyGenerationFailure, generationRequestSignal, GENERATION_TIMEOUT_MS, type GenerationKind } from "../lib/generation-deadline";
 import { usePaperWorkspace, readApiResponse, requireSignedInResponse } from "./use-paper-workspace";
 import { useLessonLink } from "./use-lesson-link";
 import PdfViewer, { type FigureAskRenderer } from "./pdf-viewer";
@@ -142,6 +143,11 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
   const extractionRequest = useRef(0);
   const questionGenerationRequest = useRef(0);
   const guideGenerationRequest = useRef(0);
+  // T0098: Stop for the running lesson or question request, the control that started it, and what was last stopped.
+  const generationStop = useRef<AbortController | null>(null);
+  const stoppedGenerationTrigger = useRef<HTMLElement | null>(null);
+  const [stoppedGeneration, setStoppedGeneration] = useState<GenerationKind | null>(null);
+  useEffect(() => () => generationStop.current?.abort(), []);
   const gradingSession = useRef(0);
   const pendingOperations = useRef(new Map<string, PendingGeneration>());
   const id = useId();
@@ -451,6 +457,7 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
     setAnswerActivity({});
     setIsGenerating(false);
     setIsGeneratingGuide(false);
+    setStoppedGeneration(null);
     setGuideError(null);
     setQuestionError(null);
   }
@@ -727,13 +734,19 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
     if (!operation || regenerate) operation = { requestId: crypto.randomUUID(), regenerate };
     pendingOperations.current.set(key, operation);
     try { localStorage.setItem(key, JSON.stringify(operation)); } catch { setNotice("Keep this tab open until generation finishes."); }
+    const trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const stop = new AbortController();
+    generationStop.current = stop;
+    const signals = generationRequestSignal(stop.signal, GENERATION_TIMEOUT_MS[kind]);
     setGenerating(true);
+    setStoppedGeneration(null);
     setGuideError(null);
     setQuestionError(null);
     try {
       const response = await fetch(`/api/${kind === "guide" ? "guides" : "questions"}`, {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ paperId: targetPaper.id, sectionId: targetSection.id, ...operation }),
+        signal: signals.signal,
       });
       requireSignedInResponse(response);
       const result: unknown = await response.json();
@@ -762,12 +775,22 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
       setNotice(null);
     } catch (generationError) {
       if (request !== requests.current) return;
-      const message = generationError instanceof Error ? generationError.message : "Generation could not finish. Retry to recover your result.";
-      if (kind === "guide") setGuideError(message); else setQuestionError(message);
+      // A stop or timeout keeps the pending request ID, so starting again picks up a result the server finished.
+      const failure = classifyGenerationFailure(generationError, { stop: stop.signal, deadline: signals.deadline }, kind, "Generation could not finish. Retry to recover your result.");
+      if (failure.kind === "stopped") {
+        stoppedGenerationTrigger.current = trigger;
+        setStoppedGeneration(kind);
+      } else if (kind === "guide") setGuideError(failure.message); else setQuestionError(failure.message);
     } finally {
+      if (generationStop.current === stop) generationStop.current = null;
       notifyAiUsageChanged();
       if (request === requests.current) { pendingGenerationFocus.current = true; setGenerating(false); }
     }
+  }
+
+  /** Stops the running lesson or question request; the workspace returns to how it was before it started. */
+  function stopGeneration() {
+    generationStop.current?.abort();
   }
 
   function handleGuideGeneration() { return generate("guide"); }
@@ -864,10 +887,14 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
     if (focusDropped()) mainRef.current?.focus({ preventScroll: true });
   }, [view.name]);
   // A finished lesson or question request replaces its start card: focus goes to the error's Retry or the new content.
+  // A stopped one goes back to the control that started it while that is still shown (Stop itself is removed).
   useEffect(() => {
     if (isGenerating || isGeneratingGuide || !pendingGenerationFocus.current) return;
     pendingGenerationFocus.current = false;
+    const trigger = stoppedGenerationTrigger.current;
+    stoppedGenerationTrigger.current = null;
     if (!focusDropped()) return;
+    if (trigger?.isConnected && trigger.checkVisibility()) { trigger.focus(); return; }
     const panel = learningPanelRef.current;
     (panel?.querySelector<HTMLElement>("[data-generation-error] button") ?? panel)?.focus();
   }, [isGenerating, isGeneratingGuide]);
@@ -1042,7 +1069,7 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
         </header>
         <div className={styles.paperMain}>
         {/* Stays mounted so a lesson or question request is announced when it starts; the orbs are the visible copy. */}
-        <p role="status" className={styles.visuallyHidden}>{isGeneratingGuide ? GUIDE_THINKING : isGenerating ? QUESTIONS_THINKING : ""}</p>
+        <p role="status" className={styles.visuallyHidden}>{isGeneratingGuide ? GUIDE_THINKING : isGenerating ? QUESTIONS_THINKING : stoppedGeneration === "guide" ? "Lesson stopped." : stoppedGeneration === "questions" ? "Questions stopped." : ""}</p>
         {paperDeleteError && <p role="alert" className={styles.error}>{paperDeleteError}</p>}
         {paper && (saveProblem || workspace.saveError) && (
           <div className={styles.saveProblem}>
@@ -1148,8 +1175,12 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
                           : <><p className={styles.flowInstruction}>Start with the unit lesson. Application questions open after the paper step.</p><button type="button" className={styles.textButton} onClick={() => setActiveView("guide")}>Go to the lesson</button></>}
                       </div>
                     )}
-                    {isGeneratingGuide && <ThinkingOrbs label={GUIDE_THINKING} />}
-                    {isGenerating && <ThinkingOrbs label={QUESTIONS_THINKING} />}
+                    {(isGeneratingGuide || isGenerating) && (
+                      <div className={styles.generationRunning}>
+                        <ThinkingOrbs label={isGeneratingGuide ? GUIDE_THINKING : QUESTIONS_THINKING} />
+                        <button type="button" className={styles.retryGrade} onClick={stopGeneration}>Stop</button>
+                      </div>
+                    )}
                     {historyLoading && <p role="status" className={`${styles.flowInstruction} ${styles.working}`}>Loading saved versions…</p>}
                     {historyError && <p className={styles.error} role="alert">{historyError} Reopen this paper to retry loading saved versions.</p>}
                     {questionError && (

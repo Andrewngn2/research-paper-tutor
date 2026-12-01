@@ -1,0 +1,50 @@
+/**
+ * T0098: the client side of a lesson or question request can be stopped by the learner or end at a deadline.
+ * This module builds that request's signal and decides what an aborted or failed request shows.
+ */
+export type GenerationKind = "guide" | "questions";
+
+/**
+ * How long the browser waits for a lesson or question request before giving up. Each value is the route's
+ * `maxDuration` (120 s for /api/guides, 180 s for /api/questions), the hard cap after which the platform ends the
+ * function, plus 30 s for the network, a cold start and the save. That cap already covers the server's worst case
+ * inside `src/lib/gemini.ts`: a lesson makes at most two 45 s provider calls (90 s); questions make at most three
+ * 45 s calls with 0.8 s and 1.6 s pauses between them (about 137 s).
+ */
+export const GENERATION_TIMEOUT_MS: Readonly<Record<GenerationKind, number>> = { guide: 150_000, questions: 210_000 };
+
+const TIMED_OUT_MESSAGE: Readonly<Record<GenerationKind, string>> = {
+  guide: "Preparing the lesson took too long, so it was stopped. Retry to try again; if it finished in the meantime, Retry opens it.",
+  questions: "Writing the questions took too long, so it was stopped. Retry to try again; if they finished in the meantime, Retry opens them.",
+};
+
+export type GenerationRequestSignal = {
+  /** Pass this to `fetch`: it aborts when the learner stops or the deadline passes, whichever comes first. */
+  signal: AbortSignal;
+  /** Aborts with the deadline's `TimeoutError` once `timeoutMs` has passed. */
+  deadline: AbortSignal;
+};
+
+/** Combines the learner's Stop signal with a deadline. `AbortSignal.any` and `AbortSignal.timeout` are Baseline. */
+export function generationRequestSignal(stop: AbortSignal, timeoutMs: number): GenerationRequestSignal {
+  const deadline = AbortSignal.timeout(timeoutMs);
+  return { signal: AbortSignal.any([stop, deadline]), deadline };
+}
+
+export type GenerationFailure = { kind: "stopped" } | { kind: "error"; message: string };
+
+/**
+ * What a failed request shows. A Stop shows nothing (the caller announces "stopped"); a deadline shows the
+ * "took too long" error with Retry; anything else shows its own message, or `fallback` for a non-Error.
+ * The decision reads which signal aborted, not just the error's name, so a stop is never shown as an error.
+ */
+export function classifyGenerationFailure(
+  error: unknown,
+  signals: { stop: AbortSignal; deadline: AbortSignal },
+  kind: GenerationKind,
+  fallback: string,
+): GenerationFailure {
+  if (signals.stop.aborted) return { kind: "stopped" };
+  if (signals.deadline.aborted || (error instanceof Error && error.name === "TimeoutError")) return { kind: "error", message: TIMED_OUT_MESSAGE[kind] };
+  return { kind: "error", message: error instanceof Error ? error.message : fallback };
+}

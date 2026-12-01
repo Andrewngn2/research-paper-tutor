@@ -530,6 +530,9 @@
 /* ---------- AI in progress: three dots, only while a request runs ---------- */
 .thinking, .thinkingInline { display: inline-flex; align-items: center; gap: 12px; color: var(--ws-text-2); }
 .thinking { font-size: var(--ws-fs-control); }
+/* T0098: the running request's status with its Stop button beside it. */
+.generationRunning { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.generationRunning .thinking { margin: 0; }
 .orbs { display: inline-flex; align-items: center; gap: 4px; height: 14px; flex-shrink: 0; }
 .orbs > span { width: 6px; height: 6px; border-radius: 50%; background: var(--ws-highlight); animation: orb-pulse 1.2s ease-in-out infinite; }
 .orbs > span:nth-child(2) { animation-delay: 150ms; }

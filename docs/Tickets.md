@@ -830,7 +830,7 @@ The tickets have no functional dependencies on each other. Their branches are st
 | T0095 | Easy to run: README, one check command, Dependabot | VERIFY |
 | T0096 | Keyboard focus and screen-reader announcements | VERIFY |
 | T0097 | Contrast, focus visibility, tap targets and motion control | VERIFY |
-| T0098 | Stop and time out lesson and question generation | READY |
+| T0098 | Stop and time out lesson and question generation | VERIFY |
 | T0099 | Lighter first load: fonts and the landing auth check | READY |
 | T0100 | Smoother typing and lighter dashboard views | READY |
 
@@ -944,7 +944,7 @@ The tickets have no functional dependencies on each other. Their branches are st
 
 ### T0098 — Stop and time out lesson and question generation
 
-- **Status:** READY · **Branch:** `codex/t0098-generation-cancel` · **Depends on:** none.
+- **Status:** VERIFY · **Branch:** `codex/t0098-generation-cancel` · **Depends on:** none.
 - **Finding:** UX audit item 4. Lesson and question requests in `paper-upload.tsx` have no `AbortSignal` and no client timeout. While they run, most workspace actions are disabled, so a hung call leaves reload as the only way out. Research chat already has a Stop button.
 - **Allowed areas:** `src/components/paper-upload.tsx` (the generation request and its status UI), a small helper under `src/lib/` if extracted, its CSS module, their tests, this card, `docs/verification/T0098.md`.
 - **Do not touch:** the API routes, AI usage accounting, prompts.
@@ -953,6 +953,8 @@ The tickets have no functional dependencies on each other. Their branches are st
   - A client timeout (longer than the server's own provider timeout plus retries) aborts the request and shows the existing error with Retry.
   - An aborted request never shows an error toast.
 - **Acceptance:** tests for the timeout and abort helper. Lint, typecheck, tests and build pass. Manual Stop and timeout checks are recorded.
+- **Verification:** `docs/verification/T0098.md`. The helper is `src/lib/generation-deadline.ts`, tested in `tests/generation-deadline.test.mts`. The client deadlines are 150 s for lessons and 210 s for questions: each route's `maxDuration` plus 30 s. Deviations:
+  - Follow-up F153 is recorded in `Known_Issues_And_Followups.md`: Stop doesn't stop the server's AI call, which still counts against the allowance.
 
 ### T0099 — Lighter first load: fonts and the landing auth check
 
