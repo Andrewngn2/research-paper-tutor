@@ -6,7 +6,7 @@ import {
   INGESTION_RUN_PATH, INGESTION_SIGNATURE_HEADER, IngestionStepError, MAX_LEASE_SECONDS,
   MIN_LEASE_SECONDS, MIN_STEP_BUDGET_MS, claimIngestionStep, completeIngestionStep, enqueueIngestionJob, failIngestionStep,
   getIngestionJobForUser, ingestionJobFromRow, ingestionRunUrl, isConfiguredSecret, kickIngestionJob, leaseSecondsFor,
-  listDueIngestionJobs, parseRunRequest, runSteps, signIngestionRun, verifyCronAuthorization, verifyIngestionRunSignature,
+  INGESTION_SIGNATURE_MAX_AGE_MS, listDueIngestionJobs, parseRunRequest, runSteps, signIngestionRun, verifyCronAuthorization, verifyIngestionRunSignature,
   type StepHandlers,
 } from "../src/lib/ingestion/jobs.ts";
 import { INGESTION_STEP_HANDLERS } from "../src/lib/ingestion/steps.ts";
@@ -325,24 +325,37 @@ test("a duplicate run of the same job after success is harmless", async () => {
 
 // -- Signed hand-off and cron authorization --------------------------------------------------------------------
 
-test("run signatures: only the right secret and job verify, compared in constant time", () => {
-  const signature = signIngestionRun(jobId, secret);
-  assert.equal(signature, createHmac("sha256", secret).update(jobId).digest("hex"));
-  assert.equal(verifyIngestionRunSignature(jobId, signature, secret), true);
-  assert.equal(verifyIngestionRunSignature(otherJobId, signature, secret), false);
-  assert.equal(verifyIngestionRunSignature(jobId, signIngestionRun(jobId, "t".repeat(32)), secret), false);
-  const flipped = `${signature.slice(0, -1)}${signature.endsWith("0") ? "1" : "0"}`;
-  for (const bad of [null, "", flipped, signature.toUpperCase(), signature.slice(0, 62), `${signature}00`, "z".repeat(64)]) {
-    assert.equal(verifyIngestionRunSignature(jobId, bad, secret), false, String(bad));
+test("run signatures: only the right secret, job and a fresh time verify, compared in constant time (T0119, F145)", () => {
+  const at = 1_765_000_000_000;
+  const signature = signIngestionRun(jobId, secret, at);
+  assert.equal(signature, `${at}.${createHmac("sha256", secret).update(`${jobId}.${at}`).digest("hex")}`);
+  assert.equal(verifyIngestionRunSignature(jobId, signature, secret, at), true);
+  assert.equal(verifyIngestionRunSignature(jobId, signature, secret, at + INGESTION_SIGNATURE_MAX_AGE_MS), true);
+  assert.equal(verifyIngestionRunSignature(otherJobId, signature, secret, at), false);
+  assert.equal(verifyIngestionRunSignature(jobId, signIngestionRun(jobId, "t".repeat(32), at), secret, at), false);
+  const [stamp, mac] = signature.split(".");
+  const flipped = `${stamp}.${mac.slice(0, -1)}${mac.endsWith("0") ? "1" : "0"}`;
+  for (const bad of [null, "", flipped, signature.toUpperCase(), `${stamp}.${mac.slice(0, 62)}`, `${signature}00`, `${stamp}.${"z".repeat(64)}`, mac, `${at + 1}.${mac}`, `x.${mac}`]) {
+    assert.equal(verifyIngestionRunSignature(jobId, bad, secret, at), false, String(bad));
   }
-  assert.equal(verifyIngestionRunSignature("not-a-uuid", signature, secret), false);
+  assert.equal(verifyIngestionRunSignature("not-a-uuid", signature, secret, at), false);
+});
+
+test("a captured run signature stops working after a few minutes (T0119, F145)", () => {
+  const at = 1_765_000_000_000;
+  const signature = signIngestionRun(jobId, secret, at);
+  assert.equal(verifyIngestionRunSignature(jobId, signature, secret, at + INGESTION_SIGNATURE_MAX_AGE_MS + 1), false, "too old");
+  assert.equal(verifyIngestionRunSignature(jobId, signature, secret, at - 60_001), false, "more than a minute in the future");
+  assert.equal(verifyIngestionRunSignature(jobId, signature, secret, at - 30_000), true, "small clock skew is allowed");
+  // The old format, an HMAC of the job id alone, is no longer accepted.
+  assert.equal(verifyIngestionRunSignature(jobId, createHmac("sha256", secret).update(jobId).digest("hex"), secret, at), false);
 });
 
 test("an unset or short secret fails closed", () => {
   for (const unset of [undefined, "", " ".repeat(40), "short-secret"]) {
     assert.equal(isConfiguredSecret(unset), false);
     assert.throws(() => signIngestionRun(jobId, unset));
-    assert.equal(verifyIngestionRunSignature(jobId, createHmac("sha256", unset ?? "").update(jobId).digest("hex"), unset), false);
+    assert.equal(verifyIngestionRunSignature(jobId, `${Date.now()}.${createHmac("sha256", unset ?? "").update(`${jobId}.${Date.now()}`).digest("hex")}`, unset), false);
     assert.equal(verifyCronAuthorization(`Bearer ${unset ?? ""}`, unset), false);
   }
 });

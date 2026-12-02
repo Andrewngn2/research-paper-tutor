@@ -323,19 +323,34 @@ export function isConfiguredSecret(secret: string | undefined): boolean {
   return configuredSecret(secret) !== null;
 }
 
-/** Hex HMAC-SHA256 of the job ID (§5.4). Throws when the secret is unset or too short. */
-export function signIngestionRun(jobId: string, secret: string | undefined): string {
+/** How long a run signature stays valid (T0119, F145). A kick is sent and checked within seconds. */
+export const INGESTION_SIGNATURE_MAX_AGE_MS = 5 * 60_000;
+/** How far ahead of the receiver's clock a signature may be, for clock skew between instances. */
+const INGESTION_SIGNATURE_MAX_SKEW_MS = 60_000;
+
+/**
+ * `<unix ms>.<hex HMAC-SHA256 of "jobId.unix ms">` (§5.4, T0119). Signing the time means a captured header stops
+ * working after {@link INGESTION_SIGNATURE_MAX_AGE_MS}. Throws when the secret is unset or too short.
+ */
+export function signIngestionRun(jobId: string, secret: string | undefined, now = Date.now()): string {
   const key = configuredSecret(secret);
   if (!key) throw new Error("INGESTION_HMAC_SECRET is not configured.");
-  return createHmac("sha256", key).update(UuidSchema.parse(jobId)).digest("hex");
+  const at = Math.trunc(now);
+  return `${at}.${createHmac("sha256", key).update(`${UuidSchema.parse(jobId)}.${at}`).digest("hex")}`;
 }
 
-/** Constant-time check of a run signature. False for a missing or malformed signature, or an unset secret. */
-export function verifyIngestionRunSignature(jobId: string, signature: string | null, secret: string | undefined): boolean {
+/**
+ * Constant-time check of a run signature. False for a missing, malformed, expired or future-dated signature, or an
+ * unset secret.
+ */
+export function verifyIngestionRunSignature(jobId: string, signature: string | null, secret: string | undefined, now = Date.now()): boolean {
   const key = configuredSecret(secret);
-  if (!key || signature === null || !/^[a-f0-9]{64}$/.test(signature) || !UuidSchema.safeParse(jobId).success) return false;
-  const expected = createHmac("sha256", key).update(jobId).digest();
-  return timingSafeEqual(Buffer.from(signature, "hex"), expected);
+  const parts = signature === null ? null : /^(\d{1,15})\.([a-f0-9]{64})$/.exec(signature);
+  if (!key || !parts || !UuidSchema.safeParse(jobId).success) return false;
+  const at = Number(parts[1]);
+  if (now - at > INGESTION_SIGNATURE_MAX_AGE_MS || at - now > INGESTION_SIGNATURE_MAX_SKEW_MS) return false;
+  const expected = createHmac("sha256", key).update(`${jobId}.${at}`).digest();
+  return timingSafeEqual(Buffer.from(parts[2], "hex"), expected);
 }
 
 /**

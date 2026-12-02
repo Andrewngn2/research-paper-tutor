@@ -1256,6 +1256,17 @@ The tickets have no functional dependencies on each other. Their branches are st
   - Each new URL is marked applied before it is set, so open panels and the view are not reset.
 - **Verification:** `docs/verification/T0118.md`.
 
+### T0119 — Run signatures expire (F145, F041)
+
+- **Status:** VERIFY · **Branch:** `codex/t0119-signature-expiry` · **Depends on:** T0118 (stacked).
+- **Allowed areas:** `signIngestionRun` and `verifyIngestionRunSignature` in `src/lib/ingestion/jobs.ts`, their tests in `tests/ingestion-jobs.test.mts`, this card, `docs/verification/T0119.md`, rows F145 and F041.
+- **Requirements:**
+  - The hand-off header becomes `<unix ms>.<HMAC-SHA256 of "jobId.unix ms">`.
+  - The receiver rejects signatures older than 5 minutes or more than 1 minute ahead, and the old job-id-only format.
+  - The comparison stays constant-time, and an unset secret still fails closed.
+  - Sender and receiver change together. A kick refused during a deploy is recovered by the next poll or the daily sweep, as `kickIngestionJob` documents.
+- **Verification:** `docs/verification/T0119.md`.
+
 ## Future work — Not MVP
 
 Do not implement without new tickets: paper recommendations, Semantic Scholar search, OpenAlex integration, vector similarity search and paper-scoped RAG outside Milestone 16 tickets, cross-paper RAG (allowed only through Milestone 16 Phase 6 tickets, which are written after Phase 3 completes), user mastery graphs, adaptive curricula, spaced repetition (T0036's single delayed re-check is the only authorized exception), social features, collaborative annotation, mobile applications, autonomous agents, fine-tuning, or citation graph visualization.
