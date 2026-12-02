@@ -54,9 +54,28 @@ export function isBackMatterTitle(title: string): boolean {
   return BACK_MATTER_TITLE.test(title.trim());
 }
 
-/** The outline a newly saved paper starts with: back matter skipped and not yet reviewed by the learner. */
+/** Shorter than this, "Front matter" is a notice (a licence, a title page), not something to learn (T0113). */
+export const SHORT_FRONT_MATTER_CHARACTERS = 400;
+
+/**
+ * True for the text before a paper's first heading when it is only a short notice. Front matter that is longer, or
+ * that mentions an abstract (a PDF whose abstract has no heading), stays included.
+ */
+export function isShortFrontMatter({ title, content }: Pick<OutlineSourceSection, "title" | "content">): boolean {
+  const text = content.trim();
+  return title.trim().toLowerCase() === "front matter" && text.length < SHORT_FRONT_MATTER_CHARACTERS && !/\babstract\b/i.test(text);
+}
+
+/**
+ * The outline a newly saved paper starts with, not yet reviewed by the learner: back matter skipped, and a short front
+ * matter too while something else is left to learn. The learner can include either again from the outline.
+ */
 export function defaultSectionOutline(sections: readonly OutlineSourceSection[]): SectionOutline {
-  return { reviewed: false, skipped: sortedIds(sections, sections.filter(({ title }) => isBackMatterTitle(title)).map(({ id }) => id)), mergedWithPrevious: [] };
+  const skipped = new Set(sections.filter(({ title }) => isBackMatterTitle(title)).map(({ id }) => id));
+  const frontMatter = sections.filter((section) => !skipped.has(section.id) && isShortFrontMatter(section));
+  const leftToLearn = sections.filter(({ id }) => !skipped.has(id)).length - frontMatter.length;
+  if (leftToLearn > 0) for (const { id } of frontMatter) skipped.add(id);
+  return { reviewed: false, skipped: sortedIds(sections, skipped), mergedWithPrevious: [] };
 }
 
 /** Progress saved before outlines existed has no outline: every section is included and nothing is merged. */

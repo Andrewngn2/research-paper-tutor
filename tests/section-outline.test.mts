@@ -50,6 +50,24 @@ describe("default and legacy outlines", () => {
     assert.deepEqual(initialWorkspaceProgress(paper), { ...emptyWorkspaceProgress(), outline });
   });
 
+  it("also skips a short front matter, such as a licence notice (T0113)", () => {
+    const licence = section(0, "Front matter", "Provided proper attribution is provided, Google hereby grants permission to reproduce the tables and figures in this paper solely for use in journalistic or scholarly works.");
+    const withLicence = [licence, ...paper];
+    const outline = defaultSectionOutline(withLicence);
+    assert.deepEqual(outline.skipped, [licence.id, ids[4], ids[5], ids[6]]);
+    assert.deepEqual(navigableSections(buildSectionOutline(withLicence, outline))[0].title, "Abstract");
+  });
+
+  it("keeps front matter that is long, mentions an abstract, or is all there is to learn (T0113)", () => {
+    const long = section(0, "Front matter", "We study filters. ".repeat(40));
+    assert.equal(defaultSectionOutline([long, ...paper]).skipped.includes(long.id), false);
+    const abstract = section(0, "Front matter", "Water filters. Abstract We test three filters on river water.");
+    assert.equal(defaultSectionOutline([abstract, ...paper]).skipped.includes(abstract.id), false);
+    const only = section(0, "Front matter", "A short note.");
+    assert.deepEqual(defaultSectionOutline([only, section(1, "References")]).skipped, [section(1, "References").id]);
+    assert.deepEqual(defaultSectionOutline([only]).skipped, []);
+  });
+
   it("includes every section when saved progress has no outline", () => {
     const legacy: unknown = { sectionId: ids[2], pdfPage: 3, sections: {} };
     const parsed = WorkspaceProgressSchema.parse(legacy);
