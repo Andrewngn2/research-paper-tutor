@@ -13,7 +13,7 @@
  * superscript, or a run pdf.js ended early) is joined back to it. A line's offsets exclude leading and trailing
  * whitespace; whitespace-only lines get no line box. Coordinates are rounded to 0.01 pt.
  *
- * **Parser controls (§11.1).** `pdfjs-dist` 6.4.299 has no `isEvalSupported` option: it no longer compiles fonts with
+ * **Parser controls (§11.1).** `pdfjs-dist` 6.5.438 has no `isEvalSupported` option: it no longer compiles fonts with
  * `eval`/`new Function` (the only `Function(` in its builds is core-js's `globalThis` fallback; see
  * `tests/document-pdf-layer.test.mts`). The controls it does have are set: no font faces, no system fonts, no XFA, no
  * worker-side fetching, and no cMap, standard-font or wasm URL, so the parser loads nothing beyond the bytes given.

@@ -66,7 +66,7 @@ test("build_pdf stores the sample paper's build in one call, with exact spans, a
   const builds = w.db.tables.document_builds;
   assert.equal(builds.length, 1);
   assert.deepEqual([builds[0]["paper_version_id"], builds[0]["pdf_source_id"], builds[0]["builder_version"], builds[0]["extractor_version"], builds[0]["status"]],
-    [w.versionId, w.sourceId, "doc-v1", "pdfjs-6.4.299/pt-v1", "ready"]);
+    [w.versionId, w.sourceId, "doc-v1", "pdfjs-6.5.438/pt-v1", "ready"]);
   const quality = builds[0]["quality"] as { pageCount: number; warnings: string[]; stats: Record<string, number> };
   assert.deepEqual([quality.pageCount, quality.warnings, quality.stats["elements"]], [18, [], elementRows.length]);
   assert.equal(w.db.requests.filter((request) => request.path === "rpc/insert_document_build").length, 1, "one transaction");

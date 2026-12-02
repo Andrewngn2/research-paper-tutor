@@ -27,7 +27,7 @@ async function rejectsWith(promise: Promise<unknown>, code: string, reason?: str
 
 test("the sample paper's layer: version, pages, valid line boxes inside the page text, in content order", async () => {
   const layer = await extractPdfLayer(sampleBytes());
-  assert.equal(layer.extractorVersion, "pdfjs-6.4.299/pt-v1");
+  assert.equal(layer.extractorVersion, "pdfjs-6.5.438/pt-v1");
   assert.equal(await pdfExtractorVersion(), layer.extractorVersion);
   assert.ok(ExtractorVersionSchema.safeParse(layer.extractorVersion).success);
   assert.equal(layer.pages.length, 18);
@@ -164,8 +164,8 @@ test("the caller's own deadline is not the PDF's fault: it throws PdfLayerDeadli
   await rejectsWith(advancing, "LIMIT_EXCEEDED", "build_timeout");
 });
 
-test("pdfjs-dist 6.4.299 has no eval path: no isEvalSupported option and no eval/new Function in its legacy builds", () => {
-  for (const file of ["pdf.mjs", "pdf.worker.mjs"]) {
+test("pdfjs-dist has no eval path: no isEvalSupported option and no eval/new Function in its legacy builds (F051)", () => {
+  for (const file of ["pdf.mjs", "pdf.worker.mjs", "pdf.renderer.mjs"]) {
     const source = readFileSync(new URL(`../node_modules/pdfjs-dist/legacy/build/${file}`, import.meta.url), "utf8");
     assert.equal(/\bisEvalSupported\b/.test(source), false, `${file} has no isEvalSupported option`);
     assert.equal(/\beval\s*\(|new\s+Function\s*\(/.test(source), false, `${file} has no eval or new Function`);
