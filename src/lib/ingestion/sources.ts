@@ -115,11 +115,6 @@ function isAlreadyExists(error: unknown): boolean {
     || ("code" in error && error.code === "Duplicate");
 }
 
-/** storage-js reports a missing object to `exists()` as a 400 or 404 error. */
-function isMissingObject(error: unknown): boolean {
-  return typeof error === "object" && error !== null && "status" in error && (error.status === 400 || error.status === 404);
-}
-
 /**
  * Uploads the bytes to their content-addressed path, never overwriting. Returns whether this call created the
  * object; an existing object at that path holds the same bytes, so it counts as success.
@@ -267,11 +262,14 @@ export function createDownloadHtmlStep(dependencies: SourceStepDependencies = {}
 }
 
 /** Whether the object is in the bucket. Errors other than "missing" are thrown (and retried by the step). */
+/**
+ * Since storage-js 2.119, `exists()` reads the object's info and answers `false` only when Storage reports the key
+ * missing (`NoSuchKey`, or a 404 with no code). Every other failure, an invalid key or a missing bucket among them,
+ * throws, so the step retries instead of calling the object missing (T0121).
+ */
 async function objectExists(client: SupabaseClient, path: string): Promise<boolean> {
-  const { data, error } = await client.storage.from(PAPER_SOURCES_BUCKET).exists(path);
-  if (data) return true;
-  if (error && !isMissingObject(error)) throw error;
-  return false;
+  const { data } = await client.storage.from(PAPER_SOURCES_BUCKET).exists(path);
+  return data;
 }
 
 /**
