@@ -180,3 +180,45 @@ test("section titles show math as plain symbols; ids and paper text keep the sou
   assert.equal(paper.sections[0].id, "section-1-ii-a-case-for-an-iso-mu-t", "id unchanged");
   assert.ok(paper.text.startsWith("II A case for an iso-\\mu/T\nBody with \\mu/T kept."), "text unchanged");
 });
+
+// T0117 (F165): arXiv's abstract page, as served at arxiv.org/abs/<id>, reduced to the tags the fallback reads.
+function absPage(versioned = identifier, extra = "") {
+  return `<!DOCTYPE html><html><head>
+<meta name="citation_title" content="A test &amp; paper" />
+<meta name="citation_author" content="Scientist, A." />
+<meta name="citation_author" content="Researcher, B." />
+<meta name="citation_date" content="2024/01/01" />
+<meta name="citation_abstract" content="We compared exposure and outcomes. Further research should test generalization." />
+<meta property="og:url" content="https://arxiv.org/abs/${versioned}" />${extra}
+</head><body><table><tr><td class="tablecell subjects"><span class="primary-subject">Methodology (stat.ME)</span>; Applications (stat.AP)</td></tr></table></body></html>`;
+}
+
+test("an abstract page yields the same metadata the export API would (T0117)", async () => {
+  const { parseArxivAbsPage } = await import("../src/lib/arxiv-parsers.ts");
+  const metadata = ResearchPaperMetadataSchema.parse(parseArxivAbsPage(absPage(), parseArxivUrl("https://arxiv.org/abs/2401.12345")));
+  assert.equal(metadata.arxivId, "2401.12345"); assert.equal(metadata.version, "v2");
+  assert.equal(metadata.title, "A test & paper");
+  assert.deepEqual(metadata.authors, ["A. Scientist", "B. Researcher"]);
+  assert.match(metadata.abstract, /^We compared exposure/);
+  assert.deepEqual(metadata.categories, ["stat.ME", "stat.AP"]);
+  assert.equal(metadata.publishedAt, "2024-01-01T00:00:00Z");
+  assert.equal(metadata.extractionMethod, "abstract_only");
+  assert.throws(() => parseArxivAbsPage(absPage("2401.12345v1"), parseArxivUrl(`https://arxiv.org/abs/${identifier}`)), /match/);
+  assert.throws(() => parseArxivAbsPage(absPage("2401.99999v2"), parseArxivUrl("https://arxiv.org/abs/2401.12345")), /match/);
+  assert.throws(() => parseArxivAbsPage(absPage().replace(/<meta name="citation_abstract"[^>]*>/, ""), parseArxivUrl("https://arxiv.org/abs/2401.12345")), /incomplete/);
+});
+
+test("a 403 from the export API falls back to the abstract page once, then imports as usual (T0117, F165)", async () => {
+  const service = ingestor([new Response("", { status: 403 }), new Response(absPage()), new Response(html)]);
+  const paper = await service.ingest("https://arxiv.org/abs/2401.12345");
+  assert.equal(paper.metadata.version, "v2"); assert.equal(paper.metadata.extractionMethod, "arxiv_html");
+  assert.match(service.calls[0], /^https:\/\/export\.arxiv\.org\/api\/query/);
+  assert.equal(service.calls[1], "https://arxiv.org/abs/2401.12345");
+  assert.match(service.calls[2], /html\/2401\.12345v2$/);
+  const refused = ingestor([new Response("", { status: 403 }), new Response("", { status: 403 })]);
+  await assert.rejects(refused.ingest(), (error: unknown) => error instanceof ArxivError && error.code === "ACCESS_DENIED");
+  assert.equal(refused.calls.length, 2);
+  const limited = ingestor([new Response("", { status: 429, headers: { "Retry-After": "60" } })]);
+  await assert.rejects(limited.ingest(), (error: unknown) => error instanceof ArxivError && error.code === "RATE_LIMITED");
+  assert.equal(limited.calls.length, 1, "a rate limit never falls back");
+});

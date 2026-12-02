@@ -1236,6 +1236,16 @@ The tickets have no functional dependencies on each other. Their branches are st
   - Every page renders the same fonts as before.
 - **Verification:** `docs/verification/T0116.md`.
 
+### T0117 — Import a paper when only arXiv's metadata API declines (F165)
+
+- **Status:** VERIFY · **Branch:** `codex/t0117-arxiv-metadata-fallback` · **Depends on:** the T0086 check record (stacked).
+- **Allowed areas:** `src/lib/arxiv-parsers.ts` (new `parseArxivAbsPage`), `src/lib/arxiv-ingestion.ts` (the metadata step), `tests/arxiv.test.mts`, this card, `docs/verification/T0117.md`, row F165.
+- **Requirements:**
+  - When the export API answers 403, make one request for the paper's `arxiv.org/abs/<id>` page and read the same metadata from its citation tags, `og:url` and subjects.
+  - 429, Retry-After, 404, invalid metadata and network failures behave exactly as before, with no fallback request.
+  - The Milestone 16 resolver (`ingestion/resolve.ts`) is not changed.
+- **Verification:** `docs/verification/T0117.md`.
+
 ## Future work — Not MVP
 
 Do not implement without new tickets: paper recommendations, Semantic Scholar search, OpenAlex integration, vector similarity search and paper-scoped RAG outside Milestone 16 tickets, cross-paper RAG (allowed only through Milestone 16 Phase 6 tickets, which are written after Phase 3 completes), user mastery graphs, adaptive curricula, spaced repetition (T0036's single delayed re-check is the only authorized exception), social features, collaborative annotation, mobile applications, autonomous agents, fine-tuning, or citation graph visualization.

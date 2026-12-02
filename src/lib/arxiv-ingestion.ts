@@ -1,5 +1,5 @@
 import { parseArxivUrl } from "./arxiv-url.ts";
-import { parseArxivHtml, parseArxivMetadata } from "./arxiv-parsers.ts";
+import { parseArxivAbsPage, parseArxivHtml, parseArxivMetadata } from "./arxiv-parsers.ts";
 import { parseArxivSource } from "./arxiv-source.ts";
 import { extractPaperBytes, type PaperExtractionResult } from "./pdf-extraction.ts";
 import { splitIntoSections } from "./paper-sections.ts";
@@ -38,10 +38,19 @@ export function createArxivIngestor(dependencies: Dependencies) {
     active.add(requested.versionedId);
     try {
       progress("metadata");
-      const metadataBytes = await download(arxivApiQueryUrl(requested.versionedId), ARXIV_METADATA_LIMIT_BYTES, signal);
       let metadata;
-      try { metadata = ResearchPaperMetadataSchema.parse(parseArxivMetadata(new TextDecoder().decode(metadataBytes), requested)); }
-      catch { throw new ArxivError("INVALID_METADATA", "No complete metadata was found for that paper and version. Check the arXiv URL.", 404); }
+      try {
+        const metadataBytes = await download(arxivApiQueryUrl(requested.versionedId), ARXIV_METADATA_LIMIT_BYTES, signal);
+        try { metadata = ResearchPaperMetadataSchema.parse(parseArxivMetadata(new TextDecoder().decode(metadataBytes), requested)); }
+        catch { throw new ArxivError("INVALID_METADATA", "No complete metadata was found for that paper and version. Check the arXiv URL.", 404); }
+      } catch (error) {
+        // T0117 (F165): when only the export API declines us (403), read the same metadata from the paper's abstract
+        // page with one request. Rate limits and Retry-After still stop every further request.
+        if (!(error instanceof ArxivError) || error.code !== "ACCESS_DENIED") throw error;
+        const page = await download(`https://arxiv.org/abs/${requested.versionedId}`, ARXIV_METADATA_LIMIT_BYTES, signal);
+        try { metadata = ResearchPaperMetadataSchema.parse(parseArxivAbsPage(new TextDecoder().decode(page), requested)); }
+        catch { throw new ArxivError("INVALID_METADATA", "No complete metadata was found for that paper and version. Check the arXiv URL.", 404); }
+      }
       const versionedId = `${metadata.arxivId}${metadata.version}`;
       const versionCached = cache.get(versionedId);
       if (versionCached) return structuredClone(versionCached.paper);

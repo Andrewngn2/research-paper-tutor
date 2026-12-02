@@ -26,6 +26,31 @@ export function parseArxivMetadata(xml: string, requested: ArxivIdentifier): Res
   };
 }
 
+/**
+ * Metadata from a paper's arXiv abstract page (arxiv.org/abs/<id>), for when the export API declines us (T0117, F165).
+ * The page's citation tags carry the title, authors ("Last, First"), first-version date and abstract; `og:url` names
+ * the exact version shown; the subjects cell lists the category codes in parentheses.
+ */
+export function parseArxivAbsPage(html: string, requested: ArxivIdentifier): ResearchPaperMetadata {
+  const $ = load(html);
+  const meta = (name: string) => $(`meta[name="${name}"]`).map((_, node) => compact($(node).attr("content") ?? "")).get().filter(Boolean);
+  const actual = parseArxivUrl($('meta[property="og:url"]').attr("content")?.trim() ?? "");
+  if (actual.id !== requested.id || !actual.version || (requested.version && actual.version !== requested.version)) throw new Error("The abstract page does not match the requested paper.");
+  const [title] = meta("citation_title");
+  const [abstract] = meta("citation_abstract");
+  const authors = meta("citation_author").map((name) => { const parts = name.split(","); return parts.length === 2 ? `${parts[1].trim()} ${parts[0].trim()}` : name; });
+  if (!title || !abstract || !authors.length) throw new Error("The paper metadata is incomplete.");
+  const [date] = meta("citation_date");
+  const published = date && /^\d{4}\/\d{2}\/\d{2}$/.test(date) ? `${date.replaceAll("/", "-")}T00:00:00Z` : undefined;
+  const categories = [...new Set([...$("td.subjects").text().matchAll(/\(([a-z-]+(?:\.[A-Za-z-]+)?)\)/g)].map((match) => match[1]))];
+  return {
+    arxivId: actual.id, version: actual.version, title, authors, abstract,
+    ...(published ? { publishedAt: published } : {}),
+    sourceUrl: actual.sourceUrl, categories,
+    urls: [...new Set([actual.sourceUrl, `https://arxiv.org/pdf/${actual.id}${actual.version}`])], extractionMethod: "abstract_only", fullTextAvailable: false, warnings: [],
+  };
+}
+
 /** Read only the article; serialize each DOM node once, with explicit boundaries. */
 export function parseArxivHtml(html: string): { title: string; content: string }[] {
   const $ = load(html);
