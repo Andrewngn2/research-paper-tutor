@@ -1208,6 +1208,15 @@ The tickets have no functional dependencies on each other. Their branches are st
   - Saved outlines are unchanged.
 - **Verification:** `docs/verification/T0113.md`.
 
+### T0114 — Public pages size text in rem (F148)
+
+- **Status:** VERIFY · **Branch:** `codex/t0114-rem-type` · **Depends on:** T0113 (stacked). Unblocked: the owner ended the `ui/complete-redesign` work, which also edited these files.
+- **Allowed areas:** `font-size` declarations in `src/app/landing.css` and `src/app/globals.css`, this card, `docs/verification/T0114.md`, row F148.
+- **Requirements:**
+  - Every px `font-size` (including inside `clamp()`) becomes rem at px ÷ 16, so the pages look identical at the default 16 px and follow a reader's larger default font size.
+  - No other declaration changes.
+- **Verification:** `docs/verification/T0114.md`.
+
 ## Future work — Not MVP
 
 Do not implement without new tickets: paper recommendations, Semantic Scholar search, OpenAlex integration, vector similarity search and paper-scoped RAG outside Milestone 16 tickets, cross-paper RAG (allowed only through Milestone 16 Phase 6 tickets, which are written after Phase 3 completes), user mastery graphs, adaptive curricula, spaced repetition (T0036's single delayed re-check is the only authorized exception), social features, collaborative annotation, mobile applications, autonomous agents, fine-tuning, or citation graph visualization.
