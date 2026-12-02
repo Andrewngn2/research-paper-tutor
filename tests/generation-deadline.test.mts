@@ -69,3 +69,23 @@ test("each client deadline outlasts its route's maxDuration by at least 20 s", (
   assert.ok(GENERATION_TIMEOUT_MS.guide >= routeMaxDurationMs("guides") + 20_000);
   assert.ok(GENERATION_TIMEOUT_MS.questions >= routeMaxDurationMs("questions") + 20_000);
 });
+
+test("a stopped request says what happens to the call and how to get the result (T0111, F153)", async () => {
+  const { stoppedMessage } = await import("../src/lib/generation-deadline.ts");
+  for (const kind of ["guide", "questions"] as const) {
+    for (const regenerate of [false, true]) {
+      const message = stoppedMessage(kind, regenerate);
+      assert.match(message, /may still finish/);
+      assert.match(message, /already counts? toward today's AI allowance/);
+    }
+    // A first request keeps its request ID, so the same button opens the finished result for free.
+    assert.match(stoppedMessage(kind, false), /without using another/);
+    // A new version always gets a new request ID: pressing the button again would make another call.
+    assert.doesNotMatch(stoppedMessage(kind, true), /without using another/);
+    assert.match(stoppedMessage(kind, true), /saved versions/);
+  }
+  assert.match(stoppedMessage("guide", false), /^Lesson stopped\. .*Prepare lesson/);
+  assert.match(stoppedMessage("questions", false), /^Questions stopped\./);
+  assert.match(stoppedMessage("guide", true), /^New lesson version stopped\./);
+  assert.match(stoppedMessage("questions", true), /^New checkpoint version stopped\./);
+});

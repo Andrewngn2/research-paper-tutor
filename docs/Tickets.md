@@ -1178,6 +1178,16 @@ The tickets have no functional dependencies on each other. Their branches are st
   - The F155 `GradeView` split is measured and recorded, and made only if it reduces the first load meaningfully.
 - **Verification:** `docs/verification/T0110.md`.
 
+### T0111 — Stop says what happens next (F153)
+
+- **Status:** VERIFY · **Branch:** `codex/t0111-stop-wording` · **Depends on:** T0110 (on `main`).
+- **Decision:** Stop keeps ending only the browser's wait, as the owner delegated ("go with your best judgement"). Cancelling the provider call would not refund it and would throw the result away.
+- **Allowed areas:** `src/lib/generation-deadline.ts`, `src/components/paper-upload.tsx` (the stopped state and its message), `tests/generation-deadline.test.mts`, this card, `docs/verification/T0111.md`, row F153.
+- **Requirements:**
+  - After Stop, a visible note (and the status region) says the work may still finish and already counts toward the allowance.
+  - It also says how to get the result. A first lesson or checkpoint: press the same button again, at no cost. A new version: it appears in the saved versions when the unit is reopened.
+- **Verification:** `docs/verification/T0111.md`.
+
 ## Future work — Not MVP
 
 Do not implement without new tickets: paper recommendations, Semantic Scholar search, OpenAlex integration, vector similarity search and paper-scoped RAG outside Milestone 16 tickets, cross-paper RAG (allowed only through Milestone 16 Phase 6 tickets, which are written after Phase 3 completes), user mastery graphs, adaptive curricula, spaced repetition (T0036's single delayed re-check is the only authorized exception), social features, collaborative annotation, mobile applications, autonomous agents, fine-tuning, or citation graph visualization.

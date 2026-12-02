@@ -22,7 +22,7 @@ import { emptySectionProgress, emptyWorkspaceAnswer, MAX_ORIGINAL_PDF_BYTES, PAP
 import { GenerationHistorySchema, GenerationResponseSchema, type GenerationArtifact } from "../lib/generation-cache";
 import { generationRecoveryKey, generationRecoveryPrefix, readPendingGeneration, shouldRetainPendingGeneration, type PendingGeneration } from "../lib/workspace-recovery";
 import { notifyAiUsageChanged } from "../lib/usage-events";
-import { classifyGenerationFailure, generationRequestSignal, GENERATION_TIMEOUT_MS, type GenerationKind } from "../lib/generation-deadline";
+import { classifyGenerationFailure, generationRequestSignal, GENERATION_TIMEOUT_MS, stoppedMessage, type GenerationKind } from "../lib/generation-deadline";
 import { usePaperWorkspace, readApiResponse, requireSignedInResponse } from "./use-paper-workspace";
 import { useLessonLink } from "./use-lesson-link";
 import PdfViewer, { type FigureAskRenderer } from "./pdf-viewer";
@@ -158,7 +158,7 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
   // T0098: Stop for the running lesson or question request, the control that started it, and what was last stopped.
   const generationStop = useRef<AbortController | null>(null);
   const stoppedGenerationTrigger = useRef<HTMLElement | null>(null);
-  const [stoppedGeneration, setStoppedGeneration] = useState<GenerationKind | null>(null);
+  const [stoppedGeneration, setStoppedGeneration] = useState<{ kind: GenerationKind; regenerate: boolean } | null>(null);
   useEffect(() => () => generationStop.current?.abort(), []);
   const gradingSession = useRef(0);
   const pendingOperations = useRef(new Map<string, PendingGeneration>());
@@ -797,7 +797,7 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
       const failure = classifyGenerationFailure(generationError, { stop: stop.signal, deadline: signals.deadline }, kind, "Generation could not finish. Retry to recover your result.");
       if (failure.kind === "stopped") {
         stoppedGenerationTrigger.current = trigger;
-        setStoppedGeneration(kind);
+        setStoppedGeneration({ kind, regenerate });
       } else {
         setGenerationErrorFinal(generationError instanceof Error && "code" in generationError && generationError.code === "SECTION_NOT_SUITABLE");
         if (kind === "guide") setGuideError(failure.message); else setQuestionError(failure.message);
@@ -1104,7 +1104,7 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
         </header>
         <div className={styles.paperMain}>
         {/* Stays mounted so a lesson or question request is announced when it starts; the orbs are the visible copy. */}
-        <p role="status" className={styles.visuallyHidden}>{isGeneratingGuide ? GUIDE_THINKING : isGenerating ? QUESTIONS_THINKING : stoppedGeneration === "guide" ? "Lesson stopped." : stoppedGeneration === "questions" ? "Questions stopped." : ""}</p>
+        <p role="status" className={styles.visuallyHidden}>{isGeneratingGuide ? GUIDE_THINKING : isGenerating ? QUESTIONS_THINKING : stoppedGeneration ? stoppedMessage(stoppedGeneration.kind, stoppedGeneration.regenerate) : ""}</p>
         {paperDeleteError && <p role="alert" className={styles.error}>{paperDeleteError}</p>}
         {paper && (saveProblem || workspace.saveError) && (
           <div className={styles.saveProblem}>
@@ -1216,6 +1216,8 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
                         <button type="button" className={styles.retryGrade} onClick={stopGeneration}>Stop</button>
                       </div>
                     )}
+                    {/* Announced by the workspace status region; this is the visible copy (T0111, F153). */}
+                    {!isGeneratingGuide && !isGenerating && stoppedGeneration && <p aria-hidden="true" className={styles.flowInstruction}>{stoppedMessage(stoppedGeneration.kind, stoppedGeneration.regenerate)}</p>}
                     {/* Announced by the workspace status region, which stays mounted; this is the visible copy. */}
                     {historyLoading && <p aria-hidden="true" className={`${styles.flowInstruction} ${styles.working}`}>{HISTORY_LOADING}</p>}
                     {historyError && <p className={styles.error} role="alert">{historyError} Reopen this paper to retry loading saved versions.</p>}

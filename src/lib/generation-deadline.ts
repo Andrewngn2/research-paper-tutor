@@ -18,6 +18,23 @@ const TIMED_OUT_MESSAGE: Readonly<Record<GenerationKind, string>> = {
   questions: "Writing the questions took too long, so it was stopped. Retry to try again; if they finished in the meantime, Retry opens them.",
 };
 
+/**
+ * What a stopped request says (T0111, F153). Stop only ends the browser's wait: the server keeps going and the call
+ * already counts. A first request keeps its pending request ID, so its button opens a finished result without another
+ * call. A new version always gets a fresh request ID, so pressing that button again would make another call; the
+ * finished version is saved and shows in the saved-version list when the unit is opened again.
+ */
+export function stoppedMessage(kind: GenerationKind, regenerate: boolean): string {
+  const cost = "already counts toward today's AI allowance";
+  if (regenerate) {
+    const what = kind === "guide" ? "lesson" : "checkpoint";
+    return `New ${what} version stopped. It may still finish in the background and ${cost}. Once it finishes, it appears in your saved versions when you reopen this unit.`;
+  }
+  return kind === "guide"
+    ? `Lesson stopped. It may still finish in the background and ${cost}. Choose Prepare lesson again to open it without using another call.`
+    : `Questions stopped. They may still finish in the background; the request ${cost}. Start them again to open them without using another call.`;
+}
+
 export type GenerationRequestSignal = {
   /** Pass this to `fetch`: it aborts when the learner stops or the deadline passes, whichever comes first. */
   signal: AbortSignal;
