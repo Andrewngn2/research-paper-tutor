@@ -1276,6 +1276,17 @@ The tickets have no functional dependencies on each other. Their branches are st
   - No application code changes.
 - **Verification:** `docs/verification/T0120.md`.
 
+### T0121 — Storage's `exists()` reads object info (F167)
+
+- **Status:** VERIFY · **Branch:** `codex/t0121-storage-exists-contract` · **Depends on:** T0120.
+- **Allowed areas:** `package.json` and `package-lock.json` (Dependabot PR #5's updates except `pdfjs-dist`), `objectExists` in `src/lib/ingestion/sources.ts`, the fake Storage API in `tests/research-fake-db.mts`, the `store` tests in `tests/research-sources.test.mts`, this card, `docs/verification/T0121.md`, rows F167 and F168.
+- **Requirements:**
+  - Apply `@supabase/supabase-js` 2.119.2, React and React DOM 19.3.1, `@types/react` 19.3.3 and `@types/node` 24.19.4.
+  - `pdfjs-dist` stays at 6.4.299. Upgrading it changes the stored extractor version and needs its own ticket (F168).
+  - storage-js 2.119 `exists()` reads `object/info` and returns `false` only for a missing key. Every other failure throws. `objectExists` relies on that, so a rejected request (an invalid key, a missing bucket) makes `store` retry rather than mark the job dead with `SOURCE_OBJECT_MISSING`.
+  - The fake answers `GET object/info/<bucket>/<path>` like Supabase Storage: the object's info, or HTTP 400 with `statusCode: "404"`, `code: "NoSuchKey"`. Its HEAD route is removed.
+- **Verification:** `docs/verification/T0121.md`.
+
 ## Future work — Not MVP
 
 Do not implement without new tickets: paper recommendations, Semantic Scholar search, OpenAlex integration, vector similarity search and paper-scoped RAG outside Milestone 16 tickets, cross-paper RAG (allowed only through Milestone 16 Phase 6 tickets, which are written after Phase 3 completes), user mastery graphs, adaptive curricula, spaced repetition (T0036's single delayed re-check is the only authorized exception), social features, collaborative annotation, mobile applications, autonomous agents, fine-tuning, or citation graph visualization.
