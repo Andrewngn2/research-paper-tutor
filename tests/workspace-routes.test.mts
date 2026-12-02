@@ -29,3 +29,16 @@ test("unitHref encodes ids and combines part and question", () => {
   assert.equal(unitHref("p", "s", { part: "check", question: "q" }), "/dashboard/papers/p/units/s?part=check&question=q");
   assert.deepEqual(workspaceView("/dashboard/papers/p%201/units/s%2F1"), { name: "unit", paperId: "p 1", sectionId: "s/1", part: null });
 });
+
+test("a unit view names its part in the URL (T0118, F133)", async () => {
+  const { partForView, unitHref, workspaceView } = await import("../src/lib/workspace-routes.ts");
+  assert.equal(partForView("guide"), "lesson");
+  assert.equal(partForView("questions"), "check");
+  // The part written for a view reads back as the same view after a reload.
+  for (const view of ["guide", "questions"] as const) {
+    const href = unitHref("p1", "s1", { part: partForView(view) });
+    const [pathname, search] = href.split("?");
+    const route = workspaceView(pathname, new URLSearchParams(search));
+    assert.equal(route.name === "unit" && route.part, partForView(view));
+  }
+});

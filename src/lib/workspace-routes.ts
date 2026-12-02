@@ -8,6 +8,11 @@ export type WorkspaceView =
   | { name: "paper"; paperId: string } | { name: "unit"; paperId: string; sectionId: string; part: UnitPart | null }
   | { name: "summary"; paperId: string };
 
+/** The part that names a unit's lesson or checkpoint view in its URL (T0118, F133). */
+export function partForView(view: "guide" | "questions"): UnitPart {
+  return view === "guide" ? "lesson" : "check";
+}
+
 function unitPart(value: string | null | undefined): UnitPart | null {
   return UNIT_PARTS.find((part) => part === value) ?? null;
 }

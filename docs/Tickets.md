@@ -1246,6 +1246,16 @@ The tickets have no functional dependencies on each other. Their branches are st
   - The Milestone 16 resolver (`ingestion/resolve.ts`) is not changed.
 - **Verification:** `docs/verification/T0117.md`.
 
+### T0118 — The unit URL follows the view shown (F133, F134)
+
+- **Status:** VERIFY · **Branch:** `codex/t0118-part-url-sync` · **Depends on:** T0117 (stacked).
+- **Allowed areas:** `src/lib/workspace-routes.ts` (new `partForView`), `src/components/paper-upload.tsx` (the toolbar mode switch and the Paper test open/close handlers), `tests/workspace-routes.test.mts`, this card, `docs/verification/T0118.md`, rows F133 and F134.
+- **Requirements:**
+  - On a unit route, the toolbar's Lesson/Checkpoint switch replaces the URL with `?part=lesson` or `?part=check`.
+  - Opening the Paper test from the toolbar sets `?part=test`; closing it (or its re-check) drops the part, so the part-less URL keeps the unit's saved view.
+  - Each new URL is marked applied before it is set, so open panels and the view are not reset.
+- **Verification:** `docs/verification/T0118.md`.
+
 ## Future work — Not MVP
 
 Do not implement without new tickets: paper recommendations, Semantic Scholar search, OpenAlex integration, vector similarity search and paper-scoped RAG outside Milestone 16 tickets, cross-paper RAG (allowed only through Milestone 16 Phase 6 tickets, which are written after Phase 3 completes), user mastery graphs, adaptive curricula, spaced repetition (T0036's single delayed re-check is the only authorized exception), social features, collaborative annotation, mobile applications, autonomous agents, fine-tuning, or citation graph visualization.

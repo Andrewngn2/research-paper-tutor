@@ -26,7 +26,7 @@ import { classifyGenerationFailure, generationRequestSignal, GENERATION_TIMEOUT_
 import { usePaperWorkspace, readApiResponse, requireSignedInResponse } from "./use-paper-workspace";
 import { useLessonLink } from "./use-lesson-link";
 import PdfViewer, { type FigureAskRenderer } from "./pdf-viewer";
-import { unitHref } from "../lib/workspace-routes";
+import { partForView, unitHref, type UnitPart } from "../lib/workspace-routes";
 import WorkspaceNav, { paperHref, paperSummaryHref, useModifierLabel, workspaceView } from "./paper-library-sidebar";
 import PaperLibrary from "./paper-library";
 import ActivityTracker from "./activity-tracker";
@@ -284,6 +284,19 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
     />;
   }
   function setActiveView(view: "guide" | "questions") { updateSection(selectedSectionId, (current) => ({ ...current, activeView: view })); }
+  /**
+   * On a unit route, names the part now shown in the URL, so a reload or shared link opens it (T0118, F133, F134).
+   * The new URL is marked applied first, so the unit effect leaves the view and any open panel as they are.
+   */
+  function replaceUnitPart(part: UnitPart | null) {
+    if (view.name !== "unit" || !paper || view.part === part) return;
+    appliedUnit.current = JSON.stringify([paper.id, view.sectionId, part]);
+    router.replace(unitHref(paper.id, view.sectionId, part ? { part } : undefined), { scroll: false });
+  }
+  function changeMode(mode: "guide" | "questions") { setActiveView(mode); replaceUnitPart(partForView(mode)); }
+  function openSynthesis() { if (!paper) return; setSynthesisPaperId(paper.id); replaceUnitPart("test"); }
+  /** Closing the Paper test drops `?part=test`; the part-less URL keeps the unit's saved view. */
+  function closeSynthesis() { setSynthesisPaperId(null); replaceUnitPart(null); }
   function setQuestionIndex(update: (current: number) => number) { updateSection(selectedSectionId, (current) => ({ ...current, questionIndex: update(current.questionIndex) })); }
   // An action that leaves the stage as it is changes nothing, so it is skipped (T0100).
   function transition(action: LearningFlowAction) { updateSection(selectedSectionId, (current) => withStageTransition(current, action)); }
@@ -1126,7 +1139,7 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
             onSelectSection={openSection}
             disabled={busy || historyLoading}
             mode={activeView}
-            onModeChange={setActiveView}
+            onModeChange={changeMode}
             unitFlow={unitFlowEnabled}
             originalOpen={originalOpen}
             originalId={`${id}-original`}
@@ -1135,7 +1148,7 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
             onTogglePassage={splitEligible ? () => setPassagePaneOpen((open) => !open) : undefined}
             passageId={`${id}-passage`}
             onOpenOutline={() => { if (paper) setOutlinePaperId(paper.id); }}
-            onOpenSynthesis={() => { if (paper) setSynthesisPaperId(paper.id); }}
+            onOpenSynthesis={openSynthesis}
             synthesisLabel={synthesisStarted ? "started" : synthesisGate.unlocked ? "unlocked" : `${synthesisGate.completed} of ${synthesisGate.total} checkpoints complete`}
             onOpenOrientation={() => { if (paper) setOrientationPaperId(paper.id); }}
             menu={<div className={styles.menuActions}>
@@ -1181,7 +1194,7 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
                   onDone={closeOutline}
                   onImportArxiv={startAnotherPaper}
                 />}
-                {paper && synthesisOpen && (recheckPending || recheckResultOpen) && renderRecheck(paper.id, () => setSynthesisPaperId(null))}
+                {paper && synthesisOpen && (recheckPending || recheckResultOpen) && renderRecheck(paper.id, closeSynthesis)}
                 {paper && synthesisOpen && !recheckPending && !recheckResultOpen && <PaperSynthesis
                   key={paper.id}
                   paperId={paper.id}
@@ -1189,7 +1202,7 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
                   unlock={synthesisGate}
                   onChange={updateSynthesis}
                   ensureSaved={workspace.flush}
-                  onClose={() => setSynthesisPaperId(null)}
+                  onClose={closeSynthesis}
                 />}
                 {paper && !panelOpen && (recheck.kind === "due" || recheckResultOpen) && renderRecheck(paper.id)}
                 {paper && sections.length > 0 && !panelOpen && (
