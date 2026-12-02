@@ -1217,6 +1217,15 @@ The tickets have no functional dependencies on each other. Their branches are st
   - No other declaration changes.
 - **Verification:** `docs/verification/T0114.md`.
 
+### T0115 — Measure the grid-column transitions before replacing them (F149)
+
+- **Status:** VERIFY · **Branch:** `codex/t0115-no-grid-animation` (docs only) · **Depends on:** T0114 (stacked).
+- **Decision:** the owner delegated it. Keep the sidebar and split-reader transitions, because they measured smooth on the heaviest workspace page and Reduce Motion already turns them off.
+  - A view transition (the Modern Web Guidance recommendation for layout changes) was considered and not used. It snapshots the whole page, pauses the workspace's other animations while it runs, and would stretch tall text panes during the morph.
+  - Revisit only if a slower device shows dropped frames.
+- **Allowed areas:** this card, `docs/verification/T0115.md`, row F149.
+- **Verification:** `docs/verification/T0115.md`.
+
 ## Future work — Not MVP
 
 Do not implement without new tickets: paper recommendations, Semantic Scholar search, OpenAlex integration, vector similarity search and paper-scoped RAG outside Milestone 16 tickets, cross-paper RAG (allowed only through Milestone 16 Phase 6 tickets, which are written after Phase 3 completes), user mastery graphs, adaptive curricula, spaced repetition (T0036's single delayed re-check is the only authorized exception), social features, collaborative annotation, mobile applications, autonomous agents, fine-tuning, or citation graph visualization.
