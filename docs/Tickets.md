@@ -1267,6 +1267,15 @@ The tickets have no functional dependencies on each other. Their branches are st
   - Sender and receiver change together. A kick refused during a deploy is recovered by the next poll or the daily sweep, as `kickIngestionJob` documents.
 - **Verification:** `docs/verification/T0119.md`.
 
+### T0120 — The kick test no longer depends on the clock (F166)
+
+- **Status:** VERIFY · **Branch:** `codex/t0120-ci-signature-clock` · **Depends on:** T0119.
+- **Allowed areas:** the kick test in `tests/ingestion-jobs.test.mts`, this card, `docs/verification/T0120.md`, rows F166 and F167.
+- **Requirements:**
+  - The kick test checks that the sent signature verifies, instead of comparing it with a second signature made with a later `Date.now()`.
+  - No application code changes.
+- **Verification:** `docs/verification/T0120.md`.
+
 ## Future work — Not MVP
 
 Do not implement without new tickets: paper recommendations, Semantic Scholar search, OpenAlex integration, vector similarity search and paper-scoped RAG outside Milestone 16 tickets, cross-paper RAG (allowed only through Milestone 16 Phase 6 tickets, which are written after Phase 3 completes), user mastery graphs, adaptive curricula, spaced repetition (T0036's single delayed re-check is the only authorized exception), social features, collaborative annotation, mobile applications, autonomous agents, fine-tuning, or citation graph visualization.

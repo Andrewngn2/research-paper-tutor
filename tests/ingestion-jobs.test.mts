@@ -390,7 +390,8 @@ test("a kick sends one signed POST and reports the outcome without throwing", as
   assert.equal(calls[0].init?.method, "POST");
   assert.equal(calls[0].init?.redirect, "error");
   assert.equal(calls[0].init?.body, JSON.stringify({ jobId }));
-  assert.equal(headers.get(INGESTION_SIGNATURE_HEADER), signIngestionRun(jobId, secret));
+  // The kick signs with its own clock reading, so check that the header verifies rather than matching a second signature.
+  assert.equal(verifyIngestionRunSignature(jobId, headers.get(INGESTION_SIGNATURE_HEADER), secret), true);
   assert.equal(headers.get("x-vercel-protection-bypass"), "bypass-value");
 
   status = 401;
