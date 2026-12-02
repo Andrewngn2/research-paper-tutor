@@ -22,9 +22,18 @@ test("the unused Pixelify Sans face is removed", () => {
 });
 
 test("public pages preload neither Plex Sans nor Newsreader italic", () => {
-  assert.match(rootLayout, /IBM_Plex_Sans\(\{[^}]*preload: false/);
-  assert.doesNotMatch(rootLayout, /Newsreader\(\{[^}]*italic/);
+  assert.match(read("src/app/fonts/plex-sans.ts"), /IBM_Plex_Sans\(\{[^}]*preload: false/);
+  assert.doesNotMatch(read("src/app/fonts/newsreader.ts"), /italic/);
   assert.match(read("src/app/dashboard/layout.tsx"), /Newsreader\(\{[^}]*style: \["normal", "italic"\]/);
+});
+
+test("the root layout declares only Geist, so guide pages preload only Geist (T0116, F154)", () => {
+  assert.doesNotMatch(rootLayout, /next\/font\/google/);
+  for (const page of ["src/app/how-it-works/page.tsx", "src/app/how-to-read-a-research-paper/page.tsx", "src/app/how-to-understand-an-arxiv-paper/page.tsx", "src/app/data-handling/page.tsx"]) {
+    assert.doesNotMatch(read(page), /fonts\/|next\/font/, page);
+  }
+  assert.match(read("src/app/page.tsx"), /\$\{newsreader\.variable\} \$\{plexMono\.variable\}/);
+  assert.match(read("src/app/login/page.tsx"), /\$\{newsreader\.variable\} \$\{plexSans\.variable\}/);
 });
 
 test("AuthNav loads the Supabase client with a dynamic import", () => {

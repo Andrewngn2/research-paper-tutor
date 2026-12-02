@@ -1226,6 +1226,16 @@ The tickets have no functional dependencies on each other. Their branches are st
 - **Allowed areas:** this card, `docs/verification/T0115.md`, row F149.
 - **Verification:** `docs/verification/T0115.md`.
 
+### T0116 — Pages preload only the fonts they set (F154)
+
+- **Status:** VERIFY · **Branch:** `codex/t0116-font-preloads` · **Depends on:** T0115 (stacked).
+- **Allowed areas:** `src/app/layout.tsx`, new `src/app/fonts/{newsreader,plex-sans,plex-mono}.ts`, `src/app/page.tsx`, `src/app/login/page.tsx`, `src/app/dashboard/layout.tsx` (font declarations and their variable classes only), `tests/first-load.test.mts`, this card, `docs/verification/T0116.md`, row F154.
+- **Requirements:**
+  - The root layout declares only Geist.
+  - Newsreader, Plex Sans and Plex Mono each have one declaration in its own module, imported only by the pages and layouts that set them. Their variable classes go on those pages' wrappers.
+  - Every page renders the same fonts as before.
+- **Verification:** `docs/verification/T0116.md`.
+
 ## Future work — Not MVP
 
 Do not implement without new tickets: paper recommendations, Semantic Scholar search, OpenAlex integration, vector similarity search and paper-scoped RAG outside Milestone 16 tickets, cross-paper RAG (allowed only through Milestone 16 Phase 6 tickets, which are written after Phase 3 completes), user mastery graphs, adaptive curricula, spaced repetition (T0036's single delayed re-check is the only authorized exception), social features, collaborative annotation, mobile applications, autonomous agents, fine-tuning, or citation graph visualization.

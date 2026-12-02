@@ -5,6 +5,8 @@ import AuthNav from "../../components/auth-nav";
 import BrandLogo from "../../components/brand-logo";
 import ResetPasswordForm from "../../components/reset-password-form";
 import { safeDashboardReturnTo } from "../../lib/auth-return";
+import { newsreader } from "../fonts/newsreader";
+import { plexSans } from "../fonts/plex-sans";
 
 export const metadata: Metadata = {
   title: "Log in | HUGRPT",
@@ -15,7 +17,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const params = await searchParams;
   const confirmationFailed = params.confirmation === "failed";
   return (
-    <div className="auth-page">
+    <div className={`auth-page ${newsreader.variable} ${plexSans.variable}`}>
       <a className="skip-link" href="#main-content">Skip to content</a>
       <header className="site-header">
         <Link className="wordmark" href="/" aria-label="HUGRPT home">

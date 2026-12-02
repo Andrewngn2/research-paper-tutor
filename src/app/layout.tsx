@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
-import { IBM_Plex_Mono, IBM_Plex_Sans, Newsreader } from "next/font/google";
 import type { ReactNode } from "react";
 import "./globals.css";
 import "./workspace.css";
@@ -15,15 +14,9 @@ const geist = localFont({
   weight: "100 900",
 });
 
-/** Workspace faces: Newsreader (a serif drawn for long reading) sets titles, Plex Sans the interface, and Plex Mono
- * keyboard hints and counts. All OFL, fetched at build time and self-hosted by Next.js. The landing page keeps Geist.
- * Every page preloads the fonts in this file, so it holds only what public pages use: the landing page sets upright
- * Newsreader and Plex Mono, and /login upright Newsreader and Plex Sans. Plex Sans is not preloaded, because outside the
- * workspace only /login uses it; a second, preloaded declaration in the dashboard would download its files twice under
- * two URLs. dashboard/layout.tsx adds Newsreader italic, which only the workspace sets. */
-const serif = Newsreader({ subsets: ["latin"], variable: "--font-serif", display: "swap" });
-const ui = IBM_Plex_Sans({ subsets: ["latin"], variable: "--font-ui", display: "swap", weight: ["400", "500", "600"], preload: false });
-const mono = IBM_Plex_Mono({ subsets: ["latin"], variable: "--font-mono", display: "swap", weight: ["400", "500"] });
+// Newsreader, Plex Sans and Plex Mono are declared in src/app/fonts/ and imported only by the pages that set them,
+// because Next.js preloads a font on every route that imports its declaration (T0116, F154). The guide and error pages
+// use only Geist, so they preload only Geist.
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -46,7 +39,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={`${geist.variable} ${serif.variable} ${ui.variable} ${mono.variable}`} suppressHydrationWarning>
+    <html lang="en" className={geist.variable} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOTSTRAP_SCRIPT }} />
       </head>
