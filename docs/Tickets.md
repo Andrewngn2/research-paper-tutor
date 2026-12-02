@@ -1188,6 +1188,16 @@ The tickets have no functional dependencies on each other. Their branches are st
   - It also says how to get the result. A first lesson or checkpoint: press the same button again, at no cost. A new version: it appears in the saved versions when the unit is reopened.
 - **Verification:** `docs/verification/T0111.md`.
 
+### T0112 — Selects that open something apply a confirmed choice (F147)
+
+- **Status:** VERIFY · **Branch:** `codex/t0112-select-confirm` · **Depends on:** T0111 (stacked).
+- **Allowed areas:** new `src/lib/select-commit.ts`, `src/components/use-committed-select.ts` and `tests/select-commit.test.mts`; the section select (`learning-toolbar.tsx`), the saved-version selects (`paper-upload.tsx`), the course unit picker (`course-page.tsx`) and the conversation select (`research/research-chat.tsx`); this card, `docs/verification/T0112.md`, row F147.
+- **Requirements:**
+  - A change within 150 ms of an arrow, Home, End or Page key is a keyboard step: the select shows it, and it applies on Enter or when focus leaves. Escape restores the applied value.
+  - Any other change (a pointer, or a choice in the Mac popup) applies at once.
+  - No other behaviour changes. The course filter select keeps acting on change, because filtering a list is not a change of context.
+- **Verification:** `docs/verification/T0112.md`.
+
 ## Future work — Not MVP
 
 Do not implement without new tickets: paper recommendations, Semantic Scholar search, OpenAlex integration, vector similarity search and paper-scoped RAG outside Milestone 16 tickets, cross-paper RAG (allowed only through Milestone 16 Phase 6 tickets, which are written after Phase 3 completes), user mastery graphs, adaptive curricula, spaced repetition (T0036's single delayed re-check is the only authorized exception), social features, collaborative annotation, mobile applications, autonomous agents, fine-tuning, or citation graph visualization.

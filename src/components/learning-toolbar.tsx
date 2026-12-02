@@ -4,6 +4,7 @@ import { animate } from "animejs";
 import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from "react";
 import { prefersReducedMotion } from "./motion/reduced-motion";
 import styles from "./learning-toolbar.module.css";
+import { useCommittedSelect } from "./use-committed-select";
 
 type Mode = "guide" | "questions";
 type Props = {
@@ -40,6 +41,7 @@ export default function LearningToolbar({ sections, sectionIndex, onSelectSectio
   const modesRef = useRef<HTMLDivElement>(null);
   const thumbRef = useRef<HTMLSpanElement>(null);
   const thumbPlaced = useRef(false);
+  const sectionSelect = useCommittedSelect(sections[sectionIndex]?.id ?? "", onSelectSection);
 
   // The switch's thumb slides to the chosen mode, stretching about 12% while it travels (it reads as being pulled),
   // then settles back to its size. It eases in and out because it moves across the control; it never bounces.
@@ -72,7 +74,6 @@ export default function LearningToolbar({ sections, sectionIndex, onSelectSectio
     observer.observe(group);
     return () => observer.disconnect();
   }, []);
-  const current = sections[sectionIndex];
   const previous = sectionIndex > 0 ? sections[sectionIndex - 1] : null;
   const next = sectionIndex >= 0 && sectionIndex < sections.length - 1 ? sections[sectionIndex + 1] : null;
 
@@ -103,7 +104,7 @@ export default function LearningToolbar({ sections, sectionIndex, onSelectSectio
       </button>
       <label className={styles.visuallyHidden} htmlFor={`${id}-section`}>Section</label>
       <div className={styles.selectWrap}>
-        <select id={`${id}-section`} value={current?.id ?? ""} disabled={disabled} onChange={(event) => onSelectSection(event.currentTarget.value)}>
+        <select id={`${id}-section`} disabled={disabled} {...sectionSelect}>
           {sections.map((section) => <option key={section.id} value={section.id}>{section.title}</option>)}
         </select>
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg>

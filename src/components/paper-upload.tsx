@@ -57,6 +57,7 @@ import type { SavedPaperOrientation } from "../lib/paper-orientation";
 import { buildCourse, hydrateSectionAnswers } from "../lib/course";
 import CoursePage from "./course-page";
 import PassageText from "./passage-text";
+import { useCommittedSelect } from "./use-committed-select";
 
 /** Holds a view's space while its code loads, so the page doesn't jump. These views are all at least a screen tall. */
 function ViewPlaceholder() {
@@ -197,6 +198,9 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
   const selectedSection = sections.find(({ id }) => id === selectedSectionId) ?? sections[0];
   const sectionProgress = progress.sections[selectedSectionId] ?? emptySectionProgress();
   const { stage, questionIndex, activeView } = sectionProgress;
+  // Saved-version selects apply a choice on Enter or blur when arrowed through, not on each step (T0112, F147).
+  const guideVersionSelect = useCommittedSelect(sectionProgress.guideId ?? "", (guideId) => updateSection(selectedSectionId, (current) => ({ ...current, guideId: guideId || null, activeView: "guide", stage: current.stage === "PREVIEW" ? "READING" : current.stage })));
+  const questionVersionSelect = useCommittedSelect(sectionProgress.questionSetId ?? "", (questionSetId) => updateSection(selectedSectionId, (current) => ({ ...current, questionSetId: questionSetId || null, activeView: "questions", questionIndex: 0, stage: "CHECKPOINT" })));
   const historyKey = paper?.id && selectedSectionId ? JSON.stringify([paper.id, selectedSectionId, sectionProgress.guideId ?? null, sectionProgress.questionSetId ?? null]) : null;
   const historyLoading = historyKey !== null && historyStatus.key !== historyKey;
   const historyError = historyKey !== null && historyStatus.key === historyKey ? historyStatus.error : null;
@@ -1135,8 +1139,8 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
             synthesisLabel={synthesisStarted ? "started" : synthesisGate.unlocked ? "unlocked" : `${synthesisGate.completed} of ${synthesisGate.total} checkpoints complete`}
             onOpenOrientation={() => { if (paper) setOrientationPaperId(paper.id); }}
             menu={<div className={styles.menuActions}>
-              {artifacts.some((item) => item.kind === "guide") && <label>Lesson version<select aria-label="Saved lesson version" value={sectionProgress.guideId ?? ""} disabled={busy || historyLoading} onChange={(event) => { const guideId = event.currentTarget.value; updateSection(selectedSectionId, (current) => ({ ...current, guideId: guideId || null, activeView: "guide", stage: current.stage === "PREVIEW" ? "READING" : current.stage })); }}><option value="" disabled>Choose a saved lesson</option>{artifacts.filter((item) => item.kind === "guide").sort((a,b) => b.version - a.version).map((item) => <option key={item.id} value={item.id}>Version {item.version} · {new Date(item.createdAt).toLocaleString()}</option>)}</select></label>}
-              {artifacts.some((item) => item.kind === "questions") && <label>Checkpoint version<select aria-label="Saved checkpoint version" value={sectionProgress.questionSetId ?? ""} disabled={busy || historyLoading} onChange={(event) => { const questionSetId = event.currentTarget.value; updateSection(selectedSectionId, (current) => ({ ...current, questionSetId: questionSetId || null, activeView: "questions", questionIndex: 0, stage: "CHECKPOINT" })); }}><option value="" disabled>Choose a saved checkpoint</option>{artifacts.filter((item) => item.kind === "questions").sort((a,b) => b.version - a.version).map((item) => <option key={item.id} value={item.id}>Version {item.version} · {new Date(item.createdAt).toLocaleString()}</option>)}</select></label>}
+              {artifacts.some((item) => item.kind === "guide") && <label>Lesson version<select aria-label="Saved lesson version" disabled={busy || historyLoading} {...guideVersionSelect}><option value="" disabled>Choose a saved lesson</option>{artifacts.filter((item) => item.kind === "guide").sort((a,b) => b.version - a.version).map((item) => <option key={item.id} value={item.id}>Version {item.version} · {new Date(item.createdAt).toLocaleString()}</option>)}</select></label>}
+              {artifacts.some((item) => item.kind === "questions") && <label>Checkpoint version<select aria-label="Saved checkpoint version" disabled={busy || historyLoading} {...questionVersionSelect}><option value="" disabled>Choose a saved checkpoint</option>{artifacts.filter((item) => item.kind === "questions").sort((a,b) => b.version - a.version).map((item) => <option key={item.id} value={item.id}>Version {item.version} · {new Date(item.createdAt).toLocaleString()}</option>)}</select></label>}
               {olderGuides && <button type="button" className={styles.retryGrade} aria-disabled={busy || undefined} onClick={() => void loadOlderVersions("guide")}>Load older lesson versions</button>}
               {olderQuestions && <button type="button" className={styles.retryGrade} aria-disabled={busy || undefined} onClick={() => void loadOlderVersions("questions")}>Load older checkpoint versions</button>}
               <button type="button" className={styles.retryGrade} aria-disabled={busy || historyLoading || undefined} onClick={() => void generate("guide", true)}>New lesson version</button>

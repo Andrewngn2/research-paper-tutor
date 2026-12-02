@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useId, useRef, useState, type ChangeEvent, type Ref } from "react";
+import { useEffect, useId, useRef, useState, type Ref } from "react";
 import { COURSE_UNIT_FILTERS, filterCourseUnits, type Course, type CourseStep, type CourseUnit, type CourseUnitFilter, type Mastery, type PaperTestState } from "../lib/course";
 import { previewFromGuide, type UnitPreview } from "../lib/course-preview";
 import { GenerationHistorySchema } from "../lib/generation-cache";
 import type { SavedPaperOrientation } from "../lib/paper-orientation";
 import { paperSummaryHref, unitHref } from "../lib/workspace-routes";
 import styles from "./course-page.module.css";
+import { useCommittedSelect } from "./use-committed-select";
 
 export const MASTERY_LABELS: Record<Mastery, string> = { "not-started": "Not started", familiar: "Familiar", proficient: "Proficient", mastered: "Mastered" };
 export const PAPER_TEST_LABELS: Record<PaperTestState, string> = { "not-started": "Not started", "in-progress": "In progress", graded: "Graded", "recheck-passed": "Re-check passed" };
@@ -173,11 +174,10 @@ function UpNext({ paperId, step, units, paperTestHref }: { paperId: string; step
 
 function UnitNav({ units, paperTest, selectedId, currentSectionId, paperTestCurrent, onSelect }: { units: readonly CourseUnit[]; paperTest: PaperTestState; selectedId: string | null; currentSectionId: string | null; paperTestCurrent: boolean; onSelect: (item: string) => void }) {
   const pickerId = useId();
+  // Applies on Enter or blur when arrowed through, not on each step (T0112, F147).
+  const unitSelect = useCommittedSelect(selectedId ?? "", (value) => { if (value) onSelect(value); });
   const railRef = useRef<HTMLElement | null>(null);
   useEffect(() => { railRef.current?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: "nearest" }); }, [selectedId]);
-  function pick(event: ChangeEvent<HTMLSelectElement>) {
-    if (event.currentTarget.value) onSelect(event.currentTarget.value);
-  }
   return (
     <>
       <nav className={styles.sidebar} ref={railRef} aria-label="Units">
@@ -203,7 +203,7 @@ function UnitNav({ units, paperTest, selectedId, currentSectionId, paperTestCurr
       </nav>
       <div className={styles.picker}>
         <label htmlFor={pickerId}>Jump to a unit</label>
-        <select id={pickerId} value={selectedId ?? ""} onChange={pick}>
+        <select id={pickerId} {...unitSelect}>
           <option value="" disabled>Choose a unit</option>
           {units.map((unit) => <option key={unit.sectionId} value={unit.sectionId}>Unit {unit.number}: {unit.title} ({MASTERY_LABELS[unit.mastery]})</option>)}
           <option value={PAPER_TEST_CARD}>Paper test ({PAPER_TEST_LABELS[paperTest]})</option>

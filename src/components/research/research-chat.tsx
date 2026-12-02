@@ -20,6 +20,7 @@ import {
 } from "./research-api";
 import ShinyText from "../motion/shiny-text";
 import styles from "./research-workspace.module.css";
+import { useCommittedSelect } from "../use-committed-select";
 
 /** How long a lost stream is recovered by polling the stored message: past its 180 s lease (T0051), it reads final. */
 const RECOVERY_LIMIT_MS = 200_000;
@@ -273,6 +274,8 @@ export default function ResearchChat({ paperVersionId, initialConversationId = n
   const [formError, setFormError] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const composerRef = useRef<ComposerHandle>(null);
+  // Applies on Enter or blur when arrowed through, not on each step (T0112, F147).
+  const conversationSelect = useCommittedSelect(chat.conversationId ?? "", (conversationId) => void openConversation(conversationId));
   const entriesRef = useRef<HTMLDivElement>(null);
   const last = chat.asked.at(-1);
   const active = isAskActive(last);
@@ -441,7 +444,7 @@ export default function ResearchChat({ paperVersionId, initialConversationId = n
         <h2 id={`${id}-heading`} className={styles.sectionTitle}>Ask the tutor</h2>
         {conversations.length > 0 && <>
           <label className={styles.visuallyHidden} htmlFor={`${id}-conversation`}>Conversation</label>
-          <select id={`${id}-conversation`} className={styles.select} value={chat.conversationId ?? ""} disabled={active || switching} onChange={(event) => void openConversation(event.currentTarget.value)}>
+          <select id={`${id}-conversation`} className={styles.select} disabled={active || switching} {...conversationSelect}>
             <option value="">New conversation</option>
             {conversations.map((conversation) => <option key={conversation.id} value={conversation.id}>{conversationLabel(conversation)}</option>)}
           </select>
