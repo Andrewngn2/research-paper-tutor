@@ -1282,7 +1282,7 @@ Requested by the owner on 2026-12-02 ("the font just doesn't feel right and it's
 
 ### T0133 — Paper processing shows progress across the whole pipeline
 
-- **Status:** VERIFY · **Branch:** `codex/t0133-ingestion-progress` · **Depends on:** T0053.
+- **Status:** COMPLETE — accepted by the owner on 2026-12-02 and merged to `main` through PR #6. Open checks: pacing on a 40+ page paper in production and a screen reader pass (`docs/verification/T0133.md`). · **Branch:** `codex/t0133-ingestion-progress` · **Depends on:** T0053.
 - **Allowed areas:** `src/components/research/ingestion-view.ts`, a new `src/components/research/ingestion-progress.tsx`, the two places that show ingestion status (`research-workspace.tsx`, `research-home.tsx`) and their stylesheet, `startedAt` on `IngestionStatusSchema` and in `getIngestionStatus`, their tests, this card, `docs/verification/T0133.md`, rows F169 and F170.
 - **Requirements:**
   - One bar across the whole pipeline, not only the embed step. The job's steps are grouped into five stages (Find, Download, Read, Split, Index); the current one is marked and finished ones are filled.
@@ -1295,7 +1295,7 @@ Requested by the owner on 2026-12-02 ("the font just doesn't feel right and it's
 
 ### T0134 — One type rule across the app
 
-- **Status:** VERIFY · **Branch:** `codex/t0134-type-system` · **Depends on:** T0133 (stacked).
+- **Status:** COMPLETE — accepted by the owner on 2026-12-02 and merged to `main` through PR #6. Open checks: /login signed out and the profile page (`docs/verification/T0134.md`). · **Branch:** `codex/t0134-type-system` · **Depends on:** T0133 (stacked).
 - **Allowed areas:** `src/app/fonts/`, the layouts and pages that import a font (`dashboard/layout.tsx`, `login/page.tsx`, `page.tsx`, the root layout's comment), a `data-unit` flag on the paper heading in `paper-upload.tsx`, `font-family`, `font-size`, `font-weight` and `letter-spacing` declarations in `src/app/*.css` and `src/components/**/*.module.css`, `tests/first-load.test.mts`, this card, `docs/verification/T0134.md`.
 - **Requirements:**
   - Geist sets everything the app says: interface, page and section titles, headings, questions and numbers (`--font-display`, tabular figures for counts).
