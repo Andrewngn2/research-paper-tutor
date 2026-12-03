@@ -1278,7 +1278,7 @@ The tickets have no functional dependencies on each other. Their branches are st
 
 ## Owner polish (2026-12-02)
 
-Requested by the owner on 2026-12-02: a visible signal of how long a paper is taking to process, and one consistent typeface rule. Each ticket is small and stacked on the one before it.
+Requested by the owner on 2026-12-02 ("the font just doesn't feel right and it's not standardized"; a loading bar for paper ingestion): a visible signal of how long a paper is taking to process, and one consistent typeface rule. Each ticket is small and stacked on the one before it.
 
 ### T0133 — Paper processing shows progress across the whole pipeline
 
@@ -1292,6 +1292,21 @@ Requested by the owner on 2026-12-02: a visible signal of how long a paper is ta
   - Only the status sentence is a live region; the timer and bar update silently. Reduced motion stops the spinner, sheen and width transition.
   - No time-remaining estimate: there is not enough run history to give an honest one (F170).
 - **Verification:** `docs/verification/T0133.md`.
+
+### T0134 — One type rule across the app
+
+- **Status:** VERIFY · **Branch:** `codex/t0134-type-system` · **Depends on:** T0133 (stacked).
+- **Allowed areas:** `src/app/fonts/`, the layouts and pages that import a font (`dashboard/layout.tsx`, `login/page.tsx`, `page.tsx`, the root layout's comment), `font-family`, `font-size`, `font-weight` and `letter-spacing` declarations in `src/app/*.css` and `src/components/**/*.module.css`, `tests/first-load.test.mts`, this card, `docs/verification/T0134.md`.
+- **Requirements:**
+  - Geist sets everything the app says: interface, page and section titles, headings, questions and numbers (`--font-display`, tabular figures for counts).
+  - Newsreader sets only the paper's own words: its title, passages and quotes (`--font-reading`).
+  - Geist Mono sets only keyboard hints and LaTeX source. Plex Sans and Plex Mono are removed.
+  - The research paper page is no longer set in monospace.
+  - The landing page's product mock follows the same rule as the product.
+  - Headings and titles use weight 500. Title sizes use −0.025em tracking.
+  - The last off-scale workspace sizes move onto the `--ws-fs-*` steps.
+  - Pages keep preloading only the fonts they set (T0116). Geist Mono is not preloaded.
+- **Verification:** `docs/verification/T0134.md`.
 
 ## Future work — Not MVP
 
