@@ -43,3 +43,30 @@ test("invalid scores, maxima, missing fields, and malformed JSON are rejected", 
   assert.throws(() => parseAnswerGrade(JSON.stringify({ score: 1 }), 2), InvalidGradingOutputError);
   assert.throws(() => parseAnswerGrade("no json", 2), InvalidGradingOutputError);
 });
+
+test("an answer up to ANSWER_MAX can be graded, saved as an attempt, and kept as a draft (T0123)", async () => {
+  const { ANSWER_MAX } = await import("../src/lib/grading.ts");
+  const { SaveAttemptRequestSchema } = await import("../src/lib/attempts.ts");
+  const { WorkspaceAnswerSchema } = await import("../src/lib/paper-workspaces.ts");
+  assert.equal(ANSWER_MAX, 20_000);
+  const longest = "a".repeat(ANSWER_MAX);
+  const tooLong = "a".repeat(ANSWER_MAX + 1);
+
+  assert.equal(AnswerGradingRequestSchema.safeParse({ ...context, answer: "b".repeat(15_000) }).success, true);
+  assert.equal(AnswerGradingRequestSchema.safeParse({ ...context, answer: longest }).success, true);
+  assert.equal(AnswerGradingRequestSchema.safeParse({ ...context, answer: tooLong }).success, false);
+
+  const attempt = {
+    paper: { id: "a".repeat(64), filename: "paper.pdf" },
+    section: { id: context.sourceSection.id, title: context.sourceSection.title, order: context.sourceSection.order },
+    question: context.question,
+    grade,
+  };
+  assert.equal(SaveAttemptRequestSchema.safeParse({ ...attempt, answer: longest }).success, true);
+  assert.equal(SaveAttemptRequestSchema.safeParse({ ...attempt, answer: tooLong }).success, false);
+
+  const draft = { draft: longest, submitted: longest, grade: null, gradedAnswer: longest, persistence: "idle" };
+  const parsedDraft = WorkspaceAnswerSchema.safeParse(draft);
+  assert.equal(parsedDraft.success, true, parsedDraft.error?.message);
+  assert.equal(WorkspaceAnswerSchema.safeParse({ ...draft, draft: tooLong }).success, false);
+});

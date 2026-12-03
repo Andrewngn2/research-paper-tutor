@@ -1290,7 +1290,7 @@ Several of these tickets touch `src/components/paper-upload.tsx`. Their branches
 
 | Ticket | Title | Status |
 | --- | --- | --- |
-| T0123 | Answers up to 20,000 characters can be graded | PLANNED |
+| T0123 | Answers up to 20,000 characters can be graded | VERIFY |
 | T0124 | One Supabase Auth check per API request | PLANNED |
 | T0125 | Paper reads load only the columns they use | PLANNED |
 | T0126 | One request for a course's lesson previews | PLANNED |
@@ -1303,7 +1303,7 @@ Several of these tickets touch `src/components/paper-upload.tsx`. Their branches
 
 ### T0123 — Answers up to 20,000 characters can be graded
 
-- **Status:** PLANNED · **Branch:** `codex/t0123-answer-length` · **Depends on:** none.
+- **Status:** VERIFY · **Branch:** `codex/t0123-answer-length` · **Depends on:** none.
 - **Finding:** these all allow 20,000 characters:
   - the checkpoint textarea (`paper-upload.tsx:1359`)
   - `WorkspaceAnswerSchema` (`paper-workspaces.ts:20-23`)
@@ -1322,6 +1322,7 @@ Several of these tickets touch `src/components/paper-upload.tsx`. Their branches
   - Do not lower the limit. Saved drafts of up to 20,000 characters must still parse.
 - **Acceptance:** a test grades a 15,000-character answer request through schema validation. Lint, typecheck, tests and build pass.
 - **Verification:** `docs/verification/T0123.md`. Manually: submit a 10,000-character answer on a local server and see it graded.
+- **Deviation:** the size cap in `src/app/api/grade/route.ts` (160,000 → 172,000) is outside the allowed areas. Without it, the longer answer would use up the request's JSON-escaping headroom.
 
 ### T0124 — One Supabase Auth check per API request
 

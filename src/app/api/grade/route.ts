@@ -9,7 +9,8 @@ import { requireApiUser } from "../../../lib/required-auth";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 90;
-const MAX_REQUEST_LENGTH = 160_000;
+/** A 100,000-character section plus an ANSWER_MAX answer, question and rubric, with room for JSON escaping (T0123). */
+const MAX_REQUEST_LENGTH = 172_000;
 
 export async function POST(request: Request): Promise<NextResponse> {
   const identity = await requireApiUser();

@@ -3,6 +3,9 @@ import { restoreUnescapedLatex } from "./latex-escapes.ts";
 
 import { PaperSectionReferenceSchema, MAX_SELECTED_SECTION_LENGTH } from "./questions.ts";
 
+/** The longest checkpoint answer, in characters. The draft, the saved attempt (and its SQL check) and grading all use it (T0123). */
+export const ANSWER_MAX = 20_000;
+
 const GradingTextSchema = z.string().trim().min(3).max(500);
 
 export const AnswerGradingRequestSchema = z.object({
@@ -11,7 +14,7 @@ export const AnswerGradingRequestSchema = z.object({
   sourceSection: PaperSectionReferenceSchema.extend({
     content: z.string().trim().min(1).max(MAX_SELECTED_SECTION_LENGTH),
   }),
-  answer: z.string().trim().min(1).max(8_000),
+  answer: z.string().trim().min(1).max(ANSWER_MAX),
 }).strict();
 
 export const AnswerGradeSchema = z.object({

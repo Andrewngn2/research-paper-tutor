@@ -7,7 +7,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { z } from "zod";
 import { formatFileSize, validatePaperFile } from "../lib/paper-file";
 import { extractPaper, type PaperExtractionResult } from "../lib/pdf-extraction";
-import { AnswerGradeSchema, type AnswerGrade } from "../lib/grading";
+import { ANSWER_MAX, AnswerGradeSchema, type AnswerGrade } from "../lib/grading";
 import type { Question } from "../lib/questions";
 import type { LearningFlowAction, LearningStage } from "../lib/learning-flow";
 import { withStageTransition } from "../lib/workspace-updates";
@@ -1356,7 +1356,7 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
                                   id={`${id}-answer-${question.id}`}
                                   value={answer.draft}
                                   required
-                                  maxLength={20_000}
+                                  maxLength={ANSWER_MAX}
                                   onChange={(event) => {
                                     const draft = event.currentTarget.value;
                                     transition({ type: "ANSWER_EDITED" });

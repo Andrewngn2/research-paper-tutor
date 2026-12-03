@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { AnswerGradeSchema, type AnswerGrade } from "./grading.ts";
+import { ANSWER_MAX, AnswerGradeSchema, type AnswerGrade } from "./grading.ts";
 import { CheckpointChallengeSchema, gradeOfRecord } from "./grade-challenge.ts";
 import { PaperSectionReferenceSchema } from "./questions.ts";
 
@@ -8,7 +8,7 @@ export const SavedAttemptSchema = z.object({
   paper: z.object({ id: z.string().min(1).max(128), filename: z.string().min(1).max(255) }).strict(),
   section: PaperSectionReferenceSchema,
   question: z.string().trim().min(12).max(800),
-  answer: z.string().trim().min(1).max(20_000),
+  answer: z.string().trim().min(1).max(ANSWER_MAX),
   /** The original grade; kept unchanged when the grade is challenged. */
   grade: AnswerGradeSchema,
   /** T0033: absent until the grade is challenged. Written only by the challenge route. */
