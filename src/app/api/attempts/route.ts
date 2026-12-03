@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getLegacyAttemptOwnerId } from "../../../lib/attempt-owner";
 import { deleteOwnedAttempts } from "../../../lib/attempt-deletion";
 import { isSameOriginRequest } from "../../../lib/claim-origin";
-import { SaveAttemptRequestSchema } from "../../../lib/attempts";
+import { MAX_LISTED_ATTEMPTS, SaveAttemptRequestSchema, savedAttemptFrom } from "../../../lib/attempts";
 import { splitStoredAttemptGrade } from "../../../lib/grade-challenge";
 import { createSupabaseAdminClient } from "../../../lib/supabase-admin";
 import { requireApiUser, requireVerifiedApiUser } from "../../../lib/required-auth";
@@ -15,23 +15,21 @@ export async function GET(): Promise<NextResponse> {
   if ("response" in identity) return identity.response;
   try {
     const client = createSupabaseAdminClient();
-    const { data, error } = await client
-      .from("question_attempts")
-      .select("id, paper_id, paper_filename, section_id, section_title, section_order, question, answer, grade, created_at")
-      .eq("owner_user_id", identity.userId)
-      .order("created_at", { ascending: false })
-      .limit(500);
-    if (error) throw error;
     const legacyOwnerId = await getLegacyAttemptOwnerId();
-    let legacyCount = 0;
-    if (legacyOwnerId) {
-      const { count, error: countError } = await client.from("question_attempts")
-        .select("id", { count: "exact", head: true })
-        .eq("owner_id", legacyOwnerId)
-        .is("owner_user_id", null);
-      if (countError) throw countError;
-      legacyCount = count ?? 0;
-    }
+    // The list and the legacy count are independent, so they run together (T0127).
+    const [{ data, error }, legacy] = await Promise.all([
+      client.from("question_attempts")
+        .select("id, paper_id, paper_filename, section_id, section_title, section_order, question, answer, grade, created_at")
+        .eq("owner_user_id", identity.userId)
+        .order("created_at", { ascending: false })
+        .limit(MAX_LISTED_ATTEMPTS),
+      legacyOwnerId
+        ? client.from("question_attempts").select("id", { count: "exact", head: true }).eq("owner_id", legacyOwnerId).is("owner_user_id", null)
+        : Promise.resolve({ count: 0, error: null }),
+    ]);
+    if (error) throw error;
+    if (legacy.error) throw legacy.error;
+    const legacyCount = legacy.count ?? 0;
     const attempts = (data ?? []).map((row) => {
       // T0033 keeps a challenge beside the original grade in the same JSON column; the API returns them separately.
       const { grade, challenge } = splitStoredAttemptGrade(row.grade);
@@ -81,7 +79,8 @@ export async function POST(request: Request): Promise<NextResponse> {
       grade: attempt.grade,
     }).select("id, created_at").single();
     if (error) throw error;
-    return NextResponse.json({ id: data.id, createdAt: data.created_at }, { status: 201, headers: { "Cache-Control": "private, no-store" } });
+    // The listed attempt comes back too, so the client adds it without reloading every attempt (T0127).
+    return NextResponse.json({ id: data.id, createdAt: data.created_at, attempt: savedAttemptFrom(attempt, data.id, data.created_at) }, { status: 201, headers: { "Cache-Control": "private, no-store" } });
   } catch {
     return NextResponse.json({ code: "ATTEMPT_SAVE_FAILED", error: "Your answer was graded, but the attempt was not saved. Check database setup and retry saving." }, { status: 503, headers: { "Cache-Control": "no-store" } });
   }

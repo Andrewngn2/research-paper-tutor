@@ -1294,7 +1294,7 @@ Several of these tickets touch `src/components/paper-upload.tsx`. Their branches
 | T0124 | One Supabase Auth check per API request | VERIFY |
 | T0125 | Paper reads load only the columns they use | VERIFY |
 | T0126 | One request for a course's lesson previews | VERIFY |
-| T0127 | A saved answer no longer reloads every attempt | PLANNED |
+| T0127 | A saved answer no longer reloads every attempt | VERIFY |
 | T0128 | Recent papers and counts come from the server | PLANNED |
 | T0129 | A paper's lesson figures are fetched from arXiv once | PLANNED |
 | T0130 | One retry budget per Gemini generation | PLANNED |
@@ -1394,7 +1394,7 @@ Several of these tickets touch `src/components/paper-upload.tsx`. Their branches
 
 ### T0127 — A saved answer no longer reloads every attempt
 
-- **Status:** PLANNED · **Branch:** `codex/t0127-local-attempt-append` · **Depends on:** T0126 (stacked).
+- **Status:** VERIFY · **Branch:** `codex/t0127-local-attempt-append` · **Depends on:** T0126 (stacked).
 - **Finding:** after each `POST /api/attempts`, `paper-upload.tsx:402` calls `refreshAttempts()`, which re-downloads up to 500 attempts with full answers and grades (`api/attempts/route.ts:23`). Two other callers refetch needlessly too:
   - attempt deletion (`:354`) already filters local state, then refetches anyway
   - paper deletion (`:381`) refetches everything to drop one paper's attempts
