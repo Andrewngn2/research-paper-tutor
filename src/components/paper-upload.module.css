@@ -254,7 +254,7 @@
 }
 .paneHeader { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
 .sourceText { max-height: 60vh; overflow: auto; padding-right: 8px; }
-.sourceText h3 { margin: 0 0 14px; color: var(--ws-text); font-family: var(--font-reading); font-size: var(--ws-fs-lead); font-weight: 400; }
+.sourceText h3 { margin: 0 0 14px; color: var(--ws-text); font-family: var(--font-display); font-size: var(--ws-fs-lead); font-weight: 500; }
 .extractedText { margin: 0; color: var(--ws-text); font: var(--ws-fs-reading)/1.75 var(--font-reading); white-space: pre-wrap; overflow-wrap: anywhere; }
 .sourceText .extractedText { max-width: 68ch; }
 .emptyViewer { padding: 48px 0; color: var(--ws-text-3); font-size: var(--ws-fs-control); text-align: center; }

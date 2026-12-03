@@ -10,7 +10,7 @@
 .breadcrumb { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; color: var(--ws-text-3); font-size: var(--ws-fs-caption); }
 .breadcrumb a { color: var(--ws-text-2); }
 .breadcrumb a:hover { color: var(--ws-text); text-decoration: underline; text-underline-offset: 3px; }
-.title { max-width: 34ch; margin: 0; color: var(--ws-text); font-family: var(--font-reading); font-size: var(--ws-fs-hero); font-weight: 400; line-height: 1.1; letter-spacing: -.015em; overflow-wrap: anywhere; text-wrap: balance; }
+.title { max-width: 34ch; margin: 0; color: var(--ws-text); font-family: var(--font-display); font-size: var(--ws-fs-hero); font-weight: 500; line-height: 1.1; letter-spacing: -.025em; overflow-wrap: anywhere; text-wrap: balance; }
 .lede { max-width: 60ch; margin: 14px 0 0; color: var(--ws-text-2); font-size: var(--ws-fs-reading); line-height: 1.6; }
 .sectionTitle { margin: 0 0 12px; color: var(--ws-text); font-size: var(--ws-fs-body); font-weight: 600; }
 .meta { margin: 8px 0 0; color: var(--ws-text-3); font-size: var(--ws-fs-meta); line-height: 1.55; overflow-wrap: anywhere; }
@@ -106,7 +106,7 @@
 /* ---------- Paper workspace: an agent harness ----------
    The page is one full-height window. A status line names the session (the paper, its readiness, its arXiv id);
    the transcript runs on the left, the prompt pinned at its foot; the PDF is the pane on the right. It uses the
-   workspace's faces like every other page (T0134): Geist for the interface, the reading serif for the paper's title.
+   workspace's faces like every other page (T0134): Geist for the interface, the reading serif for the paper's title and quotes.
    Every tutor turn reads as tool calls: a bullet, a step, and its result on a ⎿ line. Yellow is the running step
    and the cursor; green marks a finished step; everything else is graphite. */
 .page[data-view="harness"] {

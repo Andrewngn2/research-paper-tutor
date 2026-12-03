@@ -8,7 +8,7 @@
  *
  * Type (T0134): one rule across the whole site. Geist sets everything the app says: the interface, page titles,
  * headings and numbers (counts use its tabular figures) — --font-display. Newsreader sets only the paper's own words:
- * passages, quotes, and paper and section titles — --font-reading. Geist Mono sets only keyboard hints and LaTeX
+ * its title, passages and quotes — --font-reading. Geist Mono sets only keyboard hints and LaTeX
  * source. Every size is a --ws-fs-* step (rem, so the reader's browser font size still applies): 12 caption · 13 meta
  * · 14 control · 15 body · 16 input · 17 reading · 20 lead · 26 heading · 34 title, and two fluid title sizes
  * (26–34, 34–44). Weights: 400 body and reading, 500 headings and titles, 600 labels and buttons.
