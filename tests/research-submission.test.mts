@@ -213,6 +213,7 @@ test("an unversioned submission resolves to the latest version with its license 
   const status = await getIngestionStatus(db.client, userA, jobId);
   assert.deepEqual(status.body, {
     id: jobId, status: "queued", step: "download_pdf", progress: {}, paperVersionId: version["id"], readable: false, askable: false, error: null,
+    startedAt: new Date(String(job?.["created_at"])).toISOString(),
   });
   // T0045 registered download_pdf, so a poll now kicks the waiting job (in this test only resolve has a handler).
   assert.equal(shouldKickJob(status.job, RUNNABLE_STEPS, Date.now()), true, "download_pdf is runnable since T0045");

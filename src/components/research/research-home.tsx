@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { mathToPlainText } from "../../lib/math-segments";
 import type { IngestionStatus, LibraryPageResponse } from "../../lib/research/contracts";
-import { ingestionStatusText, isJobFinished, paperStatusText } from "./ingestion-view";
+import IngestionProgress from "./ingestion-progress";
+import { isJobFinished, paperStatusText } from "./ingestion-view";
 import { isAbortError, pollUntil } from "./polling";
 import { NETWORK_ERROR, ResearchRequestError, fetchIngestion, fetchLibrary, submitPaper } from "./research-api";
 import styles from "./research-workspace.module.css";
@@ -156,7 +157,7 @@ export default function ResearchHome() {
             {error && <p id={errorId} className={styles.error} role="alert">{error}</p>}
           </form>
           {submitting && <div>
-            <p className={styles.working} role="status" aria-live="polite">{resolving ? ingestionStatusText(resolving) : "Sending the paper request…"}</p>
+            <IngestionProgress status={resolving} />
             {resolving && <button type="button" className={styles.secondary} onClick={stopWaiting}>Stop waiting</button>}
           </div>}
         </section>

@@ -62,8 +62,32 @@
   border-radius: 50%; vertical-align: -1px; animation: research-spin 800ms linear infinite;
 }
 @keyframes research-spin { to { transform: rotate(360deg); } }
-.progress { width: 100%; max-width: 360px; height: 3px; margin-top: 8px; border-radius: 3px; background: var(--ws-line); overflow: hidden; }
-.progress > span { display: block; height: 100%; background: var(--ws-highlight); transition: width 300ms ease; }
+
+/* ---------- Paper processing progress (T0133) ---------- */
+.ingest { display: grid; gap: 10px; max-width: 520px; margin: 12px 0; padding: 2px 0 2px 14px; border-left: 2px solid var(--ws-highlight); }
+.ingestHead { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+.ingestText { margin: 0; color: var(--ws-text-2); font-size: var(--ws-fs-control); line-height: 1.5; overflow-wrap: anywhere; }
+.ingestText::before {
+  content: ""; display: inline-block; width: 11px; height: 11px; margin-right: 9px; border: 1.5px solid currentColor; border-right-color: transparent;
+  border-radius: 50%; vertical-align: -1px; animation: research-spin 800ms linear infinite;
+}
+.ingestTime { flex-shrink: 0; color: var(--ws-text-3); font-size: var(--ws-fs-meta); font-variant-numeric: tabular-nums; }
+.ingestBar { height: 4px; border-radius: 4px; background: var(--ws-line); overflow: hidden; }
+.ingestBar > span { position: relative; display: block; height: 100%; border-radius: inherit; background: var(--ws-highlight); overflow: hidden; transition: width 600ms var(--ws-ease); }
+/* A sheen sweeps the filled part, so a step that reports no count still reads as working. */
+.ingestBar > span::after {
+  content: ""; position: absolute; inset: 0; transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--ws-bg) 55%, transparent), transparent);
+  animation: ingest-sheen 1.6s ease-in-out infinite;
+}
+@keyframes ingest-sheen { to { transform: translateX(100%); } }
+.ingestStages { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; padding: 0; list-style: none; color: var(--ws-text-3); font-size: var(--ws-fs-caption); line-height: 1.4; }
+.ingestStages li { display: inline-flex; align-items: center; gap: 6px; }
+.ingestStages li::before { content: ""; width: 6px; height: 6px; border: 1px solid currentColor; border-radius: 50%; }
+.ingestStages li[data-state="done"] { color: var(--ws-text-2); }
+.ingestStages li[data-state="done"]::before { border-color: var(--ws-text-2); background: var(--ws-text-2); }
+.ingestStages li[data-state="current"] { color: var(--ws-text); font-weight: 600; }
+.ingestStages li[data-state="current"]::before { border-color: var(--ws-highlight); background: var(--ws-highlight); box-shadow: 0 0 0 3px var(--ws-highlight-soft); }
 
 /* ---------- Home: your research papers ---------- */
 .homeSection { margin-top: 48px; }
@@ -237,7 +261,9 @@ button.chip:focus-visible { outline: 2px solid var(--ws-highlight); outline-offs
 }
 @media (prefers-reduced-motion: reduce) {
   .working::before { animation: none; border-right-color: currentColor; opacity: .5; }
-  .progress > span { transition: none; }
+  .ingestText::before { animation: none; border-right-color: currentColor; opacity: .5; }
+  .ingestBar > span { transition: none; }
+  .ingestBar > span::after { animation: none; display: none; }
   .steps li[data-state="current"]::before { animation: none; }
 }
 

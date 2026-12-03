@@ -199,6 +199,12 @@ export function shouldKickJob(job: IngestionJob, runnableSteps: ReadonlySet<Inge
   return job.leaseExpiresAt === null || Date.parse(job.leaseExpiresAt) < now;
 }
 
+/** The job's creation time as ISO 8601, or nothing when the stored value doesn't parse. */
+function startedAtOf(createdAt: string): { startedAt?: string } {
+  const time = Date.parse(createdAt);
+  return Number.isNaN(time) ? {} : { startedAt: new Date(time).toISOString() };
+}
+
 export type IngestionStatusResult = RouteResult<IngestionStatus> & { job: IngestionJob };
 
 /**
@@ -222,7 +228,7 @@ export async function getIngestionStatus(client: SupabaseClient, userId: string,
     job,
     body: IngestionStatusSchema.parse({
       id: job.id, status: job.status, step: job.step, progress: job.progress, paperVersionId: job.paperVersionId,
-      readable, askable, error: jobErrorFor(job),
+      readable, askable, error: jobErrorFor(job), ...startedAtOf(job.createdAt),
     }),
   };
 }
