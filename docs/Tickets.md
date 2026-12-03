@@ -1276,6 +1276,240 @@ The tickets have no functional dependencies on each other. Their branches are st
   - No application code changes.
 - **Verification:** `docs/verification/T0120.md`.
 
+## Launch readiness audit (2026-12-02)
+
+**Owner request (2026-12-02):** "audit my codebase for duplicate functions, competing functions, and competing sources of truth, additionally audit my codebase for wasted and inefficient API requests and database queries … At the end of this I should be able to support users on my app and I will begin advertising the app", then "Yes, draft tickets".
+
+The audit ran against `main` at `cd73c5a` and the live Supabase project (performance and security advisors, table statistics). The full findings, with file and line references, are in `docs/proposals/Launch_Audit_Duplication_And_Requests_2026-12-02.md`. The tickets below cover its P0 list: user-facing bugs, and costs that grow with every concurrent user. The report's P1 and P2 items (parallel-query changes in the research path, sources of truth that can drift, duplicate helpers) need their own tickets after these. T0121 and T0122 are taken by unmerged branches, so this section starts at T0123.
+
+**Owner actions, not tickets:**
+- Turn on leaked-password protection: Supabase → Authentication → Password security.
+- Before T0124: migrate the project to asymmetric JWT signing keys (Supabase → Project Settings → JWT Keys).
+
+Several of these tickets touch `src/components/paper-upload.tsx`. Their branches are stacked in order (each one starts from the one before), so merge them in number order. Every ticket is PLANNED until the owner names it in a handoff.
+
+| Ticket | Title | Status |
+| --- | --- | --- |
+| T0123 | Answers up to 20,000 characters can be graded | PLANNED |
+| T0124 | One Supabase Auth check per API request | PLANNED |
+| T0125 | Paper reads load only the columns they use | PLANNED |
+| T0126 | One request for a course's lesson previews | PLANNED |
+| T0127 | A saved answer no longer reloads every attempt | PLANNED |
+| T0128 | Recent papers and counts come from the server | PLANNED |
+| T0129 | A paper's lesson figures are fetched from arXiv once | PLANNED |
+| T0130 | One retry budget per Gemini generation | PLANNED |
+| T0131 | Import polling stops and reads without writing | PLANNED |
+| T0132 | Index the foreign keys on tables that grow | PLANNED |
+
+### T0123 — Answers up to 20,000 characters can be graded
+
+- **Status:** PLANNED · **Branch:** `codex/t0123-answer-length` · **Depends on:** none.
+- **Finding:** these all allow 20,000 characters:
+  - the checkpoint textarea (`paper-upload.tsx:1359`)
+  - `WorkspaceAnswerSchema` (`paper-workspaces.ts:20-23`)
+  - the attempt schema (`attempts.ts:11`)
+
+  `AnswerGradingRequestSchema` allows 8,000 (`grading.ts:14`). An answer of 8,001–20,000 characters is saved, but `/api/grade` rejects it with "The answer or grading context is incomplete", so it can never be graded.
+- **Allowed areas:**
+  - `src/lib/grading.ts`, `src/lib/paper-workspaces.ts`, `src/lib/attempts.ts`
+  - the answer textarea in `src/components/paper-upload.tsx`
+  - the grading prompt's size handling in `src/lib/gemini.ts`, only if the longer answer needs it
+  - tests, this card, `docs/verification/T0123.md`
+- **Do not touch:** beginner-lesson and synthesis limits, which already import their own constants; grading behaviour.
+- **Requirements:**
+  - Export one `ANSWER_MAX = 20_000` from `src/lib/grading.ts`.
+  - The textarea, the workspace answer schema, the attempt schema and the grading request all use it.
+  - Do not lower the limit. Saved drafts of up to 20,000 characters must still parse.
+- **Acceptance:** a test grades a 15,000-character answer request through schema validation. Lint, typecheck, tests and build pass.
+- **Verification:** `docs/verification/T0123.md`. Manually: submit a 10,000-character answer on a local server and see it graded.
+
+### T0124 — One Supabase Auth check per API request
+
+- **Status:** PLANNED · **Branch:** `codex/t0124-local-jwt-auth` · **Depends on:** T0123 (stacked); the owner's JWT signing-key migration.
+- **Finding:**
+  - Every API call runs `getClaims()` in `src/proxy.ts:31`, then `getUser()` in `src/lib/required-auth.ts:33`. `getUser` is always a network request to Supabase Auth, and `getClaims` is one too until the project uses asymmetric signing keys.
+  - A cold dashboard load makes about 10 API calls, so 10–20 Auth round-trips.
+  - The browser also calls `getUser` (`auth-nav.tsx:34`, on mount and on every auth event; `profile-panel.tsx:26`).
+- **Allowed areas:** `src/lib/required-auth.ts`, `src/proxy.ts`, `src/components/auth-nav.tsx`, `src/components/profile-panel.tsx`, `src/lib/supabase-auth.ts`, tests, this card, `docs/verification/T0124.md`.
+- **Do not touch:** route handlers, apart from the `DELETE` handlers named below; the login and confirm flows; RLS.
+- **Requirements:**
+  - Once signing keys are asymmetric, `requireApiUser`, `requireApiAuth` and `getAuthStatus` decide from `getClaims()`: `sub` is the user id, plus `email` and `is_anonymous`. They make no Auth network request when the JWT verifies locally.
+  - The `DELETE` handlers keep a `getUser()` check, so a revoked session cannot delete data:
+    - `api/papers/[paperId]`
+    - `api/attempts`
+    - `api/attempts/[id]`
+    - `api/folders/[folderId]`
+    - `api/flags`
+  - Status mapping is unchanged: an unreachable Auth or JWKS gives `unavailable`, and an invalid token gives `unauthenticated`.
+  - The browser reads the signed-in email from the session or from the layout, not from `getUser`.
+  - Record the accepted trade-off: a revoked session keeps read and write access until its JWT expires (default 1 hour).
+- **Acceptance:**
+  - Tests cover claims success, an anonymous user, invalid claims and an unavailable Auth service.
+  - On a local server, one API call makes no request to `/auth/v1/user` (seen in the network log or the Supabase Auth logs).
+- **Verification:** `docs/verification/T0124.md`.
+
+### T0125 — Paper reads load only the columns they use
+
+- **Status:** PLANNED · **Branch:** `codex/t0125-narrow-paper-reads` · **Depends on:** T0124 (stacked).
+- **Finding:** `loadOwnedPaper` selects `extracted_text` (up to 1M characters) plus `sections`, which repeats the same text (`paper-workspaces-store.ts:23,74`). It runs on:
+  - every autosave (`saveWorkspaceProgress`, `:122` and `:164`)
+  - every `GET /api/guides` and `GET /api/questions`
+  - ask, figure ask, orientation, synthesis and re-check
+  - the three PDF routes (`:177`, `:188`, `:211`), which only need `pdf_path`
+
+  Today's papers average about 43K characters, and longer papers cost proportionally more.
+- **Allowed areas:**
+  - `src/lib/paper-workspaces-store.ts` and its callers in `src/lib/*-store.ts`
+  - `src/lib/generation-cache-store.ts`
+  - the `src/app/api/**` routes that call `loadOwnedPaper`
+  - tests, this card, `docs/verification/T0125.md`
+- **Do not touch:**
+  - The `GET /api/papers/[paperId]` response shape. It still returns the text.
+  - The section display normalizers (`withPlainSectionTitles` and the others).
+- **Requirements:**
+  - Add narrow owned-paper loaders: one for ownership and PDF (`id,revision,updated_at,pdf_path`) and one for learning (`sections,progress,paper_metadata,revision,updated_at`, without `extracted_text`).
+  - Each caller uses the narrowest loader that serves it. Only `GET /api/papers/[paperId]` reads `extracted_text`.
+  - Ownership checks and the 404 wording stay exactly the same.
+- **Acceptance:** tests assert the selected columns per loader. Autosave, lesson generation, ask and PDF download behave as before on a local server.
+- **Verification:** `docs/verification/T0125.md`.
+
+### T0126 — One request for a course's lesson previews
+
+- **Status:** PLANNED · **Branch:** `codex/t0126-batch-lesson-previews` · **Depends on:** T0125 (stacked).
+- **Finding:** `course-page.tsx:67-81` sends one `/api/guides?artifactId=` per unit, all at once. `paper-summary.tsx:33-36` does the same, 4 at a time. Each request repeats the auth check, a paper read and a full-content artifact query. A 25-unit course makes about 25 requests.
+- **Allowed areas:**
+  - `src/lib/generation-cache-http.ts`, `src/lib/generation-cache-store.ts`
+  - `src/app/api/guides/route.ts`, or a new `src/app/api/guides/previews/route.ts`
+  - `src/components/course-page.tsx`, `src/components/paper-summary.tsx`
+  - one shared client fetch helper for guide artifacts, also used by the copy at `paper-upload.tsx:683-690`
+  - tests, this card, `docs/verification/T0126.md`
+- **Do not touch:** generation, the history endpoint's existing parameters, what a preview shows.
+- **Requirements:**
+  - One request takes a paper id and up to 50 artifact ids. It checks paper ownership once, runs a single `.in("id", ids)` query scoped to the user and paper, and returns only the preview fields.
+  - Unknown ids and ids belonging to another user are omitted, not errors.
+  - Both components use it, and a 401 behaves the same in both.
+- **Acceptance:** opening a course makes one preview request (network log). Tests cover ownership and the id cap.
+- **Verification:** `docs/verification/T0126.md`.
+
+### T0127 — A saved answer no longer reloads every attempt
+
+- **Status:** PLANNED · **Branch:** `codex/t0127-local-attempt-append` · **Depends on:** T0126 (stacked).
+- **Finding:** after each `POST /api/attempts`, `paper-upload.tsx:402` calls `refreshAttempts()`, which re-downloads up to 500 attempts with full answers and grades (`api/attempts/route.ts:23`). Two other callers refetch needlessly too:
+  - attempt deletion (`:354`) already filters local state, then refetches anyway
+  - paper deletion (`:381`) refetches everything to drop one paper's attempts
+- **Allowed areas:** `src/components/paper-upload.tsx` (attempt state only), `src/app/api/attempts/route.ts` and `src/app/api/attempts/[id]/route.ts` (response bodies only), tests, this card, `docs/verification/T0127.md`.
+- **Do not touch:** the attempt schema and grading.
+- **Requirements:**
+  - The POST returns the saved attempt in the shape the list uses, and the client adds it to local state instead of refetching.
+  - Attempt deletion keeps its local filter and drops the refetch.
+  - Paper deletion removes that paper's attempts locally.
+  - The legacy claim (`:332`), which moves many rows, a 409 conflict, and the user's own Retry still refetch.
+  - In `GET /api/attempts`, the legacy count runs in parallel with the list query.
+- **Acceptance:** grading one answer makes no `GET /api/attempts` (network log). Results, the streak and activity update immediately.
+- **Verification:** `docs/verification/T0127.md`.
+
+### T0128 — Recent papers and counts come from the server
+
+- **Status:** PLANNED · **Branch:** `codex/t0128-recent-paging` · **Depends on:** T0127 (stacked).
+- **Finding:**
+  - `listPaperWorkspaces` pages by `order("id").limit(21)` (`paper-workspaces-store.ts:62`). The client then sorts each loaded page by `updatedAt` (`paper-library-sidebar.tsx:18`), and only Library and Results load more pages (`paper-upload.tsx:724`).
+  - With more than 20 papers, Continue learning and the sidebar show 20 arbitrary papers and can miss the most recent one.
+  - "Papers saved" is `papers.length` (`paper-upload.tsx:1577`).
+- **Allowed areas:**
+  - `src/lib/paper-workspaces-store.ts` (list and cursor)
+  - `src/lib/papers-store.ts` (cursor codec)
+  - `src/app/api/papers/route.ts`
+  - `src/components/use-paper-workspace.ts`, `src/components/paper-library-sidebar.tsx`, `src/components/continue-learning.tsx`, `src/components/paper-library.tsx`
+  - the profile count in `src/components/paper-upload.tsx`
+  - one new migration
+  - tests, this card, `docs/verification/T0128.md`
+- **Do not touch:** the attempts cap; folder placement; the paper detail route.
+- **Requirements:**
+  - The list orders by `(updated_at desc, id desc)` with a keyset cursor over both columns.
+  - Add a migration with the index `paper_workspaces(user_id, updated_at desc, id desc)`.
+  - The first response includes `totalPapers`, a count query run in parallel with the page, and the profile shows it.
+  - Client sorting by recency stays harmless but is no longer relied on.
+  - Old id-only cursors get a 400 that the client recovers from by reloading the first page.
+- **Acceptance:**
+  - A test with 25 papers, where the newest-updated has the highest id, still returns it first.
+  - Locally, after editing an old paper, Continue learning shows it first.
+- **Verification:** `docs/verification/T0128.md`.
+
+### T0129 — A paper's lesson figures are fetched from arXiv once
+
+- **Status:** PLANNED · **Branch:** `codex/t0129-stored-lesson-figures` · **Depends on:** T0128 (stacked).
+- **Finding:**
+  - Every new lesson re-downloads the paper's arXiv HTML (up to 10 MB) and each figure's image (`lesson-figure-fetch.ts`, `generation-cache-store.ts:75-78`), all through the shared arXiv gate.
+  - The gate spaces requests at least 3 s apart across all users (`arxiv_paper_ingestion.sql:30`), as arXiv's policy requires.
+  - The lesson has a 20 s figure budget (`FIGURE_BUDGET_MS`). As users generate lessons at the same time, they queue behind each other and lessons lose their figures.
+  - The in-memory HTML cache (`:15`) rarely survives between serverless invocations.
+- **Allowed areas:**
+  - `src/lib/lesson-figure-fetch.ts`, `src/lib/generation-cache-store.ts`
+  - a new server-only store module for stored figures
+  - one new migration: a figures table keyed by arXiv versioned id, with images in a private Storage bucket or a bytea column within the existing size caps
+  - tests, this card, `docs/verification/T0129.md`
+- **Do not touch:** the arXiv gate and its spacing; figure selection (`lesson-figures.ts`); lesson generation prompts.
+- **Requirements:**
+  - The first lesson for a versioned arXiv id stores the extracted figure list and each downloaded image, within the existing size caps.
+  - Later lessons for any section of that paper, for any user, read the stored copy and make no arXiv request.
+  - A figure that failed to download is retried on a later lesson, not stored as missing forever.
+  - Store writes never fail the lesson; on a store error, fall back to today's behaviour.
+  - The table is service-role only, like the other tables.
+- **Acceptance:** tests show that a second lesson for the same paper makes no download call. Locally, a second unit's lesson shows its figures with no arxiv.org request in the server log.
+- **Verification:** `docs/verification/T0129.md`.
+
+### T0130 — One retry budget per Gemini generation
+
+- **Status:** PLANNED · **Branch:** `codex/t0130-gemini-retry-budget` · **Depends on:** T0129 (stacked).
+- **Finding:**
+  - A 5xx is retried up to 3 times, each reserving one AI call, and the repair round can do the same again (`gemini.ts:137-145`, `:161-166`). That is up to 6 reserved 45 s calls against `maxDuration` 180 (`api/questions/route.ts:5`).
+  - `generation-deadline.ts:6-14` still says three calls.
+  - During a Gemini outage, a user can spend 6 of their daily allowance on a request that times out.
+- **Allowed areas:** `src/lib/gemini.ts` (attempt loop), `src/lib/generation-deadline.ts`, tests, this card, `docs/verification/T0130.md`.
+- **Do not touch:** the usage limits; prompts; the repair rules.
+- **Requirements:**
+  - One budget covers the first try and the repair round: at most 3 reserved calls per generation.
+  - No retry starts unless it can finish before the route's `maxDuration`, minus a margin.
+  - The client timeout in `generation-deadline.ts` is derived from the same exported constants, and its comment states the real count.
+- **Acceptance:** tests with a stubbed 5xx Gemini make at most 3 reservations and stop before the deadline.
+- **Verification:** `docs/verification/T0130.md`.
+
+### T0131 — Import polling stops and reads without writing
+
+- **Status:** PLANNED · **Branch:** `codex/t0131-ingestion-polling` · **Depends on:** T0130 (stacked).
+- **Finding:**
+  - `research-workspace.tsx:100-125` and `research-home.tsx:99` poll an import every 2 s, then every 5 s, with no time limit, including while the tab is hidden. They stop only when the job finishes, so a stuck job is polled forever.
+  - Once the job knows its paper version, each poll also runs the `addLibraryItem` write RPC plus 3 queries (`research/submission.ts:214-216`).
+- **Allowed areas:**
+  - `src/components/research/research-workspace.tsx`, `src/components/research/research-home.tsx`, `src/components/research/polling.ts`
+  - the ingestion status read in `src/lib/research/submission.ts`
+  - tests, this card, `docs/verification/T0131.md`
+- **Do not touch:** the ingestion pipeline, the sweep and the job state machine.
+- **Requirements:**
+  - Polling pauses while `document.visibilityState` is `hidden` and resumes, with an immediate poll, when the tab is visible again.
+  - Polling stops after 15 minutes and shows a "still importing" message with a Check again button.
+  - The library item is added once, when the version first becomes known (or idempotently at submission). The status GET performs no writes.
+- **Acceptance:**
+  - Tests cover the hidden-tab pause and the time limit.
+  - A status read issues no `add_library_item` call (unit test of the store).
+- **Verification:** `docs/verification/T0131.md`.
+
+### T0132 — Index the foreign keys on tables that grow
+
+- **Status:** PLANNED · **Branch:** `codex/t0132-growth-indexes` · **Depends on:** T0131 (stacked).
+- **Finding:** the Supabase performance advisor lists 18 foreign keys with no covering index. Today's tables are under 250 rows, so these four matter only as they grow, but they are the ones on query paths:
+  - `ingestion_jobs(paper_version_id)`: the active-job lookup
+  - `messages`: the conversation foreign key
+  - `library_items(paper_id)`
+  - `message_citations(paper_version_id)`
+- **Allowed areas:** one new migration, this card, `docs/verification/T0132.md`.
+- **Do not touch:** the six unused indexes the advisor names. They serve research search, which is still being built in Milestone 16; reconsider after Phase 2.
+- **Requirements:**
+  - Add covering indexes for those four foreign keys, matching each constraint's column order.
+  - Make the `ingestion_jobs` index partial: `WHERE status IN ('queued','running')`.
+- **Acceptance:** after the migration, the advisor no longer lists those four. Lint, typecheck, tests and build pass.
+- **Verification:** `docs/verification/T0132.md`.
+
 ## Future work — Not MVP
 
 Do not implement without new tickets: paper recommendations, Semantic Scholar search, OpenAlex integration, vector similarity search and paper-scoped RAG outside Milestone 16 tickets, cross-paper RAG (allowed only through Milestone 16 Phase 6 tickets, which are written after Phase 3 completes), user mastery graphs, adaptive curricula, spaced repetition (T0036's single delayed re-check is the only authorized exception), social features, collaborative annotation, mobile applications, autonomous agents, fine-tuning, or citation graph visualization.
