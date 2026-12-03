@@ -1296,7 +1296,7 @@ Requested by the owner on 2026-12-02 ("the font just doesn't feel right and it's
 ### T0134 — One type rule across the app
 
 - **Status:** VERIFY · **Branch:** `codex/t0134-type-system` · **Depends on:** T0133 (stacked).
-- **Allowed areas:** `src/app/fonts/`, the layouts and pages that import a font (`dashboard/layout.tsx`, `login/page.tsx`, `page.tsx`, the root layout's comment), `font-family`, `font-size`, `font-weight` and `letter-spacing` declarations in `src/app/*.css` and `src/components/**/*.module.css`, `tests/first-load.test.mts`, this card, `docs/verification/T0134.md`.
+- **Allowed areas:** `src/app/fonts/`, the layouts and pages that import a font (`dashboard/layout.tsx`, `login/page.tsx`, `page.tsx`, the root layout's comment), a `data-unit` flag on the paper heading in `paper-upload.tsx`, `font-family`, `font-size`, `font-weight` and `letter-spacing` declarations in `src/app/*.css` and `src/components/**/*.module.css`, `tests/first-load.test.mts`, this card, `docs/verification/T0134.md`.
 - **Requirements:**
   - Geist sets everything the app says: interface, page and section titles, headings, questions and numbers (`--font-display`, tabular figures for counts).
   - Newsreader sets only the paper's own words: its title, passages and quotes (`--font-reading`).
