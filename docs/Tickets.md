@@ -1291,7 +1291,7 @@ Several of these tickets touch `src/components/paper-upload.tsx`. Their branches
 | Ticket | Title | Status |
 | --- | --- | --- |
 | T0123 | Answers up to 20,000 characters can be graded | VERIFY |
-| T0124 | One Supabase Auth check per API request | PLANNED |
+| T0124 | One Supabase Auth check per API request | VERIFY |
 | T0125 | Paper reads load only the columns they use | PLANNED |
 | T0126 | One request for a course's lesson previews | PLANNED |
 | T0127 | A saved answer no longer reloads every attempt | PLANNED |
@@ -1326,7 +1326,7 @@ Several of these tickets touch `src/components/paper-upload.tsx`. Their branches
 
 ### T0124 — One Supabase Auth check per API request
 
-- **Status:** PLANNED · **Branch:** `codex/t0124-local-jwt-auth` · **Depends on:** T0123 (stacked); the owner's JWT signing-key migration.
+- **Status:** VERIFY · **Branch:** `codex/t0124-local-jwt-auth` · **Depends on:** T0123 (stacked); the owner's JWT signing-key migration.
 - **Finding:**
   - Every API call runs `getClaims()` in `src/proxy.ts:31`, then `getUser()` in `src/lib/required-auth.ts:33`. `getUser` is always a network request to Supabase Auth, and `getClaims` is one too until the project uses asymmetric signing keys.
   - A cold dashboard load makes about 10 API calls, so 10–20 Auth round-trips.

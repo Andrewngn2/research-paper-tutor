@@ -1,4 +1,4 @@
-import { requireApiUser } from "../../../../lib/required-auth";
+import { requireApiUser, requireVerifiedApiUser } from "../../../../lib/required-auth";
 import { readWorkspaceJson, workspaceJson } from "../../../../lib/paper-workspaces-http";
 import { deleteFolder, folderErrorResponse, updateFolder } from "../../../../lib/paper-folders-store";
 
@@ -17,7 +17,7 @@ export async function PATCH(request: Request, context: Context): Promise<Respons
 }
 
 export async function DELETE(_request: Request, context: Context): Promise<Response> {
-  const auth = await requireApiUser();
+  const auth = await requireVerifiedApiUser();
   if ("response" in auth) return auth.response;
   try {
     const { folderId } = await context.params;

@@ -5,7 +5,7 @@ import { isSameOriginRequest } from "../../../lib/claim-origin";
 import { SaveAttemptRequestSchema } from "../../../lib/attempts";
 import { splitStoredAttemptGrade } from "../../../lib/grade-challenge";
 import { createSupabaseAdminClient } from "../../../lib/supabase-admin";
-import { requireApiUser } from "../../../lib/required-auth";
+import { requireApiUser, requireVerifiedApiUser } from "../../../lib/required-auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -88,7 +88,7 @@ export async function POST(request: Request): Promise<NextResponse> {
 }
 
 export async function DELETE(request: Request): Promise<NextResponse> {
-  const identity = await requireApiUser();
+  const identity = await requireVerifiedApiUser();
   if ("response" in identity) return identity.response;
   if (!isSameOriginRequest(request.headers.get("origin"), request.url, request.headers.get("host"))) {
     return NextResponse.json({ code: "DELETE_ORIGIN_REQUIRED", error: "Open the dashboard and try deleting again." }, { status: 403, headers: { "Cache-Control": "private, no-store" } });

@@ -1,6 +1,6 @@
 import { isSameOriginRequest } from "../../../../lib/claim-origin";
 import { deleteOwnedPaper } from "../../../../lib/paper-deletion";
-import { requireApiUser } from "../../../../lib/required-auth";
+import { requireApiUser, requireVerifiedApiUser } from "../../../../lib/required-auth";
 import { loadOwnedPaper } from "../../../../lib/paper-workspaces-store";
 import { workspaceErrorResponse, workspaceJson } from "../../../../lib/paper-workspaces-http";
 import { createSupabaseAdminClient } from "../../../../lib/supabase-admin";
@@ -17,7 +17,7 @@ export async function GET(_request: Request, context: { params: Promise<{ paperI
 
 /** T0079: permanently deletes one of the account's saved papers with its generated material, attempts and stored PDF. */
 export async function DELETE(request: Request, context: { params: Promise<{ paperId: string }> }): Promise<Response> {
-  const auth = await requireApiUser();
+  const auth = await requireVerifiedApiUser();
   if ("response" in auth) return auth.response;
   if (!isSameOriginRequest(request.headers.get("origin"), request.url, request.headers.get("host"))) {
     return workspaceJson({ code: "DELETE_ORIGIN_REQUIRED", error: "Open the paper in the dashboard and try deleting again." }, 403);

@@ -31,10 +31,12 @@ export default function AuthNav({ variant = "link" }: { variant?: "link" | "menu
       if (!supabase || !active) return;
       const refresh = async () => {
         try {
-          const { data, error: authError } = await supabase.auth.getUser();
+          // Verified locally against the project's signing keys, so a page load or token refresh sends no Auth request (T0124).
+          const { data, error: authError } = await supabase.auth.getClaims();
+          const claims = authError ? null : (data?.claims ?? null);
           if (active) {
-            setEmail(authError ? null : (data.user?.email ?? null));
-            if ((authError || !data.user) && window.location.pathname.startsWith("/dashboard")) router.replace("/login?next=%2Fdashboard");
+            setEmail(claims?.email || null);
+            if (!claims && window.location.pathname.startsWith("/dashboard")) router.replace("/login?next=%2Fdashboard");
           }
         } catch {
           if (active) {
