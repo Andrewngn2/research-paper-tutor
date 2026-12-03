@@ -19,7 +19,7 @@ import {
   type ApiError, type IngestionJobRef, type IngestionStatus, type IngestionStep, type LibraryPageResponse, type PaperSubmission,
   type PaperVersionDetail, type PaperVersionSummary,
 } from "./contracts.ts";
-import { addLibraryItem, listLibrary, paperVersionSummaryFromRow, requirePaperScope, upsertPaper } from "./papers-store.ts";
+import { addLibraryItem, hasLibraryItem, listLibrary, paperVersionSummaryFromRow, requirePaperScope, upsertPaper } from "./papers-store.ts";
 
 /** The submit body is `{"input": "<≤500 characters>"}`. */
 export const MAX_SUBMIT_BODY_BYTES = 2048;
@@ -203,8 +203,9 @@ export type IngestionStatusResult = RouteResult<IngestionStatus> & { job: Ingest
 
 /**
  * `GET /api/research/ingestions/{id}`: 404 unless the caller is attached to the job. Once the job knows its version,
- * the version is (idempotently) added to the caller's library, so an account that attached while another account's
- * job was resolving still gets its library item.
+ * the caller's library is checked with a read, and the item added only when missing: the resolve step adds it for
+ * every requester, so this covers only an account that attached after resolve listed them. A poll therefore writes
+ * at most once per account, not on every poll (T0131).
  */
 export async function getIngestionStatus(client: SupabaseClient, userId: string, jobId: string): Promise<IngestionStatusResult> {
   const job = UuidSchema.safeParse(jobId).success ? await getIngestionJobForUser(client, userId, jobId) : null;
@@ -212,8 +213,8 @@ export async function getIngestionStatus(client: SupabaseClient, userId: string,
   let readable = false;
   let askable = false;
   if (job.paperVersionId) {
-    await addLibraryItem(client, userId, job.paperVersionId);
-    const { summary } = await loadVersion(client, job.paperVersionId);
+    const [inLibrary, { summary }] = await Promise.all([hasLibraryItem(client, userId, job.paperVersionId), loadVersion(client, job.paperVersionId)]);
+    if (!inLibrary) await addLibraryItem(client, userId, job.paperVersionId);
     readable = summary.readable;
     askable = summary.askable;
   }

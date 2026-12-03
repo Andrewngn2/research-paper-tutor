@@ -422,3 +422,23 @@ test("the library lists the caller's versions newest first with a validated curs
   assert.deepEqual(Object.keys(page.body.items[0]).sort(), ["addedAt", "lastOpenedAt", "paperVersion"]);
   await rejectsWith(getLibraryPage(db.client, userA, "not a cursor!"), "INVALID_CURSOR", 400);
 });
+
+test("a status poll reads the library instead of writing it, and adds a missing item once (T0131)", async () => {
+  const { db, run, submit } = world();
+  const submitted = await submit(userA, "2401.12345v2");
+  const jobId = submitted.runJobId ?? "";
+  await run(jobId);
+  const libraryWrites = () => db.requests.filter((request) => request.method === "POST" && request.path === "rpc/add_library_item").length;
+  const before = libraryWrites();
+
+  await getIngestionStatus(db.client, userA, jobId);
+  await getIngestionStatus(db.client, userA, jobId);
+  assert.equal(libraryWrites(), before, "the resolve step already added the item, so polls only read it");
+
+  // An account that attached after resolve listed the job's requesters has no item yet: the next poll adds it, once.
+  db.tables.library_items = db.tables.library_items.filter((item) => item["user_id"] !== userA);
+  await getIngestionStatus(db.client, userA, jobId);
+  await getIngestionStatus(db.client, userA, jobId);
+  assert.equal(libraryWrites(), before + 1);
+  assert.equal(db.tables.library_items.filter((item) => item["user_id"] === userA).length, 1);
+});

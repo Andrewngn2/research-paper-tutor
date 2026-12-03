@@ -35,6 +35,38 @@ export function wait(ms: number, signal: AbortSignal): Promise<void> {
 
 export const REAL_CLOCK: PollClock = { now: () => Date.now(), sleep: wait };
 
+/** How long an import's status is polled before the page asks the learner to check again (T0131). */
+export const INGESTION_POLL_LIMIT_MS = 15 * 60_000;
+
+/** Whether the page is hidden, and a wait for it to be shown again (T0131): a hidden tab makes no polls. */
+export type PollVisibility = { hidden(): boolean; whenVisible(signal: AbortSignal): Promise<void> };
+
+/** The browser tab's visibility. */
+export const DOCUMENT_VISIBILITY: PollVisibility = {
+  hidden: () => typeof document !== "undefined" && document.visibilityState === "hidden",
+  whenVisible: (signal) => new Promise((resolve, reject) => {
+    if (signal.aborted) {
+      reject(abortError());
+      return;
+    }
+    function onChange() {
+      if (document.visibilityState === "hidden") return;
+      cleanup();
+      resolve();
+    }
+    function onAbort() {
+      cleanup();
+      reject(abortError());
+    }
+    function cleanup() {
+      document.removeEventListener("visibilitychange", onChange);
+      signal.removeEventListener("abort", onAbort);
+    }
+    document.addEventListener("visibilitychange", onChange);
+    signal.addEventListener("abort", onAbort, { once: true });
+  }),
+};
+
 export type PollOptions<T> = {
   poll: (signal: AbortSignal) => Promise<T>;
   /** Stop with this value. */
@@ -50,6 +82,8 @@ export type PollOptions<T> = {
   /** Give up after this long; the result is then `null`. */
   limitMs?: number;
   clock?: PollClock;
+  /** When given, no poll runs while the page is hidden; the next one runs as soon as it is shown again. */
+  visibility?: PollVisibility;
 };
 
 /**
@@ -65,6 +99,7 @@ export async function pollUntil<T>(options: PollOptions<T>): Promise<T | null> {
     if (!first || !options.immediate) await clock.sleep(pollDelayMs(clock.now() - started, lastFailed), options.signal);
     first = false;
     if (options.signal.aborted) throw abortError();
+    if (options.visibility?.hidden()) await options.visibility.whenVisible(options.signal);
     let value: T;
     try {
       value = await options.poll(options.signal);

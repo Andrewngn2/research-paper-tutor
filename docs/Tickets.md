@@ -1298,7 +1298,7 @@ Several of these tickets touch `src/components/paper-upload.tsx`. Their branches
 | T0128 | Recent papers and counts come from the server | VERIFY |
 | T0129 | A paper's lesson figures are fetched from arXiv once | VERIFY |
 | T0130 | One retry budget per Gemini generation | VERIFY |
-| T0131 | Import polling stops and reads without writing | PLANNED |
+| T0131 | Import polling stops and reads without writing | VERIFY |
 | T0132 | Index the foreign keys on tables that grow | PLANNED |
 
 ### T0123 — Answers up to 20,000 characters can be graded
@@ -1477,7 +1477,7 @@ Several of these tickets touch `src/components/paper-upload.tsx`. Their branches
 
 ### T0131 — Import polling stops and reads without writing
 
-- **Status:** PLANNED · **Branch:** `codex/t0131-ingestion-polling` · **Depends on:** T0130 (stacked).
+- **Status:** VERIFY · **Branch:** `codex/t0131-ingestion-polling` · **Depends on:** T0130 (stacked).
 - **Finding:**
   - `research-workspace.tsx:100-125` and `research-home.tsx:99` poll an import every 2 s, then every 5 s, with no time limit, including while the tab is hidden. They stop only when the job finishes, so a stuck job is polled forever.
   - Once the job knows its paper version, each poll also runs the `addLibraryItem` write RPC plus 3 queries (`research/submission.ts:214-216`).

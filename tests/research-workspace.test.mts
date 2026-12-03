@@ -402,6 +402,36 @@ describe("polling loop", () => {
   });
 });
 
+describe("import polling limits (T0131)", () => {
+  it("pauses while the tab is hidden and polls at once when it is visible again", async () => {
+    const clock = fakeClock();
+    let hidden = false;
+    let polls = 0;
+    const events: string[] = [];
+    const visibility = {
+      hidden: () => hidden,
+      whenVisible: async () => { events.push("waited-for-visible"); clock.sleep(60_000, new AbortController().signal); hidden = false; },
+    };
+    const result = await pollUntil({
+      poll: async () => { polls += 1; events.push(`poll ${polls}`); if (polls === 2) hidden = true; return polls; },
+      isDone: (value) => value === 4, signal: new AbortController().signal, clock, visibility, immediate: true,
+    });
+    assert.equal(result, 4);
+    assert.deepEqual(events, ["poll 1", "poll 2", "waited-for-visible", "poll 3", "poll 4"], "no poll runs while hidden");
+  });
+
+  it("the import polls stop after 15 minutes", async () => {
+    const { INGESTION_POLL_LIMIT_MS } = await import("../src/components/research/polling.ts");
+    assert.equal(INGESTION_POLL_LIMIT_MS, 15 * 60_000);
+    const clock = fakeClock();
+    let polls = 0;
+    const result = await pollUntil({ poll: async () => ++polls, isDone: () => false, limitMs: INGESTION_POLL_LIMIT_MS, signal: new AbortController().signal, clock });
+    assert.equal(result, null);
+    assert.ok(clock.now() >= INGESTION_POLL_LIMIT_MS && clock.now() < INGESTION_POLL_LIMIT_MS + 10_000);
+    assert.ok(polls < 200, `${polls} polls in 15 minutes`);
+  });
+});
+
 describe("research API client", () => {
   const realFetch = globalThis.fetch;
   afterEach(() => { globalThis.fetch = realFetch; });
