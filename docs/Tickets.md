@@ -1293,7 +1293,7 @@ Several of these tickets touch `src/components/paper-upload.tsx`. Their branches
 | T0123 | Answers up to 20,000 characters can be graded | VERIFY |
 | T0124 | One Supabase Auth check per API request | VERIFY |
 | T0125 | Paper reads load only the columns they use | VERIFY |
-| T0126 | One request for a course's lesson previews | PLANNED |
+| T0126 | One request for a course's lesson previews | VERIFY |
 | T0127 | A saved answer no longer reloads every attempt | PLANNED |
 | T0128 | Recent papers and counts come from the server | PLANNED |
 | T0129 | A paper's lesson figures are fetched from arXiv once | PLANNED |
@@ -1376,7 +1376,7 @@ Several of these tickets touch `src/components/paper-upload.tsx`. Their branches
 
 ### T0126 — One request for a course's lesson previews
 
-- **Status:** PLANNED · **Branch:** `codex/t0126-batch-lesson-previews` · **Depends on:** T0125 (stacked).
+- **Status:** VERIFY · **Branch:** `codex/t0126-batch-lesson-previews` · **Depends on:** T0125 (stacked).
 - **Finding:** `course-page.tsx:67-81` sends one `/api/guides?artifactId=` per unit, all at once. `paper-summary.tsx:33-36` does the same, 4 at a time. Each request repeats the auth check, a paper read and a full-content artifact query. A 25-unit course makes about 25 requests.
 - **Allowed areas:**
   - `src/lib/generation-cache-http.ts`, `src/lib/generation-cache-store.ts`

@@ -1,7 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { createSupabaseAdminClient } from "./supabase-admin";
-import { loadOwnedPaperForLesson, loadOwnedPaperSection } from "./paper-workspaces-store";
+import { loadOwnedPaperForLesson, loadOwnedPaperRecord, loadOwnedPaperSection } from "./paper-workspaces-store";
 import { generateSectionGuide, generateSectionQuestions, getGeminiModelId, type GuideFigureInput } from "./gemini";
 import { createArxivDownloader } from "./ingestion/arxiv-fetch";
 import { withArxivRequestLease } from "./arxiv-request-gate";
@@ -9,7 +9,7 @@ import { collectLessonFigures } from "./lesson-figure-fetch";
 import type { FigureSectionMember } from "./lesson-figures";
 import {
   GenerationArtifactSchema, GenerationCacheError, persistGeneratedContent, runCachedGeneration, unsuitableSectionReason,
-  type GeneratedContent, type GenerationArtifact, type GenerationClaim, type GenerationHistory,
+  type GeneratedContent, type GenerationArtifact, type GenerationClaim, type GenerationHistory, type GuideArtifact,
   type GenerationKind, type GenerationRequest,
 } from "./generation-cache";
 import { GENERATION_VERSIONS, generationFingerprint, readGenerationRecovery, signGenerationRecovery } from "./generation-cache-identity";
@@ -39,6 +39,16 @@ async function complete(userId: string, artifactId: string, leaseToken: string, 
   });
   if (error) throw storageError();
   return artifactFromRow(data);
+}
+
+/** Saved, ready guides of one owned paper by id, in one query (T0126). Ids that are not this user's guides are left out. */
+export async function getSavedGuides(userId: string, paperId: string, ids: readonly string[]): Promise<GuideArtifact[]> {
+  await loadOwnedPaperRecord(userId, paperId);
+  const { data, error } = await createSupabaseAdminClient().from("paper_generation_versions")
+    .select(ARTIFACT_COLUMNS).eq("user_id", userId).eq("paper_id", paperId)
+    .eq("kind", "guide").eq("status", "ready").in("id", [...ids]);
+  if (error) throw storageError();
+  return (data ?? []).map(artifactFromRow).filter((artifact): artifact is GuideArtifact => artifact.kind === "guide");
 }
 
 export async function getSavedGenerationHistory(

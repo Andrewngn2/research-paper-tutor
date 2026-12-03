@@ -683,13 +683,14 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
           fetch(`/api/guides?${query}`, { cache: "no-store" }).then(readApiResponse).then((result) => GenerationHistorySchema.parse(result)),
           fetch(`/api/questions?${query}`, { cache: "no-store" }).then(readApiResponse).then((result) => GenerationHistorySchema.parse(result)),
         ]);
-        let all = [...guides.artifacts, ...questions.artifacts];
-        const missing = [sectionProgress.guideId, sectionProgress.questionSetId].filter((value): value is string => Boolean(value && !all.some(({ id }) => id === value)));
-        for (const artifactId of missing) {
+        const listed = [...guides.artifacts, ...questions.artifacts];
+        const missing = [sectionProgress.guideId, sectionProgress.questionSetId].filter((value): value is string => Boolean(value && !listed.some(({ id }) => id === value)));
+        // The selected guide and question set, when older than the listed 50, are fetched together (T0126).
+        const older = await Promise.all(missing.map(async (artifactId) => {
           const path = artifactId === sectionProgress.guideId ? "guides" : "questions";
-          const history = GenerationHistorySchema.parse(await readApiResponse(await fetch(`/api/${path}?${query}&artifactId=${artifactId}`, { cache: "no-store" })));
-          all = [...all, ...history.artifacts];
-        }
+          return GenerationHistorySchema.parse(await readApiResponse(await fetch(`/api/${path}?${query}&artifactId=${artifactId}`, { cache: "no-store" }))).artifacts;
+        }));
+        const all = [...listed, ...older.flat()];
         if (cancelled) return;
         setArtifacts(all);
         setOlderGuides(guides.nextBeforeVersion);
