@@ -5,7 +5,7 @@ import { generatePaperOrientation } from "../../../lib/gemini";
 import { toPublicOrientationError } from "../../../lib/gemini-errors";
 import { PaperOrientationRequestSchema, selectOrientationSource, type SavedPaperOrientation } from "../../../lib/paper-orientation";
 import { WorkspaceError } from "../../../lib/paper-workspaces-http";
-import { loadOwnedPaper } from "../../../lib/paper-workspaces-store";
+import { loadOwnedLearningPaper } from "../../../lib/paper-workspaces-store";
 import { requireApiUser } from "../../../lib/required-auth";
 
 export const runtime = "nodejs";
@@ -41,7 +41,7 @@ export async function POST(request: Request): Promise<NextResponse> {
   const { paperId, regenerate } = parsed.data;
 
   try {
-    const paper = await loadOwnedPaper(identity.userId, paperId);
+    const paper = await loadOwnedLearningPaper(identity.userId, paperId);
     if (!regenerate && paper.progress.orientation) {
       return NextResponse.json({ orientation: paper.progress.orientation }, { headers: NO_STORE });
     }

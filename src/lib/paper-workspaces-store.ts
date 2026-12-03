@@ -7,48 +7,28 @@ import { SelectedSectionSchema, type SelectedSection } from "./questions";
 import {
   CreatePaperWorkspaceSchema, MAX_ORIGINAL_PDF_BYTES, PAPER_PDF_BUCKET, PaperIdSchema,
   PaperSummarySchema, PaperWorkspaceSchema, SaveWorkspaceProgressSchema,
-  initialWorkspaceProgress, progressMatchesPaper, type PaperWorkspace, type WorkspaceProgress,
+  initialWorkspaceProgress, progressMatchesPaper, type PaperSummary, type PaperWorkspace, type WorkspaceProgress,
 } from "./paper-workspaces";
 import { keepServerChallengedGrades, courseFromListColumn, sameProgressIgnoringSummary, withCourseSummary } from "./course";
 import { preserveServerChallenges } from "./synthesis-challenge";
 import { WorkspaceError } from "./paper-workspaces-http";
 import { originalPdfPath as pdfPath } from "./paper-deletion";
-import { withPlainSectionTitles, withoutImagePlaceholders, withoutTrailingCellLines } from "./paper-display";
+import { LEARNING_COLUMNS, RECORD_COLUMNS, WORKSPACE_COLUMNS, learningPaperFromRow, recordFromRow, recordRow, workspaceFromRow, type LearningPaper } from "./paper-workspace-rows";
 import { resolveLearningSection } from "./section-outline";
 import { lessonMembers, lessonVersionedId, type FigureSectionMember } from "./lesson-figures";
 import { SynthesisRecheckSchema } from "./synthesis";
 import { preserveClosedRecheck, summarizeRecheck } from "./synthesis-recheck";
 
-const SUMMARY_COLUMNS = "id,filename,pdf_path,created_at,updated_at,revision";
-const WORKSPACE_COLUMNS = `${SUMMARY_COLUMNS},extracted_text,sections,progress,paper_metadata`;
-const summaryRow = z.object({
-  id: PaperIdSchema, filename: z.string(), pdf_path: z.string().nullable(),
-  created_at: z.string(), updated_at: z.string(), revision: z.number(),
-});
 /** The list reads only the two synthesis fields the re-check summary needs, not the whole progress JSON. */
-const LIST_COLUMNS = `${SUMMARY_COLUMNS},synthesis_completed_at:progress->synthesis->>completedAt,synthesis_recheck:progress->synthesis->recheck,course_summary:progress->courseSummary`;
-const listRow = summaryRow.extend({ synthesis_completed_at: z.string().nullable().optional(), synthesis_recheck: z.unknown().optional(), course_summary: z.unknown().optional() });
-const workspaceRow = summaryRow.extend({ extracted_text: z.string(), sections: z.unknown(), progress: z.unknown(), paper_metadata: z.unknown() });
-
-function summaryFromRow(value: unknown) {
-  const row = summaryRow.parse(value);
-  return PaperSummarySchema.parse({ id: row.id, filename: row.filename, hasPdf: row.pdf_path !== null, createdAt: row.created_at, updatedAt: row.updated_at, revision: row.revision });
-}
+const LIST_COLUMNS = `${RECORD_COLUMNS},synthesis_completed_at:progress->synthesis->>completedAt,synthesis_recheck:progress->synthesis->recheck,course_summary:progress->courseSummary`;
+const listRow = recordRow.extend({ synthesis_completed_at: z.string().nullable().optional(), synthesis_recheck: z.unknown().optional(), course_summary: z.unknown().optional() });
 
 function listSummaryFromRow(value: unknown, now: Date) {
   const row = listRow.parse(value);
   const recheck = row.synthesis_recheck == null ? undefined : SynthesisRecheckSchema.safeParse(row.synthesis_recheck).data;
   const summary = summarizeRecheck(row.synthesis_completed_at, recheck, now);
   const course = courseFromListColumn(row.course_summary);
-  return PaperSummarySchema.parse({ ...summaryFromRow(row), ...(summary ? { recheck: summary } : {}), ...(course ? { course } : {}) });
-}
-
-function workspaceFromRow(value: unknown): PaperWorkspace {
-  const row = workspaceRow.parse(value);
-  const workspace = PaperWorkspaceSchema.parse({ ...summaryFromRow(row), text: row.extracted_text, sections: row.sections, progress: row.progress, metadata: row.paper_metadata ?? undefined });
-  // Older imports stored LaTeX in section titles; show them as plain symbols (F106). Ids are unchanged. Older arXiv
-  // imports also kept "Refer to caption" image placeholders as text; drop those lines everywhere the paper is used (F141).
-  return { ...workspace, sections: withoutTrailingCellLines(withoutImagePlaceholders(withPlainSectionTitles(workspace.sections))) };
+  return PaperSummarySchema.parse({ ...recordFromRow(row), ...(summary ? { recheck: summary } : {}), ...(course ? { course } : {}) });
 }
 
 export function assertPaperId(value: string): string {
@@ -69,15 +49,30 @@ export async function listPaperWorkspaces(userId: string, cursor: string | null)
   return { userId, papers, nextCursor: rows.length > 20 ? papers[papers.length - 1].id : null };
 }
 
-export async function loadOwnedPaper(userId: string, paperId: string): Promise<PaperWorkspace> {
+async function loadOwnedRow(userId: string, paperId: string, columns: string): Promise<unknown> {
   assertPaperId(paperId);
-  const { data, error } = await createSupabaseAdminClient().from("paper_workspaces").select(WORKSPACE_COLUMNS).eq("user_id", userId).eq("id", paperId).maybeSingle();
+  const { data, error } = await createSupabaseAdminClient().from("paper_workspaces").select(columns).eq("user_id", userId).eq("id", paperId).maybeSingle();
   if (error) throw error;
   if (!data) throw new WorkspaceError("PAPER_NOT_FOUND", "This saved paper could not be found.", 404);
-  return workspaceFromRow(data);
+  return data;
 }
 
-function resolveOwnedSection(paper: PaperWorkspace, sectionId: string): SelectedSection {
+/** The whole saved paper, extracted text included. Only the paper view needs the text (T0125). */
+export async function loadOwnedPaper(userId: string, paperId: string): Promise<PaperWorkspace> {
+  return workspaceFromRow(await loadOwnedRow(userId, paperId, WORKSPACE_COLUMNS));
+}
+
+/** The saved paper without its extracted text: sections, progress, metadata and revision. */
+export async function loadOwnedLearningPaper(userId: string, paperId: string): Promise<LearningPaper> {
+  return learningPaperFromRow(await loadOwnedRow(userId, paperId, LEARNING_COLUMNS));
+}
+
+/** Ownership, revision and PDF state only. */
+export async function loadOwnedPaperRecord(userId: string, paperId: string): Promise<PaperSummary> {
+  return recordFromRow(await loadOwnedRow(userId, paperId, RECORD_COLUMNS));
+}
+
+function resolveOwnedSection(paper: LearningPaper, sectionId: string): SelectedSection {
   // Merged outline sections are derived from the saved sections, so they need no stored copy.
   const section = resolveLearningSection(paper.sections, sectionId);
   if (!section) throw new WorkspaceError("SECTION_NOT_FOUND", "This section is not part of the saved paper.", 404);
@@ -87,12 +82,12 @@ function resolveOwnedSection(paper: PaperWorkspace, sectionId: string): Selected
 }
 
 export async function loadOwnedPaperSection(userId: string, paperId: string, sectionId: string): Promise<SelectedSection> {
-  return resolveOwnedSection(await loadOwnedPaper(userId, paperId), sectionId);
+  return resolveOwnedSection(await loadOwnedLearningPaper(userId, paperId), sectionId);
 }
 
 /** A section with what its lesson needs to find figures: the arXiv HTML version id, if any, and the saved sections it spans. */
 export async function loadOwnedPaperForLesson(userId: string, paperId: string, sectionId: string): Promise<{ section: SelectedSection; versionedId: string | null; members: FigureSectionMember[] }> {
-  const paper = await loadOwnedPaper(userId, paperId);
+  const paper = await loadOwnedLearningPaper(userId, paperId);
   const section = resolveOwnedSection(paper, sectionId);
   return { section, versionedId: lessonVersionedId(paper.metadata), members: lessonMembers(paper.sections, sectionId) };
 }
@@ -119,7 +114,7 @@ export async function createPaperWorkspace(userId: string, input: unknown, impor
 export async function saveWorkspaceProgress(userId: string, paperId: string, input: unknown) {
   const parsed = SaveWorkspaceProgressSchema.safeParse(input);
   if (!parsed.success) throw new WorkspaceError("INVALID_PROGRESS", "The reading progress could not be saved. Keep this tab open and retry.", 400);
-  const paper = await loadOwnedPaper(userId, paperId);
+  const paper = await loadOwnedLearningPaper(userId, paperId);
   const { expectedRevision } = parsed.data;
   // A finished or dismissed re-check (T0036) survives any save, so each paper gets at most one.
   const synthesis = preserveClosedRecheck(paper.progress.synthesis, parsed.data.progress.synthesis);
@@ -161,7 +156,7 @@ export async function saveWorkspaceProgress(userId: string, paperId: string, inp
       const saved = z.object({ revision: z.number().int().nonnegative(), updated_at: z.string().datetime({ offset: true }) }).parse(data);
       return { revision: saved.revision, updatedAt: saved.updated_at };
     }
-    current = await loadOwnedPaper(userId, paperId);
+    current = await loadOwnedLearningPaper(userId, paperId);
   }
   throw conflict();
 }
@@ -174,7 +169,7 @@ function withServerOwnedProgress(stored: WorkspaceProgress, incoming: WorkspaceP
 }
 
 export async function prepareOriginalPdfUpload(userId: string, paperId: string, input: unknown) {
-  await loadOwnedPaper(userId, paperId);
+  await loadOwnedPaperRecord(userId, paperId);
   const parsed = z.object({ filename: z.string().min(1).max(255), size: z.number().int().positive().max(MAX_ORIGINAL_PDF_BYTES) }).strict().safeParse(input);
   if (!parsed.success) throw new WorkspaceError("INVALID_PDF", "Choose an original PDF no larger than 20 MiB.", 400);
   const path = pdfPath(userId, paperId);
@@ -185,7 +180,7 @@ export async function prepareOriginalPdfUpload(userId: string, paperId: string, 
 }
 
 export async function completeOriginalPdfUpload(userId: string, paperId: string, input: unknown) {
-  await loadOwnedPaper(userId, paperId);
+  await loadOwnedPaperRecord(userId, paperId);
   const path = pdfPath(userId, paperId);
   const parsed = z.object({ path: z.literal(path) }).strict().safeParse(input);
   if (!parsed.success) throw new WorkspaceError("INVALID_PDF", "This PDF upload does not belong to the saved paper.", 400);
@@ -208,7 +203,7 @@ export async function completeOriginalPdfUpload(userId: string, paperId: string,
 }
 
 export async function originalPdfDownloadUrl(userId: string, paperId: string): Promise<string> {
-  const paper = await loadOwnedPaper(userId, paperId);
+  const paper = await loadOwnedPaperRecord(userId, paperId);
   if (!paper.hasPdf) throw new WorkspaceError("PDF_NOT_SAVED", "The original PDF was not saved. Choose it again to view its pages.", 404);
   const { data, error } = await createSupabaseAdminClient().storage.from(PAPER_PDF_BUCKET).createSignedUrl(pdfPath(userId, paperId), 60);
   if (error) throw error;

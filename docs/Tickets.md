@@ -1292,7 +1292,7 @@ Several of these tickets touch `src/components/paper-upload.tsx`. Their branches
 | --- | --- | --- |
 | T0123 | Answers up to 20,000 characters can be graded | VERIFY |
 | T0124 | One Supabase Auth check per API request | VERIFY |
-| T0125 | Paper reads load only the columns they use | PLANNED |
+| T0125 | Paper reads load only the columns they use | VERIFY |
 | T0126 | One request for a course's lesson previews | PLANNED |
 | T0127 | A saved answer no longer reloads every attempt | PLANNED |
 | T0128 | Recent papers and counts come from the server | PLANNED |
@@ -1351,7 +1351,7 @@ Several of these tickets touch `src/components/paper-upload.tsx`. Their branches
 
 ### T0125 — Paper reads load only the columns they use
 
-- **Status:** PLANNED · **Branch:** `codex/t0125-narrow-paper-reads` · **Depends on:** T0124 (stacked).
+- **Status:** VERIFY · **Branch:** `codex/t0125-narrow-paper-reads` · **Depends on:** T0124 (stacked).
 - **Finding:** `loadOwnedPaper` selects `extracted_text` (up to 1M characters) plus `sections`, which repeats the same text (`paper-workspaces-store.ts:23,74`). It runs on:
   - every autosave (`saveWorkspaceProgress`, `:122` and `:164`)
   - every `GET /api/guides` and `GET /api/questions`
