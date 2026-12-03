@@ -1296,7 +1296,7 @@ Several of these tickets touch `src/components/paper-upload.tsx`. Their branches
 | T0126 | One request for a course's lesson previews | VERIFY |
 | T0127 | A saved answer no longer reloads every attempt | VERIFY |
 | T0128 | Recent papers and counts come from the server | VERIFY |
-| T0129 | A paper's lesson figures are fetched from arXiv once | PLANNED |
+| T0129 | A paper's lesson figures are fetched from arXiv once | VERIFY |
 | T0130 | One retry budget per Gemini generation | PLANNED |
 | T0131 | Import polling stops and reads without writing | PLANNED |
 | T0132 | Index the foreign keys on tables that grow | PLANNED |
@@ -1438,7 +1438,7 @@ Several of these tickets touch `src/components/paper-upload.tsx`. Their branches
 
 ### T0129 — A paper's lesson figures are fetched from arXiv once
 
-- **Status:** PLANNED · **Branch:** `codex/t0129-stored-lesson-figures` · **Depends on:** T0128 (stacked).
+- **Status:** VERIFY · **Branch:** `codex/t0129-stored-lesson-figures` · **Depends on:** T0128 (stacked).
 - **Finding:**
   - Every new lesson re-downloads the paper's arXiv HTML (up to 10 MB) and each figure's image (`lesson-figure-fetch.ts`, `generation-cache-store.ts:75-78`), all through the shared arXiv gate.
   - The gate spaces requests at least 3 s apart across all users (`arxiv_paper_ingestion.sql:30`), as arXiv's policy requires.

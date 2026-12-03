@@ -6,6 +6,7 @@ import { generateSectionGuide, generateSectionQuestions, getGeminiModelId, type 
 import { createArxivDownloader } from "./ingestion/arxiv-fetch";
 import { withArxivRequestLease } from "./arxiv-request-gate";
 import { collectLessonFigures } from "./lesson-figure-fetch";
+import { createLessonFigureStore } from "./lesson-figure-store";
 import type { FigureSectionMember } from "./lesson-figures";
 import {
   GenerationArtifactSchema, GenerationCacheError, persistGeneratedContent, runCachedGeneration, unsuitableSectionReason,
@@ -81,10 +82,13 @@ async function latestLessonSuitability(userId: string, paperId: string, sectionI
   return parsed.success ? { suitable: parsed.data.beginner.suitable } : null;
 }
 
-/** A new lesson's figures from the paper's arXiv HTML; none for other papers. Never throws. */
+/**
+ * A new lesson's figures from the paper's arXiv HTML; none for other papers. Never throws. The first lesson of a paper
+ * stores its figures and images, so later lessons make no arXiv request (T0129).
+ */
 async function lessonFigures(versionedId: string | null, members: FigureSectionMember[]): Promise<GuideFigureInput | null> {
   if (!versionedId) return null;
-  return collectLessonFigures({ versionedId, members }, { download: createArxivDownloader({ gate: withArxivRequestLease }) });
+  return collectLessonFigures({ versionedId, members }, { download: createArxivDownloader({ gate: withArxivRequestLease }), store: createLessonFigureStore() });
 }
 
 export async function getOrGenerateSavedArtifact(userId: string, kind: GenerationKind, request: GenerationRequest) {
