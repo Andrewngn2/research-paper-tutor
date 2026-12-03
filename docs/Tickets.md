@@ -1299,7 +1299,7 @@ Several of these tickets touch `src/components/paper-upload.tsx`. Their branches
 | T0129 | A paper's lesson figures are fetched from arXiv once | VERIFY |
 | T0130 | One retry budget per Gemini generation | VERIFY |
 | T0131 | Import polling stops and reads without writing | VERIFY |
-| T0132 | Index the foreign keys on tables that grow | PLANNED |
+| T0132 | Index the foreign keys on tables that grow | VERIFY |
 
 ### T0123 — Answers up to 20,000 characters can be graded
 
@@ -1497,7 +1497,7 @@ Several of these tickets touch `src/components/paper-upload.tsx`. Their branches
 
 ### T0132 — Index the foreign keys on tables that grow
 
-- **Status:** PLANNED · **Branch:** `codex/t0132-growth-indexes` · **Depends on:** T0131 (stacked).
+- **Status:** VERIFY · **Branch:** `codex/t0132-growth-indexes` · **Depends on:** T0131 (stacked).
 - **Finding:** the Supabase performance advisor lists 18 foreign keys with no covering index. Today's tables are under 250 rows, so these four matter only as they grow, but they are the ones on query paths:
   - `ingestion_jobs(paper_version_id)`: the active-job lookup
   - `messages`: the conversation foreign key
