@@ -7,6 +7,7 @@ import { callWithReservation } from "./ai-usage-policy";
 import { GeminiConfigurationError, GeminiInvalidResponseError, GeminiProviderError } from "./gemini-errors";
 import { parseGeneratedQuestions, questionPromptText } from "./question-generation";
 import { validationSummary } from "./validation-summary";
+import { QUESTION_CALL_TIMEOUT_MS, QUESTION_MAX_CALLS, QUESTION_RETRY_DELAYS_MS, QUESTION_SERVER_BUDGET_MS, callWithRetries, createCallBudget } from "./question-call-budget";
 import { GEMINI_GRADING_OUTPUT_SCHEMA, InvalidGradingOutputError, parseAnswerGrade, type AnswerGrade, type AnswerGradingRequest } from "./grading";
 import { GEMINI_QUESTION_OUTPUT_SCHEMA, type SelectedSection } from "./questions";
 import { InvalidReaderAnswerError, parseReaderAnswer, READER_ANSWER_OUTPUT_SCHEMA, READER_PROMPT, type ReaderAnswer, type ReaderQuestionRequest } from "./reader-questions";
@@ -29,7 +30,6 @@ import { SYNTHESIS_CHALLENGE_OUTPUT_SCHEMA, buildSynthesisChallengePrompt, parse
 const GEMINI_API_ROOT = "https://generativelanguage.googleapis.com/v1beta";
 const DEFAULT_GEMINI_MODEL = "gemini-3.1-flash-lite";
 const REQUEST_TIMEOUT_MS = 15_000;
-const QUESTION_GENERATION_RETRY_DELAYS_MS = [800, 1_600] as const;
 
 export { buildGuideParts, nextGuideAttempt, type GuideFigureInput };
 
@@ -112,6 +112,8 @@ export async function generateSectionQuestions(section: SelectedSection, userId:
   ];
   const focusLens = focusLenses[randomInt(focusLenses.length)];
   const generationUrl = `${GEMINI_API_ROOT}/models/${encodeURIComponent(model)}:generateContent`;
+  // One budget for the first try and the repair round (T0130): at most three reserved calls, none started too late.
+  const budget = createCallBudget({ maxCalls: QUESTION_MAX_CALLS, budgetMs: QUESTION_SERVER_BUDGET_MS, callMs: QUESTION_CALL_TIMEOUT_MS });
   async function requestQuestions(repair: boolean) {
     const generationRequest: Omit<RequestInit, "signal"> = {
       method: "POST",
@@ -133,17 +135,13 @@ export async function generateSectionQuestions(section: SelectedSection, userId:
       }),
       cache: "no-store",
     };
-    let response: Response | undefined;
-    for (let attempt = 0; attempt <= QUESTION_GENERATION_RETRY_DELAYS_MS.length; attempt += 1) {
-      response = await callWithReservation(
-        () => reserveAiCall(userId),
-        () => fetch(generationUrl, { ...generationRequest, signal: AbortSignal.timeout(45_000) }),
-      );
-      if (response.status < 500 || attempt === QUESTION_GENERATION_RETRY_DELAYS_MS.length) break;
-      await new Promise((resolve) => setTimeout(resolve, QUESTION_GENERATION_RETRY_DELAYS_MS[attempt]));
-    }
-
-    if (!response?.ok) throw new GeminiProviderError(response?.status ?? 503);
+    const response = await callWithRetries(() => callWithReservation(
+      () => reserveAiCall(userId),
+      () => fetch(generationUrl, { ...generationRequest, signal: AbortSignal.timeout(QUESTION_CALL_TIMEOUT_MS) }),
+    ), budget, { delaysMs: QUESTION_RETRY_DELAYS_MS });
+    // No call left for a repair: report the invalid first set rather than spending another reservation.
+    if (response === null) throw repair ? new GeminiInvalidResponseError() : new GeminiProviderError(503);
+    if (!response.ok) throw new GeminiProviderError(response.status);
 
     const payload: unknown = await response.json();
     const generatedText = getGeneratedText(payload);
@@ -161,7 +159,7 @@ export async function generateSectionQuestions(section: SelectedSection, userId:
   try {
     return await requestQuestions(false);
   } catch (error: unknown) {
-    // One repair attempt (one more reserved call) when the set failed validation, as lessons do (T0102, F157).
+    // One repair round when the set failed validation, as lessons do (T0102, F157), within the same call budget (T0130).
     if (!(error instanceof GeminiInvalidResponseError)) throw error;
     return requestQuestions(true);
   }

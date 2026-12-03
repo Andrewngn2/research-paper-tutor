@@ -1297,7 +1297,7 @@ Several of these tickets touch `src/components/paper-upload.tsx`. Their branches
 | T0127 | A saved answer no longer reloads every attempt | VERIFY |
 | T0128 | Recent papers and counts come from the server | VERIFY |
 | T0129 | A paper's lesson figures are fetched from arXiv once | VERIFY |
-| T0130 | One retry budget per Gemini generation | PLANNED |
+| T0130 | One retry budget per Gemini generation | VERIFY |
 | T0131 | Import polling stops and reads without writing | PLANNED |
 | T0132 | Index the foreign keys on tables that grow | PLANNED |
 
@@ -1461,7 +1461,7 @@ Several of these tickets touch `src/components/paper-upload.tsx`. Their branches
 
 ### T0130 — One retry budget per Gemini generation
 
-- **Status:** PLANNED · **Branch:** `codex/t0130-gemini-retry-budget` · **Depends on:** T0129 (stacked).
+- **Status:** VERIFY · **Branch:** `codex/t0130-gemini-retry-budget` · **Depends on:** T0129 (stacked).
 - **Finding:**
   - A 5xx is retried up to 3 times, each reserving one AI call, and the repair round can do the same again (`gemini.ts:137-145`, `:161-166`). That is up to 6 reserved 45 s calls against `maxDuration` 180 (`api/questions/route.ts:5`).
   - `generation-deadline.ts:6-14` still says three calls.
