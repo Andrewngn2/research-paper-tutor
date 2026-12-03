@@ -21,8 +21,13 @@ test("the unused Pixelify Sans face is removed", () => {
   assert.doesNotMatch(rootLayout, /Pixelify|--font-pixel/);
 });
 
-test("public pages preload neither Plex Sans nor Newsreader italic", () => {
-  assert.match(read("src/app/fonts/plex-sans.ts"), /IBM_Plex_Sans\(\{[^}]*preload: false/);
+test("one interface face: Plex Sans and Plex Mono are gone, Geist Mono is not preloaded (T0134)", () => {
+  assert.ok(!existsSync(new URL("../src/app/fonts/plex-sans.ts", import.meta.url)));
+  assert.ok(!existsSync(new URL("../src/app/fonts/plex-mono.ts", import.meta.url)));
+  assert.match(read("src/app/fonts/geist-mono.ts"), /Geist_Mono\(\{[^}]*preload: false/);
+});
+
+test("public pages do not preload Newsreader italic", () => {
   assert.doesNotMatch(read("src/app/fonts/newsreader.ts"), /italic/);
   assert.match(read("src/app/dashboard/layout.tsx"), /Newsreader\(\{[^}]*style: \["normal", "italic"\]/);
 });
@@ -32,8 +37,8 @@ test("the root layout declares only Geist, so guide pages preload only Geist (T0
   for (const page of ["src/app/how-it-works/page.tsx", "src/app/how-to-read-a-research-paper/page.tsx", "src/app/how-to-understand-an-arxiv-paper/page.tsx", "src/app/data-handling/page.tsx"]) {
     assert.doesNotMatch(read(page), /fonts\/|next\/font/, page);
   }
-  assert.match(read("src/app/page.tsx"), /\$\{newsreader\.variable\} \$\{plexMono\.variable\}/);
-  assert.match(read("src/app/login/page.tsx"), /\$\{newsreader\.variable\} \$\{plexSans\.variable\}/);
+  assert.match(read("src/app/page.tsx"), /className=\{newsreader\.variable\}/);
+  assert.match(read("src/app/login/page.tsx"), /auth-page \$\{newsreader\.variable\}/);
 });
 
 test("AuthNav loads the Supabase client with a dynamic import", () => {

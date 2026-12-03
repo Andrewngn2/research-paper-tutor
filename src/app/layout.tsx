@@ -14,7 +14,7 @@ const geist = localFont({
   weight: "100 900",
 });
 
-// Newsreader, Plex Sans and Plex Mono are declared in src/app/fonts/ and imported only by the pages that set them,
+// Newsreader and Geist Mono are declared in src/app/fonts/ and imported only by the pages that set them,
 // because Next.js preloads a font on every route that imports its declaration (T0116, F154). The guide and error pages
 // use only Geist, so they preload only Geist.
 

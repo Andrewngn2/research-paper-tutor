@@ -4,8 +4,7 @@ import { Newsreader } from "next/font/google";
 import type { ReactNode } from "react";
 import PaperUpload from "../../components/paper-upload";
 import BetaInviteOnly from "../../components/beta-invite-only";
-import { plexMono } from "../fonts/plex-mono";
-import { plexSans } from "../fonts/plex-sans";
+import { geistMono } from "../fonts/geist-mono";
 import { betaFeedbackUrl } from "../../lib/beta-access";
 import { getAuthStatus } from "../../lib/required-auth";
 import { isResearchWorkspaceEnabled } from "../../lib/research/workspace-flag";
@@ -26,7 +25,7 @@ const serif = Newsreader({ subsets: ["latin"], variable: "--font-serif", display
  */
 export default async function DashboardLayout({ children }: { children: ReactNode }) {
   const authStatus = await getAuthStatus();
-  const faces = `${serif.variable} ${plexSans.variable} ${plexMono.variable}`;
+  const faces = `${serif.variable} ${geistMono.variable}`;
   if (authStatus === "not_invited") return <div className={faces} style={{ display: "contents" }}><BetaInviteOnly /></div>;
   if (authStatus !== "authenticated") {
     redirect(authStatus === "unavailable" ? "/login?next=%2Fdashboard&auth=unavailable" : "/login?next=%2Fdashboard");

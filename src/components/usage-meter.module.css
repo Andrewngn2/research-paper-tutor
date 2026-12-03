@@ -12,8 +12,8 @@
 .low .count { color: var(--ws-warn-text); }
 /* The meter sits in the sidebar foot, so its panel opens upward. */
 .panel { transform-origin: bottom right; animation: ws-pop-in var(--dur-pop) var(--ease-enter); position: absolute; bottom: calc(100% + 6px); right: 0; z-index: 50; display: grid; gap: 8px; width: min(244px, calc(100vw - 32px)); padding: 14px 16px; border: 1px solid var(--ws-line); border-radius: 14px; background: var(--ws-surface); box-shadow: var(--ws-shadow); }
-.title { margin: 0; color: var(--ws-text); font-family: var(--font-ui), sans-serif; font-size: var(--ws-fs-control); font-weight: 600; }
-.note { margin: 0; color: var(--ws-text-3); font-family: var(--font-ui), sans-serif; font-size: var(--ws-fs-meta); line-height: 1.5; }
+.title { margin: 0; color: var(--ws-text); font-size: var(--ws-fs-control); font-weight: 600; }
+.note { margin: 0; color: var(--ws-text-3); font-size: var(--ws-fs-meta); line-height: 1.5; }
 .retry { justify-self: start; min-height: 32px; padding: 4px 12px; border: 1px solid var(--ws-line); border-radius: 8px; background: var(--ws-surface); color: var(--ws-text); font: inherit; font-size: var(--ws-fs-meta); font-weight: 600; cursor: pointer; }
 .retry:hover { background: var(--ws-hover); }
 @media (prefers-reduced-motion: reduce) { .value { transition: none; } }

@@ -17,7 +17,7 @@
 .home a:focus-visible, .results a:focus-visible { outline: 2px solid var(--ws-highlight); outline-offset: 2px; }
 
 .results { display: grid; gap: 16px; margin-bottom: 32px; }
-.results > h2 { margin: 0; color: var(--ws-text); font-family: var(--font-display); font-size: var(--ws-fs-heading); font-weight: 400; }
+.results > h2 { margin: 0; color: var(--ws-text); font-family: var(--font-display); font-size: var(--ws-fs-heading); font-weight: 500; }
 .resultRow { display: grid; gap: 8px; padding-top: 16px; border-top: 1px solid var(--ws-line); }
 .resultRow h3 { margin: 0; font-size: var(--ws-fs-input); font-weight: 600; }
 .resultRow h3 a { color: var(--ws-text); }

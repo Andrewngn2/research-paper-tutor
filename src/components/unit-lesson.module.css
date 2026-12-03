@@ -1,7 +1,7 @@
 .unit { display: grid; gap: 20px; min-width: 0; max-width: 780px; color: var(--ws-text); font-size: var(--ws-fs-body); line-height: 1.6; }
 .unit :is(h2,h3,h4,p,blockquote,ol) { margin: 0; }
 /* The "Nothing to practice" heading became an h2 in T0105 (h1 → h2); it keeps the size it had as an h3. */
-.card > h2 { font-size: 1.17em; }
+.card > h2 { font-size: var(--ws-fs-lead); }
 .progress { overflow-x: auto; }
 .progress ol { display: grid; grid-template-columns: repeat(5,minmax(105px,1fr)); gap: 4px; min-width: 570px; padding: 0; list-style: none; }
 .progress li { border-top: 3px solid var(--ws-line); }
@@ -11,14 +11,16 @@
 .stepNumber { color: var(--ws-text-3); font-variant-numeric: tabular-nums; }
 .card { display: grid; gap: 20px; padding: 28px; border: 1px solid var(--ws-line); border-radius: var(--ws-radius-m); background: var(--ws-surface); }
 .intro { display: grid; gap: 8px; padding-bottom: 18px; border-bottom: 1px solid var(--ws-line); }
-.intro h2 { max-width: 24ch; font-family: var(--font-display); font-size: clamp(1.6rem,3vw,2.3rem); font-weight: 400; line-height: 1.15; }
+.intro h2 { max-width: 24ch; font-family: var(--font-display); font-size: var(--ws-fs-page-title); font-weight: 500; line-height: 1.15; letter-spacing: -.025em; }
 .intro > p:last-child,.note { color: var(--ws-text-2); }
 .eyebrow,.sourceLabel { color: var(--ws-text-3); font-size: var(--ws-fs-caption); font-weight: 700; }
 .topic,.term { display: grid; gap: 12px; padding: 18px; border: 1px solid var(--ws-line); border-radius: var(--ws-radius-s); background: var(--ws-bg); }
 .topicHead { display: flex; justify-content: space-between; gap: 12px; }
 .topicHead h3,.term h3 { font-family: var(--font-display); font-size: var(--ws-fs-lead); font-weight: 500; }
 .topicHead span { color: var(--ws-text-3); font-size: var(--ws-fs-caption); white-space: nowrap; }
-.topic blockquote,.term blockquote,.mainIdea { padding-left: 14px; border-left: 3px solid var(--ws-mark); font-family: var(--font-display); white-space: pre-wrap; }
+.topic blockquote,.term blockquote,.mainIdea { padding-left: 14px; border-left: 3px solid var(--ws-mark); font-family: var(--font-reading); white-space: pre-wrap; }
+/* The main idea is the lesson speaking, not a quote from the paper, so it is set in the interface face. */
+.mainIdea { font-family: var(--font-display); }
 .teaching { display: grid; gap: 12px; padding: 16px; border-radius: var(--ws-radius-s); background: var(--ws-highlight-soft); }
 .check { display: grid; gap: 12px; }
 .check fieldset { display: grid; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
@@ -33,7 +35,7 @@
 .warning { color: var(--ws-danger-text); }
 .primary { justify-self: end; min-height: 44px; padding: 10px 18px; border: 1px solid var(--ws-ink); border-radius: var(--ws-radius-s); background: var(--ws-ink); color: var(--ws-ink-contrast); font: inherit; font-weight: 600; cursor: pointer; }
 .primary:hover { background: var(--ws-ink-hover); }
-.passage { max-height: 34rem; overflow: auto; padding: 18px; background: var(--ws-bg); font-family: var(--font-display); white-space: pre-wrap; }
+.passage { max-height: 34rem; overflow: auto; padding: 18px; background: var(--ws-bg); font-family: var(--font-reading); white-space: pre-wrap; }
 .term details summary { cursor: pointer; }
 .unit :is(button,input,summary,[tabindex]):focus-visible,.progress button:focus-visible { outline: 2px solid var(--ws-highlight); outline-offset: 3px; }
 @media (max-width:600px) { .card { padding: 20px 16px; } .primary { justify-self: stretch; } .topicHead { flex-direction: column; } }

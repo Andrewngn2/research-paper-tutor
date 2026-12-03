@@ -6,11 +6,12 @@
  * answer, the open paper, selected text). What to do next is always neutral ink. Everything else is graphite,
  * structured by type and hairlines.
  *
- * Type: Newsreader (serif) for titles and the ideas you are learning, Plex Sans for the interface (counts use its
- * tabular figures), Plex Mono only for keyboard hints and LaTeX source. Every size is a --ws-fs-* step (rem, so the
- * reader's browser font size still applies): 12 caption · 13 meta · 14 control · 15 body · 16 input · 17 reading ·
- * 20 lead · 26 heading · 34 title, and two fluid title sizes (26–34, 34–44). Weights: 400, 500, 600 (the faces
- * Plex Sans loads).
+ * Type (T0134): one rule across the whole site. Geist sets everything the app says: the interface, page titles,
+ * headings and numbers (counts use its tabular figures) — --font-display. Newsreader sets only the paper's own words:
+ * passages, quotes, and paper and section titles — --font-reading. Geist Mono sets only keyboard hints and LaTeX
+ * source. Every size is a --ws-fs-* step (rem, so the reader's browser font size still applies): 12 caption · 13 meta
+ * · 14 control · 15 body · 16 input · 17 reading · 20 lead · 26 heading · 34 title, and two fluid title sizes
+ * (26–34, 34–44). Weights: 400 body and reading, 500 headings and titles, 600 labels and buttons.
  *
  * Every component module reads these --ws-* tokens, so light and dark share every rule.
  */
@@ -33,13 +34,14 @@
   --ws-mark: #f0c94a; --ws-mark-soft: #f0c94a40;
   --ws-radius-s: 6px; --ws-radius-m: 10px; --ws-radius-l: 14px;
   --ws-ease: cubic-bezier(.22, 1, .36, 1);
-  --font-display: var(--font-serif), Georgia, serif;
+  --font-display: var(--font-sans), system-ui, sans-serif;
+  --font-reading: var(--font-serif), Georgia, serif;
   --ws-fs-caption: .75rem; --ws-fs-meta: .8125rem; --ws-fs-control: .875rem; --ws-fs-body: .9375rem;
   --ws-fs-input: 1rem; --ws-fs-reading: 1.0625rem; --ws-fs-lead: 1.25rem; --ws-fs-heading: 1.625rem;
   --ws-fs-title: 2.125rem; --ws-fs-page-title: clamp(1.625rem, 2.6vw, 2.125rem); --ws-fs-hero: clamp(2.125rem, 3.4vw, 2.75rem);
   background: var(--ws-bg);
   color: var(--ws-text);
-  font-family: var(--font-ui), system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: var(--font-sans), system-ui, -apple-system, "Segoe UI", sans-serif;
   font-size: var(--ws-fs-body);
   line-height: 1.55;
 }
@@ -115,7 +117,7 @@ body:has(:is(.dashboard, .auth-page)) { background: #141414; }
 .beta-page .account-menu { width: 240px; }
 .beta-page .account-menu-panel { top: calc(100% + 6px); bottom: auto; right: 0; left: auto; transform-origin: top right; }
 .beta-invite-only { width: min(100%, 560px); color: var(--ws-text); line-height: 1.7; }
-.beta-invite-only h1 { margin: 0 0 16px; max-width: none; font-family: var(--font-display); font-size: var(--ws-fs-hero); font-weight: 400; line-height: 1.1; letter-spacing: -.015em; }
+.beta-invite-only h1 { margin: 0 0 16px; max-width: none; font-family: var(--font-display); font-size: var(--ws-fs-hero); font-weight: 500; line-height: 1.1; letter-spacing: -.025em; }
 .beta-invite-only p { color: var(--ws-text-2); }
 .beta-invite-only p + p { margin-top: 10px; }
 .beta-invite-only a { color: var(--ws-text); text-decoration: underline; text-decoration-color: var(--ws-line-strong); text-underline-offset: 4px; }
@@ -131,19 +133,19 @@ body:has(:is(.dashboard, .auth-page)) { background: #141414; }
 .auth-nav-account button { min-height: 36px; padding: 4px 0; border: 0; border-bottom: 1px solid currentColor; background: none; font-size: inherit; white-space: nowrap; }
 .auth-main { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(360px, 1fr); min-height: calc(100svh - 64px); }
 .auth-story { position: relative; display: flex; flex-direction: column; justify-content: center; gap: 28px; padding: 64px clamp(32px, 6vw, 96px); border-right: 1px solid var(--ws-line); background: var(--ws-sidebar); overflow: hidden; }
-.auth-story h2 { max-width: 16ch; color: var(--ws-text); font-family: var(--font-display); font-size: var(--ws-fs-hero); font-weight: 400; line-height: 1.08; letter-spacing: -.02em; }
+.auth-story h2 { max-width: 16ch; color: var(--ws-text); font-family: var(--font-display); font-size: var(--ws-fs-hero); font-weight: 500; line-height: 1.08; letter-spacing: -.025em; }
 .auth-story-lede { max-width: 44ch; color: var(--ws-text-2); font-size: var(--ws-fs-body); line-height: 1.65; }
 .auth-demo { display: grid; gap: 16px; max-width: 520px; }
-.auth-demo-passage { margin: 0; padding-left: 16px; border-left: 2px solid var(--ws-line-strong); color: var(--ws-text-2); font-family: var(--font-display); font-size: var(--ws-fs-reading); line-height: 1.6; }
+.auth-demo-passage { margin: 0; padding-left: 16px; border-left: 2px solid var(--ws-line-strong); color: var(--ws-text-2); font-family: var(--font-reading); font-size: var(--ws-fs-reading); line-height: 1.6; }
 .auth-demo-dock { display: grid; gap: 10px; padding: 16px 18px; border: 1px solid var(--ws-line); border-radius: var(--ws-radius-l); background: var(--ws-surface); box-shadow: var(--ws-shadow); }
 .auth-demo-meta { color: var(--ws-text-3); font-variant-numeric: tabular-nums; font-size: var(--ws-fs-caption); }
 .auth-demo-question { color: var(--ws-text); font-size: var(--ws-fs-body); font-weight: 500; line-height: 1.5; }
 .auth-demo-field { min-height: 56px; padding: 10px 12px; border-radius: var(--ws-radius-m); background: var(--ws-sunken); color: var(--ws-text-3); font-size: var(--ws-fs-control); }
 .auth-demo-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--ws-text-3); font-variant-numeric: tabular-nums; font-size: var(--ws-fs-caption); }
-.auth-demo-foot span:last-child { padding: 6px 12px; border-radius: 8px; background: var(--ws-ink); color: var(--ws-ink-contrast); font-family: var(--font-ui), sans-serif; font-size: var(--ws-fs-meta); font-weight: 500; }
+.auth-demo-foot span:last-child { padding: 6px 12px; border-radius: 8px; background: var(--ws-ink); color: var(--ws-ink-contrast); font-size: var(--ws-fs-meta); font-weight: 500; }
 .auth-panel { display: flex; align-items: center; justify-content: center; min-width: 0; padding: 48px clamp(24px, 4vw, 64px); }
 .auth-card { width: min(100%, 400px); min-width: 0; }
-.auth-card h1 { max-width: none; margin: 0; color: var(--ws-text); font-family: var(--font-display); font-size: var(--ws-fs-hero); font-weight: 400; line-height: 1.08; letter-spacing: -.02em; }
+.auth-card h1 { max-width: none; margin: 0; color: var(--ws-text); font-family: var(--font-display); font-size: var(--ws-fs-hero); font-weight: 500; line-height: 1.08; letter-spacing: -.025em; }
 .auth-intro { margin-top: 10px; color: var(--ws-text-2); font-size: var(--ws-fs-body); line-height: 1.6; }
 .auth-scope { margin-top: 20px; color: var(--ws-text-3); font-size: var(--ws-fs-meta); line-height: 1.6; }
 .auth-mode { display: flex; margin: 28px 0 24px; padding: 3px; border-radius: var(--ws-radius-m); background: var(--ws-sunken); }

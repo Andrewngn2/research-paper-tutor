@@ -1,7 +1,8 @@
 /*
  * Landing page. Black paper, a light lowercase grotesk, and construction lines: a framed column with hairline rules
  * and corner nodes, as if the page were drafted on a drawing board. The product mocks reuse the workspace's own
- * faces (Newsreader for reading, Plex Mono for counts) so the page shows the real thing.
+ * type rule (T0134): Geist for everything the app says, with tabular figures for counts, and Newsreader only for
+ * the paper's own words, so the page shows the real thing.
  * The one moving piece is the loop diagram near the end.
  */
 .lp {
@@ -85,7 +86,7 @@ html:has(.lp), html:has(.lp) body { background: #141414; }
 .lp-logos { padding-block: 56px !important; text-align: center; }
 .lp-logos h2 { color: var(--lp-text-3); font-size: .9375rem; font-weight: 400; letter-spacing: 0; }
 .lp-logos ul { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px 40px; margin: 24px 0 0; padding: 0; list-style: none; }
-.lp-logos li { color: var(--lp-text-2); font-family: var(--font-mono), ui-monospace, monospace; font-size: 1.0625rem; letter-spacing: -.01em; }
+.lp-logos li { color: var(--lp-text-2); font-variant-numeric: tabular-nums; font-size: 1.0625rem; letter-spacing: -.01em; }
 
 /* ---------- Step sections ---------- */
 .lp-section-head { max-width: 760px; }
@@ -148,7 +149,7 @@ html:has(.lp), html:has(.lp) body { background: #141414; }
 .lp-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .lp-quote { margin: 0; padding-left: 12px; border-left: 3px solid var(--lp-mark); color: var(--lp-text); font-family: var(--font-serif), Georgia, serif; font-size: .9375rem; line-height: 1.55; }
 .lp-m-label { color: var(--lp-text-3); font-size: .6875rem; }
-.lp-m-display { margin: 0; font-family: var(--font-serif), Georgia, serif; font-size: 1.875rem; line-height: 1.1; }
+.lp-m-display { margin: 0; font-weight: 500; letter-spacing: -.02em; font-size: 1.875rem; line-height: 1.1; }
 .lp-m-body { margin: 0; color: var(--lp-text-2); font-size: .8125rem; line-height: 1.6; }
 
 /* Hero: the whole workspace */
@@ -159,12 +160,12 @@ html:has(.lp), html:has(.lp) body { background: #141414; }
 .lp-m-sidebar .lp-m-label { margin: 6px 4px 2px; }
 .lp-m-paper { position: relative; display: grid; padding: 6px 8px 6px 10px; border-radius: 6px; }
 .lp-m-paper b { overflow: hidden; color: var(--lp-text-2); font-size: .75rem; font-weight: 450; text-overflow: ellipsis; white-space: nowrap; }
-.lp-m-paper small { color: var(--lp-text-3); font-family: var(--font-mono), monospace; font-size: .625rem; }
+.lp-m-paper small { color: var(--lp-text-3); font-variant-numeric: tabular-nums; font-size: .625rem; }
 .lp-m-paper[data-active] { background: #242424; }
 .lp-m-paper[data-active] b { color: var(--lp-text); }
 .lp-m-paper[data-active]::before { content: ""; position: absolute; top: 9px; bottom: 9px; left: 0; width: 2px; border-radius: 2px; background: var(--lp-mark); }
 .lp-m-foot { display: flex; align-items: center; gap: 7px; margin-top: auto; padding: 8px 4px 0; border-top: 1px solid var(--lp-line); color: var(--lp-text-2); font-size: .6875rem; }
-.lp-m-foot em { margin-left: auto; color: var(--lp-text-3); font-family: var(--font-mono), monospace; font-style: normal; }
+.lp-m-foot em { margin-left: auto; color: var(--lp-text-3); font-variant-numeric: tabular-nums; font-style: normal; }
 .lp-m-flame { width: 8px; height: 10px; border-radius: 50% 50% 45% 45%; background: var(--lp-mark); }
 .lp-m-main { display: flex; flex-direction: column; min-width: 0; }
 .lp-m-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 20px; border-bottom: 1px solid var(--lp-line); }
@@ -187,14 +188,14 @@ html:has(.lp), html:has(.lp) body { background: #141414; }
 
 /* The question dock */
 .lp-dock { display: grid; align-content: start; gap: 10px; padding: 14px 16px; border: 1px solid #333; border-radius: 12px; background: #1f1f1f; }
-.lp-dock-meta { color: var(--lp-text-3); font-family: var(--font-mono), monospace; font-size: .6875rem; }
-.lp-dock-q { margin: 0; font-family: var(--font-serif), Georgia, serif; font-size: 1.0625rem; line-height: 1.4; }
+.lp-dock-meta { color: var(--lp-text-3); font-variant-numeric: tabular-nums; font-size: .6875rem; }
+.lp-dock-q { margin: 0; font-weight: 500; letter-spacing: -.02em; font-size: 1.0625rem; line-height: 1.4; }
 .lp-dock-answer { display: grid; gap: 4px; padding: 10px 12px; border: 1px solid var(--lp-mark); border-radius: 9px; background: var(--lp-bg); box-shadow: 0 0 0 3px var(--lp-mark-soft); }
 .lp-dock-label { color: var(--lp-text-3); font-size: .6875rem; }
 .lp-dock-answer p { margin: 0; color: var(--lp-text); font-size: .8125rem; line-height: 1.55; }
 .lp-caret { display: inline-block; width: 1.5px; height: 1.05em; margin-left: 2px; background: var(--lp-text); vertical-align: -2px; animation: lp-blink 1.1s steps(1) infinite; }
 @keyframes lp-blink { 50% { opacity: 0; } }
-.lp-dock-foot { display: flex; align-items: center; justify-content: space-between; color: var(--lp-text-3); font-family: var(--font-mono), monospace; font-size: .6875rem; }
+.lp-dock-foot { display: flex; align-items: center; justify-content: space-between; color: var(--lp-text-3); font-variant-numeric: tabular-nums; font-size: .6875rem; }
 .lp-dock--flat { gap: 14px; border: 0; border-radius: 0; background: transparent; padding: 0; }
 
 /* Step one: import */
@@ -205,7 +206,7 @@ html:has(.lp), html:has(.lp) body { background: #141414; }
 @keyframes lp-spin { to { transform: rotate(360deg); } }
 .lp-outline { display: grid; margin: 0; padding: 0; border-top: 1px solid var(--lp-line); list-style: none; }
 .lp-outline li { display: flex; align-items: center; gap: 10px; padding: 10px 2px; border-bottom: 1px solid var(--lp-line); color: var(--lp-text); font-size: .8125rem; }
-.lp-outline em { margin-left: auto; color: var(--lp-text-3); font-family: var(--font-mono), monospace; font-size: .6875rem; font-style: normal; }
+.lp-outline em { margin-left: auto; color: var(--lp-text-3); font-variant-numeric: tabular-nums; font-size: .6875rem; font-style: normal; }
 .lp-check { width: 13px; height: 13px; border-radius: 3px; background: var(--lp-text); box-shadow: inset 0 0 0 3px #1b1b1b; }
 .lp-outline li[data-skipped] { color: var(--lp-text-3); text-decoration: line-through; }
 .lp-outline li[data-skipped] .lp-check { background: transparent; box-shadow: inset 0 0 0 1px #4a4a4a; }
@@ -218,7 +219,7 @@ html:has(.lp), html:has(.lp) body { background: #141414; }
 .lp-steps li[data-state="current"] { border-color: var(--lp-mark); color: var(--lp-text); }
 .lp-terms { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .lp-terms > div { display: grid; gap: 6px; padding: 12px 14px; border: 1px solid var(--lp-line); border-radius: 10px; background: var(--lp-bg); }
-.lp-terms b { font-family: var(--font-serif), Georgia, serif; font-size: 1.125rem; font-weight: 500; }
+.lp-terms b { font-size: 1.125rem; font-weight: 500; letter-spacing: -.01em; }
 .lp-terms p { margin: 0; color: var(--lp-text-2); font-size: .78125rem; }
 
 /* Step three: feedback */
@@ -234,7 +235,7 @@ html:has(.lp), html:has(.lp) body { background: #141414; }
 .lp-m-results { display: grid; gap: 22px; max-width: 760px; margin: 0 auto; padding: 32px; }
 .lp-stats { display: grid; grid-template-columns: 1fr 1fr 2fr; gap: 20px; }
 .lp-stats em { display: block; color: var(--lp-text-3); font-size: .75rem; font-style: normal; }
-.lp-stats b { font-family: var(--font-serif), Georgia, serif; font-size: 2.25rem; font-weight: 400; line-height: 1.1; }
+.lp-stats b { font-size: 2.25rem; font-weight: 500; line-height: 1.1; letter-spacing: -.025em; font-variant-numeric: tabular-nums; }
 .lp-stats p { margin: 6px 0 0; font-size: .8125rem; }
 .lp-heat { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, 12px); grid-auto-columns: 12px; gap: 3px; width: fit-content; padding: 14px; border: 1px solid var(--lp-line); border-radius: 10px; background: var(--lp-bg); }
 .lp-heat i { border-radius: 3px; background: #222; }
