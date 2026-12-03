@@ -9,7 +9,7 @@ import { MessageStreamFormatError, readMessageEvents } from "../src/components/r
 import { EMPTY_CHAT, RECOVERY_TIMEOUT_ERROR, STREAM_LOST_ERROR, chatReducer, isAskActive, type ChatAction, type ChatState } from "../src/components/research/ask-state.ts";
 import { BLOCK_LABELS, UNVERIFIED_CLAIMS_WARNING, answerView, chipLabel, chipText, citationChips, evidenceSource } from "../src/components/research/answer-view.ts";
 import {
-  FAST_POLL_MS, SLOW_POLL_MS, ingestionFraction, ingestionStatusText, isJobFinished, paperStatusText, pollDelayMs, readinessText, shouldStopPolling,
+  FAST_POLL_MS, INGESTION_STAGES, MAX_EASED, SLOW_POLL_MS, formatElapsed, ingestionProgress, ingestionStatusText, isJobFinished, paperStatusText, pollDelayMs, readinessText, shouldStopPolling,
 } from "../src/components/research/ingestion-view.ts";
 import { isAbortError, pollUntil, wait, type PollClock } from "../src/components/research/polling.ts";
 import { ResearchRequestError, fetchPaper, postQuestion } from "../src/components/research/research-api.ts";
@@ -313,6 +313,51 @@ function ingestion(overrides: Partial<IngestionStatus> = {}): IngestionStatus {
 }
 
 describe("ingestion view", () => {
+  it("places the job on one bar across the whole pipeline, never past the end", () => {
+    const at = (step: IngestionStatus["step"], progress: IngestionStatus["progress"] = {}) => ingestionProgress(ingestion({ step, progress, readable: false }));
+    assert.deepEqual(at("resolve"), { fraction: 0, stageIndex: 0 });
+    assert.equal(at("download_pdf").stageIndex, 1);
+    assert.equal(at("build_pdf").stageIndex, 2);
+    assert.equal(at("chunk").stageIndex, 3);
+    assert.equal(at("publish").stageIndex, 4);
+    // Every later step sits further along the bar than every earlier one.
+    const steps = INGESTION_STAGES.flatMap((stage) => stage.steps).filter((step) => step !== "build_html" && step !== "align");
+    const fractions = steps.map((step) => at(step).fraction);
+    for (let index = 1; index < fractions.length; index += 1) assert.ok(fractions[index]! > fractions[index - 1]!, `${steps[index]} should be past ${steps[index - 1]}`);
+    // Indexing fills its share as passages are embedded.
+    const start = at("embed", { chunks: 100, embedded: 0 }).fraction;
+    const half = at("embed", { chunks: 100, embedded: 50 }).fraction;
+    const full = at("embed", { chunks: 100, embedded: 100 }).fraction;
+    assert.ok(start < half && half < full && full <= at("validate").fraction + 1e-9);
+    assert.ok(at("embed", { total: 10, embedded: 40 }).fraction <= 1);
+    assert.deepEqual(ingestionProgress(ingestion({ askable: true })), { fraction: 1, stageIndex: INGESTION_STAGES.length });
+    assert.deepEqual(ingestionProgress(ingestion({ status: "succeeded", step: "publish" })), { fraction: 1, stageIndex: INGESTION_STAGES.length });
+  });
+
+  it("eases through a step that reports no count, never reaching the next step on its own", () => {
+    const embed = (progress: IngestionStatus["progress"], ms: number) => ingestionProgress(ingestion({ progress }), ms).fraction;
+    const start = embed({}, 0);
+    const later = embed({}, 20_000);
+    const much = embed({}, 3_600_000);
+    const validate = ingestionProgress(ingestion({ step: "validate", progress: {} })).fraction;
+    assert.ok(start < later && later < much, "the bar keeps moving while the step runs");
+    assert.ok(much < validate, "the ease alone never reaches the next step");
+    assert.ok(Math.abs((much - start) / (validate - start) - MAX_EASED) < 1e-6);
+    // A reported count wins once it is further along than the ease.
+    assert.equal(embed({ chunks: 100, embedded: 100 }, 0), validate);
+    assert.ok(embed({ chunks: 100, embedded: 5 }, 20_000) === later);
+    // A queued job has not started its step, so it does not ease.
+    assert.equal(ingestionProgress(ingestion({ status: "queued", progress: {} }), 60_000).fraction, start);
+  });
+
+  it("formats elapsed time for the timer", () => {
+    assert.equal(formatElapsed(0), "0:00");
+    assert.equal(formatElapsed(-5_000), "0:00");
+    assert.equal(formatElapsed(42_900), "0:42");
+    assert.equal(formatElapsed(185_000), "3:05");
+    assert.equal(formatElapsed(3_723_000), "1:02:03");
+  });
+
   it("polls every 2 s for the first 30 s, then every 5 s, and slowly after a failed poll", () => {
     assert.equal(pollDelayMs(0), FAST_POLL_MS);
     assert.equal(pollDelayMs(29_999), FAST_POLL_MS);
@@ -323,9 +368,7 @@ describe("ingestion view", () => {
 
   it("describes progress, readiness and failures", () => {
     assert.equal(ingestionStatusText(ingestion()), "Indexing passages for search: 64 of 131…");
-    assert.equal(ingestionFraction(ingestion()), 64 / 131);
     assert.equal(ingestionStatusText(ingestion({ status: "queued", step: "download_pdf", progress: {}, readable: false })), "Waiting: Downloading the PDF from arXiv…");
-    assert.equal(ingestionFraction(ingestion({ step: "build_pdf" })), null);
     assert.equal(ingestionStatusText(ingestion({ step: "build_pdf", progress: { pages: 18 } })), "Reading the PDF's pages: 18 pages…");
     const dead = ingestion({ status: "dead", error: { code: "NO_TEXT", error: "This paper's PDF has no selectable text." } });
     assert.equal(ingestionStatusText(dead), "This paper's PDF has no selectable text.");

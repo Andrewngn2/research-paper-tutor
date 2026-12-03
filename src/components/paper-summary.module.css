@@ -1,6 +1,6 @@
 .summary { display: grid; gap: 28px; max-width: 820px; color: var(--ws-text); font-size: var(--ws-fs-body); line-height: 1.6; }
 .header { display: grid; gap: 8px; }
-.header h1 { margin: 0; color: var(--ws-text); font-family: var(--font-display); font-size: var(--ws-fs-hero); font-weight: 400; line-height: 1.12; letter-spacing: -.015em; }
+.header h1 { margin: 0; color: var(--ws-text); font-family: var(--font-display); font-size: var(--ws-fs-hero); font-weight: 500; line-height: 1.12; letter-spacing: -.025em; }
 .breadcrumb { display: flex; align-items: center; gap: 8px; color: var(--ws-text-3); font-size: var(--ws-fs-meta); }
 .breadcrumb a { color: var(--ws-text-2); }
 .breadcrumb a:hover { color: var(--ws-text); }
@@ -16,7 +16,7 @@
 .warn { color: var(--ws-warn-text); font-size: var(--ws-fs-meta); }
 
 .block { display: grid; gap: 12px; padding-top: 20px; border-top: 1px solid var(--ws-line); }
-.block h2 { margin: 0; color: var(--ws-text); font-family: var(--font-display); font-size: var(--ws-fs-heading); font-weight: 400; letter-spacing: -.01em; }
+.block h2 { margin: 0; color: var(--ws-text); font-family: var(--font-display); font-size: var(--ws-fs-heading); font-weight: 500; letter-spacing: -.01em; }
 .group { display: grid; gap: 8px; padding: 10px 0; }
 .group h3 { margin: 0; color: var(--ws-text); font-size: var(--ws-fs-input); font-weight: 600; }
 .prompt { color: var(--ws-text-2); font-style: italic; }

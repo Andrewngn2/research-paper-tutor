@@ -5,7 +5,8 @@ import { useEffect, useRef, useState } from "react";
 import { mathToPlainText } from "../../lib/math-segments";
 import type { ApiError, IngestionStatus, PaperPdfDelivery, PaperVersionDetail } from "../../lib/research/contracts";
 import { SplitReader, useWideContainer } from "../split-reader";
-import { ingestionFraction, ingestionStatusText, isJobFinished, readinessText, shouldStopPolling } from "./ingestion-view";
+import IngestionProgress from "./ingestion-progress";
+import { isJobFinished, readinessText, shouldStopPolling } from "./ingestion-view";
 import PdfDocumentViewer, { type PdfDocumentViewerHandle, type ScrollToAnchorResult, type ViewerStatus } from "./pdf-document-viewer";
 import type { JumpChip } from "./research-answer";
 import MathText from "./math-text";
@@ -186,7 +187,6 @@ export default function ResearchWorkspace({ paperVersionId, initialConversationI
   const version = loaded.paperVersion;
   const jobFailed = ingestion !== null && (ingestion.status === "failed" || ingestion.status === "dead");
   const processingStopped = version.status === "pending" && !version.askable && !loaded.job && (ingestion === null || isJobFinished(ingestion));
-  const fraction = ingestion ? ingestionFraction(ingestion) : null;
 
   const viewerPanel = (
     <section ref={viewerPanelRef} className={styles.viewerPanel} data-pdf={delivery.status === "ready" ? "ready" : undefined} aria-label="Paper PDF">
@@ -230,10 +230,7 @@ export default function ResearchWorkspace({ paperVersionId, initialConversationI
         {loaded.newerVersionAvailable && loaded.latestKnownVersion !== null && <p className={styles.notice}>A newer version (v{loaded.latestKnownVersion}) exists on arXiv. This page and its answers stay on v{version.version}.</p>}
         {version.status === "unavailable" && <p className={styles.warning}>This version is unavailable on arXiv (for example, withdrawn), so it can&apos;t be read or asked about.</p>}
         {version.status === "failed" && !jobFailed && <p className={styles.error}>This version couldn&apos;t be processed, so it can&apos;t be asked about.</p>}
-        {ingestion && !askable && !jobFailed && <div>
-          <p className={styles.working} role="status" aria-live="polite">{ingestionStatusText(ingestion)}</p>
-          {fraction !== null && <div className={styles.progress} role="progressbar" aria-label="Indexing progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(fraction * 100)}><span style={{ width: `${fraction * 100}%` }} /></div>}
-        </div>}
+        {ingestion && !askable && !jobFailed && <IngestionProgress status={ingestion} />}
         {jobId && !ingestion && <p className={styles.working} role="status">Checking processing status…</p>}
         {pollTrouble && <p className={styles.warning}>The processing status couldn&apos;t be checked. Still trying…</p>}
         {(jobFailed || processingStopped) && <div className={styles.error} role="alert">

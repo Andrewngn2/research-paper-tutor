@@ -10,7 +10,7 @@
 .breadcrumb { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; color: var(--ws-text-3); font-size: var(--ws-fs-caption); }
 .breadcrumb a { color: var(--ws-text-2); }
 .breadcrumb a:hover { color: var(--ws-text); text-decoration: underline; text-underline-offset: 3px; }
-.title { max-width: 34ch; margin: 0; color: var(--ws-text); font-family: var(--font-display); font-size: var(--ws-fs-hero); font-weight: 400; line-height: 1.1; letter-spacing: -.015em; overflow-wrap: anywhere; text-wrap: balance; }
+.title { max-width: 34ch; margin: 0; color: var(--ws-text); font-family: var(--font-display); font-size: var(--ws-fs-hero); font-weight: 500; line-height: 1.1; letter-spacing: -.025em; overflow-wrap: anywhere; text-wrap: balance; }
 .lede { max-width: 60ch; margin: 14px 0 0; color: var(--ws-text-2); font-size: var(--ws-fs-reading); line-height: 1.6; }
 .sectionTitle { margin: 0 0 12px; color: var(--ws-text); font-size: var(--ws-fs-body); font-weight: 600; }
 .meta { margin: 8px 0 0; color: var(--ws-text-3); font-size: var(--ws-fs-meta); line-height: 1.55; overflow-wrap: anywhere; }
@@ -62,8 +62,32 @@
   border-radius: 50%; vertical-align: -1px; animation: research-spin 800ms linear infinite;
 }
 @keyframes research-spin { to { transform: rotate(360deg); } }
-.progress { width: 100%; max-width: 360px; height: 3px; margin-top: 8px; border-radius: 3px; background: var(--ws-line); overflow: hidden; }
-.progress > span { display: block; height: 100%; background: var(--ws-highlight); transition: width 300ms ease; }
+
+/* ---------- Paper processing progress (T0133) ---------- */
+.ingest { display: grid; gap: 10px; max-width: 520px; margin: 12px 0; padding: 2px 0 2px 14px; border-left: 2px solid var(--ws-highlight); }
+.ingestHead { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+.ingestText { margin: 0; color: var(--ws-text-2); font-size: var(--ws-fs-control); line-height: 1.5; overflow-wrap: anywhere; }
+.ingestText::before {
+  content: ""; display: inline-block; width: 11px; height: 11px; margin-right: 9px; border: 1.5px solid currentColor; border-right-color: transparent;
+  border-radius: 50%; vertical-align: -1px; animation: research-spin 800ms linear infinite;
+}
+.ingestTime { flex-shrink: 0; color: var(--ws-text-3); font-size: var(--ws-fs-meta); font-variant-numeric: tabular-nums; }
+.ingestBar { height: 4px; border-radius: 4px; background: var(--ws-line); overflow: hidden; }
+.ingestBar > span { position: relative; display: block; height: 100%; border-radius: inherit; background: var(--ws-highlight); overflow: hidden; transition: width 600ms var(--ws-ease); }
+/* A sheen sweeps the filled part, so a step that reports no count still reads as working. */
+.ingestBar > span::after {
+  content: ""; position: absolute; inset: 0; transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--ws-bg) 55%, transparent), transparent);
+  animation: ingest-sheen 1.6s ease-in-out infinite;
+}
+@keyframes ingest-sheen { to { transform: translateX(100%); } }
+.ingestStages { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0; padding: 0; list-style: none; color: var(--ws-text-3); font-size: var(--ws-fs-caption); line-height: 1.4; }
+.ingestStages li { display: inline-flex; align-items: center; gap: 6px; }
+.ingestStages li::before { content: ""; width: 6px; height: 6px; border: 1px solid currentColor; border-radius: 50%; }
+.ingestStages li[data-state="done"] { color: var(--ws-text-2); }
+.ingestStages li[data-state="done"]::before { border-color: var(--ws-text-2); background: var(--ws-text-2); }
+.ingestStages li[data-state="current"] { color: var(--ws-text); font-weight: 600; }
+.ingestStages li[data-state="current"]::before { border-color: var(--ws-highlight); background: var(--ws-highlight); box-shadow: 0 0 0 3px var(--ws-highlight-soft); }
 
 /* ---------- Home: your research papers ---------- */
 .homeSection { margin-top: 48px; }
@@ -71,7 +95,7 @@
 .libraryItem { border-bottom: 1px solid var(--ws-line); }
 .libraryLink { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 16px; margin: 0 -12px; padding: 14px 12px; border-radius: var(--ws-radius-m); color: inherit; text-decoration: none; transition: background-color 120ms ease; }
 .libraryLink:hover { background: var(--ws-hover); }
-.libraryTitle { color: var(--ws-text); font-family: var(--font-display); font-size: var(--ws-fs-reading); line-height: 1.35; overflow-wrap: anywhere; }
+.libraryTitle { color: var(--ws-text); font-family: var(--font-reading); font-size: var(--ws-fs-reading); line-height: 1.35; overflow-wrap: anywhere; }
 .libraryMeta { color: var(--ws-text-3); font-variant-numeric: tabular-nums; font-size: var(--ws-fs-caption); }
 .badge { display: inline-flex; align-items: center; gap: 7px; align-self: start; padding: 2px 10px; border: 1px solid var(--ws-line-strong); border-radius: 999px; color: var(--ws-text-2); font-size: var(--ws-fs-caption); white-space: nowrap; }
 .badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--ws-text-3); }
@@ -81,21 +105,21 @@
 
 /* ---------- Paper workspace: an agent harness ----------
    The page is one full-height window. A status line names the session (the paper, its readiness, its arXiv id);
-   the transcript runs on the left in monospace, the prompt pinned at its foot; the PDF is the pane on the right.
+   the transcript runs on the left, the prompt pinned at its foot; the PDF is the pane on the right. It uses the
+   workspace's faces like every other page (T0134): Geist for the interface, the reading serif for the paper's title and quotes.
    Every tutor turn reads as tool calls: a bullet, a step, and its result on a ⎿ line. Yellow is the running step
    and the cursor; green marks a finished step; everything else is graphite. */
 .page[data-view="harness"] {
-  --hx-mono: var(--font-mono), ui-monospace, "SF Mono", Menlo, monospace;
   --hx-gutter: 22px;
   --hx-pad: clamp(16px, 2vw, 28px);
   display: flex; flex-direction: column; height: 100svh; padding: 0; overflow: hidden;
-  font-family: var(--hx-mono); font-size: var(--ws-fs-control);
+  font-size: var(--ws-fs-control);
 }
 .paperHeader { flex: none; border-bottom: 1px solid var(--ws-line); background: var(--ws-bg); }
 .paperHeader > :not(.statusLine) { margin: 0; padding: 8px var(--hx-pad); border-top: 1px solid var(--ws-line); }
 .statusLine { display: flex; align-items: center; gap: 14px; min-height: 48px; padding: 6px var(--hx-pad); }
 .statusLine .breadcrumb { flex: none; margin: 0; font-size: var(--ws-fs-meta); }
-.statusLine .title { flex: 0 1 auto; min-width: 0; max-width: none; overflow: hidden; color: var(--ws-text); font-family: var(--hx-mono); font-size: var(--ws-fs-control); font-weight: 500; letter-spacing: 0; line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; text-wrap: nowrap; }
+.statusLine .title { flex: 0 1 auto; min-width: 0; max-width: none; overflow: hidden; color: var(--ws-text); font-family: var(--font-reading); font-size: var(--ws-fs-body); font-weight: 400; letter-spacing: 0; line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; text-wrap: nowrap; }
 .statusLine .meta { display: flex; flex: 1 1 auto; align-items: center; gap: 14px; min-width: 0; margin: 0; font-size: var(--ws-fs-meta); white-space: nowrap; }
 .readiness { display: inline-flex; flex: none; align-items: center; gap: 7px; }
 .readiness::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--ws-text-3); }
@@ -202,7 +226,7 @@ button.chip:focus-visible { outline: 2px solid var(--ws-highlight); outline-offs
 .quotes summary:hover { color: var(--ws-text); }
 .quotes ol { max-width: 78ch; margin: 4px 0 0; padding-left: 26px; line-height: 1.6; }
 .quotes li + li { margin-top: 6px; }
-.quotes q { color: var(--ws-text-2); font-family: var(--font-reading, var(--font-serif)), Georgia, serif; font-size: var(--ws-fs-control); }
+.quotes q { color: var(--ws-text-2); font-family: var(--font-reading); font-size: var(--ws-fs-control); }
 
 /* ---------- The prompt, pinned at the foot of the transcript ---------- */
 .askForm { position: relative; display: grid; flex: none; gap: 6px; margin: 0; padding: 12px var(--hx-pad) 8px calc(var(--hx-pad) + var(--hx-gutter)); border-top: 1px solid var(--ws-field-border); background: var(--ws-bg); }
@@ -237,7 +261,9 @@ button.chip:focus-visible { outline: 2px solid var(--ws-highlight); outline-offs
 }
 @media (prefers-reduced-motion: reduce) {
   .working::before { animation: none; border-right-color: currentColor; opacity: .5; }
-  .progress > span { transition: none; }
+  .ingestText::before { animation: none; border-right-color: currentColor; opacity: .5; }
+  .ingestBar > span { transition: none; }
+  .ingestBar > span::after { animation: none; display: none; }
   .steps li[data-state="current"]::before { animation: none; }
 }
 

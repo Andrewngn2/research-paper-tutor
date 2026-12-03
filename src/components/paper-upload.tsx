@@ -1108,7 +1108,7 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
               <Link className={styles.breadcrumbPaper} href={paperHref(paperId)}>{paperTitle ?? "Untitled paper"}</Link>
               {selectedSection && <><span aria-hidden="true">/</span><span aria-current="page">Unit {sectionIndex + 1}</span></>}
             </nav>
-            <h1 className={styles.paperHeading}>{selectedSection ? `Unit ${sectionIndex + 1}: ${selectedSection.title}` : paperTitle ?? "Untitled paper"}</h1>
+            <h1 className={styles.paperHeading} data-unit={selectedSection ? "" : undefined}>{selectedSection ? `Unit ${sectionIndex + 1}: ${selectedSection.title}` : paperTitle ?? "Untitled paper"}</h1>
           </div>
           <div className={styles.paperBarMeta}>
             {/* One status region that stays mounted carries the full label; the keyed pill only restarts its pulse. */}

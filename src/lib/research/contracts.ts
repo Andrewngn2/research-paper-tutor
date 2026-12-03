@@ -682,6 +682,8 @@ export const IngestionStatusSchema = z
     readable: z.boolean(),
     askable: z.boolean(),
     error: ApiErrorSchema.nullable(),
+    /** When the job was created, so the workspace can show how long processing has taken (T0133). */
+    startedAt: z.iso.datetime({ offset: true }).optional(),
   })
   .superRefine((job, ctx) => {
     if (job.askable && !job.readable) fail(ctx, ["askable"], "askable requires readable.");

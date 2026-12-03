@@ -19,12 +19,12 @@
 
 /* ---------- Cards and type ---------- */
 .card { display: grid; gap: 16px; padding: 24px; border: 1px solid var(--ws-line); border-radius: 14px; background: var(--ws-surface); box-shadow: var(--ws-shadow); }
-.stepTitle { font-family: var(--font-display); font-size: var(--ws-fs-heading); font-weight: 400; letter-spacing: -.01em; line-height: 1.2; }
+.stepTitle { font-family: var(--font-display); font-size: var(--ws-fs-heading); font-weight: 500; letter-spacing: -.01em; line-height: 1.2; }
 .lead { color: var(--ws-text-2); }
 .note { color: var(--ws-text-3); font-size: var(--ws-fs-meta); line-height: 1.55; }
 .kicker { color: var(--ws-text-3); font-size: var(--ws-fs-meta); }
 .optional { margin-left: 4px; color: var(--ws-text-3); font-weight: 500; }
-.question { margin-bottom: 14px; padding: 0; font-family: var(--font-display); font-size: var(--ws-fs-lead); font-weight: 400; letter-spacing: -.005em; line-height: 1.4; text-wrap: pretty; }
+.question { margin-bottom: 14px; padding: 0; font-family: var(--font-display); font-size: var(--ws-fs-lead); font-weight: 500; letter-spacing: -.005em; line-height: 1.4; text-wrap: pretty; }
 
 /* ---------- Buttons: one filled primary per card, everything else quieter ---------- */
 .actions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 16px; }
@@ -61,13 +61,13 @@
 .evidence summary, .more summary { width: fit-content; min-height: 32px; display: flex; align-items: center; color: var(--ws-text-2); font-weight: 500; cursor: pointer; }
 .evidence summary:hover, .more summary:hover { color: var(--ws-text); }
 /* Words quoted from the paper are set in the reading serif and carry a highlighter rule, as if marked in the margin. */
-.evidence blockquote, .quote { margin-top: 8px; padding: 2px 0 2px 14px; border-left: 3px solid var(--ws-mark); color: var(--ws-text); font-family: var(--font-display); font-size: var(--ws-fs-input); line-height: 1.6; white-space: pre-wrap; }
+.evidence blockquote, .quote { margin-top: 8px; padding: 2px 0 2px 14px; border-left: 3px solid var(--ws-mark); color: var(--ws-text); font-family: var(--font-reading); font-size: var(--ws-fs-input); line-height: 1.6; white-space: pre-wrap; }
 .quote { margin-top: 0; }
 .more { display: grid; gap: 12px; font-size: var(--ws-fs-control); }
 .more[open] summary { margin-bottom: 12px; }
 
 /* ---------- Passage ---------- */
-.passage { max-height: 28rem; overflow: auto; padding: 18px 22px; border-radius: 10px; background: var(--ws-bg); color: var(--ws-text); font-family: var(--font-display); font-size: var(--ws-fs-reading); line-height: 1.75; white-space: pre-wrap; }
+.passage { max-height: 28rem; overflow: auto; padding: 18px 22px; border-radius: 10px; background: var(--ws-bg); color: var(--ws-text); font-family: var(--font-reading); font-size: var(--ws-fs-reading); line-height: 1.75; white-space: pre-wrap; }
 
 /* ---------- Choices ---------- */
 .check { display: grid; gap: 16px; }
@@ -113,7 +113,7 @@ fieldset:disabled .option:hover { border-color: var(--ws-line-strong); }
 .help:focus { outline: none; }
 .help:focus-visible { outline: 2px solid var(--ws-ink); outline-offset: 3px; }
 .helpHeader { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.helpHeader h4 { color: var(--ws-text); font-family: var(--font-display); font-size: var(--ws-fs-lead); font-weight: 400; }
+.helpHeader h4 { color: var(--ws-text); font-family: var(--font-display); font-size: var(--ws-fs-lead); font-weight: 500; }
 .helpCheckLabel { margin-top: 4px; font-size: var(--ws-fs-meta); font-weight: 600; }
 .help .option, .help .option input { background: var(--ws-surface); }
 .helpReturn { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 4px; }
@@ -128,7 +128,7 @@ fieldset:disabled .option:hover { border-color: var(--ws-line-strong); }
 
 /* ---------- Recap ---------- */
 .idea { display: grid; gap: 8px; padding: 18px 20px; border-left: 3px solid var(--ws-mark); border-radius: 4px 10px 10px 4px; background: var(--ws-bg); }
-.ideaText { font-family: var(--font-display); font-size: var(--ws-fs-lead); font-weight: 400; letter-spacing: -.005em; line-height: 1.4; }
+.ideaText { font-family: var(--font-display); font-size: var(--ws-fs-lead); font-weight: 500; letter-spacing: -.005em; line-height: 1.4; }
 .outcomes { display: grid; padding: 0; list-style: none; }
 .outcomes li { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; padding: 12px 0; border-bottom: 1px solid var(--ws-line); font-size: var(--ws-fs-body); font-weight: 500; }
 .outcomes li:first-child { border-top: 1px solid var(--ws-line); }

@@ -53,7 +53,7 @@
 .evidence { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 10px; }
 .sourceIndex { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 5px; background: var(--ws-mark-soft); color: var(--ws-text); font-variant-numeric: tabular-nums; font-size: var(--ws-fs-caption); }
 .evidence figure { display: grid; gap: 4px; min-width: 0; }
-.evidence blockquote { color: var(--ws-text); font-family: var(--font-display), Georgia, serif; font-size: var(--ws-fs-body); line-height: 1.55; white-space: pre-wrap; }
+.evidence blockquote { color: var(--ws-text); font-family: var(--font-reading); font-size: var(--ws-fs-body); line-height: 1.55; white-space: pre-wrap; }
 .evidence figcaption { color: var(--ws-text-3); font-size: var(--ws-fs-meta); }
 .background { display: grid; gap: 2px; color: var(--ws-text-2); font-size: var(--ws-fs-control); line-height: 1.65; }
 .background .kicker { color: var(--ws-text-3); }
