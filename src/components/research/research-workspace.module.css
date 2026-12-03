@@ -81,7 +81,7 @@
   animation: ingest-sheen 1.6s ease-in-out infinite;
 }
 @keyframes ingest-sheen { to { transform: translateX(100%); } }
-.ingestStages { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; padding: 0; list-style: none; color: var(--ws-text-3); font-size: var(--ws-fs-caption); line-height: 1.4; }
+.ingestStages { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0; padding: 0; list-style: none; color: var(--ws-text-3); font-size: var(--ws-fs-caption); line-height: 1.4; }
 .ingestStages li { display: inline-flex; align-items: center; gap: 6px; }
 .ingestStages li::before { content: ""; width: 6px; height: 6px; border: 1px solid currentColor; border-radius: 50%; }
 .ingestStages li[data-state="done"] { color: var(--ws-text-2); }

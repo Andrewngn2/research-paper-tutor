@@ -82,12 +82,27 @@ const STEP_WEIGHTS: Record<IngestionStep, number> = {
 
 const STEP_ORDER: readonly IngestionStep[] = INGESTION_STAGES.flatMap((stage) => stage.steps);
 
-/** The current step's own 0–1 completion, when the job reports a count for it. */
-function withinStepFraction(status: IngestionStatus): number {
-  if (status.step !== "embed") return 0;
+/**
+ * How quickly the bar eases through a step that reports no count: the time constant of its approach. Most steps never
+ * report one while they run (embed records its count only when a run ends), so without this the bar would sit still
+ * through the longest step. The ease never passes {@link MAX_EASED} of the step, so the bar only reaches a step's end
+ * when the job does.
+ */
+const STEP_EASE_MS: Record<IngestionStep, number> = {
+  resolve: 2_000, download_pdf: 3_000, download_html: 3_000, store: 2_000,
+  build_pdf: 8_000, build_html: 4_000, align: 4_000,
+  chunk: 4_000,
+  embed: 25_000, validate: 3_000, publish: 3_000,
+};
+export const MAX_EASED = 0.9;
+
+/** The current step's own 0–1 completion: its reported count, or the eased estimate when that is further along. */
+function withinStepFraction(status: IngestionStatus, msInStep: number): number {
+  const eased = status.status === "queued" ? 0 : MAX_EASED * (1 - Math.exp(-Math.max(0, msInStep) / STEP_EASE_MS[status.step]));
+  if (status.step !== "embed") return eased;
   const total = status.progress.total ?? status.progress.chunks;
-  if (status.progress.embedded === undefined || total === undefined || total === 0) return 0;
-  return Math.min(1, status.progress.embedded / total);
+  if (status.progress.embedded === undefined || total === undefined || total === 0) return eased;
+  return Math.max(eased, Math.min(1, status.progress.embedded / total));
 }
 
 export type IngestionProgressView = {
@@ -97,13 +112,16 @@ export type IngestionProgressView = {
   stageIndex: number;
 };
 
-/** Where the job is across the whole pipeline, for the progress bar and the stage list. */
-export function ingestionProgress(status: IngestionStatus): IngestionProgressView {
+/**
+ * Where the job is across the whole pipeline, for the progress bar and the stage list. `msInStep` is how long the
+ * workspace has seen the job at its current step; it eases the bar through steps that report no count.
+ */
+export function ingestionProgress(status: IngestionStatus, msInStep = 0): IngestionProgressView {
   if (status.askable || status.status === "succeeded") return { fraction: 1, stageIndex: INGESTION_STAGES.length };
   const position = STEP_ORDER.indexOf(status.step);
   let done = 0;
   for (const step of STEP_ORDER.slice(0, position)) done += STEP_WEIGHTS[step];
-  const fraction = Math.min(1, done + STEP_WEIGHTS[status.step] * withinStepFraction(status));
+  const fraction = Math.min(1, done + STEP_WEIGHTS[status.step] * withinStepFraction(status, msInStep));
   const stageIndex = INGESTION_STAGES.findIndex((stage) => stage.steps.includes(status.step));
   return { fraction, stageIndex };
 }

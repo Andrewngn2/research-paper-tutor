@@ -6,6 +6,7 @@ import { INGESTION_STAGES, formatElapsed, ingestionProgress, ingestionStatusText
 import styles from "./research-workspace.module.css";
 
 type Clock = { start: number; now: number };
+type StepSeen = { key: string; at: number };
 
 /** A clock that ticks once a second from mount; `start` is the first tick. Null until the first tick. */
 function useSecondsClock(): Clock | null {
@@ -32,7 +33,12 @@ function useSecondsClock(): Clock | null {
  */
 export default function IngestionProgress({ status, pendingText = "Sending the paper request…" }: { status: IngestionStatus | null; pendingText?: string }) {
   const clock = useSecondsClock();
-  const view = status ? ingestionProgress(status) : { fraction: 0, stageIndex: 0 };
+  // When this component first saw the job at its current step, so the bar can ease through steps with no count.
+  const stepKey = status ? `${status.id}:${status.status}:${status.step}` : "";
+  const [stepSeen, setStepSeen] = useState<StepSeen | null>(null);
+  if (clock && stepSeen?.key !== stepKey) setStepSeen({ key: stepKey, at: clock.now });
+  const msInStep = clock && stepSeen?.key === stepKey ? clock.now - stepSeen.at : 0;
+  const view = status ? ingestionProgress(status, msInStep) : { fraction: 0, stageIndex: 0 };
   const startedAt = status?.startedAt ? Date.parse(status.startedAt) : clock?.start;
   const elapsed = clock && startedAt !== undefined ? formatElapsed(clock.now - startedAt) : "0:00";
   const stageCount = INGESTION_STAGES.length;

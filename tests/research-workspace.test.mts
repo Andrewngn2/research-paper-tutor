@@ -9,7 +9,7 @@ import { MessageStreamFormatError, readMessageEvents } from "../src/components/r
 import { EMPTY_CHAT, RECOVERY_TIMEOUT_ERROR, STREAM_LOST_ERROR, chatReducer, isAskActive, type ChatAction, type ChatState } from "../src/components/research/ask-state.ts";
 import { BLOCK_LABELS, UNVERIFIED_CLAIMS_WARNING, answerView, chipLabel, chipText, citationChips, evidenceSource } from "../src/components/research/answer-view.ts";
 import {
-  FAST_POLL_MS, INGESTION_STAGES, SLOW_POLL_MS, formatElapsed, ingestionProgress, ingestionStatusText, isJobFinished, paperStatusText, pollDelayMs, readinessText, shouldStopPolling,
+  FAST_POLL_MS, INGESTION_STAGES, MAX_EASED, SLOW_POLL_MS, formatElapsed, ingestionProgress, ingestionStatusText, isJobFinished, paperStatusText, pollDelayMs, readinessText, shouldStopPolling,
 } from "../src/components/research/ingestion-view.ts";
 import { isAbortError, pollUntil, wait, type PollClock } from "../src/components/research/polling.ts";
 import { ResearchRequestError, fetchPaper, postQuestion } from "../src/components/research/research-api.ts";
@@ -332,6 +332,22 @@ describe("ingestion view", () => {
     assert.ok(at("embed", { total: 10, embedded: 40 }).fraction <= 1);
     assert.deepEqual(ingestionProgress(ingestion({ askable: true })), { fraction: 1, stageIndex: INGESTION_STAGES.length });
     assert.deepEqual(ingestionProgress(ingestion({ status: "succeeded", step: "publish" })), { fraction: 1, stageIndex: INGESTION_STAGES.length });
+  });
+
+  it("eases through a step that reports no count, never reaching the next step on its own", () => {
+    const embed = (progress: IngestionStatus["progress"], ms: number) => ingestionProgress(ingestion({ progress }), ms).fraction;
+    const start = embed({}, 0);
+    const later = embed({}, 20_000);
+    const much = embed({}, 3_600_000);
+    const validate = ingestionProgress(ingestion({ step: "validate", progress: {} })).fraction;
+    assert.ok(start < later && later < much, "the bar keeps moving while the step runs");
+    assert.ok(much < validate, "the ease alone never reaches the next step");
+    assert.ok(Math.abs((much - start) / (validate - start) - MAX_EASED) < 1e-6);
+    // A reported count wins once it is further along than the ease.
+    assert.equal(embed({ chunks: 100, embedded: 100 }, 0), validate);
+    assert.ok(embed({ chunks: 100, embedded: 5 }, 20_000) === later);
+    // A queued job has not started its step, so it does not ease.
+    assert.equal(ingestionProgress(ingestion({ status: "queued", progress: {} }), 60_000).fraction, start);
   });
 
   it("formats elapsed time for the timer", () => {
