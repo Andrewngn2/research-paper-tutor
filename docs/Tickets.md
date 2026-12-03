@@ -1276,6 +1276,23 @@ The tickets have no functional dependencies on each other. Their branches are st
   - No application code changes.
 - **Verification:** `docs/verification/T0120.md`.
 
+## Owner polish (2026-12-02)
+
+Requested by the owner on 2026-12-02: a visible signal of how long a paper is taking to process, and one consistent typeface rule. Each ticket is small and stacked on the one before it.
+
+### T0133 — Paper processing shows progress across the whole pipeline
+
+- **Status:** VERIFY · **Branch:** `codex/t0133-ingestion-progress` · **Depends on:** T0053.
+- **Allowed areas:** `src/components/research/ingestion-view.ts`, a new `src/components/research/ingestion-progress.tsx`, the two places that show ingestion status (`research-workspace.tsx`, `research-home.tsx`) and their stylesheet, `startedAt` on `IngestionStatusSchema` and in `getIngestionStatus`, their tests, this card, `docs/verification/T0133.md`, rows F169 and F170.
+- **Requirements:**
+  - One bar across the whole pipeline, not only the embed step. The job's steps are grouped into five stages (Find, Download, Read, Split, Index); the current one is marked and finished ones are filled.
+  - Steps are weighted by their rough share of a run. Embed fills with its `embedded`/`total` count; a step with no count eases toward its end over time but never passes 90% of the step, so the bar reaches a step's end only when the job does.
+  - An elapsed timer counts from the job's `created_at` (`startedAt` on the status response), so it survives a reload; before the first status it counts from when the request was sent.
+  - The same component shows on the research home while the request resolves and on the paper page until the paper is askable.
+  - Only the status sentence is a live region; the timer and bar update silently. Reduced motion stops the spinner, sheen and width transition.
+  - No time-remaining estimate: there is not enough run history to give an honest one (F170).
+- **Verification:** `docs/verification/T0133.md`.
+
 ## Future work — Not MVP
 
 Do not implement without new tickets: paper recommendations, Semantic Scholar search, OpenAlex integration, vector similarity search and paper-scoped RAG outside Milestone 16 tickets, cross-paper RAG (allowed only through Milestone 16 Phase 6 tickets, which are written after Phase 3 completes), user mastery graphs, adaptive curricula, spaced repetition (T0036's single delayed re-check is the only authorized exception), social features, collaborative annotation, mobile applications, autonomous agents, fine-tuning, or citation graph visualization.
