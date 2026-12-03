@@ -1295,7 +1295,7 @@ Several of these tickets touch `src/components/paper-upload.tsx`. Their branches
 | T0125 | Paper reads load only the columns they use | VERIFY |
 | T0126 | One request for a course's lesson previews | VERIFY |
 | T0127 | A saved answer no longer reloads every attempt | VERIFY |
-| T0128 | Recent papers and counts come from the server | PLANNED |
+| T0128 | Recent papers and counts come from the server | VERIFY |
 | T0129 | A paper's lesson figures are fetched from arXiv once | PLANNED |
 | T0130 | One retry budget per Gemini generation | PLANNED |
 | T0131 | Import polling stops and reads without writing | PLANNED |
@@ -1411,7 +1411,7 @@ Several of these tickets touch `src/components/paper-upload.tsx`. Their branches
 
 ### T0128 — Recent papers and counts come from the server
 
-- **Status:** PLANNED · **Branch:** `codex/t0128-recent-paging` · **Depends on:** T0127 (stacked).
+- **Status:** VERIFY · **Branch:** `codex/t0128-recent-paging` · **Depends on:** T0127 (stacked).
 - **Finding:**
   - `listPaperWorkspaces` pages by `order("id").limit(21)` (`paper-workspaces-store.ts:62`). The client then sorts each loaded page by `updatedAt` (`paper-library-sidebar.tsx:18`), and only Library and Results load more pages (`paper-upload.tsx:724`).
   - With more than 20 papers, Continue learning and the sidebar show 20 arbitrary papers and can miss the most recent one.

@@ -1578,7 +1578,7 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
             onRetryAttempts={() => void refreshAttempts()}
           />}
           {view.name === "results" && renderResults()}
-          {view.name === "profile" && <ProfilePanel calendar={activityCalendar} papersSaved={workspace.papers.length} attemptsLoading={attemptsLoading} attemptsError={attemptsError} />}
+          {view.name === "profile" && <ProfilePanel calendar={activityCalendar} papersSaved={workspace.totalPapers ?? workspace.papers.length} attemptsLoading={attemptsLoading} attemptsError={attemptsError} />}
         </div>
       </main>
     </div>

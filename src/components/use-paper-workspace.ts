@@ -10,7 +10,8 @@ import { generationRecoveryPrefix, readWorkspaceRecovery, workspaceRecoveryKey }
 import { readArxivStream, type ArxivProgress } from "../lib/arxiv-stream";
 import { SAVE_DELAY_MS, browserTimers, createRecoveryScheduler, updateSectionIn, type RecoveryScheduler } from "../lib/workspace-updates";
 
-const LibrarySchema = z.object({ userId: z.string().uuid(), papers: z.array(PaperSummarySchema), nextCursor: z.string().nullable() });
+/** `totalPapers` comes with the first page only (T0128). */
+const LibrarySchema = z.object({ userId: z.string().uuid(), papers: z.array(PaperSummarySchema), nextCursor: z.string().nullable(), totalPapers: z.number().int().nonnegative().optional() });
 const SavedProgressSchema = z.object({ revision: z.number().int().nonnegative(), updatedAt: z.string() });
 type SaveStatus = "idle" | "saving" | "saved" | "failed" | "conflict";
 
@@ -35,6 +36,7 @@ export function usePaperWorkspace() {
   const [userId, setUserId] = useState<string | null>(null);
   const [papers, setPapers] = useState<PaperSummary[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [totalPapers, setTotalPapers] = useState<number | null>(null);
   const [libraryLoading, setLibraryLoading] = useState(true);
   const [libraryError, setLibraryError] = useState<string | null>(null);
   const [paper, setPaper] = useState<PaperWorkspace | null>(null);
@@ -71,6 +73,7 @@ export function usePaperWorkspace() {
         setUserId(result.userId);
         setPapers((current) => cursor ? [...current, ...result.papers.filter((item) => !current.some(({ id }) => id === item.id))] : result.papers);
         setNextCursor(result.nextCursor);
+        if (result.totalPapers !== undefined) setTotalPapers(result.totalPapers);
         setLibraryError(null);
         return result.userId;
       })
@@ -305,6 +308,7 @@ export function usePaperWorkspace() {
       } catch { /* Browser storage may be disabled. */ }
     }
     setPapers((list) => list.filter(({ id }) => id !== paperId));
+    setTotalPapers((count) => count === null ? null : Math.max(0, count - 1));
   }, [userId, recovery]);
 
   const markPdfSaved = useCallback(() => {
@@ -315,6 +319,6 @@ export function usePaperWorkspace() {
     void refreshLibrary();
   }, [refreshLibrary]);
 
-  return { userId, papers, nextCursor, libraryLoading, libraryError, paper, progress, saveStatus, saveError, recoveryWarning,
+  return { userId, papers, nextCursor, totalPapers, libraryLoading, libraryError, paper, progress, saveStatus, saveError, recoveryWarning,
     refreshLibrary, openPaper, savePaper, importArxiv, clearPaper, deletePaper, updateProgress, updateSection, flush, resolveConflict, markPdfSaved };
 }

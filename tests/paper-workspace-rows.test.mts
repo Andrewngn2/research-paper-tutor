@@ -43,3 +43,20 @@ test("a record read gives ownership and PDF state only", () => {
   });
   assert.equal(recordFromRow(summary).hasPdf, false);
 });
+
+test("the library cursor carries the last paper's update time and id (T0128)", async () => {
+  const { decodeLibraryCursor, encodeLibraryCursor, libraryAfterFilter } = await import("../src/lib/paper-workspace-rows.ts");
+  const last = { updatedAt: "2026-12-02T10:00:00.123456+00:00", id: "c".repeat(64) };
+  const cursor = encodeLibraryCursor(last);
+  assert.match(cursor, /^[A-Za-z0-9_-]+$/, "safe in a URL without escaping");
+  assert.deepEqual(decodeLibraryCursor(cursor), last);
+
+  // Old id-only cursors, and anything malformed, are refused so the client reloads the first page.
+  assert.equal(decodeLibraryCursor("c".repeat(64)), null);
+  assert.equal(decodeLibraryCursor(""), null);
+  assert.equal(decodeLibraryCursor(encodeLibraryCursor({ updatedAt: "yesterday", id: "c".repeat(64) })), null);
+  assert.equal(decodeLibraryCursor(encodeLibraryCursor({ updatedAt: last.updatedAt, id: "not-a-paper" })), null);
+
+  // Newest first: the next page is strictly older, or as old with a smaller id.
+  assert.equal(libraryAfterFilter(last), `updated_at.lt."${last.updatedAt}",and(updated_at.eq."${last.updatedAt}",id.lt.${last.id})`);
+});

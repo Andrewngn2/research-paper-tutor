@@ -13,7 +13,10 @@ import { keepServerChallengedGrades, courseFromListColumn, sameProgressIgnoringS
 import { preserveServerChallenges } from "./synthesis-challenge";
 import { WorkspaceError } from "./paper-workspaces-http";
 import { originalPdfPath as pdfPath } from "./paper-deletion";
-import { LEARNING_COLUMNS, RECORD_COLUMNS, WORKSPACE_COLUMNS, learningPaperFromRow, recordFromRow, recordRow, workspaceFromRow, type LearningPaper } from "./paper-workspace-rows";
+import {
+  LEARNING_COLUMNS, RECORD_COLUMNS, WORKSPACE_COLUMNS, decodeLibraryCursor, encodeLibraryCursor, learningPaperFromRow,
+  libraryAfterFilter, recordFromRow, recordRow, workspaceFromRow, type LearningPaper,
+} from "./paper-workspace-rows";
 import { resolveLearningSection } from "./section-outline";
 import { lessonMembers, lessonVersionedId, type FigureSectionMember } from "./lesson-figures";
 import { SynthesisRecheckSchema } from "./synthesis";
@@ -37,16 +40,32 @@ export function assertPaperId(value: string): string {
   return result.data;
 }
 
+/**
+ * The library, most recently updated first (T0128), 20 per page with a keyset cursor over `(updated_at, id)`. The first
+ * page also counts every saved paper, in parallel, so totals do not depend on how many pages the client has loaded.
+ */
 export async function listPaperWorkspaces(userId: string, cursor: string | null) {
-  if (cursor !== null && !PaperIdSchema.safeParse(cursor).success) throw new WorkspaceError("INVALID_CURSOR", "Reload the paper library and try again.", 400);
-  let query = createSupabaseAdminClient().from("paper_workspaces").select(LIST_COLUMNS).eq("user_id", userId).order("id").limit(21);
-  if (cursor) query = query.gt("id", cursor);
-  const { data, error } = await query;
+  const after = cursor === null ? null : decodeLibraryCursor(cursor);
+  if (cursor !== null && after === null) throw new WorkspaceError("INVALID_CURSOR", "Reload the paper library and try again.", 400);
+  const client = createSupabaseAdminClient();
+  let query = client.from("paper_workspaces").select(LIST_COLUMNS).eq("user_id", userId)
+    .order("updated_at", { ascending: false }).order("id", { ascending: false }).limit(21);
+  if (after) query = query.or(libraryAfterFilter(after));
+  const [{ data, error }, total] = await Promise.all([
+    query,
+    after ? Promise.resolve(null) : client.from("paper_workspaces").select("id", { count: "exact", head: true }).eq("user_id", userId),
+  ]);
   if (error) throw error;
+  if (total?.error) throw total.error;
   const now = new Date();
   const rows = (data ?? []).map((row: unknown) => listSummaryFromRow(row, now));
   const papers = rows.slice(0, 20);
-  return { userId, papers, nextCursor: rows.length > 20 ? papers[papers.length - 1].id : null };
+  const last = papers[papers.length - 1];
+  return {
+    userId, papers,
+    nextCursor: rows.length > 20 && last ? encodeLibraryCursor({ updatedAt: last.updatedAt, id: last.id }) : null,
+    ...(total ? { totalPapers: total.count ?? papers.length } : {}),
+  };
 }
 
 async function loadOwnedRow(userId: string, paperId: string, columns: string): Promise<unknown> {
