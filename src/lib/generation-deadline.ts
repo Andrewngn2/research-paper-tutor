@@ -2,16 +2,19 @@
  * T0098: the client side of a lesson or question request can be stopped by the learner or end at a deadline.
  * This module builds that request's signal and decides what an aborted or failed request shows.
  */
+import { QUESTIONS_MAX_DURATION_S } from "./question-call-budget.ts";
+
 export type GenerationKind = "guide" | "questions";
 
 /**
  * How long the browser waits for a lesson or question request before giving up. Each value is the route's
- * `maxDuration` (120 s for /api/guides, 180 s for /api/questions), the hard cap after which the platform ends the
- * function, plus 30 s for the network, a cold start and the save. That cap already covers the server's worst case
- * inside `src/lib/gemini.ts`: a lesson makes at most two 45 s provider calls (90 s); questions make at most three
- * 45 s calls with 0.8 s and 1.6 s pauses between them (about 137 s).
+ * `maxDuration` (120 s for /api/guides, `QUESTIONS_MAX_DURATION_S` for /api/questions), the hard cap after which the
+ * platform ends the function, plus 30 s for the network, a cold start and the save. That cap covers the server's worst
+ * case inside `src/lib/gemini.ts`: a lesson makes at most two 45 s provider calls (90 s); questions make at most
+ * three 45 s calls (`QUESTION_MAX_CALLS`) across the first try and the repair together, and none starts unless it can
+ * finish before the route's cap (T0130, `question-call-budget.ts`).
  */
-export const GENERATION_TIMEOUT_MS: Readonly<Record<GenerationKind, number>> = { guide: 150_000, questions: 210_000 };
+export const GENERATION_TIMEOUT_MS: Readonly<Record<GenerationKind, number>> = { guide: 150_000, questions: QUESTIONS_MAX_DURATION_S * 1000 + 30_000 };
 
 const TIMED_OUT_MESSAGE: Readonly<Record<GenerationKind, string>> = {
   guide: "Preparing the lesson took too long, so it was stopped. Retry to try again; if it finished in the meantime, Retry opens it.",

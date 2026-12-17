@@ -7,11 +7,11 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { z } from "zod";
 import { formatFileSize, validatePaperFile } from "../lib/paper-file";
 import { extractPaper, type PaperExtractionResult } from "../lib/pdf-extraction";
-import { AnswerGradeSchema, type AnswerGrade } from "../lib/grading";
+import { ANSWER_MAX, AnswerGradeSchema, type AnswerGrade } from "../lib/grading";
 import type { Question } from "../lib/questions";
 import type { LearningFlowAction, LearningStage } from "../lib/learning-flow";
 import { withStageTransition } from "../lib/workspace-updates";
-import { SavedAttemptSchema, attemptGradeOfRecord, findAttemptForAnswer, type SavedAttempt } from "../lib/attempts";
+import { SavedAttemptSchema, attemptGradeOfRecord, findAttemptForAnswer, withSavedAttempt, withoutPaperAttempts, type SavedAttempt } from "../lib/attempts";
 import { CheckpointChallengeResponseSchema } from "../lib/grade-challenge";
 import { CheckpointRubricEvidence, GradeChallenge, challengeErrorMessage, challengeView } from "./grade-challenge";
 import { summarizePaperAttempts } from "../lib/paper-results";
@@ -351,7 +351,6 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
       }
       setSavedAttempts((current) => attemptId ? current.filter(({ id }) => id !== attemptId) : []);
       setDeleteFeedback(attemptId ? "Saved attempt deleted." : `${result.deletedCount} saved attempt${result.deletedCount === 1 ? "" : "s"} deleted from your account.`);
-      await refreshAttempts();
     } catch (deletionError: unknown) {
       setDeleteError(deletionError instanceof Error ? deletionError.message : "Saved attempts could not be deleted. Try again.");
     } finally {
@@ -378,7 +377,8 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
       }
       setNotice(`Deleted “${title}” and everything saved with it.`);
       router.push("/dashboard/papers");
-      void refreshAttempts();
+      // The paper's deletion removed its attempts on the server; drop them here without a reload (T0127).
+      setSavedAttempts((current) => withoutPaperAttempts(current, paperId));
     } catch (deletionError: unknown) {
       setPaperDeleteError(deletionError instanceof Error ? deletionError.message : "The paper could not be deleted. Try again.");
     } finally {
@@ -399,7 +399,10 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
       // The attempt id lets this grade be challenged later (T0033).
       const attemptId = z.object({ id: z.string().uuid() }).safeParse(saved);
       updateAnswer(question.id, { persistence: "saved", saving: false, persistenceError: null, ...(attemptId.success ? { attemptId: attemptId.data.id } : {}) });
-      await refreshAttempts();
+      // The saved attempt is added locally instead of reloading every attempt (T0127); a response without it reloads.
+      const listed = z.object({ attempt: SavedAttemptSchema }).safeParse(saved);
+      if (listed.success) setSavedAttempts((current) => withSavedAttempt(current, listed.data.attempt));
+      else await refreshAttempts();
     } catch (saveError) {
       if (session !== gradingSession.current) return;
       updateAnswer(question.id, { persistence: "failed", saving: false, persistenceError: saveError instanceof Error ? saveError.message : "The attempt could not be saved. Retry saving without grading again." });
@@ -683,13 +686,14 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
           fetch(`/api/guides?${query}`, { cache: "no-store" }).then(readApiResponse).then((result) => GenerationHistorySchema.parse(result)),
           fetch(`/api/questions?${query}`, { cache: "no-store" }).then(readApiResponse).then((result) => GenerationHistorySchema.parse(result)),
         ]);
-        let all = [...guides.artifacts, ...questions.artifacts];
-        const missing = [sectionProgress.guideId, sectionProgress.questionSetId].filter((value): value is string => Boolean(value && !all.some(({ id }) => id === value)));
-        for (const artifactId of missing) {
+        const listed = [...guides.artifacts, ...questions.artifacts];
+        const missing = [sectionProgress.guideId, sectionProgress.questionSetId].filter((value): value is string => Boolean(value && !listed.some(({ id }) => id === value)));
+        // The selected guide and question set, when older than the listed 50, are fetched together (T0126).
+        const older = await Promise.all(missing.map(async (artifactId) => {
           const path = artifactId === sectionProgress.guideId ? "guides" : "questions";
-          const history = GenerationHistorySchema.parse(await readApiResponse(await fetch(`/api/${path}?${query}&artifactId=${artifactId}`, { cache: "no-store" })));
-          all = [...all, ...history.artifacts];
-        }
+          return GenerationHistorySchema.parse(await readApiResponse(await fetch(`/api/${path}?${query}&artifactId=${artifactId}`, { cache: "no-store" }))).artifacts;
+        }));
+        const all = [...listed, ...older.flat()];
         if (cancelled) return;
         setArtifacts(all);
         setOlderGuides(guides.nextBeforeVersion);
@@ -1356,7 +1360,7 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
                                   id={`${id}-answer-${question.id}`}
                                   value={answer.draft}
                                   required
-                                  maxLength={20_000}
+                                  maxLength={ANSWER_MAX}
                                   onChange={(event) => {
                                     const draft = event.currentTarget.value;
                                     transition({ type: "ANSWER_EDITED" });
@@ -1574,7 +1578,7 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
             onRetryAttempts={() => void refreshAttempts()}
           />}
           {view.name === "results" && renderResults()}
-          {view.name === "profile" && <ProfilePanel calendar={activityCalendar} papersSaved={workspace.papers.length} attemptsLoading={attemptsLoading} attemptsError={attemptsError} />}
+          {view.name === "profile" && <ProfilePanel calendar={activityCalendar} papersSaved={workspace.totalPapers ?? workspace.papers.length} attemptsLoading={attemptsLoading} attemptsError={attemptsError} />}
         </div>
       </main>
     </div>

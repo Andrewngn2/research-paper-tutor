@@ -5,7 +5,8 @@ import { requireApiUser } from "./required-auth";
 import { usageErrorResponse } from "./ai-usage";
 import { toPublicGeminiError, toPublicGuideError } from "./gemini-errors";
 import { GenerationCacheError, GenerationRequestSchema, type GenerationKind } from "./generation-cache";
-import { getOrGenerateSavedArtifact, getSavedGenerationHistory } from "./generation-cache-store";
+import { getOrGenerateSavedArtifact, getSavedGenerationHistory, getSavedGuides } from "./generation-cache-store";
+import { SavedGuidesQuerySchema } from "./saved-guides";
 import { WorkspaceError } from "./paper-workspaces-http";
 
 const HEADERS = { "Cache-Control": "private, no-store" };
@@ -41,6 +42,19 @@ export async function generationGet(request: Request, kind: GenerationKind): Pro
     return NextResponse.json(await getSavedGenerationHistory(identity.userId, paperId, sectionId, kind, { beforeVersion, artifactId }), { headers: HEADERS });
   } catch (error: unknown) {
     return failure(error, kind);
+  }
+}
+
+/** One request for many saved guides of a paper (T0126): the course page's previews and the paper summary. */
+export async function savedGuidesGet(request: Request): Promise<NextResponse> {
+  const identity = await requireApiUser();
+  if ("response" in identity) return identity.response;
+  const query = SavedGuidesQuerySchema.safeParse(Object.fromEntries(new URL(request.url).searchParams));
+  if (!query.success) return NextResponse.json({ code: "INVALID_GENERATION_REQUEST", error: "Choose up to 50 saved lessons of one paper." }, { status: 400, headers: HEADERS });
+  try {
+    return NextResponse.json({ artifacts: await getSavedGuides(identity.userId, query.data.paperId, query.data.ids) }, { headers: HEADERS });
+  } catch (error: unknown) {
+    return failure(error, "guide");
   }
 }
 

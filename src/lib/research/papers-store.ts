@@ -165,6 +165,14 @@ export async function addLibraryItem(client: SupabaseClient, userId: string, pap
   return { paperVersionId: row.paper_version_id, addedAt: row.added_at, created: row.created };
 }
 
+/** Whether the account's library already has this version: one primary-key read, no write (T0131). */
+export async function hasLibraryItem(client: SupabaseClient, userId: string, paperVersionId: string): Promise<boolean> {
+  if (!UuidSchema.safeParse(userId).success || !UuidSchema.safeParse(paperVersionId).success) return false;
+  const { data, error } = await client.from("library_items").select("paper_version_id").eq("user_id", userId).eq("paper_version_id", paperVersionId).limit(1);
+  if (error) throw error;
+  return Array.isArray(data) && data.length === 1;
+}
+
 /** One newest-first page of the account's library. `cursor` is the previous page's `nextCursor`. */
 export async function listLibrary(client: SupabaseClient, userId: string, cursor: string | null): Promise<LibraryPage> {
   const after = cursor === null ? null : decodeLibraryCursor(cursor);

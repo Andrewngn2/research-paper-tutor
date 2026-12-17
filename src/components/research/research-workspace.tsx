@@ -11,7 +11,7 @@ import PdfDocumentViewer, { type PdfDocumentViewerHandle, type ScrollToAnchorRes
 import type { JumpChip } from "./research-answer";
 import MathText from "./math-text";
 import ResearchChat from "./research-chat";
-import { isAbortError, pollUntil } from "./polling";
+import { DOCUMENT_VISIBILITY, INGESTION_POLL_LIMIT_MS, isAbortError, pollUntil } from "./polling";
 import { NETWORK_ERROR, ResearchRequestError, fetchIngestion, fetchPaper, fetchPdfDelivery, submitPaper } from "./research-api";
 import styles from "./research-workspace.module.css";
 
@@ -62,6 +62,9 @@ export default function ResearchWorkspace({ paperVersionId, initialConversationI
   const [detailAttempt, setDetailAttempt] = useState(0);
   const [ingestion, setIngestion] = useState<IngestionStatus | null>(null);
   const [pollTrouble, setPollTrouble] = useState(false);
+  // T0131: polling stops after INGESTION_POLL_LIMIT_MS; "Check again" starts a new round.
+  const [pollStopped, setPollStopped] = useState(false);
+  const [pollRound, setPollRound] = useState(0);
   const [delivery, setDelivery] = useState<DeliveryState>({ status: "idle" });
   const [deliveryAttempt, setDeliveryAttempt] = useState(0);
   const [viewerStatus, setViewerStatus] = useState<ViewerStatus>({ kind: "loading" });
@@ -96,10 +99,12 @@ export default function ResearchWorkspace({ paperVersionId, initialConversationI
     return () => controller.abort();
   }, [paperVersionId, detailAttempt]);
 
-  // Poll the job every 2 s, then every 5 s after 30 s (plan §5.4), until askable or finished.
+  // Poll the job every 2 s, then every 5 s after 30 s (plan §5.4), until askable or finished. A hidden tab makes no
+  // polls, and polling stops after 15 minutes until the learner checks again (T0131).
   useEffect(() => {
     if (!jobId) return;
     const controller = new AbortController();
+    setPollStopped(false);
     void (async () => {
       try {
         const status = await pollUntil({
@@ -113,9 +118,15 @@ export default function ResearchWorkspace({ paperVersionId, initialConversationI
           onError: () => setPollTrouble(true),
           signal: controller.signal,
           immediate: true,
+          limitMs: INGESTION_POLL_LIMIT_MS,
+          visibility: DOCUMENT_VISIBILITY,
         });
+        if (status === null) {
+          setPollStopped(true);
+          return;
+        }
         // Re-read the paper so its summary (and job) reflect the final state.
-        if (status && (status.askable || status.status === "succeeded")) setDetailAttempt((count) => count + 1);
+        if (status.askable || status.status === "succeeded") setDetailAttempt((count) => count + 1);
       } catch (pollError: unknown) {
         if (isAbortError(pollError)) return;
         // The job is no longer the caller's (404): the paper's detail names the current one.
@@ -123,7 +134,7 @@ export default function ResearchWorkspace({ paperVersionId, initialConversationI
       }
     })();
     return () => controller.abort();
-  }, [jobId]);
+  }, [jobId, pollRound]);
 
   // The PDF's delivery (stored signed URL or arxiv.org), once it is stored.
   useEffect(() => {
@@ -232,7 +243,11 @@ export default function ResearchWorkspace({ paperVersionId, initialConversationI
         {version.status === "failed" && !jobFailed && <p className={styles.error}>This version couldn&apos;t be processed, so it can&apos;t be asked about.</p>}
         {ingestion && !askable && !jobFailed && <IngestionProgress status={ingestion} />}
         {jobId && !ingestion && <p className={styles.working} role="status">Checking processing status…</p>}
-        {pollTrouble && <p className={styles.warning}>The processing status couldn&apos;t be checked. Still trying…</p>}
+        {pollTrouble && !pollStopped && <p className={styles.warning}>The processing status couldn&apos;t be checked. Still trying…</p>}
+        {pollStopped && <div className={styles.notice} role="status">
+          <p>Still importing. This page stopped checking after 15 minutes.</p>
+          <button type="button" className={styles.secondary} onClick={() => setPollRound((round) => round + 1)}>Check again</button>
+        </div>}
         {(jobFailed || processingStopped) && <div className={styles.error} role="alert">
           <p>{jobFailed ? ingestion?.error?.error : "Processing for this paper isn't running."}</p>
           {version.status === "pending" && <button type="button" className={styles.secondary} disabled={resubmitting} onClick={() => void resubmit()}>{resubmitting ? "Restarting…" : "Try processing again"}</button>}

@@ -1,4 +1,4 @@
-import { requireApiUser } from "../../../lib/required-auth";
+import { requireApiUser, requireVerifiedApiUser } from "../../../lib/required-auth";
 import { readWorkspaceJson, workspaceJson } from "../../../lib/paper-workspaces-http";
 import { deleteFlag, flagErrorResponse, listFlags, saveFlag } from "../../../lib/content-flags-store";
 
@@ -25,7 +25,7 @@ export async function PUT(request: Request): Promise<Response> {
 
 /** Removes the user's flag on an item, if any. */
 export async function DELETE(request: Request): Promise<Response> {
-  const auth = await requireApiUser();
+  const auth = await requireVerifiedApiUser();
   if ("response" in auth) return auth.response;
   try {
     await deleteFlag(auth.userId, await readWorkspaceJson(request, 4096));

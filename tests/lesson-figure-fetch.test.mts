@@ -178,3 +178,78 @@ test("a figure image that is skipped is logged with its reason, not its bytes (T
     ["Figure image skipped", { figureId: "F2", reason: "unsupported-type" }],
   ]);
 });
+
+// T0129: a paper's figures and images are fetched from arXiv once and stored for every later lesson.
+function memoryStore(options: { failing?: boolean } = {}) {
+  const papers = new Map<string, unknown>();
+  const images = new Map<string, { figureId: string; mimeType: "image/png" | "image/jpeg" | "image/webp"; base64: string; bytes: number }>();
+  const fail = async () => { if (options.failing) throw new Error("storage down"); };
+  return {
+    papers, images,
+    store: {
+      async loadFigures(versionedId: string) { await fail(); return (papers.get(versionedId) as never) ?? null; },
+      async saveFigures(versionedId: string, figures: unknown) { await fail(); papers.set(versionedId, structuredClone(figures)); },
+      async loadImages(versionedId: string, figureIds: readonly string[]) {
+        await fail();
+        return figureIds.flatMap((figureId) => images.get(`${versionedId}/${figureId}`) ?? []);
+      },
+      async saveImage(versionedId: string, image: { figureId: string; mimeType: "image/png" | "image/jpeg" | "image/webp"; base64: string; bytes: number }) {
+        await fail();
+        images.set(`${versionedId}/${image.figureId}`, image);
+      },
+    },
+  };
+}
+
+test("a second lesson for the same paper reads stored figures and makes no arXiv request (T0129)", async () => {
+  clearFigureHtmlCacheForTests();
+  const memory = memoryStore();
+  const first = fake({
+    [HTML_URL]: enc(html(fig("F1", "Figure 1", "x1.png"), fig("F2", "Figure 2", "x2.jpg"))),
+    [`${BASE}x1.png`]: bytes(PNG, 20),
+    [`${BASE}x2.jpg`]: bytes(JPEG, 20),
+  });
+  const firstResult = await collectLessonFigures({ versionedId: ID, members }, { download: first.download, store: memory.store });
+  assert.equal(first.urls.length, 3);
+  assert.equal(memory.images.size, 2);
+
+  clearFigureHtmlCacheForTests();
+  const second = fake({});
+  const secondResult = await collectLessonFigures({ versionedId: ID, members }, { download: second.download, store: memory.store });
+  assert.deepEqual(second.urls, [], "no HTML or image request once stored");
+  assert.deepEqual(secondResult, firstResult);
+});
+
+test("a failed image is retried by a later lesson, not stored as missing", async () => {
+  clearFigureHtmlCacheForTests();
+  const memory = memoryStore();
+  const first = fake({
+    [HTML_URL]: enc(html(fig("F1", "Figure 1", "x1.png"), fig("F2", "Figure 2", "x2.png"))),
+    [`${BASE}x1.png`]: new ArxivError("GATE_BUSY", "busy"),
+    [`${BASE}x2.png`]: bytes(PNG, 20),
+  });
+  await collectLessonFigures({ versionedId: ID, members }, { download: first.download, store: memory.store });
+  assert.deepEqual([...memory.images.keys()], [`${ID}/F2`]);
+
+  const second = fake({ [`${BASE}x1.png`]: bytes(PNG, 24) });
+  const result = await collectLessonFigures({ versionedId: ID, members }, { download: second.download, store: memory.store });
+  assert.deepEqual(second.urls, [`${BASE}x1.png`], "only the missing image is downloaded");
+  assert.deepEqual(result.images.map(({ figureId }) => figureId), ["F1", "F2"]);
+});
+
+test("an HTML failure stores nothing, and a store failure falls back to downloading", async () => {
+  clearFigureHtmlCacheForTests();
+  const memory = memoryStore();
+  await collectLessonFigures({ versionedId: ID, members }, { download: fake({}).download, store: memory.store });
+  assert.equal(memory.papers.size, 0, "a missing HTML page is not stored as a paper without figures");
+
+  clearFigureHtmlCacheForTests();
+  const broken = memoryStore({ failing: true });
+  const { urls, download } = fake({
+    [HTML_URL]: enc(html(fig("F1", "Figure 1", "x1.png"))),
+    [`${BASE}x1.png`]: bytes(PNG, 20),
+  });
+  const result = await collectLessonFigures({ versionedId: ID, members }, { download, store: broken.store });
+  assert.equal(urls.length, 2);
+  assert.deepEqual(result.images.map(({ figureId }) => figureId), ["F1"]);
+});

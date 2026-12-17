@@ -3,13 +3,14 @@ import { z } from "zod";
 import { createSupabaseAdminClient } from "./supabase-admin";
 import { withCourseSummary } from "./course";
 import { getSavedGenerationHistory } from "./generation-cache-store";
-import { loadOwnedPaper, loadOwnedPaperSection } from "./paper-workspaces-store";
+import { loadOwnedLearningPaper, loadOwnedPaperSection } from "./paper-workspaces-store";
 import { AnswerGradeSchema, type AnswerGrade } from "./grading";
 import {
   CheckpointChallengeSchema, evaluateChallengeClaim, pendingChallenge, splitStoredAttemptGrade, storedAttemptGrade,
   type CheckpointChallenge, type PendingChallenge,
 } from "./grade-challenge";
-import type { PaperWorkspace, WorkspaceProgress } from "./paper-workspaces";
+import type { WorkspaceProgress } from "./paper-workspaces";
+import type { LearningPaper } from "./paper-workspace-rows";
 import type { SelectedSection } from "./questions";
 
 /**
@@ -132,9 +133,9 @@ const MAX_PROGRESS_WRITE_ATTEMPTS = 4;
  * `mutate` sees the freshly loaded paper; it returns the new progress, null for no change, or throws to refuse.
  * The revision is left as is, so a tab saving concurrently is not sent into conflict; its save keeps the change.
  */
-export async function mutateSavedProgress(userId: string, paperId: string, mutate: (paper: PaperWorkspace) => WorkspaceProgress | null): Promise<WorkspaceProgress | null> {
+export async function mutateSavedProgress(userId: string, paperId: string, mutate: (paper: LearningPaper) => WorkspaceProgress | null): Promise<WorkspaceProgress | null> {
   for (let attempt = 0; attempt < MAX_PROGRESS_WRITE_ATTEMPTS; attempt += 1) {
-    const paper = await loadOwnedPaper(userId, paperId);
+    const paper = await loadOwnedLearningPaper(userId, paperId);
     const mutated = mutate(paper);
     if (mutated === null) return null;
     // The saved course summary is derived from progress, so every server write refreshes it.

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { BeginnerProgressSchema } from "./beginner-lesson.ts";
 import { CourseSummarySchema } from "./course.ts";
-import { AnswerGradeSchema } from "./grading.ts";
+import { ANSWER_MAX, AnswerGradeSchema } from "./grading.ts";
 import { LEARNING_STAGES } from "./learning-flow.ts";
 import { SavedPaperOrientationSchema, orientationMatchesPaper } from "./paper-orientation.ts";
 import { MAX_READER_HISTORY, ReaderQuestionEntrySchema } from "./reader-questions.ts";
@@ -17,10 +17,10 @@ export const PaperIdSchema = z.string().regex(/^[a-f0-9]{64}$/);
 const sectionId = z.string().min(1).max(120);
 
 export const WorkspaceAnswerSchema = z.object({
-  draft: z.string().max(20_000),
-  submitted: z.string().max(20_000).nullable(),
+  draft: z.string().max(ANSWER_MAX),
+  submitted: z.string().max(ANSWER_MAX).nullable(),
   grade: AnswerGradeSchema.nullable(),
-  gradedAnswer: z.string().max(20_000).nullable(),
+  gradedAnswer: z.string().max(ANSWER_MAX).nullable(),
   persistence: z.enum(["idle", "saved", "failed"]),
   /** T0033: the saved attempt for `grade`, so its grade can be challenged; absent in older progress. */
   attemptId: z.string().uuid().nullable().optional(),

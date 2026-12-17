@@ -4,10 +4,11 @@ import Link from "next/link";
 import { useEffect, useId, useRef, useState, type Ref } from "react";
 import { COURSE_UNIT_FILTERS, filterCourseUnits, type Course, type CourseStep, type CourseUnit, type CourseUnitFilter, type Mastery, type PaperTestState } from "../lib/course";
 import { previewFromGuide, type UnitPreview } from "../lib/course-preview";
-import { GenerationHistorySchema } from "../lib/generation-cache";
+import type { GuideArtifact } from "../lib/generation-cache";
 import type { SavedPaperOrientation } from "../lib/paper-orientation";
 import { paperSummaryHref, unitHref } from "../lib/workspace-routes";
 import styles from "./course-page.module.css";
+import { fetchSavedGuides } from "./fetch-saved-guides";
 import { useCommittedSelect } from "./use-committed-select";
 
 export const MASTERY_LABELS: Record<Mastery, string> = { "not-started": "Not started", familiar: "Familiar", proficient: "Proficient", mastered: "Mastered" };
@@ -68,17 +69,14 @@ export default function CoursePage({ paperId, title, detail, orientation, outlin
     const targets = course.units.filter((unit): unit is CourseUnit & { guideId: string } => unit.guideId !== null && !(previewKey(paperId, unit) in previews));
     if (targets.length === 0) return;
     const controller = new AbortController();
-    void Promise.all(targets.map(async (unit): Promise<[string, UnitPreview | null]> => {
-      const key = previewKey(paperId, unit);
-      try {
-        const query = new URLSearchParams({ paperId, sectionId: unit.sectionId, artifactId: unit.guideId });
-        const response = await fetch(`/api/guides?${query}`, { cache: "no-store", signal: controller.signal });
-        if (!response.ok) return [key, null];
-        const history = GenerationHistorySchema.parse(await response.json());
-        const artifact = history.artifacts.find((item) => item.kind === "guide" && item.id === unit.guideId);
-        return [key, artifact?.kind === "guide" ? previewFromGuide(artifact.content) : null];
-      } catch { return [key, null]; }
-    })).then((entries) => { if (!controller.signal.aborted) setPreviews((current) => ({ ...current, ...Object.fromEntries(entries) })); });
+    // One request for every unit's saved guide (T0126); a unit whose guide is missing or fails shows no preview.
+    const previewsFor = (guides: Map<string, GuideArtifact>) => Object.fromEntries(targets.map((unit): [string, UnitPreview | null] => {
+      const guide = guides.get(unit.guideId);
+      return [previewKey(paperId, unit), guide && guide.sectionId === unit.sectionId ? previewFromGuide(guide.content) : null];
+    }));
+    void fetchSavedGuides(paperId, targets.map((unit) => unit.guideId), controller.signal)
+      .then(previewsFor, () => previewsFor(new Map()))
+      .then((entries) => { if (!controller.signal.aborted) setPreviews((current) => ({ ...current, ...entries })); });
     return () => controller.abort();
   }, [paperId, course.units, previews]);
   useEffect(() => {

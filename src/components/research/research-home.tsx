@@ -7,7 +7,7 @@ import { mathToPlainText } from "../../lib/math-segments";
 import type { IngestionStatus, LibraryPageResponse } from "../../lib/research/contracts";
 import IngestionProgress from "./ingestion-progress";
 import { isJobFinished, paperStatusText } from "./ingestion-view";
-import { isAbortError, pollUntil } from "./polling";
+import { DOCUMENT_VISIBILITY, INGESTION_POLL_LIMIT_MS, isAbortError, pollUntil } from "./polling";
 import { NETWORK_ERROR, ResearchRequestError, fetchIngestion, fetchLibrary, submitPaper } from "./research-api";
 import styles from "./research-workspace.module.css";
 
@@ -103,9 +103,13 @@ export default function ResearchHome() {
         onValue: setResolving,
         retryOnError: (pollError) => !(pollError instanceof ResearchRequestError && pollError.status === 404),
         signal: controller.signal,
+        // T0131: no polls from a hidden tab, and a time limit instead of polling forever.
+        limitMs: INGESTION_POLL_LIMIT_MS,
+        visibility: DOCUMENT_VISIBILITY,
       });
       if (status?.paperVersionId) router.push(researchPaperHref(status.paperVersionId));
-      else setError(status?.error?.error ?? "This paper couldn't be found on arXiv.");
+      else if (status === null) setError("arXiv is taking longer than usual to answer. Try again in a few minutes; the request is kept.");
+      else setError(status.error?.error ?? "This paper couldn't be found on arXiv.");
     } catch (submitError: unknown) {
       if (!isAbortError(submitError)) setError(messageOf(submitError));
     } finally {

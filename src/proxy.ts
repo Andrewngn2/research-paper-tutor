@@ -30,7 +30,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   try {
     await supabase.auth.getClaims();
   } catch {
-    // The page and route handlers make the authorization decision with getUser().
+    // The page and route handlers make the authorization decision (required-auth.ts: claims, or getUser() for deletions).
   }
   return response;
 }

@@ -3,7 +3,6 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import Link from "next/link";
 import { z } from "zod";
-import { GenerationHistorySchema } from "../lib/generation-cache";
 import { plainTitle } from "../lib/math-segments";
 import { paperDisplayName } from "../lib/paper-display";
 import {
@@ -13,6 +12,7 @@ import {
 import { PaperWorkspaceSchema, type PaperWorkspace } from "../lib/paper-workspaces";
 import { buildSectionOutline, navigableSections } from "../lib/section-outline";
 import { readApiResponse } from "./use-paper-workspace";
+import { fetchSavedGuides } from "./fetch-saved-guides";
 import { paperHref } from "./paper-library-sidebar";
 import styles from "./paper-summary.module.css";
 
@@ -27,18 +27,15 @@ type Props = {
 type LoadedPaper = { paperId: string; paper: PaperWorkspace | null; error: string | null };
 type CopyStatus = { kind: "copied" | "failed"; message: string } | null;
 
-const GUIDE_CONCURRENCY = 4;
 const formatDate = (iso: string) => new Date(iso).toLocaleDateString(undefined, { dateStyle: "medium" });
 
-async function loadGuide(paperId: string, sectionId: string, guideId: string): Promise<GuideLookup> {
-  try {
-    const query = new URLSearchParams({ paperId, sectionId, artifactId: guideId });
-    const history = GenerationHistorySchema.parse(await readApiResponse(await fetch(`/api/guides?${query}`, { cache: "no-store" })));
-    const artifact = history.artifacts.find((item) => item.id === guideId);
-    return artifact?.kind === "guide" ? { status: "ready", guide: artifact.content } : { status: "error" };
-  } catch {
-    return { status: "error" };
-  }
+/** Each requested guide's lookup from one batch request (T0126). A missing guide, or any failure, is an error the learner can retry. */
+async function loadGuides(paperId: string, requests: readonly { sectionId: string; guideId: string }[]): Promise<Record<string, GuideLookup>> {
+  const guides = await fetchSavedGuides(paperId, requests.map(({ guideId }) => guideId)).catch(() => new Map());
+  return Object.fromEntries(requests.map(({ sectionId, guideId }): [string, GuideLookup] => {
+    const guide = guides.get(guideId);
+    return [guideId, guide && guide.sectionId === sectionId ? { status: "ready", guide: guide.content } : { status: "error" }];
+  }));
 }
 
 /**
@@ -81,16 +78,12 @@ export default function PaperSummary({ paperId, livePaper, attempts, onRetryAtte
   const loadMissingGuides = useEffectEvent(() => {
     if (!paper) return;
     const queue = guideRequests.filter(({ guideId }) => !settledGuides.current.has(guideId));
+    if (queue.length === 0) return;
     for (const { guideId } of queue) settledGuides.current.add(guideId);
-    async function worker(requestPaperId: string) {
-      for (let next = queue.shift(); next; next = queue.shift()) {
-        const { sectionId, guideId } = next;
-        const result = await loadGuide(requestPaperId, sectionId, guideId);
-        if (result.status === "error") settledGuides.current.delete(guideId);
-        setGuides((current) => ({ ...current, [guideId]: result }));
-      }
-    }
-    for (let index = 0; index < GUIDE_CONCURRENCY; index += 1) void worker(paper.id);
+    void loadGuides(paper.id, queue).then((results) => {
+      for (const [guideId, result] of Object.entries(results)) if (result.status === "error") settledGuides.current.delete(guideId);
+      setGuides((current) => ({ ...current, ...results }));
+    });
   });
   useEffect(() => { if (guideKey) loadMissingGuides(); }, [guideKey, guideRetry]);
 

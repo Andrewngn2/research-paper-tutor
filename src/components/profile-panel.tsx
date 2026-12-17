@@ -23,8 +23,8 @@ export default function ProfilePanel({ calendar, papersSaved, attemptsLoading, a
     const client = createAuthBrowserClient();
     if (!client) return;
     let active = true;
-    client.auth.getUser()
-      .then(({ data }) => { if (active) setEmail(data.user?.email ?? null); })
+    client.auth.getClaims()
+      .then(({ data }) => { if (active) setEmail(data?.claims.email || null); })
       .catch(() => { /* The header menu already handles a lost session. */ });
     return () => { active = false; };
   }, []);

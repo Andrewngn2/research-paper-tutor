@@ -4,7 +4,7 @@ import { usageErrorResponse } from "../../../lib/ai-usage";
 import { generateSynthesisRubric, gradeSynthesisAnswer } from "../../../lib/gemini";
 import { toPublicGradingError } from "../../../lib/gemini-errors";
 import { WorkspaceError } from "../../../lib/paper-workspaces-http";
-import { loadOwnedPaper } from "../../../lib/paper-workspaces-store";
+import { loadOwnedLearningPaper } from "../../../lib/paper-workspaces-store";
 import { requireApiUser } from "../../../lib/required-auth";
 import {
   SynthesisGradeRequestSchema, rubricMatchesSources, selectSynthesisSources,
@@ -59,7 +59,7 @@ export async function POST(request: Request): Promise<NextResponse> {
 
   let generated: SynthesisRubric | null = null;
   try {
-    const paper = await loadOwnedPaper(identity.userId, paperId);
+    const paper = await loadOwnedLearningPaper(identity.userId, paperId);
     const sources = selectSynthesisSources(paper.sections, paper.metadata?.abstract);
     if (sources.length === 0) return NextResponse.json({ code: "SYNTHESIS_UNAVAILABLE", error: "This paper has no text to build a synthesis from." }, { status: 400, headers: NO_STORE });
     const saved = paper.progress.synthesis?.rubric ?? null;

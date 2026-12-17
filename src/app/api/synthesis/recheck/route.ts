@@ -4,7 +4,7 @@ import { usageErrorResponse } from "../../../../lib/ai-usage";
 import { gradeSynthesisAnswer } from "../../../../lib/gemini";
 import { toPublicGradingError } from "../../../../lib/gemini-errors";
 import { WorkspaceError } from "../../../../lib/paper-workspaces-http";
-import { loadOwnedPaper } from "../../../../lib/paper-workspaces-store";
+import { loadOwnedLearningPaper } from "../../../../lib/paper-workspaces-store";
 import { requireApiUser } from "../../../../lib/required-auth";
 import { rubricMatchesSources, selectSynthesisSources } from "../../../../lib/synthesis";
 import { RecheckGradeRequestSchema, recheckGradingTarget, type RecheckGradeResponse } from "../../../../lib/synthesis-recheck";
@@ -43,7 +43,7 @@ export async function POST(request: Request): Promise<NextResponse> {
   const { paperId, answer } = parsed.data;
 
   try {
-    const paper = await loadOwnedPaper(identity.userId, paperId);
+    const paper = await loadOwnedLearningPaper(identity.userId, paperId);
     const target = recheckGradingTarget(paper.progress.synthesis, new Date());
     if (!target.ok) return refuse(409, target.code, target.message);
     const sources = selectSynthesisSources(paper.sections, paper.metadata?.abstract);

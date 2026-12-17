@@ -1,18 +1,22 @@
 import "server-only";
 
 import { createServerClient } from "@supabase/ssr";
-import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
+import { identityFromClaims, identityFromUser, type AuthIdentity } from "./auth-identity";
 import { BETA_BLOCKED_BODY, betaAccessConfig, isBetaAllowed, resolveApiAccess } from "./beta-access";
 import { authConfig } from "./supabase-auth";
 
 /** "not_invited": signed in, but not on the invite-only beta allowlist (T0080). */
 export type AuthStatus = "authenticated" | "not_invited" | "unauthenticated" | "unavailable";
 
-type AuthIdentity = { status: "authenticated"; userId: string; email: string | null } | { status: "unauthenticated" | "unavailable" };
+/**
+ * "claims" verifies the session JWT locally (no Auth request with asymmetric signing keys); "user" asks Supabase Auth,
+ * so a revoked session is refused at once. Deletions use "user" (T0124).
+ */
+type Verification = "claims" | "user";
 
-async function getAuthIdentity(): Promise<AuthIdentity> {
+async function getAuthIdentity(verification: Verification): Promise<AuthIdentity> {
   const config = authConfig();
   if (!config) return { status: "unavailable" };
 
@@ -30,25 +34,19 @@ async function getAuthIdentity(): Promise<AuthIdentity> {
         },
       },
     });
-    const { data, error } = await supabase.auth.getUser();
-    if (error) return { status: isAuthRetryableFetchError(error) || error.status === 429 || (error.status ?? 0) >= 500 || error.status === undefined
-      ? "unavailable" : "unauthenticated" };
-    return data.user && !data.user.is_anonymous
-      ? { status: "authenticated", userId: data.user.id, email: data.user.email ?? null }
-      : { status: "unauthenticated" };
+    return verification === "claims" ? identityFromClaims(await supabase.auth.getClaims()) : identityFromUser(await supabase.auth.getUser());
   } catch {
     return { status: "unavailable" };
   }
 }
 
 export async function getAuthStatus(): Promise<AuthStatus> {
-  const identity = await getAuthIdentity();
+  const identity = await getAuthIdentity("claims");
   if (identity.status === "authenticated" && !isBetaAllowed(identity.email, betaAccessConfig())) return "not_invited";
   return identity.status;
 }
 
-export async function requireApiUser(): Promise<{ userId: string } | { response: NextResponse }> {
-  const identity = await getAuthIdentity();
+function apiUserFrom(identity: AuthIdentity): { userId: string } | { response: NextResponse } {
   if (identity.status === "authenticated") {
     const access = resolveApiAccess(identity, betaAccessConfig());
     if ("userId" in access) return { userId: access.userId };
@@ -61,6 +59,16 @@ export async function requireApiUser(): Promise<{ userId: string } | { response:
       : { code: "AUTH_REQUIRED", error: "Log in to continue." },
     { status: unavailable ? 503 : 401, headers: { "Cache-Control": "private, no-store" } },
   ) };
+}
+
+/** The signed-in, invited user for an API route, from verified JWT claims. */
+export async function requireApiUser(): Promise<{ userId: string } | { response: NextResponse }> {
+  return apiUserFrom(await getAuthIdentity("claims"));
+}
+
+/** As `requireApiUser`, but confirmed with Supabase Auth, so a revoked session cannot delete data. For DELETE handlers. */
+export async function requireVerifiedApiUser(): Promise<{ userId: string } | { response: NextResponse }> {
+  return apiUserFrom(await getAuthIdentity("user"));
 }
 
 export async function requireApiAuth(): Promise<NextResponse | null> {
