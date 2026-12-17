@@ -102,13 +102,13 @@ test("finds the saved attempt behind the grade on screen, newest first", () => {
   assert.equal(findGradedAttemptId([], match), null, "not saved yet");
 });
 
-test("the migration keeps flags owner-scoped, service-role only and free of copied content", () => {
-  const sql = readFileSync(new URL("../supabase/migrations/20261106120000_content_flags.sql", import.meta.url), "utf8");
-  assert.match(sql, /alter table public\.content_flags enable row level security;/);
-  assert.match(sql, /revoke all on public\.content_flags from public, anon, authenticated;/);
-  assert.match(sql, /grant select, insert, update, delete on public\.content_flags to service_role;/);
-  assert.doesNotMatch(sql, /grant [^;]* to (anon|authenticated)/i);
-  assert.doesNotMatch(sql, /create policy/i, "no browser-role policies");
+test("the schema keeps flags owner-scoped and free of copied content", () => {
+  // The baseline schema (T0136) keeps each former migration under a header with its file name.
+  const baseline = readFileSync(new URL("../db/migrations/0001_baseline.sql", import.meta.url), "utf8");
+  const start = baseline.indexOf("-- ==== 20261106120000_content_flags.sql ====");
+  const sql = baseline.slice(start, baseline.indexOf("-- ====", start + 10));
+  assert.ok(start >= 0);
+  assert.doesNotMatch(sql, /create policy/i, "no policies; the server filters every query by account");
   assert.match(sql, /unique \(user_id, item_kind, source_id, item_index\)/, "one flag per user per item");
   assert.match(sql, /references public\.paper_workspaces\(user_id, id\) on delete cascade/);
   assert.match(sql, /char_length\(note\) between 1 and 500/);

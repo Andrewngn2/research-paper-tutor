@@ -1,21 +1,22 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import { createSupabaseAdminClient } from "./supabase-admin";
+import { asJson, getDb } from "./db";
+import { FileExistsError, getFileStore, type FileStore } from "./file-store";
 import { researchPaperFromPdf, type ResearchPaper } from "./research-paper";
 import { SelectedSectionSchema, type SelectedSection } from "./questions";
 import {
-  CreatePaperWorkspaceSchema, MAX_ORIGINAL_PDF_BYTES, PAPER_PDF_BUCKET, PaperIdSchema,
+  CreatePaperWorkspaceSchema, MAX_ORIGINAL_PDF_BYTES, PaperIdSchema,
   PaperSummarySchema, PaperWorkspaceSchema, SaveWorkspaceProgressSchema,
   initialWorkspaceProgress, progressMatchesPaper, type PaperSummary, type PaperWorkspace, type WorkspaceProgress,
 } from "./paper-workspaces";
 import { keepServerChallengedGrades, courseFromListColumn, sameProgressIgnoringSummary, withCourseSummary } from "./course";
 import { preserveServerChallenges } from "./synthesis-challenge";
 import { WorkspaceError } from "./paper-workspaces-http";
-import { originalPdfPath as pdfPath } from "./paper-deletion";
+import { originalPdfKey, originalPdfPath } from "./paper-deletion";
 import {
   LEARNING_COLUMNS, RECORD_COLUMNS, WORKSPACE_COLUMNS, decodeLibraryCursor, encodeLibraryCursor, learningPaperFromRow,
-  libraryAfterFilter, recordFromRow, recordRow, workspaceFromRow, type LearningPaper,
+  recordFromRow, recordRow, workspaceFromRow, type LearningPaper,
 } from "./paper-workspace-rows";
 import { resolveLearningSection } from "./section-outline";
 import { lessonMembers, lessonVersionedId, type FigureSectionMember } from "./lesson-figures";
@@ -23,7 +24,7 @@ import { SynthesisRecheckSchema } from "./synthesis";
 import { preserveClosedRecheck, summarizeRecheck } from "./synthesis-recheck";
 
 /** The list reads only the two synthesis fields the re-check summary needs, not the whole progress JSON. */
-const LIST_COLUMNS = `${RECORD_COLUMNS},synthesis_completed_at:progress->synthesis->>completedAt,synthesis_recheck:progress->synthesis->recheck,course_summary:progress->courseSummary`;
+const LIST_COLUMNS = `${RECORD_COLUMNS}, progress->'synthesis'->>'completedAt' as synthesis_completed_at, progress->'synthesis'->'recheck' as synthesis_recheck, progress->'courseSummary' as course_summary`;
 const listRow = recordRow.extend({ synthesis_completed_at: z.string().nullable().optional(), synthesis_recheck: z.unknown().optional(), course_summary: z.unknown().optional() });
 
 function listSummaryFromRow(value: unknown, now: Date) {
@@ -47,33 +48,36 @@ export function assertPaperId(value: string): string {
 export async function listPaperWorkspaces(userId: string, cursor: string | null) {
   const after = cursor === null ? null : decodeLibraryCursor(cursor);
   if (cursor !== null && after === null) throw new WorkspaceError("INVALID_CURSOR", "Reload the paper library and try again.", 400);
-  const client = createSupabaseAdminClient();
-  let query = client.from("paper_workspaces").select(LIST_COLUMNS).eq("user_id", userId)
-    .order("updated_at", { ascending: false }).order("id", { ascending: false }).limit(21);
-  if (after) query = query.or(libraryAfterFilter(after));
+  const db = getDb();
+  // Keyset page: rows strictly after the cursor in (updated_at desc, id desc) order.
   const [{ data, error }, total] = await Promise.all([
-    query,
-    after ? Promise.resolve(null) : client.from("paper_workspaces").select("id", { count: "exact", head: true }).eq("user_id", userId),
+    db.rows(
+      `select ${LIST_COLUMNS} from public.paper_workspaces
+       where user_id = $1 and ($2::timestamptz is null or updated_at < $2::timestamptz or (updated_at = $2::timestamptz and id < $3))
+       order by updated_at desc, id desc limit 21`,
+      [userId, after?.updatedAt ?? null, after?.id ?? null],
+    ),
+    after ? Promise.resolve(null) : db.rows("select count(*)::int as count from public.paper_workspaces where user_id = $1", [userId]),
   ]);
   if (error) throw error;
   if (total?.error) throw total.error;
   const now = new Date();
-  const rows = (data ?? []).map((row: unknown) => listSummaryFromRow(row, now));
+  const rows = data.map((row: unknown) => listSummaryFromRow(row, now));
   const papers = rows.slice(0, 20);
   const last = papers[papers.length - 1];
   return {
     userId, papers,
     nextCursor: rows.length > 20 && last ? encodeLibraryCursor({ updatedAt: last.updatedAt, id: last.id }) : null,
-    ...(total ? { totalPapers: total.count ?? papers.length } : {}),
+    ...(total ? { totalPapers: z.object({ count: z.number() }).parse(total.data[0]).count } : {}),
   };
 }
 
 async function loadOwnedRow(userId: string, paperId: string, columns: string): Promise<unknown> {
   assertPaperId(paperId);
-  const { data, error } = await createSupabaseAdminClient().from("paper_workspaces").select(columns).eq("user_id", userId).eq("id", paperId).maybeSingle();
+  const { data, error } = await getDb().rows(`select ${columns} from public.paper_workspaces where user_id = $1 and id = $2`, [userId, paperId]);
   if (error) throw error;
-  if (!data) throw new WorkspaceError("PAPER_NOT_FOUND", "This saved paper could not be found.", 404);
-  return data;
+  if (!data[0]) throw new WorkspaceError("PAPER_NOT_FOUND", "This saved paper could not be found.", 404);
+  return data[0];
 }
 
 /** The whole saved paper, extracted text included. Only the paper view needs the text (T0125). */
@@ -122,12 +126,16 @@ export async function createPaperWorkspace(userId: string, input: unknown, impor
   const candidate = PaperWorkspaceSchema.safeParse({ id, filename, text, sections, metadata, hasPdf: false, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), revision: 0, progress: initialWorkspaceProgress(sections) });
   if (!candidate.success) throw new WorkspaceError("INVALID_PAPER", "The extracted paper could not be saved. Choose a shorter paper.", 400);
   // INSERT DO NOTHING makes simultaneous uploads converge without resetting saved progress.
-  const { data, error } = await createSupabaseAdminClient().from("paper_workspaces").upsert({
-    user_id: userId, id, filename, extracted_text: text, sections, paper_metadata: metadata,
-    parser_version: imported ? "arxiv-v1" : "sections-v1", progress: initialWorkspaceProgress(sections),
-  }, { onConflict: "user_id,id", ignoreDuplicates: true }).select(WORKSPACE_COLUMNS).maybeSingle();
+  const { data, error } = await getDb().rows(
+    `insert into public.paper_workspaces (user_id, id, filename, extracted_text, sections, paper_metadata, parser_version, progress)
+     values ($1, $2, $3, $4, $5::jsonb, $6::jsonb, $7, $8::jsonb)
+     on conflict (user_id, id) do nothing
+     returning ${WORKSPACE_COLUMNS}`,
+    [userId, id, filename, text, asJson(sections), asJson(metadata), imported ? "arxiv-v1" : "sections-v1", asJson(initialWorkspaceProgress(sections))],
+  );
   if (error) throw error;
-  return { paper: data ? workspaceFromRow(data) : await loadOwnedPaper(userId, id), duplicate: data === null };
+  const inserted = data[0];
+  return { paper: inserted ? workspaceFromRow(inserted) : await loadOwnedPaper(userId, id), duplicate: inserted === undefined };
 }
 
 export async function saveWorkspaceProgress(userId: string, paperId: string, input: unknown) {
@@ -143,12 +151,13 @@ export async function saveWorkspaceProgress(userId: string, paperId: string, inp
     ...(section.guideId ? [{ id: section.guideId, sectionId, kind: "guide" }] : []),
     ...(section.questionSetId ? [{ id: section.questionSetId, sectionId, kind: "questions" }] : []),
   ]);
-  // Owner-filtered, bounded batches avoid both foreign artifact references and
-  // excessively long PostgREST URLs when a paper has many saved sections.
+  // Owner-filtered, bounded batches keep each query small when a paper has many saved sections.
   for (let offset = 0; offset < references.length; offset += 100) {
     const batch = references.slice(offset, offset + 100);
-    const { data: artifacts, error: artifactError } = await createSupabaseAdminClient().from("paper_generation_versions")
-      .select("id,section_id,kind").eq("user_id", userId).eq("paper_id", paperId).eq("status", "ready").in("id", batch.map(({ id }) => id));
+    const { data: artifacts, error: artifactError } = await getDb().rows(
+      "select id, section_id, kind from public.paper_generation_versions where user_id = $1 and paper_id = $2 and status = 'ready' and id = any ($3::uuid[])",
+      [userId, paperId, batch.map(({ id }) => id)],
+    );
     if (artifactError) throw artifactError;
     const rows = z.array(z.object({ id: z.string().uuid(), section_id: z.string(), kind: z.enum(["guide", "questions"]) })).parse(artifacts);
     if (batch.some((reference) => !rows.some((row) => row.id === reference.id && row.section_id === reference.sectionId && row.kind === reference.kind))) {
@@ -166,13 +175,15 @@ export async function saveWorkspaceProgress(userId: string, paperId: string, inp
       if (sameProgressIgnoringSummary(current.progress, merged)) return { revision: current.revision, updatedAt: current.updatedAt };
       throw conflict();
     }
-    const { data, error } = await createSupabaseAdminClient().from("paper_workspaces")
-      .update({ progress: withCourseSummary(paper.sections, merged), revision: expectedRevision + 1, updated_at: new Date().toISOString() })
-      .eq("user_id", userId).eq("id", paperId).eq("revision", expectedRevision).eq("updated_at", current.updatedAt)
-      .select("revision,updated_at").maybeSingle();
+    const { data, error } = await getDb().rows(
+      `update public.paper_workspaces set progress = $5::jsonb, revision = $3 + 1, updated_at = now()
+       where user_id = $1 and id = $2 and revision = $3 and updated_at = $4::timestamptz
+       returning revision, updated_at`,
+      [userId, paperId, expectedRevision, current.updatedAt, asJson(withCourseSummary(paper.sections, merged))],
+    );
     if (error) throw error;
-    if (data) {
-      const saved = z.object({ revision: z.number().int().nonnegative(), updated_at: z.string().datetime({ offset: true }) }).parse(data);
+    if (data[0]) {
+      const saved = z.object({ revision: z.number().int().nonnegative(), updated_at: z.string().datetime({ offset: true }) }).parse(data[0]);
       return { revision: saved.revision, updatedAt: saved.updated_at };
     }
     current = await loadOwnedLearningPaper(userId, paperId);
@@ -187,44 +198,63 @@ function withServerOwnedProgress(stored: WorkspaceProgress, incoming: WorkspaceP
   return { ...withRegrades, synthesis: preserveServerChallenges(stored.synthesis, withRegrades.synthesis) };
 }
 
-export async function prepareOriginalPdfUpload(userId: string, paperId: string, input: unknown) {
-  await loadOwnedPaperRecord(userId, paperId);
-  const parsed = z.object({ filename: z.string().min(1).max(255), size: z.number().int().positive().max(MAX_ORIGINAL_PDF_BYTES) }).strict().safeParse(input);
-  if (!parsed.success) throw new WorkspaceError("INVALID_PDF", "Choose an original PDF no larger than 20 MiB.", 400);
-  const path = pdfPath(userId, paperId);
-  // Never overwrite a previously saved original; a lost upload response can be finalized again.
-  const { data, error } = await createSupabaseAdminClient().storage.from(PAPER_PDF_BUCKET).createSignedUploadUrl(path, { upsert: false });
-  if (error) throw error;
-  return { path: data.path, token: data.token, signedUrl: data.signedUrl };
+/** Reads a request body, refusing it as soon as it passes `maxBytes` (before buffering the rest). */
+async function readBodyWithLimit(request: Request, maxBytes: number): Promise<Uint8Array> {
+  const declared = Number(request.headers.get("content-length") ?? "0");
+  if (declared > maxBytes) throw new WorkspaceError("INVALID_PDF", "Choose an original PDF no larger than 20 MiB.", 400);
+  if (!request.body) throw new WorkspaceError("INVALID_PDF", "Choose the original PDF and retry.", 400);
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  const reader = request.body.getReader();
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel();
+      throw new WorkspaceError("INVALID_PDF", "Choose an original PDF no larger than 20 MiB.", 400);
+    }
+    chunks.push(value);
+  }
+  const body = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    body.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return body;
 }
 
-export async function completeOriginalPdfUpload(userId: string, paperId: string, input: unknown) {
+/**
+ * Saves a paper's original PDF from the request body (the browser sends the file itself). Never overwrites a saved
+ * original: a retried upload whose first response was lost just marks the paper again.
+ */
+export async function saveOriginalPdf(userId: string, paperId: string, request: Request, files: FileStore = getFileStore()) {
   await loadOwnedPaperRecord(userId, paperId);
-  const path = pdfPath(userId, paperId);
-  const parsed = z.object({ path: z.literal(path) }).strict().safeParse(input);
-  if (!parsed.success) throw new WorkspaceError("INVALID_PDF", "This PDF upload does not belong to the saved paper.", 400);
-  const storage = createSupabaseAdminClient().storage.from(PAPER_PDF_BUCKET);
-  const { data: metadata, error: infoError } = await storage.info(path);
-  if (infoError) throw infoError;
-  if (typeof metadata.size !== "number" || metadata.size <= 0 || metadata.size > MAX_ORIGINAL_PDF_BYTES || metadata.contentType !== "application/pdf") {
-    await storage.remove([path]);
-    throw new WorkspaceError("INVALID_PDF", "The uploaded PDF has an invalid size or type.", 400);
-  }
-  const { data: pdf, error: downloadError } = await storage.download(path);
-  if (downloadError) throw downloadError;
-  if (await pdf.slice(0, 5).text() !== "%PDF-") {
-    await storage.remove([path]);
+  const pdf = await readBodyWithLimit(request, MAX_ORIGINAL_PDF_BYTES);
+  if (pdf.byteLength === 0) throw new WorkspaceError("INVALID_PDF", "The uploaded PDF has an invalid size or type.", 400);
+  if (new TextDecoder().decode(pdf.subarray(0, 5)) !== "%PDF-") {
     throw new WorkspaceError("INVALID_PDF", "The uploaded file is not a PDF. Choose the original PDF and retry.", 400);
   }
-  const { error } = await createSupabaseAdminClient().from("paper_workspaces").update({ pdf_path: path }).eq("user_id", userId).eq("id", paperId);
+  try {
+    await files.put(originalPdfKey(userId, paperId), pdf, { maxBytes: MAX_ORIGINAL_PDF_BYTES });
+  } catch (error) {
+    if (!(error instanceof FileExistsError)) throw error;
+  }
+  const { error } = await getDb().execute(
+    "update public.paper_workspaces set pdf_path = $3 where user_id = $1 and id = $2",
+    [userId, paperId, originalPdfPath(userId, paperId)],
+  );
   if (error) throw error;
   return { hasPdf: true };
 }
 
-export async function originalPdfDownloadUrl(userId: string, paperId: string): Promise<string> {
+/** The saved original PDF's bytes. */
+export async function readOriginalPdf(userId: string, paperId: string, files: FileStore = getFileStore()): Promise<Uint8Array> {
   const paper = await loadOwnedPaperRecord(userId, paperId);
-  if (!paper.hasPdf) throw new WorkspaceError("PDF_NOT_SAVED", "The original PDF was not saved. Choose it again to view its pages.", 404);
-  const { data, error } = await createSupabaseAdminClient().storage.from(PAPER_PDF_BUCKET).createSignedUrl(pdfPath(userId, paperId), 60);
-  if (error) throw error;
-  return data.signedUrl;
+  const missing = () => new WorkspaceError("PDF_NOT_SAVED", "The original PDF was not saved. Choose it again to view its pages.", 404);
+  if (!paper.hasPdf) throw missing();
+  const pdf = await files.get(originalPdfKey(userId, paperId));
+  if (!pdf) throw missing();
+  return pdf;
 }

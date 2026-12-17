@@ -10,12 +10,12 @@ import {
   parseReservationResult,
   readAiUsageLimits,
 } from "./ai-usage-policy";
-import { createSupabaseAdminClient } from "./supabase-admin";
+import { getDb } from "./db";
 
 export async function reserveAiCall(userId: string): Promise<void> {
   const limits = readAiUsageLimits(process.env);
   try {
-    const { data, error } = await createSupabaseAdminClient().rpc("reserve_ai_usage", {
+    const { data, error } = await getDb().rpc("reserve_ai_usage", {
       p_user_id: userId,
       p_account_minute_limit: limits.accountMinute,
       p_account_day_limit: limits.accountDay,
@@ -33,15 +33,19 @@ export async function reserveAiCall(userId: string): Promise<void> {
 export async function readDailyUsage(userId: string): Promise<DailyUsage> {
   const limit = readAiUsageLimits(process.env).accountDay;
   const now = new Date();
-  const { data, error } = await createSupabaseAdminClient()
-    .from("ai_usage_windows")
-    .select("request_count")
-    .eq("owner_id", userId)
-    .eq("window_kind", "account_day")
-    .eq("window_start", pacificDayStart(now).toISOString())
-    .maybeSingle();
-  if (error) throw new AiUsageUnavailableError();
-  const used = typeof data?.request_count === "number" ? data.request_count : 0;
+  let rows: unknown[];
+  try {
+    const { data, error } = await getDb().rows(
+      "select request_count from public.ai_usage_windows where owner_id = $1 and window_kind = 'account_day' and window_start = $2",
+      [userId, pacificDayStart(now).toISOString()],
+    );
+    if (error) throw new AiUsageUnavailableError();
+    rows = data;
+  } catch {
+    throw new AiUsageUnavailableError();
+  }
+  const count = (rows[0] as { request_count?: unknown } | undefined)?.request_count;
+  const used = typeof count === "number" ? count : 0;
   return { used, limit, remaining: Math.max(0, limit - used), resetsAt: nextPacificMidnight(now).toISOString() };
 }
 

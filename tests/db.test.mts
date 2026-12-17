@@ -4,7 +4,7 @@
  */
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DbConfigError, getDb, toParam } from "../src/lib/db.ts";
+import { asJson, DbConfigError, getDb, toParam } from "../src/lib/db.ts";
 import { LOCAL_USER_ID, select, testDb } from "./test-db.mts";
 
 test("rows() returns JSON objects in result order, with ISO timestamps", async (t) => {
@@ -30,6 +30,9 @@ test("rows() reads insert ... returning, and parameters cross as text, arrays an
   );
   assert.equal(error, null);
   assert.deepEqual(data, [{ s: 'it\'s "quoted"', i: 7, ids: [LOCAL_USER_ID, LOCAL_USER_ID], doc: { a: [1, "two"] }, flag: true, missing: null }]);
+
+  const jsonArray = await db.rows("select $1::jsonb as doc", [asJson([1, { two: 2 }])]);
+  assert.deepEqual(jsonArray.data, [{ doc: [1, { two: 2 }] }], "asJson sends a JSON array as JSON, not as a PostgreSQL array");
 
   const inserted = await db.rows("insert into public.app_users (id) values ($1) returning id", ["00000000-0000-4000-8000-000000000002"]);
   assert.deepEqual(inserted.data, [{ id: "00000000-0000-4000-8000-000000000002" }]);

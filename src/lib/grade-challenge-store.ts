@@ -1,6 +1,6 @@
 import "server-only";
 import { z } from "zod";
-import { createSupabaseAdminClient } from "./supabase-admin";
+import { asJson, getDb } from "./db";
 import { withCourseSummary } from "./course";
 import { getSavedGenerationHistory } from "./generation-cache-store";
 import { loadOwnedLearningPaper, loadOwnedPaperSection } from "./paper-workspaces-store";
@@ -24,9 +24,13 @@ import type { SelectedSection } from "./questions";
  */
 
 export class ChallengeError extends Error {
-  constructor(public readonly code: string, message: string, public readonly status: number) {
+  readonly code: string;
+  readonly status: number;
+  constructor(code: string, message: string, status: number) {
     super(message);
     this.name = "ChallengeError";
+    this.code = code;
+    this.status = status;
   }
 }
 
@@ -67,12 +71,13 @@ export type CheckpointChallengeContext = {
  * grade), the rubric of the generated question it answered, and the saved section text.
  */
 export async function loadCheckpointChallengeContext(userId: string, attemptId: string, questionId: string): Promise<CheckpointChallengeContext> {
-  const { data, error } = await createSupabaseAdminClient().from("question_attempts")
-    .select("id, paper_id, section_id, question, answer, grade")
-    .eq("id", attemptId).eq("owner_user_id", userId).maybeSingle();
+  const { data, error } = await getDb().rows(
+    "select id, paper_id, section_id, question, answer, grade from public.question_attempts where id = $1::uuid and owner_user_id = $2",
+    [attemptId, userId],
+  );
   if (error) throw error;
-  if (!data) throw new ChallengeError("ATTEMPT_NOT_FOUND", "That saved answer could not be found.", 404);
-  const row = attemptRow.parse(data);
+  if (!data[0]) throw new ChallengeError("ATTEMPT_NOT_FOUND", "That saved answer could not be found.", 404);
+  const row = attemptRow.parse(data[0]);
   const stored = splitStoredAttemptGrade(row.grade);
   const original = AnswerGradeSchema.safeParse(stored.grade);
   const existing = stored.challenge === undefined ? null : CheckpointChallengeSchema.safeParse(stored.challenge);
@@ -91,12 +96,18 @@ export async function loadCheckpointChallengeContext(userId: string, attemptId: 
 }
 
 async function updateAttemptGrade(userId: string, attemptId: string, grade: object, condition: { leaseToken: string | null }): Promise<boolean> {
-  let query = createSupabaseAdminClient().from("question_attempts").update({ grade })
-    .eq("id", attemptId).eq("owner_user_id", userId);
-  query = condition.leaseToken === null ? query.is("grade->challenge", null) : query.eq("grade->challenge->>leaseToken", condition.leaseToken);
-  const { data, error } = await query.select("id");
+  // The same conditions PostgREST sent: no challenge key yet (SQL null), or this request's lease token.
+  const { data, error } = condition.leaseToken === null
+    ? await getDb().rows(
+      "update public.question_attempts set grade = $3::jsonb where id = $1::uuid and owner_user_id = $2 and grade->'challenge' is null returning id",
+      [attemptId, userId, asJson(grade)],
+    )
+    : await getDb().rows(
+      "update public.question_attempts set grade = $3::jsonb where id = $1::uuid and owner_user_id = $2 and grade->'challenge'->>'leaseToken' = $4 returning id",
+      [attemptId, userId, asJson(grade), condition.leaseToken],
+    );
   if (error) throw error;
-  return Array.isArray(data) && data.length === 1;
+  return data.length === 1;
 }
 
 /** Claims the attempt's single challenge with a pending lease. Exactly one concurrent request can succeed. */
@@ -140,12 +151,13 @@ export async function mutateSavedProgress(userId: string, paperId: string, mutat
     if (mutated === null) return null;
     // The saved course summary is derived from progress, so every server write refreshes it.
     const progress = withCourseSummary(paper.sections, mutated);
-    const { data, error } = await createSupabaseAdminClient().from("paper_workspaces")
-      .update({ progress, updated_at: new Date().toISOString() })
-      .eq("user_id", userId).eq("id", paperId).eq("revision", paper.revision).eq("updated_at", paper.updatedAt)
-      .select("id");
+    const { data, error } = await getDb().rows(
+      `update public.paper_workspaces set progress = $5::jsonb, updated_at = now()
+       where user_id = $1 and id = $2 and revision = $3 and updated_at = $4::timestamptz returning id`,
+      [userId, paperId, paper.revision, paper.updatedAt, asJson(progress)],
+    );
     if (error) throw error;
-    if (Array.isArray(data) && data.length === 1) return progress;
+    if (data.length === 1) return progress;
   }
   throw challengeError("CHALLENGE_STORAGE_BUSY");
 }

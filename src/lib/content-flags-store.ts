@@ -1,13 +1,13 @@
 import "server-only";
 import { z } from "zod";
-import { createSupabaseAdminClient } from "./supabase-admin";
+import { getDb } from "./db";
 import { WorkspaceError } from "./paper-workspaces-http";
 import {
   ContentFlagSchema, FlagListQuerySchema, FlagTargetSchema, SaveFlagRequestSchema,
   generationItemCount, generationKindFor, type ContentFlag, type FlagTarget,
 } from "./content-flags";
 
-const FLAG_COLUMNS = "paper_id,section_id,item_kind,source_id,item_index,reason,note,updated_at";
+const FLAG_COLUMNS = "paper_id, section_id, item_kind, source_id, item_index, reason, note, updated_at";
 /** Far above what one section can show; keeps the read bounded. */
 const MAX_FLAGS_PER_SECTION = 500;
 const flagRow = z.object({
@@ -37,59 +37,71 @@ function itemNotFound(): WorkspaceError {
 
 /** The flagged item must be the account's own: its generation version, saved attempt, or saved paper. */
 async function assertOwnedItem(userId: string, target: FlagTarget): Promise<void> {
-  const client = createSupabaseAdminClient();
+  const db = getDb();
   const generationKind = generationKindFor(target.itemKind);
   if (generationKind) {
-    const { data, error } = await client.from("paper_generation_versions").select("paper_id,section_id,kind,status,content")
-      .eq("user_id", userId).eq("id", target.sourceId).maybeSingle();
+    const { data, error } = await db.rows(
+      "select paper_id, section_id, kind, status, content from public.paper_generation_versions where user_id = $1 and id = $2::uuid",
+      [userId, target.sourceId],
+    );
     if (error) throw error;
-    if (!data) throw itemNotFound();
-    const row = generationRow.parse(data);
+    if (!data[0]) throw itemNotFound();
+    const row = generationRow.parse(data[0]);
     if (row.paper_id !== target.paperId || row.section_id !== target.sectionId || row.kind !== generationKind || row.status !== "ready"
       || target.itemIndex >= generationItemCount(target.itemKind, row.content)) throw itemNotFound();
     return;
   }
   if (target.itemKind === "grading_feedback") {
-    const { data, error } = await client.from("question_attempts").select("paper_id,section_id")
-      .eq("owner_user_id", userId).eq("id", target.sourceId).maybeSingle();
+    const { data, error } = await db.rows(
+      "select paper_id, section_id from public.question_attempts where owner_user_id = $1 and id = $2::uuid",
+      [userId, target.sourceId],
+    );
     if (error) throw error;
-    if (!data) throw itemNotFound();
-    const row = attemptRow.parse(data);
+    if (!data[0]) throw itemNotFound();
+    const row = attemptRow.parse(data[0]);
     if (row.paper_id !== target.paperId || row.section_id !== target.sectionId) throw itemNotFound();
     return;
   }
   // Reader answers live in the saved paper's progress, which may still be saving; the paper itself must be owned.
-  const { data, error } = await client.from("paper_workspaces").select("id").eq("user_id", userId).eq("id", target.paperId).maybeSingle();
+  const { data, error } = await db.rows("select id from public.paper_workspaces where user_id = $1 and id = $2", [userId, target.paperId]);
   if (error) throw error;
-  if (!data) throw itemNotFound();
+  if (!data[0]) throw itemNotFound();
 }
 
 export async function listFlags(userId: string, input: unknown): Promise<ContentFlag[]> {
   const { paperId, sectionId } = parse(FlagListQuerySchema, input);
-  const { data, error } = await createSupabaseAdminClient().from("content_flags").select(FLAG_COLUMNS)
-    .eq("user_id", userId).eq("paper_id", paperId).eq("section_id", sectionId).limit(MAX_FLAGS_PER_SECTION);
+  const { data, error } = await getDb().rows(
+    `select ${FLAG_COLUMNS} from public.content_flags where user_id = $1 and paper_id = $2 and section_id = $3 limit $4`,
+    [userId, paperId, sectionId, MAX_FLAGS_PER_SECTION],
+  );
   if (error) throw error;
-  return (data ?? []).map(flagFromRow);
+  return data.map(flagFromRow);
 }
 
 /** Creates the user's flag on an item, or replaces its reason and note when one exists. */
 export async function saveFlag(userId: string, input: unknown): Promise<ContentFlag> {
   const flag = parse(SaveFlagRequestSchema, input);
   await assertOwnedItem(userId, flag);
-  const { data, error } = await createSupabaseAdminClient().from("content_flags").upsert({
-    user_id: userId, paper_id: flag.paperId, section_id: flag.sectionId, item_kind: flag.itemKind, source_id: flag.sourceId,
-    item_index: flag.itemIndex, reason: flag.reason, note: flag.note, updated_at: new Date().toISOString(),
-  }, { onConflict: "user_id,item_kind,source_id,item_index" }).select(FLAG_COLUMNS).single();
+  const { data, error } = await getDb().rows(
+    `insert into public.content_flags (user_id, paper_id, section_id, item_kind, source_id, item_index, reason, note, updated_at)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, now())
+     on conflict (user_id, item_kind, source_id, item_index) do update set
+       paper_id = excluded.paper_id, section_id = excluded.section_id, reason = excluded.reason, note = excluded.note, updated_at = excluded.updated_at
+     returning ${FLAG_COLUMNS}`,
+    [userId, flag.paperId, flag.sectionId, flag.itemKind, flag.sourceId, flag.itemIndex, flag.reason, flag.note],
+  );
   // The paper can be deleted between the ownership check and the write.
   if (error?.code === "23503") throw itemNotFound();
   if (error) throw error;
-  return flagFromRow(data);
+  return flagFromRow(data[0]);
 }
 
 export async function deleteFlag(userId: string, input: unknown): Promise<void> {
   const target = parse(FlagTargetSchema, input);
-  const { error } = await createSupabaseAdminClient().from("content_flags").delete()
-    .eq("user_id", userId).eq("item_kind", target.itemKind).eq("source_id", target.sourceId).eq("item_index", target.itemIndex);
+  const { error } = await getDb().execute(
+    "delete from public.content_flags where user_id = $1 and item_kind = $2 and source_id = $3 and item_index = $4",
+    [userId, target.itemKind, target.sourceId, target.itemIndex],
+  );
   if (error) throw error;
 }
 

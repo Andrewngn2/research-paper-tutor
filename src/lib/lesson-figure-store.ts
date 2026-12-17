@@ -1,6 +1,6 @@
 import "server-only";
 import { z } from "zod";
-import { createSupabaseAdminClient } from "./supabase-admin";
+import { asJson, getDb } from "./db";
 import type { FigureStore, StoredFigureImage } from "./lesson-figure-fetch";
 import type { ArxivFigure } from "./lesson-figures";
 
@@ -17,34 +17,42 @@ const ImageRowSchema = z.object({
   figure_id: z.string(), mime_type: z.enum(["image/png", "image/jpeg", "image/webp"]), base64: z.string(), byte_length: z.number().int().positive(),
 });
 
-/** The Supabase-backed figure store (T0129): `lesson_figure_papers` and `lesson_figure_images`, service role only. */
+/** The database-backed figure store (T0129): `lesson_figure_papers` and `lesson_figure_images`. */
 export function createLessonFigureStore(): FigureStore {
-  const client = createSupabaseAdminClient();
+  const db = getDb();
   return {
     async loadFigures(versionedId: string): Promise<ArxivFigure[] | null> {
-      const { data, error } = await client.from("lesson_figure_papers").select("figures").eq("versioned_id", versionedId).maybeSingle();
+      const { data, error } = await db.rows("select figures from public.lesson_figure_papers where versioned_id = $1", [versionedId]);
       if (error) throw error;
-      const parsed = ArxivFiguresSchema.safeParse(data?.figures);
-      return data && parsed.success ? parsed.data : null;
+      const row = data[0] as { figures?: unknown } | undefined;
+      const parsed = ArxivFiguresSchema.safeParse(row?.figures);
+      return row && parsed.success ? parsed.data : null;
     },
     async saveFigures(versionedId: string, figures: readonly ArxivFigure[]): Promise<void> {
       // Two lessons fetching at once both insert; the first wins and the second changes nothing.
-      const { error } = await client.from("lesson_figure_papers").upsert({ versioned_id: versionedId, figures }, { onConflict: "versioned_id", ignoreDuplicates: true });
+      const { error } = await db.execute(
+        "insert into public.lesson_figure_papers (versioned_id, figures) values ($1, $2::jsonb) on conflict (versioned_id) do nothing",
+        [versionedId, asJson(figures)],
+      );
       if (error) throw error;
     },
     async loadImages(versionedId: string, figureIds: readonly string[]): Promise<StoredFigureImage[]> {
-      const { data, error } = await client.from("lesson_figure_images").select("figure_id,mime_type,base64,byte_length")
-        .eq("versioned_id", versionedId).in("figure_id", [...figureIds]);
+      const { data, error } = await db.rows(
+        "select figure_id, mime_type, base64, byte_length from public.lesson_figure_images where versioned_id = $1 and figure_id = any ($2::text[])",
+        [versionedId, [...figureIds]],
+      );
       if (error) throw error;
-      return (data ?? []).flatMap((row: unknown) => {
+      return data.flatMap((row: unknown) => {
         const parsed = ImageRowSchema.safeParse(row);
         return parsed.success ? [{ figureId: parsed.data.figure_id, mimeType: parsed.data.mime_type, base64: parsed.data.base64, bytes: parsed.data.byte_length }] : [];
       });
     },
     async saveImage(versionedId: string, image: StoredFigureImage): Promise<void> {
-      const { error } = await client.from("lesson_figure_images").upsert({
-        versioned_id: versionedId, figure_id: image.figureId, mime_type: image.mimeType, base64: image.base64, byte_length: image.bytes,
-      }, { onConflict: "versioned_id,figure_id", ignoreDuplicates: true });
+      const { error } = await db.execute(
+        `insert into public.lesson_figure_images (versioned_id, figure_id, mime_type, base64, byte_length)
+         values ($1, $2, $3, $4, $5) on conflict (versioned_id, figure_id) do nothing`,
+        [versionedId, image.figureId, image.mimeType, image.base64, image.bytes],
+      );
       if (error) throw error;
     },
   };

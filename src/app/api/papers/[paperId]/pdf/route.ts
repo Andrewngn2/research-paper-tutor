@@ -1,5 +1,5 @@
 import { requireApiUser } from "../../../../../lib/required-auth";
-import { originalPdfDownloadUrl } from "../../../../../lib/paper-workspaces-store";
+import { readOriginalPdf } from "../../../../../lib/paper-workspaces-store";
 import { workspaceErrorResponse } from "../../../../../lib/paper-workspaces-http";
 
 export const runtime = "nodejs";
@@ -9,7 +9,9 @@ export async function GET(_request: Request, context: { params: Promise<{ paperI
   const auth = await requireApiUser();
   if ("response" in auth) return auth.response;
   try {
-    const url = await originalPdfDownloadUrl(auth.userId, (await context.params).paperId);
-    return new Response(null, { status: 307, headers: { Location: url, "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" } });
+    const pdf = await readOriginalPdf(auth.userId, (await context.params).paperId);
+    return new Response(new Blob([pdf.slice()], { type: "application/pdf" }), {
+      headers: { "Content-Type": "application/pdf", "Content-Disposition": "inline", "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" },
+    });
   } catch (error: unknown) { return workspaceErrorResponse(error); }
 }

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { isSameOriginRequest } from "../../../../lib/claim-origin";
 import { deleteOwnedAttempts } from "../../../../lib/attempt-deletion";
 import { requireVerifiedApiUser } from "../../../../lib/required-auth";
-import { createSupabaseAdminClient } from "../../../../lib/supabase-admin";
+import { getDb } from "../../../../lib/db";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -19,7 +19,7 @@ export async function DELETE(request: Request, context: { params: Promise<{ id: 
     return NextResponse.json({ code: "INVALID_ATTEMPT_ID", error: "That saved attempt could not be found." }, { status: 404, headers: { "Cache-Control": "private, no-store" } });
   }
   try {
-    const deletedCount = await deleteOwnedAttempts(createSupabaseAdminClient(), identity.userId, id);
+    const deletedCount = await deleteOwnedAttempts(getDb(), identity.userId, id);
     if (!deletedCount) return NextResponse.json({ code: "ATTEMPT_NOT_FOUND", error: "That saved attempt could not be found." }, { status: 404, headers: { "Cache-Control": "private, no-store" } });
     return NextResponse.json({ deletedCount }, { headers: { "Cache-Control": "private, no-store" } });
   } catch {

@@ -62,8 +62,3 @@ export function decodeLibraryCursor(value: string): LibraryCursor | null {
     return null;
   }
 }
-
-/** The PostgREST `or` filter for papers after the cursor when listing newest first: older, or as old with a smaller id. */
-export function libraryAfterFilter(cursor: LibraryCursor): string {
-  return `updated_at.lt."${cursor.updatedAt}",and(updated_at.eq."${cursor.updatedAt}",id.lt.${cursor.id})`;
-}

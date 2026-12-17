@@ -1,6 +1,6 @@
 import "server-only";
 import { z } from "zod";
-import { createSupabaseAdminClient } from "./supabase-admin";
+import { getDb } from "./db";
 import { WorkspaceError } from "./paper-workspaces-http";
 import { assertPaperId } from "./paper-workspaces-store";
 import {
@@ -8,7 +8,7 @@ import {
   folderDepth, subtreeHeight, wouldCreateCycle, type FolderLibrary, type PaperFolder,
 } from "./paper-folders";
 
-const FOLDER_COLUMNS = "id,parent_id,name,created_at";
+const FOLDER_COLUMNS = "id, parent_id, name, created_at";
 const folderRow = z.object({ id: z.string(), parent_id: z.string().nullable(), name: z.string(), created_at: z.string() });
 const placementRow = z.object({ paper_id: z.string(), folder_id: z.string() });
 
@@ -33,18 +33,17 @@ function assertFolderId(value: string): string {
 }
 
 async function ownedFolders(userId: string): Promise<PaperFolder[]> {
-  const { data, error } = await createSupabaseAdminClient().from("paper_folders").select(FOLDER_COLUMNS).eq("user_id", userId).limit(MAX_FOLDERS + 1);
+  const { data, error } = await getDb().rows(`select ${FOLDER_COLUMNS} from public.paper_folders where user_id = $1 limit $2`, [userId, MAX_FOLDERS + 1]);
   if (error) throw error;
-  return (data ?? []).map(folderFromRow);
+  return data.map(folderFromRow);
 }
 
 export async function listFolderLibrary(userId: string): Promise<FolderLibrary> {
-  const client = createSupabaseAdminClient();
   const [folders, placements] = await Promise.all([
     ownedFolders(userId),
-    client.from("paper_folder_items").select("paper_id,folder_id").eq("user_id", userId).then(({ data, error }) => {
+    getDb().rows("select paper_id, folder_id from public.paper_folder_items where user_id = $1", [userId]).then(({ data, error }) => {
       if (error) throw error;
-      return (data ?? []).map((value) => { const row = placementRow.parse(value); return { paperId: row.paper_id, folderId: row.folder_id }; });
+      return data.map((value) => { const row = placementRow.parse(value); return { paperId: row.paper_id, folderId: row.folder_id }; });
     }),
   ]);
   return { folders: folders.slice(0, MAX_FOLDERS), placements };
@@ -58,9 +57,12 @@ export async function createFolder(userId: string, input: unknown): Promise<Pape
     if (!folders.some(({ id }) => id === parentId)) throw new WorkspaceError("FOLDER_NOT_FOUND", "The parent folder could not be found.", 404);
     if (folderDepth(folders, parentId) + 1 > MAX_FOLDER_DEPTH) throw invalid(`Folders can nest up to ${MAX_FOLDER_DEPTH} levels deep.`);
   }
-  const { data, error } = await createSupabaseAdminClient().from("paper_folders").insert({ user_id: userId, parent_id: parentId, name }).select(FOLDER_COLUMNS).single();
+  const { data, error } = await getDb().rows(
+    `insert into public.paper_folders (user_id, parent_id, name) values ($1, $2::uuid, $3) returning ${FOLDER_COLUMNS}`,
+    [userId, parentId, name],
+  );
   if (error) throw error;
-  return folderFromRow(data);
+  return folderFromRow(data[0]);
 }
 
 export async function updateFolder(userId: string, folderId: string, input: unknown): Promise<PaperFolder> {
@@ -73,38 +75,47 @@ export async function updateFolder(userId: string, folderId: string, input: unkn
     if (wouldCreateCycle(folders, folderId, change.parentId)) throw invalid("A folder can't move inside itself.");
     if (folderDepth(folders, change.parentId) + subtreeHeight(folders, folderId) > MAX_FOLDER_DEPTH) throw invalid(`Folders can nest up to ${MAX_FOLDER_DEPTH} levels deep.`);
   }
-  const update: { name?: string; parent_id?: string | null; updated_at: string } = { updated_at: new Date().toISOString() };
-  if (change.name !== undefined) update.name = change.name;
-  if (change.parentId !== undefined) update.parent_id = change.parentId;
-  const { data, error } = await createSupabaseAdminClient().from("paper_folders").update(update).eq("user_id", userId).eq("id", folderId).select(FOLDER_COLUMNS).maybeSingle();
+  // Only the fields the change names are written; $4/$5 say whether name and parent were given.
+  const { data, error } = await getDb().rows(
+    `update public.paper_folders set
+       name = case when $4 then $3 else name end,
+       parent_id = case when $6 then $5::uuid else parent_id end,
+       updated_at = now()
+     where user_id = $1 and id = $2::uuid returning ${FOLDER_COLUMNS}`,
+    [userId, folderId, change.name ?? null, change.name !== undefined, change.parentId ?? null, change.parentId !== undefined],
+  );
   if (error) throw error;
-  if (!data) throw new WorkspaceError("FOLDER_NOT_FOUND", "This folder could not be found.", 404);
-  return folderFromRow(data);
+  if (!data[0]) throw new WorkspaceError("FOLDER_NOT_FOUND", "This folder could not be found.", 404);
+  return folderFromRow(data[0]);
 }
 
 /** Deletes the folder and its subfolders. Papers inside are never deleted; they become unfiled. */
 export async function deleteFolder(userId: string, folderId: string): Promise<void> {
   assertFolderId(folderId);
-  const { error } = await createSupabaseAdminClient().from("paper_folders").delete().eq("user_id", userId).eq("id", folderId);
+  const { error } = await getDb().execute("delete from public.paper_folders where user_id = $1 and id = $2::uuid", [userId, folderId]);
   if (error) throw error;
 }
 
 export async function placePaper(userId: string, input: unknown): Promise<{ paperId: string; folderId: string | null }> {
   const { paperId, folderId } = parse(PlacePaperSchema, input);
   assertPaperId(paperId);
-  const client = createSupabaseAdminClient();
-  const { data: owned, error: paperError } = await client.from("paper_workspaces").select("id").eq("user_id", userId).eq("id", paperId).maybeSingle();
-  if (paperError) throw paperError;
-  if (!owned) throw new WorkspaceError("PAPER_NOT_FOUND", "This saved paper could not be found.", 404);
+  const db = getDb();
+  const owned = await db.rows("select id from public.paper_workspaces where user_id = $1 and id = $2", [userId, paperId]);
+  if (owned.error) throw owned.error;
+  if (!owned.data[0]) throw new WorkspaceError("PAPER_NOT_FOUND", "This saved paper could not be found.", 404);
   if (folderId === null) {
-    const { error } = await client.from("paper_folder_items").delete().eq("user_id", userId).eq("paper_id", paperId);
+    const { error } = await db.execute("delete from public.paper_folder_items where user_id = $1 and paper_id = $2", [userId, paperId]);
     if (error) throw error;
     return { paperId, folderId };
   }
-  const { data: folder, error: folderError } = await client.from("paper_folders").select("id").eq("user_id", userId).eq("id", folderId).maybeSingle();
-  if (folderError) throw folderError;
-  if (!folder) throw new WorkspaceError("FOLDER_NOT_FOUND", "This folder could not be found.", 404);
-  const { error } = await client.from("paper_folder_items").upsert({ user_id: userId, paper_id: paperId, folder_id: folderId }, { onConflict: "user_id,paper_id" });
+  const folder = await db.rows("select id from public.paper_folders where user_id = $1 and id = $2::uuid", [userId, folderId]);
+  if (folder.error) throw folder.error;
+  if (!folder.data[0]) throw new WorkspaceError("FOLDER_NOT_FOUND", "This folder could not be found.", 404);
+  const { error } = await db.execute(
+    `insert into public.paper_folder_items (user_id, paper_id, folder_id) values ($1, $2, $3::uuid)
+     on conflict (user_id, paper_id) do update set folder_id = excluded.folder_id`,
+    [userId, paperId, folderId],
+  );
   if (error) throw error;
   return { paperId, folderId };
 }

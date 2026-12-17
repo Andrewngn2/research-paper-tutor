@@ -18,7 +18,7 @@ import { summarizePaperAttempts } from "../lib/paper-results";
 import { buildResults } from "../lib/results";
 import { plainTitle } from "../lib/math-segments";
 import { paperDisplayName } from "../lib/paper-display";
-import { emptySectionProgress, emptyWorkspaceAnswer, MAX_ORIGINAL_PDF_BYTES, PAPER_PDF_BUCKET, type WorkspaceAnswer, type PaperWorkspace, type WorkspaceProgress } from "../lib/paper-workspaces";
+import { emptySectionProgress, emptyWorkspaceAnswer, MAX_ORIGINAL_PDF_BYTES, type WorkspaceAnswer, type PaperWorkspace, type WorkspaceProgress } from "../lib/paper-workspaces";
 import { GenerationHistorySchema, GenerationResponseSchema, type GenerationArtifact } from "../lib/generation-cache";
 import { generationRecoveryKey, generationRecoveryPrefix, readPendingGeneration, shouldRetainPendingGeneration, type PendingGeneration } from "../lib/workspace-recovery";
 import { notifyAiUsageChanged } from "../lib/usage-events";
@@ -75,7 +75,6 @@ type LocalAnswer = Omit<WorkspaceAnswer, "persistence"> & Omit<AnswerActivity, "
 const NO_ARTIFACTS: GenerationArtifact[] = [];
 const EMPTY_ACTIVITY: AnswerActivity = { isGrading: false, gradingError: null, persistenceError: null, saving: false };
 const EMPTY_ANSWER: LocalAnswer = { ...emptyWorkspaceAnswer(), isGrading: false, gradingError: null, persistenceError: null };
-const PdfUploadSchema = z.object({ path: z.string(), token: z.string() });
 const ARXIV_PROGRESS: Record<ArxivProgress, string> = {
   metadata: "Retrieving paper metadata…", html: "Extracting arXiv HTML…", latex: "Checking LaTeX source…", pdf: "Extracting the PDF fallback…", saving: "Saving your paper…",
 };
@@ -518,17 +517,9 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
     setPdfError(null);
     try {
       if (file.size > MAX_ORIGINAL_PDF_BYTES) throw new Error("Original PDF storage supports files up to 20 MB. Your extracted text and learning work can still be saved.");
-      // Loaded only when a PDF is saved, so the Supabase client is not in the dashboard's first JavaScript (F155).
-      const { createAuthBrowserClient } = await import("../lib/supabase-auth");
-      const client = createAuthBrowserClient();
-      if (!client) throw new Error("PDF storage is unavailable. Your extracted text and learning work are still saved.");
-      const upload = PdfUploadSchema.parse(await readApiResponse(await fetch(`/api/papers/${loaded.id}/pdf/upload`, {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ filename: file.name, size: file.size }),
-      })));
-      // Finalization also recovers an upload whose previous success response was lost.
-      await client.storage.from(PAPER_PDF_BUCKET).uploadToSignedUrl(upload.path, upload.token, file, { contentType: "application/pdf" });
-      await readApiResponse(await fetch(`/api/papers/${loaded.id}/pdf/complete`, {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path: upload.path }),
+      // The server stores the file itself; retrying after a lost response is safe (it never overwrites a saved original).
+      await readApiResponse(await fetch(`/api/papers/${loaded.id}/pdf/upload`, {
+        method: "POST", headers: { "Content-Type": "application/pdf" }, body: file,
       }));
       workspace.markPdfSaved();
     } catch (uploadError) { setPdfError(uploadError instanceof Error ? uploadError.message : "Your original PDF could not be saved. Retry without generating any learning materials."); }

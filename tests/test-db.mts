@@ -116,3 +116,14 @@ export async function addToLibrary(db: Db, userId: string, paperVersionId: strin
   const added = await db.rpc("add_library_item", { p_user_id: userId, p_paper_version_id: paperVersionId });
   if (added.error) throw new Error(added.error.message);
 }
+
+/** A {@link Db} whose statements matching `fails` answer a database error instead of running, for failure-path tests. */
+export function withFailures(db: Db, fails: (text: string) => boolean): Db {
+  const error = { code: "08006", message: "database unavailable", details: null, hint: null };
+  return {
+    rows: async (text, params, options) => (fails(text) ? { data: null, error } : db.rows(text, params, options)),
+    execute: async (text, params, options) => (fails(text) ? { data: null, error } : db.execute(text, params, options)),
+    rpc: async (fn, args, options) => (fails(fn) ? { data: null, error } : db.rpc(fn, args, options)),
+    transaction: (work) => db.transaction((tx) => work(withFailures(tx, fails))),
+  };
+}

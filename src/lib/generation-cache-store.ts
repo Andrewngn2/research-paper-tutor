@@ -1,6 +1,7 @@
 import "server-only";
 import { z } from "zod";
-import { createSupabaseAdminClient } from "./supabase-admin";
+import { getAppSecret } from "./app-secret";
+import { getDb } from "./db";
 import { loadOwnedPaperForLesson, loadOwnedPaperRecord, loadOwnedPaperSection } from "./paper-workspaces-store";
 import { generateSectionGuide, generateSectionQuestions, getGeminiModelId, type GuideFigureInput } from "./gemini";
 import { createArxivDownloader } from "./ingestion/arxiv-fetch";
@@ -19,7 +20,7 @@ const artifactRowSchema = z.object({
   id: z.string().uuid(), section_id: z.string(), kind: z.string(), version: z.number(),
   created_at: z.string(), model: z.string(), prompt_version: z.string(), schema_version: z.string(), content: z.unknown(),
 });
-const ARTIFACT_COLUMNS = "id,section_id,kind,version,created_at,model,prompt_version,schema_version,content";
+const ARTIFACT_COLUMNS = "id, section_id, kind, version, created_at, model, prompt_version, schema_version, content";
 
 function storageError(): GenerationCacheError {
   return new GenerationCacheError("GENERATION_STORAGE_UNAVAILABLE", "Saved learning materials are temporarily unavailable. Try again; no new generation will start until storage is available.");
@@ -35,7 +36,7 @@ function artifactFromRow(value: unknown): GenerationArtifact {
 }
 
 async function complete(userId: string, artifactId: string, leaseToken: string, content: GeneratedContent): Promise<GenerationArtifact> {
-  const { data, error } = await createSupabaseAdminClient().rpc("complete_paper_generation", {
+  const { data, error } = await getDb().rpc("complete_paper_generation", {
     p_user_id: userId, p_id: artifactId, p_lease_token: leaseToken, p_content: content,
   });
   if (error) throw storageError();
@@ -45,11 +46,13 @@ async function complete(userId: string, artifactId: string, leaseToken: string, 
 /** Saved, ready guides of one owned paper by id, in one query (T0126). Ids that are not this user's guides are left out. */
 export async function getSavedGuides(userId: string, paperId: string, ids: readonly string[]): Promise<GuideArtifact[]> {
   await loadOwnedPaperRecord(userId, paperId);
-  const { data, error } = await createSupabaseAdminClient().from("paper_generation_versions")
-    .select(ARTIFACT_COLUMNS).eq("user_id", userId).eq("paper_id", paperId)
-    .eq("kind", "guide").eq("status", "ready").in("id", [...ids]);
+  const { data, error } = await getDb().rows(
+    `select ${ARTIFACT_COLUMNS} from public.paper_generation_versions
+     where user_id = $1 and paper_id = $2 and kind = 'guide' and status = 'ready' and id = any ($3::uuid[])`,
+    [userId, paperId, [...ids]],
+  );
   if (error) throw storageError();
-  return (data ?? []).map(artifactFromRow).filter((artifact): artifact is GuideArtifact => artifact.kind === "guide");
+  return data.map(artifactFromRow).filter((artifact): artifact is GuideArtifact => artifact.kind === "guide");
 }
 
 export async function getSavedGenerationHistory(
@@ -57,15 +60,17 @@ export async function getSavedGenerationHistory(
   options: { beforeVersion?: number; artifactId?: string } = {},
 ): Promise<GenerationHistory> {
   await loadOwnedPaperSection(userId, paperId, sectionId);
-  let query = createSupabaseAdminClient().from("paper_generation_versions")
-    .select(ARTIFACT_COLUMNS).eq("user_id", userId).eq("paper_id", paperId)
-    .eq("section_id", sectionId).eq("kind", kind).eq("status", "ready")
-    .order("version", { ascending: false }).limit(options.artifactId ? 1 : 51);
-  if (options.artifactId) query = query.eq("id", options.artifactId);
-  else if (options.beforeVersion !== undefined) query = query.lt("version", options.beforeVersion);
-  const { data, error } = await query;
+  // $5: one artifact by id; else $6: versions below it (null for the newest page).
+  const { data, error } = await getDb().rows(
+    `select ${ARTIFACT_COLUMNS} from public.paper_generation_versions
+     where user_id = $1 and paper_id = $2 and section_id = $3 and kind = $4 and status = 'ready'
+       and ($5::uuid is null or id = $5::uuid)
+       and ($6::int is null or version < $6::int)
+     order by version desc limit $7`,
+    [userId, paperId, sectionId, kind, options.artifactId ?? null, options.artifactId ? null : options.beforeVersion ?? null, options.artifactId ? 1 : 51],
+  );
   if (error) throw storageError();
-  const rows = (data ?? []).map(artifactFromRow);
+  const rows = data.map(artifactFromRow);
   const artifacts = rows.slice(0, 50);
   return { artifacts, nextBeforeVersion: rows.length > 50 ? artifacts[artifacts.length - 1].version : null };
 }
@@ -74,11 +79,14 @@ const LessonSuitabilitySchema = z.object({ beginner: z.object({ suitable: z.bool
 
 /** Whether the unit's latest saved lesson found anything to teach; null when it has no lesson (or an older shape). */
 async function latestLessonSuitability(userId: string, paperId: string, sectionId: string): Promise<{ suitable: boolean } | null> {
-  const { data, error } = await createSupabaseAdminClient().from("paper_generation_versions")
-    .select("content").eq("user_id", userId).eq("paper_id", paperId).eq("section_id", sectionId)
-    .eq("kind", "guide").eq("status", "ready").order("version", { ascending: false }).limit(1);
+  const { data, error } = await getDb().rows(
+    `select content from public.paper_generation_versions
+     where user_id = $1 and paper_id = $2 and section_id = $3 and kind = 'guide' and status = 'ready'
+     order by version desc limit 1`,
+    [userId, paperId, sectionId],
+  );
   if (error) throw storageError();
-  const parsed = LessonSuitabilitySchema.safeParse(data?.[0]?.content);
+  const parsed = LessonSuitabilitySchema.safeParse((data[0] as { content?: unknown } | undefined)?.content);
   return parsed.success ? { suitable: parsed.data.beginner.suitable } : null;
 }
 
@@ -100,11 +108,11 @@ export async function getOrGenerateSavedArtifact(userId: string, kind: Generatio
   const recovery = (artifactId: string, leaseToken: string, content: GeneratedContent) => signGenerationRecovery({
     userId, paperId: request.paperId, sectionId: request.sectionId, requestId: request.requestId,
     kind, artifactId, leaseToken, content, issuedAt: Date.now(),
-  }, process.env.SUPABASE_SECRET_KEY ?? "");
+  }, getAppSecret());
   const save = (artifactId: string, leaseToken: string, content: GeneratedContent) => complete(userId, artifactId, leaseToken, content);
 
   if (request.recoveryToken) {
-    const saved = readGenerationRecovery(request.recoveryToken, process.env.SUPABASE_SECRET_KEY ?? "");
+    const saved = readGenerationRecovery(request.recoveryToken, getAppSecret());
     if (saved.userId !== userId || saved.paperId !== request.paperId || saved.sectionId !== request.sectionId || saved.requestId !== request.requestId || saved.kind !== kind) {
       throw new GenerationCacheError("GENERATION_RECOVERY_INVALID", "This recovery belongs to a different saved result or account.", 403);
     }
@@ -116,7 +124,7 @@ export async function getOrGenerateSavedArtifact(userId: string, kind: Generatio
   const versions = GENERATION_VERSIONS[kind];
   return runCachedGeneration({
     claim: async (): Promise<GenerationClaim> => {
-      const { data, error } = await createSupabaseAdminClient().rpc("claim_paper_generation", {
+      const { data, error } = await getDb().rpc("claim_paper_generation", {
         p_user_id: userId, p_paper_id: request.paperId, p_section_id: request.sectionId,
         p_kind: kind, p_fingerprint: generationFingerprint(kind, section, model),
         p_request_id: request.requestId, p_regenerate: request.regenerate,
@@ -139,7 +147,7 @@ export async function getOrGenerateSavedArtifact(userId: string, kind: Generatio
     complete: save,
     recovery,
     fail: async (artifactId, leaseToken) => {
-      const { error } = await createSupabaseAdminClient().rpc("fail_paper_generation", { p_user_id: userId, p_id: artifactId, p_lease_token: leaseToken });
+      const { error } = await getDb().rpc("fail_paper_generation", { p_user_id: userId, p_id: artifactId, p_lease_token: leaseToken });
       if (error) throw storageError();
     },
   });

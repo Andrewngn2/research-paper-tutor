@@ -65,6 +65,14 @@ function arrayLiteral(values: readonly unknown[]): string {
   return `{${values.map(element).join(",")}}`;
 }
 
+/**
+ * A value for a `::jsonb` (or `::json`) parameter. Always wrap JSON values with this: a bare JS array would otherwise be
+ * sent as a PostgreSQL array literal (for `::text[]`/`::uuid[]` parameters), which is not JSON.
+ */
+export function asJson(value: unknown): string {
+  return JSON.stringify(value);
+}
+
 /** Every parameter crosses as text, a number, a boolean or null, so both drivers treat it the same way. */
 export function toParam(value: DbParam): string | number | boolean | null {
   if (value === undefined || value === null) return null;
@@ -201,6 +209,13 @@ export function createPostgresDb(url: string, options: { max?: number } = {}): {
 
 const GLOBAL_KEY = Symbol.for("hugrpt.db");
 type GlobalWithDb = typeof globalThis & { [GLOBAL_KEY]?: Db };
+
+/** Replaces the app's database (tests, scripts); `null` makes the next {@link getDb} connect from `DATABASE_URL` again. */
+export function setDb(db: Db | null): void {
+  const store = globalThis as GlobalWithDb;
+  if (db) store[GLOBAL_KEY] = db;
+  else delete store[GLOBAL_KEY];
+}
 
 /** The app's database, created on first use from `DATABASE_URL` and kept across dev-server reloads. */
 export function getDb(env: Readonly<Record<string, string | undefined>> = process.env): Db {

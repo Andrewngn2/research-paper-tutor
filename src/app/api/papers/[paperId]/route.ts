@@ -3,7 +3,8 @@ import { deleteOwnedPaper } from "../../../../lib/paper-deletion";
 import { requireApiUser, requireVerifiedApiUser } from "../../../../lib/required-auth";
 import { loadOwnedPaper } from "../../../../lib/paper-workspaces-store";
 import { workspaceErrorResponse, workspaceJson } from "../../../../lib/paper-workspaces-http";
-import { createSupabaseAdminClient } from "../../../../lib/supabase-admin";
+import { getDb } from "../../../../lib/db";
+import { getFileStore } from "../../../../lib/file-store";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -23,7 +24,7 @@ export async function DELETE(request: Request, context: { params: Promise<{ pape
     return workspaceJson({ code: "DELETE_ORIGIN_REQUIRED", error: "Open the paper in the dashboard and try deleting again." }, 403);
   }
   try {
-    await deleteOwnedPaper(createSupabaseAdminClient(), auth.userId, (await context.params).paperId);
+    await deleteOwnedPaper(getDb(), getFileStore(), auth.userId, (await context.params).paperId);
     return workspaceJson({ deleted: true });
   } catch (error: unknown) { return workspaceErrorResponse(error); }
 }

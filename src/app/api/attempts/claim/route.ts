@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getLegacyAttemptOwnerId } from "../../../../lib/attempt-owner";
 import { isSameOriginClaim } from "../../../../lib/claim-origin";
 import { requireApiUser } from "../../../../lib/required-auth";
-import { createSupabaseAdminClient } from "../../../../lib/supabase-admin";
+import { getDb } from "../../../../lib/db";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -27,12 +27,12 @@ export async function POST(request: Request): Promise<NextResponse> {
   }
 
   try {
-    const { count, error } = await createSupabaseAdminClient().from("question_attempts")
-      .update({ owner_user_id: identity.userId, owner_id: null }, { count: "exact" })
-      .eq("owner_id", legacyOwnerId)
-      .is("owner_user_id", null);
+    const { data, error } = await getDb().execute(
+      "update public.question_attempts set owner_user_id = $1, owner_id = null where owner_id = $2 and owner_user_id is null",
+      [identity.userId, legacyOwnerId],
+    );
     if (error) throw error;
-    return NextResponse.json({ claimedCount: count ?? 0 }, { headers: { "Cache-Control": "private, no-store" } });
+    return NextResponse.json({ claimedCount: data.count }, { headers: { "Cache-Control": "private, no-store" } });
   } catch {
     return NextResponse.json(
       { code: "CLAIM_UNAVAILABLE", error: "Older attempts could not be claimed. Try again later." },
