@@ -7,7 +7,7 @@
  * Re-runs with the same corpus, chunker and embedding model reuse the indexed papers (`eval_harness.corpus_state`);
  * anything else deletes the eval papers and indexes them again, so fake and real vectors are never mixed.
  */
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Db } from "../../../src/lib/db.ts";
 import { z } from "zod";
 import { storeDocumentBuild } from "../../../src/lib/document/build-store.ts";
 import { CHUNKER_VERSION, type ChunkSet } from "../../../src/lib/retrieval/chunker.ts";
@@ -74,9 +74,9 @@ delete from eval_harness.corpus_state;`);
 
 const versionRowSchema = z.array(z.object({ id: z.string() })).length(1);
 
-async function indexPaper(client: SupabaseClient, target: PgTarget, entry: CorpusEntry, vectors: JsonlCache<number[]>, model: string): Promise<IndexedPaper> {
+async function indexPaper(db: Db, target: PgTarget, entry: CorpusEntry, vectors: JsonlCache<number[]>, model: string): Promise<IndexedPaper> {
   const { paper, build, set } = entry;
-  const version = await client.rpc("get_or_create_paper_version", {
+  const version = await db.rpc("get_or_create_paper_version", {
     p_arxiv_id: paper.arxivId, p_version: paper.version, p_title: paper.title, p_authors: paper.authors, p_abstract: "",
     p_categories: [], p_license_url: CORPUS_LICENSE_URL, p_submitted_at: null, p_metadata: { evaluation: "T0054" },
   });
@@ -86,18 +86,18 @@ async function indexPaper(client: SupabaseClient, target: PgTarget, entry: Corpu
   const pdfSourceId = psql(target, `insert into public.source_files (paper_version_id, kind, sha256, byte_size, storage_path, fetched_url)
   values ('${paperVersionId}', 'pdf', '${sha}', 1, 'sha256/${sha.slice(0, 2)}/${sha}.pdf', ${sqlText(`https://export.arxiv.org/pdf/${paper.key}`)})
   on conflict (paper_version_id, kind) do update set sha256 = excluded.sha256 returning id;`).trim();
-  const library = await client.rpc("add_library_item", { p_user_id: EVAL_USER_ID, p_paper_version_id: paperVersionId });
+  const library = await db.rpc("add_library_item", { p_user_id: EVAL_USER_ID, p_paper_version_id: paperVersionId });
   if (library.error) throw library.error;
 
-  const stored = await storeDocumentBuild(client, {
+  const stored = await storeDocumentBuild(db, {
     paperVersionId, pdfSourceId, builderVersion: build.builderVersion, extractorVersion: build.extractorVersion,
     quality: build.quality, pages: build.pages, elements: build.elements, relations: [],
   });
-  const chunkSet = await storeChunkSet(client, stored.buildId, set, build.elements);
+  const chunkSet = await storeChunkSet(db, stored.buildId, set, build.elements);
   if (chunkSet.status !== "ready") throw new Error(`${paper.key}: chunk set is ${chunkSet.status}.`);
-  const index = await ensureIndexVersion(client, chunkSet.chunkSetId);
+  const index = await ensureIndexVersion(db, chunkSet.chunkSetId);
   for (;;) {
-    const missing = await listMissingEmbeddings(client, index.indexVersionId, 100);
+    const missing = await listMissingEmbeddings(db, index.indexVersionId, 100);
     if (missing.length === 0) break;
     const items = missing.map((chunk) => {
       const text = documentEmbeddingText(paper.title, chunk.contextHeader, chunk.text);
@@ -105,11 +105,11 @@ async function indexPaper(client: SupabaseClient, target: PgTarget, entry: Corpu
       if (!embedding) throw new Error(`${paper.key}: chunk ${chunk.ordinal} has no cached vector; the stored chunk text differs from the local chunk set.`);
       return { chunkId: chunk.chunkId, embedding };
     });
-    await storeEmbeddings(client, index.indexVersionId, items);
+    await storeEmbeddings(db, index.indexVersionId, items);
   }
-  const validation = await validateIndexVersion(client, index.indexVersionId);
+  const validation = await validateIndexVersion(db, index.indexVersionId);
   if (validation.status !== "validating") throw new Error(`${paper.key}: index validation ${validation.status}: ${validation.problems.join("; ")}`);
-  const published = await publishIndexVersion(client, index.indexVersionId, null);
+  const published = await publishIndexVersion(db, index.indexVersionId, null);
   if (published.state !== "published") throw new Error(`${paper.key}: publish ${published.state}.`);
   return { key: paper.key, paperVersionId, buildId: stored.buildId, chunkSetId: chunkSet.chunkSetId, indexVersionId: index.indexVersionId };
 }
@@ -119,7 +119,7 @@ async function indexPaper(client: SupabaseClient, target: PgTarget, entry: Corpu
  * otherwise rebuilt. `allArxivIds` are the corpus IDs whose rows a rebuild deletes.
  */
 export async function ensureIndexedCorpus(
-  client: SupabaseClient, target: PgTarget, entries: readonly CorpusEntry[], vectors: JsonlCache<number[]>, model: string,
+  db: Db, target: PgTarget, entries: readonly CorpusEntry[], vectors: JsonlCache<number[]>, model: string,
   allArxivIds: readonly string[], log: (line: string) => void = () => {},
 ): Promise<{ papers: IndexedPaper[]; reused: boolean }> {
   const fingerprint = corpusFingerprint(entries, model);
@@ -134,7 +134,7 @@ export async function ensureIndexedCorpus(
   const papers: IndexedPaper[] = [];
   for (const entry of entries) {
     const started = performance.now();
-    papers.push(await indexPaper(client, target, entry, vectors, model));
+    papers.push(await indexPaper(db, target, entry, vectors, model));
     log(`indexed ${entry.paper.key}: ${embeddableChildren(entry.set).length} embedded children in ${Math.round(performance.now() - started)} ms`);
   }
   psql(target, `insert into eval_harness.corpus_state (fingerprint, papers) values (${sqlText(fingerprint)}, ${sqlJson(papers)});`);

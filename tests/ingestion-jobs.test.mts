@@ -1,7 +1,8 @@
+/** T0043 (ported to PostgreSQL in T0138): the job store and step loop on the real ingestion SQL functions. */
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import test from "node:test";
-import { createClient } from "@supabase/supabase-js";
+import type { Db } from "../src/lib/db.ts";
 import {
   INGESTION_RUN_PATH, INGESTION_SIGNATURE_HEADER, IngestionStepError, MAX_LEASE_SECONDS,
   MIN_LEASE_SECONDS, MIN_STEP_BUDGET_MS, claimIngestionStep, completeIngestionStep, enqueueIngestionJob, failIngestionStep,
@@ -11,35 +12,16 @@ import {
 } from "../src/lib/ingestion/jobs.ts";
 import { INGESTION_STEP_HANDLERS } from "../src/lib/ingestion/steps.ts";
 import type { IngestionStep } from "../src/lib/research/contracts.ts";
+import { dbError, select, seedUser, spyDb, testDb, type DbCall, type TestDb } from "./test-db.mts";
 
 const userA = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const userB = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const paperId = "11111111-1111-4111-8111-111111111111";
 const jobId = "55555555-5555-4555-8555-555555555555";
 const otherJobId = "66666666-6666-4666-8666-666666666666";
+const otherToken = "88888888-8888-4888-8888-888888888888";
 const secret = "s".repeat(32);
 const pipelineKey = "2401.12345|v2|doc-v1|chunk-v1|gemini-embedding-001-768";
-
-type Recorded = { path: string; body: Record<string, unknown> };
-type Responder = (request: Recorded) => Response;
-
-function fakeClient(respond: Responder) {
-  const requests: Recorded[] = [];
-  const client = createClient("https://database.example", "server-test-key", {
-    auth: { persistSession: false },
-    global: { fetch: async (input, init) => {
-      const request = input instanceof Request ? input : new Request(input, init);
-      const text = request.body ? await request.text() : "";
-      const recorded = { path: new URL(request.url).pathname.replace("/rest/v1/rpc/", ""), body: text ? JSON.parse(text) : {} };
-      requests.push(recorded);
-      return respond(recorded);
-    } },
-  });
-  return { client, requests };
-}
-
-const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status, headers: { "content-type": "application/json" } });
-const unexpected: Responder = ({ path }) => json({ message: `unexpected request ${path}` }, 500);
 
 type JobRow = Record<string, unknown> & { id: string; status: string; step: string; attempts: number; lease_token: string | null };
 const jobRow = (overrides: Partial<JobRow> = {}): JobRow => ({
@@ -49,43 +31,46 @@ const jobRow = (overrides: Partial<JobRow> = {}): JobRow => ({
   created_at: "2026-11-17T12:00:00.123456+00:00", updated_at: "2026-11-17T12:00:00.123456+00:00", ...overrides,
 });
 
-/**
- * An in-memory stand-in for the job functions, enough to drive the step loop: claim takes the lease when the job is
- * active and unleased and its step is offered; complete and fail require the current token. The SQL itself is
- * verified on a database (docs/verification/T0043.md).
- */
-function fakeJobDatabase(initial: Partial<JobRow> = {}) {
-  const state = { job: jobRow(initial) };
-  const responder: Responder = ({ path, body }) => {
-    const job = state.job;
-    if (path === "claim_ingestion_step") {
-      const steps = body["p_steps"];
-      const claimable = (job.status === "queued" || job.status === "running") && job.lease_token === null
-        && Array.isArray(steps) && steps.includes(job.step);
-      if (!claimable) return json([]);
-      state.job = { ...job, status: "running", lease_token: String(body["p_token"]), attempts: job.attempts + 1, lease_expires_at: "2026-11-17T12:05:00+00:00" };
-      return json([state.job]);
-    }
-    if (path === "complete_ingestion_step") {
-      if (job.status !== "running" || job.lease_token !== body["p_token"]) return json([]);
-      const next = body["p_next_step"];
-      state.job = {
-        ...job, status: next === null ? "succeeded" : "queued", step: typeof next === "string" ? next : job.step, attempts: 0,
-        lease_token: null, lease_expires_at: null, progress: { ...(job.progress as object), ...(body["p_progress"] as object) },
-      };
-      return json([state.job]);
-    }
-    if (path === "fail_ingestion_step") {
-      if (job.status !== "running" || job.lease_token !== body["p_token"]) return json([]);
-      const outcome = body["p_outcome"];
-      const status = outcome === "defer" || (outcome === "retry" && job.attempts < 5) ? "queued" : outcome === "failed" ? "failed" : "dead";
-      state.job = { ...job, status, lease_token: null, lease_expires_at: null, last_error_code: String(body["p_error_code"]) };
-      return json([state.job]);
-    }
-    return unexpected({ path, body });
-  };
-  return { state, ...fakeClient(responder) };
+type StoredJob = {
+  id: string; status: string; step: string; attempts: number; lease_token: string | null; lease_expires_at: Date | null;
+  next_attempt_at: Date; last_error_code: string | null; progress: Record<string, unknown>;
+};
+
+/** A fresh database with users A and B and the shared paper the jobs belong to. */
+async function setup(t: { after: (fn: () => Promise<void>) => void }): Promise<TestDb> {
+  const s = await testDb();
+  t.after(s.close);
+  await seedUser(s.pg, userA);
+  await seedUser(s.pg, userB);
+  await s.pg.query("insert into public.papers (id, arxiv_id) values ($1, '2401.12345')", [paperId]);
+  return s;
 }
+
+/** A queued job (id {@link jobId}) at `resolve` that user A is attached to, then shaped by `columns`. */
+async function seedJob(s: TestDb, columns: Record<string, unknown> = {}): Promise<string> {
+  await s.pg.query("insert into public.ingestion_jobs (id, paper_id, requested_version, pipeline_key) values ($1, $2, 2, $3)", [jobId, paperId, pipelineKey]);
+  await s.pg.query("insert into public.ingestion_job_requests (job_id, user_id) values ($1, $2)", [jobId, userA]);
+  const entries = Object.entries(columns);
+  if (entries.some(([column]) => !/^[a-z_]+$/.test(column))) throw new Error("Unexpected column name.");
+  if (entries.length > 0) {
+    // One statement, so the lease checks see the final row.
+    const assignments = entries.map(([column], index) => `${column} = $${index + 2}`).join(", ");
+    await s.pg.query(`update public.ingestion_jobs set ${assignments} where id = $1`, [jobId, ...entries.map(([, value]) => value)]);
+  }
+  return jobId;
+}
+
+/** A lease held by another worker: running, its own token, not expired. */
+const leasedElsewhere = { status: "running", lease_token: otherToken, lease_expires_at: "2999-01-01T00:00:00Z" };
+
+async function storedJob(s: TestDb, id = jobId): Promise<StoredJob> {
+  const [row] = await select<StoredJob>(s.pg, "select * from public.ingestion_jobs where id = $1", [id]);
+  assert.ok(row, "the job row exists");
+  return row;
+}
+
+const rpcCalls = (calls: readonly DbCall[], fn: string) => calls.filter((call) => call.kind === "rpc" && call.target === fn);
+const argOf = (call: DbCall | undefined, name: string): unknown => (call?.kind === "rpc" ? call.params[name] : undefined);
 
 /** A clock that advances only when a test says so. */
 function manualClock(start = 1_000_000) {
@@ -95,12 +80,12 @@ function manualClock(start = 1_000_000) {
 
 const PIPELINE: IngestionStep[] = ["resolve", "download_pdf", "store"];
 /** Handlers that walk the three-step test pipeline in order, recording each run. */
-function pipelineHandlers(ran: string[], onRun: (step: IngestionStep) => void = () => {}): StepHandlers {
+function pipelineHandlers(ran: string[], onRun: (step: IngestionStep) => void | Promise<void> = () => {}): StepHandlers {
   const handlers: StepHandlers = {};
   PIPELINE.forEach((step, index) => {
     handlers[step] = async ({ job, leaseToken }) => {
       ran.push(`${step}:${job.attempts}:${leaseToken.length}`);
-      onRun(step);
+      await onRun(step);
       return { nextStep: PIPELINE[index + 1] ?? null, progress: index === 2 ? { pdfStored: true } : {} };
     };
   });
@@ -109,19 +94,22 @@ function pipelineHandlers(ran: string[], onRun: (step: IngestionStep) => void = 
 
 // -- Store functions -------------------------------------------------------------------------------------------
 
-test("enqueue validates its input before any request and maps the converged job", async () => {
-  const { client, requests } = fakeClient(({ path, body }) => {
-    assert.equal(path, "enqueue_ingestion_job");
-    assert.deepEqual(body, {
-      p_user_id: userA, p_paper_id: paperId, p_pipeline_key: pipelineKey, p_requested_version: null, p_paper_version_id: null, p_first_step: "resolve",
-    });
-    return json([{ job_id: jobId, status: "queued", step: "resolve", created: false }]);
-  });
-  assert.deepEqual(await enqueueIngestionJob(client, { userId: userA, paperId, pipelineKey }), { jobId, status: "queued", step: "resolve", created: false });
+test("enqueue validates its input before any request and converges duplicate submissions on one job", async (t) => {
+  const s = await setup(t);
+  const spy = spyDb(s.db);
+  const first = await enqueueIngestionJob(spy.db, { userId: userA, paperId, pipelineKey });
+  assert.deepEqual({ ...first, jobId: "" }, { jobId: "", status: "queued", step: "resolve", created: true });
+  assert.deepEqual(rpcCalls(spy.calls, "enqueue_ingestion_job").map((call) => call.params), [{
+    p_user_id: userA, p_paper_id: paperId, p_pipeline_key: pipelineKey, p_requested_version: null, p_paper_version_id: null, p_first_step: "resolve",
+  }]);
+  assert.deepEqual(await enqueueIngestionJob(spy.db, { userId: userB, paperId, pipelineKey }), { ...first, created: false });
+  assert.deepEqual(await enqueueIngestionJob(spy.db, { userId: userA, paperId, pipelineKey }), { ...first, created: false });
+  assert.equal((await select(s.pg, "select id from public.ingestion_jobs")).length, 1);
+  assert.deepEqual((await select<{ user_id: string }>(s.pg, "select user_id from public.ingestion_job_requests order by user_id")).map((row) => row.user_id), [userA, userB]);
   for (const bad of [{ userId: "x" }, { pipelineKey: "has space" }, { pipelineKey: "" }, { firstStep: "fetch" }, { requestedVersion: 0 }, { extra: 1 }]) {
-    await assert.rejects(enqueueIngestionJob(client, { userId: userA, paperId, pipelineKey, ...bad }), JSON.stringify(bad));
+    await assert.rejects(enqueueIngestionJob(spy.db, { userId: userA, paperId, pipelineKey, ...bad }), JSON.stringify(bad));
   }
-  assert.equal(requests.length, 1);
+  assert.equal(spy.calls.length, 3);
 });
 
 test("job rows: the lease token is dropped, and unknown statuses, steps or progress keys are rejected", () => {
@@ -134,16 +122,33 @@ test("job rows: the lease token is dropped, and unknown statuses, steps or progr
   assert.throws(() => ingestionJobFromRow(jobRow({ progress: { secretNote: "x" } })));
 });
 
-test("claim sends the token, bounded lease and offered steps; an empty step list makes no request", async () => {
+test("claim takes the lease with the token, bounded lease and offered steps; an empty step list makes no request", async (t) => {
+  const s = await setup(t);
+  await seedJob(s);
   const token = "77777777-7777-4777-8777-777777777777";
-  const { client, requests } = fakeClient(({ body }) => json([jobRow({ status: "running", attempts: 1, lease_token: String(body["p_token"]) })]));
-  const job = await claimIngestionStep(client, jobId, token, 120, ["resolve", "store"]);
-  assert.equal(job?.attempts, 1);
-  assert.deepEqual(requests[0], { path: "claim_ingestion_step", body: { p_job_id: jobId, p_token: token, p_lease_seconds: 120, p_steps: ["resolve", "store"] } });
-  assert.equal(await claimIngestionStep(client, jobId, token, 120, []), null);
-  assert.equal(await claimIngestionStep(client, "not-a-uuid", token, 120, ["resolve"]), null);
-  await assert.rejects(claimIngestionStep(client, jobId, token, MAX_LEASE_SECONDS + 1, ["resolve"]));
-  assert.equal(requests.length, 1);
+  const spy = spyDb(s.db);
+  const before = Date.now();
+  const job = await claimIngestionStep(spy.db, jobId, token, 120, ["resolve", "store"]);
+  assert.deepEqual([job?.id, job?.status, job?.attempts], [jobId, "running", 1]);
+  assert.equal(Object.values(job ?? {}).includes(token), false, "the token is not part of the job");
+  assert.deepEqual(rpcCalls(spy.calls, "claim_ingestion_step")[0]?.params, { p_job_id: jobId, p_token: token, p_lease_seconds: 120, p_steps: ["resolve", "store"] });
+  const stored = await storedJob(s);
+  assert.equal(stored.lease_token, token);
+  const leaseMs = (stored.lease_expires_at?.getTime() ?? 0) - before;
+  assert.ok(leaseMs > 110_000 && leaseMs < 130_000, `lease of ${leaseMs} ms`);
+  assert.equal(await claimIngestionStep(spy.db, jobId, otherToken, 120, ["resolve"]), null, "a held lease is not claimed again");
+  assert.equal(await claimIngestionStep(spy.db, jobId, token, 120, []), null);
+  assert.equal(await claimIngestionStep(spy.db, "not-a-uuid", token, 120, ["resolve"]), null);
+  await assert.rejects(claimIngestionStep(spy.db, jobId, token, MAX_LEASE_SECONDS + 1, ["resolve"]));
+  assert.equal(spy.calls.length, 2);
+});
+
+test("a claim the database refuses is thrown, not read as idle", async (t) => {
+  const s = await setup(t);
+  await seedJob(s);
+  const spy = spyDb(s.db, (call) => (call.target === "claim_ingestion_step" ? dbError("57014", "canceling statement due to statement timeout") : null));
+  await assert.rejects(claimIngestionStep(spy.db, jobId, otherToken, 120, ["resolve"]), (error: unknown) => (error as { code?: unknown }).code === "57014");
+  assert.equal((await storedJob(s)).attempts, 0);
 });
 
 test("lease length is the remaining budget plus 30 s, within the database's bounds", () => {
@@ -152,175 +157,245 @@ test("lease length is the remaining budget plus 30 s, within the database's boun
   assert.equal(leaseSecondsFor(10_000_000), MAX_LEASE_SECONDS);
 });
 
-test("complete and fail return null for a stale token and validate what they write", async () => {
-  const { client, requests } = fakeClient(() => json([]));
+test("complete and fail return null for a stale token, change nothing, and validate what they write", async (t) => {
+  const s = await setup(t);
+  await seedJob(s, leasedElsewhere);
+  const spy = spyDb(s.db);
   const token = "77777777-7777-4777-8777-777777777777";
-  assert.equal(await completeIngestionStep(client, jobId, token, { nextStep: "store", progress: { pages: 2 } }), null);
-  assert.equal(await failIngestionStep(client, jobId, token, { outcome: "retry", code: "ARXIV_UNAVAILABLE", retryAt: "2026-11-17T13:00:00Z" }), null);
-  assert.deepEqual(requests.map((request) => request.body), [
+  assert.equal(await completeIngestionStep(spy.db, jobId, token, { nextStep: "store", progress: { pages: 2 } }), null);
+  assert.equal(await failIngestionStep(spy.db, jobId, token, { outcome: "retry", code: "ARXIV_UNAVAILABLE", retryAt: "2026-11-17T13:00:00Z" }), null);
+  assert.deepEqual(spy.calls.map((call) => call.params), [
     { p_job_id: jobId, p_token: token, p_next_step: "store", p_progress: { pages: 2 }, p_paper_version_id: null },
     { p_job_id: jobId, p_token: token, p_outcome: "retry", p_error_code: "ARXIV_UNAVAILABLE", p_retry_at: "2026-11-17T13:00:00Z" },
   ]);
-  await assert.rejects(completeIngestionStep(client, jobId, token, { nextStep: "store", progress: { pages: -1 } }));
-  await assert.rejects(failIngestionStep(client, jobId, token, { outcome: "retry", code: "lower_case" }));
-  await assert.rejects(failIngestionStep(client, jobId, token, { outcome: "retry", code: "X".repeat(65) }));
-  assert.equal(requests.length, 2);
+  const stored = await storedJob(s);
+  assert.deepEqual([stored.status, stored.step, stored.lease_token, stored.last_error_code, stored.progress], ["running", "resolve", otherToken, null, {}]);
+  await assert.rejects(completeIngestionStep(spy.db, jobId, token, { nextStep: "store", progress: { pages: -1 } }));
+  await assert.rejects(failIngestionStep(spy.db, jobId, token, { outcome: "retry", code: "lower_case" }));
+  await assert.rejects(failIngestionStep(spy.db, jobId, token, { outcome: "retry", code: "X".repeat(65) }));
+  assert.equal(spy.calls.length, 2);
 });
 
-test("a user sees a job only when attached to it", async () => {
-  const requestsByUser = new Map([[userA, new Set([jobId])]]);
-  const { client, requests } = fakeClient(({ path, body }) => {
-    assert.equal(path, "get_ingestion_job_for_user");
-    const attached = requestsByUser.get(String(body["p_user_id"]))?.has(String(body["p_job_id"])) ?? false;
-    return json(attached ? [jobRow()] : []);
-  });
-  assert.equal((await getIngestionJobForUser(client, userA, jobId))?.id, jobId);
-  assert.equal(await getIngestionJobForUser(client, userB, jobId), null);
-  assert.equal(await getIngestionJobForUser(client, userA, otherJobId), null);
-  assert.equal(await getIngestionJobForUser(client, userA, "not-a-uuid"), null);
-  assert.equal(await getIngestionJobForUser(client, "not-a-uuid", jobId), null);
-  assert.equal(requests.length, 3);
+test("a user sees a job only when attached to it", async (t) => {
+  const s = await setup(t);
+  await seedJob(s);
+  const spy = spyDb(s.db);
+  assert.equal((await getIngestionJobForUser(spy.db, userA, jobId))?.id, jobId);
+  assert.equal(await getIngestionJobForUser(spy.db, userB, jobId), null);
+  assert.equal(await getIngestionJobForUser(spy.db, userA, otherJobId), null);
+  assert.equal(await getIngestionJobForUser(spy.db, userA, "not-a-uuid"), null);
+  assert.equal(await getIngestionJobForUser(spy.db, "not-a-uuid", jobId), null);
+  assert.equal(spy.calls.length, 3);
 });
 
-test("a returned row for a different job is never handed to the caller", async () => {
-  const { client } = fakeClient(() => json([jobRow({ id: otherJobId })]));
-  assert.equal(await getIngestionJobForUser(client, userA, jobId), null);
+test("a returned row for a different job is never handed to the caller", async (t) => {
+  const s = await setup(t);
+  // The SQL filters by job ID; this guards the mapping against a function that ever answered another row.
+  const wrong: Db = { ...s.db, rpc: async () => ({ data: [jobRow({ id: otherJobId })], error: null }) };
+  assert.equal(await getIngestionJobForUser(wrong, userA, jobId), null);
 });
 
-test("due jobs are listed with their stale-lease flag", async () => {
-  const { client, requests } = fakeClient(() => json([{ job_id: jobId, step: "store", attempts: 2, stale_lease: true }]));
-  assert.deepEqual(await listDueIngestionJobs(client, 100), [{ jobId, step: "store", attempts: 2, staleLease: true }]);
-  assert.deepEqual(requests[0].body, { p_limit: 100 });
-  await assert.rejects(listDueIngestionJobs(client, 101));
+test("due jobs are listed oldest first with their stale-lease flag; leased and future jobs are not", async (t) => {
+  const s = await setup(t);
+  await seedJob(s, { status: "running", step: "store", attempts: 2, lease_token: otherToken, lease_expires_at: "2026-01-01T00:00:00Z", next_attempt_at: "2026-01-01T00:00:00Z" });
+  const second = await enqueueIngestionJob(s.db, { userId: userB, paperId, pipelineKey: `${pipelineKey}-b` });
+  await s.pg.query("update public.ingestion_jobs set next_attempt_at = '2026-02-01T00:00:00Z' where id = $1", [second.jobId]);
+  const future = await enqueueIngestionJob(s.db, { userId: userB, paperId, pipelineKey: `${pipelineKey}-c` });
+  await s.pg.query("update public.ingestion_jobs set next_attempt_at = '2999-01-01T00:00:00Z' where id = $1", [future.jobId]);
+  const leased = await enqueueIngestionJob(s.db, { userId: userB, paperId, pipelineKey: `${pipelineKey}-d` });
+  await s.pg.query("update public.ingestion_jobs set status = 'running', lease_token = $2, lease_expires_at = '2999-01-01T00:00:00Z', next_attempt_at = '2026-01-01T00:00:00Z' where id = $1", [leased.jobId, otherToken]);
+  const spy = spyDb(s.db);
+  assert.deepEqual(await listDueIngestionJobs(spy.db, 100), [
+    { jobId, step: "store", attempts: 2, staleLease: true },
+    { jobId: second.jobId, step: "resolve", attempts: 0, staleLease: false },
+  ]);
+  assert.deepEqual(spy.calls[0]?.params, { p_limit: 100 });
+  assert.equal((await listDueIngestionJobs(spy.db, 1)).length, 1);
+  await assert.rejects(listDueIngestionJobs(spy.db, 101));
+  assert.equal(spy.calls.length, 2);
 });
 
 // -- Step loop -------------------------------------------------------------------------------------------------
 
-test("runSteps runs each step under its own fresh lease until the pipeline succeeds", async () => {
-  const db = fakeJobDatabase();
+test("runSteps runs each step under its own fresh lease until the pipeline succeeds", async (t) => {
+  const s = await setup(t);
+  await seedJob(s);
+  const spy = spyDb(s.db);
   const clock = manualClock();
   const ran: string[] = [];
-  const result = await runSteps(db.client, jobId, pipelineHandlers(ran, () => clock.advance(5_000)), { deadline: clock.now() + 300_000, now: clock.now });
+  const result = await runSteps(spy.db, jobId, pipelineHandlers(ran, () => clock.advance(5_000)), { deadline: clock.now() + 300_000, now: clock.now });
 
   assert.equal(result.outcome, "succeeded");
   assert.equal(result.stepsCompleted, 3);
   assert.deepEqual(ran, ["resolve:1:36", "download_pdf:1:36", "store:1:36"]);
-  assert.equal(db.state.job.status, "succeeded");
-  assert.deepEqual(db.state.job.progress, { pdfStored: true });
-  const tokens = db.requests.filter((request) => request.path === "claim_ingestion_step").map((request) => request.body["p_token"]);
-  assert.equal(new Set(tokens).size, 3, "every claim uses a new fencing token");
-  assert.deepEqual(db.requests.filter((request) => request.path === "claim_ingestion_step").map((request) => request.body["p_lease_seconds"]), [330, 325, 320]);
+  const stored = await storedJob(s);
+  assert.deepEqual([stored.status, stored.progress, stored.lease_token], ["succeeded", { pdfStored: true }, null]);
+  const claims = rpcCalls(spy.calls, "claim_ingestion_step");
+  assert.equal(new Set(claims.map((call) => argOf(call, "p_token"))).size, 3, "every claim uses a new fencing token");
+  assert.deepEqual(claims.map((call) => argOf(call, "p_lease_seconds")), [330, 325, 320]);
 });
 
-test("runSteps hands off when no more than 60 s of budget remains", async () => {
-  const db = fakeJobDatabase();
+test("runSteps hands off when no more than 60 s of budget remains", async (t) => {
+  const s = await setup(t);
+  await seedJob(s);
   const clock = manualClock();
   const ran: string[] = [];
   // The first step uses most of the budget, so the loop must stop before claiming the second.
-  const result = await runSteps(db.client, jobId, pipelineHandlers(ran, () => clock.advance(240_000)), { deadline: clock.now() + 300_000, now: clock.now });
+  const result = await runSteps(s.db, jobId, pipelineHandlers(ran, () => clock.advance(240_000)), { deadline: clock.now() + 300_000, now: clock.now });
   assert.equal(result.outcome, "handoff");
   assert.equal(result.stepsCompleted, 1);
-  assert.equal(db.state.job.status, "queued");
-  assert.equal(db.state.job.step, "download_pdf");
-  assert.equal(db.state.job.lease_token, null, "no lease is held across the hand-off");
+  const stored = await storedJob(s);
+  assert.deepEqual([stored.status, stored.step], ["queued", "download_pdf"]);
+  assert.equal(stored.lease_token, null, "no lease is held across the hand-off");
 
-  const short = await runSteps(db.client, jobId, pipelineHandlers(ran), { deadline: clock.now() + MIN_STEP_BUDGET_MS, now: clock.now });
+  const spy = spyDb(s.db);
+  const short = await runSteps(spy.db, jobId, pipelineHandlers(ran), { deadline: clock.now() + MIN_STEP_BUDGET_MS, now: clock.now });
   assert.deepEqual([short.outcome, short.stepsCompleted], ["handoff", 0]);
   assert.equal(ran.length, 1);
+  assert.equal(spy.calls.length, 0);
 });
 
-test("a resumed run continues from the stored step", async () => {
-  const db = fakeJobDatabase({ step: "store" });
+test("a resumed run continues from the stored step", async (t) => {
+  const s = await setup(t);
+  await seedJob(s, { step: "store" });
   const ran: string[] = [];
-  const result = await runSteps(db.client, jobId, pipelineHandlers(ran), { deadline: Date.now() + 300_000 });
+  const result = await runSteps(s.db, jobId, pipelineHandlers(ran), { deadline: Date.now() + 300_000 });
   assert.deepEqual([result.outcome, ran], ["succeeded", ["store:1:36"]]);
 });
 
-test("a step whose lease was taken over cannot complete, and the run stops", async () => {
-  const db = fakeJobDatabase();
+test("a step whose lease was taken over cannot complete, and the run stops", async (t) => {
+  const s = await setup(t);
+  await seedJob(s);
+  const spy = spyDb(s.db);
   const ran: string[] = [];
-  const handlers = pipelineHandlers(ran, () => {
+  const handlers = pipelineHandlers(ran, async () => {
     // Simulates the lease expiring mid-step and another worker re-claiming it.
-    db.state.job = { ...db.state.job, lease_token: "88888888-8888-4888-8888-888888888888", attempts: db.state.job.attempts + 1 };
+    await s.pg.query("update public.ingestion_jobs set lease_token = $2, attempts = attempts + 1 where id = $1", [jobId, otherToken]);
   });
-  const result = await runSteps(db.client, jobId, handlers, { deadline: Date.now() + 300_000 });
+  const result = await runSteps(spy.db, jobId, handlers, { deadline: Date.now() + 300_000 });
   assert.equal(result.outcome, "lease_lost");
   assert.equal(result.stepsCompleted, 0);
-  assert.equal(db.state.job.step, "resolve", "the stale worker's result was not applied");
-  assert.equal(db.state.job.lease_token, "88888888-8888-4888-8888-888888888888");
-  assert.equal(db.requests.filter((request) => request.path === "claim_ingestion_step").length, 1);
+  const stored = await storedJob(s);
+  assert.equal(stored.step, "resolve", "the stale worker's result was not applied");
+  assert.deepEqual([stored.status, stored.lease_token], ["running", otherToken]);
+  assert.equal(rpcCalls(spy.calls, "claim_ingestion_step").length, 1);
 });
 
-test("an idle job (leased elsewhere, final, or no handler for its step) makes one claim and stops", async () => {
-  for (const initial of [{ status: "running", lease_token: "88888888-8888-4888-8888-888888888888" }, { status: "succeeded" }, { step: "embed" }]) {
-    const db = fakeJobDatabase(initial);
-    const result = await runSteps(db.client, jobId, pipelineHandlers([]), { deadline: Date.now() + 300_000 });
-    assert.deepEqual([result.outcome, result.stepsCompleted], ["idle", 0], JSON.stringify(initial));
-    assert.equal(db.requests.length, 1);
+test("a failure recorded after the lease was taken over is discarded too", async (t) => {
+  const s = await setup(t);
+  await seedJob(s);
+  const result = await runSteps(s.db, jobId, {
+    resolve: async () => {
+      await s.pg.query("update public.ingestion_jobs set lease_token = $2 where id = $1", [jobId, otherToken]);
+      throw new IngestionStepError({ outcome: "failed", code: "NOT_FOUND" });
+    },
+  }, { deadline: Date.now() + 300_000 });
+  assert.equal(result.outcome, "lease_lost");
+  const stored = await storedJob(s);
+  assert.deepEqual([stored.status, stored.last_error_code], ["running", null]);
+});
+
+test("an idle job (leased elsewhere, final, not due, or no handler for its step) makes one claim and stops", async (t) => {
+  const s = await setup(t);
+  for (const columns of [leasedElsewhere, { status: "succeeded" }, { next_attempt_at: "2999-01-01T00:00:00Z" }, { step: "embed" }]) {
+    await s.pg.query("delete from public.ingestion_jobs");
+    await seedJob(s, columns);
+    const spy = spyDb(s.db);
+    const result = await runSteps(spy.db, jobId, pipelineHandlers([]), { deadline: Date.now() + 300_000 });
+    assert.deepEqual([result.outcome, result.stepsCompleted], ["idle", 0], JSON.stringify(columns));
+    assert.equal(spy.calls.length, 1);
+    assert.equal((await storedJob(s)).attempts, 0, "an idle claim uses no attempt");
   }
 });
 
-test("the shipped registry offers every Phase 1 step through publish, so a job at build_html is not claimed (T0048)", async () => {
-  const shipped = ["resolve", "download_pdf", "download_html", "store", "build_pdf", "chunk", "embed", "validate", "publish"];
-  assert.deepEqual(Object.keys(INGESTION_STEP_HANDLERS), shipped);
-  const db = fakeJobDatabase({ step: "build_html" });
-  const result = await runSteps(db.client, jobId, INGESTION_STEP_HANDLERS, { deadline: Date.now() + 300_000 });
+test("a crashed step with no attempts left is marked dead by the next claim", async (t) => {
+  const s = await setup(t);
+  await seedJob(s, { status: "running", attempts: 5, lease_token: otherToken, lease_expires_at: "2026-01-01T00:00:00Z" });
+  const result = await runSteps(s.db, jobId, pipelineHandlers([]), { deadline: Date.now() + 300_000 });
   assert.equal(result.outcome, "idle");
-  assert.deepEqual(db.requests.map((request) => [request.path, request.body["p_steps"]]), [["claim_ingestion_step", shipped]]);
-  assert.equal(db.state.job.attempts, 0);
+  const stored = await storedJob(s);
+  assert.deepEqual([stored.status, stored.last_error_code, stored.lease_token], ["dead", "LEASE_EXPIRED", null]);
 });
 
-test("a deferred step is recorded with the defer outcome and its retry time (F039)", async () => {
-  const db = fakeJobDatabase();
+test("the shipped registry offers every Phase 1 step through publish, so a job at build_html is not claimed (T0048)", async (t) => {
+  const shipped = ["resolve", "download_pdf", "download_html", "store", "build_pdf", "chunk", "embed", "validate", "publish"];
+  assert.deepEqual(Object.keys(INGESTION_STEP_HANDLERS), shipped);
+  const s = await setup(t);
+  await seedJob(s, { step: "build_html" });
+  const spy = spyDb(s.db);
+  const result = await runSteps(spy.db, jobId, INGESTION_STEP_HANDLERS, { deadline: Date.now() + 300_000 });
+  assert.equal(result.outcome, "idle");
+  assert.deepEqual(spy.calls.map((call) => [call.target, argOf(call, "p_steps")]), [["claim_ingestion_step", shipped]]);
+  assert.equal((await storedJob(s)).attempts, 0);
+});
+
+test("a deferred step is recorded with the defer outcome and its retry time, and gives its attempt back (F039)", async (t) => {
+  const s = await setup(t);
+  await seedJob(s);
+  const spy = spyDb(s.db);
   const retryAt = new Date(Date.now() + 60_000).toISOString();
-  const result = await runSteps(db.client, jobId, {
+  const result = await runSteps(spy.db, jobId, {
     resolve: async () => { throw new IngestionStepError({ outcome: "defer", code: "EMBEDDING_QUOTA_WAIT", retryAt }); },
   }, { deadline: Date.now() + 300_000 });
   assert.equal(result.outcome, "defer");
-  const failed = db.requests.find((request) => request.path === "fail_ingestion_step");
-  assert.deepEqual([failed?.body["p_outcome"], failed?.body["p_error_code"], failed?.body["p_retry_at"]], ["defer", "EMBEDDING_QUOTA_WAIT", retryAt]);
+  const failed = rpcCalls(spy.calls, "fail_ingestion_step")[0];
+  assert.deepEqual([argOf(failed, "p_outcome"), argOf(failed, "p_error_code"), argOf(failed, "p_retry_at")], ["defer", "EMBEDDING_QUOTA_WAIT", retryAt]);
+  const stored = await storedJob(s);
+  assert.deepEqual([stored.status, stored.attempts, stored.last_error_code], ["queued", 0, "EMBEDDING_QUOTA_WAIT"]);
+  assert.equal(stored.next_attempt_at.toISOString(), retryAt);
 });
 
-test("step failures are recorded with the outcome the step chose", async () => {
+test("step failures are recorded with the outcome the step chose", async (t) => {
+  const s = await setup(t);
   const cases: { error: unknown; expected: { outcome: string; code: string; status: string } }[] = [
     { error: new IngestionStepError({ outcome: "failed", code: "NOT_FOUND" }), expected: { outcome: "failed", code: "NOT_FOUND", status: "failed" } },
     { error: new IngestionStepError({ outcome: "dead", code: "PDF_UNPARSEABLE" }), expected: { outcome: "dead", code: "PDF_UNPARSEABLE", status: "dead" } },
     { error: new TypeError("boom"), expected: { outcome: "retry", code: "STEP_ERROR", status: "queued" } },
   ];
   for (const { error, expected } of cases) {
-    const db = fakeJobDatabase();
-    const result = await runSteps(db.client, jobId, { resolve: async () => { throw error; } }, { deadline: Date.now() + 300_000 });
+    await s.pg.query("delete from public.ingestion_jobs");
+    await seedJob(s);
+    const spy = spyDb(s.db);
+    const before = Date.now();
+    const result = await runSteps(spy.db, jobId, { resolve: async () => { throw error; } }, { deadline: Date.now() + 300_000 });
     assert.equal(result.outcome, expected.outcome);
-    assert.equal(db.state.job.status, expected.status);
-    assert.equal(db.state.job.last_error_code, expected.code);
-    const failCall = db.requests.find((request) => request.path === "fail_ingestion_step");
-    assert.equal(failCall?.body["p_outcome"], expected.outcome);
+    const stored = await storedJob(s);
+    assert.deepEqual([stored.status, stored.last_error_code, stored.lease_token], [expected.status, expected.code, null]);
+    assert.equal(argOf(rpcCalls(spy.calls, "fail_ingestion_step")[0], "p_outcome"), expected.outcome);
+    // A retry backs off 2^attempts × 30 s (one attempt used: 60 s).
+    if (expected.outcome === "retry") assert.ok(stored.next_attempt_at.getTime() - before >= 55_000, "the retry backs off");
   }
 });
 
-test("a retry on the last attempt reports the job dead", async () => {
-  const db = fakeJobDatabase({ attempts: 4 });
-  const result = await runSteps(db.client, jobId, { resolve: async () => { throw new Error("transient"); } }, { deadline: Date.now() + 300_000 });
+test("a retry on the last attempt reports the job dead", async (t) => {
+  const s = await setup(t);
+  await seedJob(s, { attempts: 4 });
+  const result = await runSteps(s.db, jobId, { resolve: async () => { throw new Error("transient"); } }, { deadline: Date.now() + 300_000 });
   assert.equal(result.outcome, "dead");
   assert.equal(result.job?.status, "dead");
+  assert.equal((await storedJob(s)).status, "dead");
 });
 
-test("a malformed step result is a bug: the job goes dead with INVALID_STEP_RESULT", async () => {
-  const db = fakeJobDatabase();
+test("a malformed step result is a bug: the job goes dead with INVALID_STEP_RESULT", async (t) => {
+  const s = await setup(t);
+  await seedJob(s);
   const handlers: StepHandlers = { resolve: async () => ({ nextStep: "fetch" as IngestionStep }) };
-  const result = await runSteps(db.client, jobId, handlers, { deadline: Date.now() + 300_000 });
+  const result = await runSteps(s.db, jobId, handlers, { deadline: Date.now() + 300_000 });
   assert.equal(result.outcome, "dead");
-  assert.equal(db.state.job.last_error_code, "INVALID_STEP_RESULT");
+  const stored = await storedJob(s);
+  assert.deepEqual([stored.status, stored.last_error_code], ["dead", "INVALID_STEP_RESULT"]);
 });
 
-test("a duplicate run of the same job after success is harmless", async () => {
-  const db = fakeJobDatabase();
+test("a duplicate run of the same job after success is harmless", async (t) => {
+  const s = await setup(t);
+  await seedJob(s);
   const ran: string[] = [];
   const handlers = pipelineHandlers(ran);
-  await runSteps(db.client, jobId, handlers, { deadline: Date.now() + 300_000 });
-  const again = await runSteps(db.client, jobId, handlers, { deadline: Date.now() + 300_000 });
+  await runSteps(s.db, jobId, handlers, { deadline: Date.now() + 300_000 });
+  const again = await runSteps(s.db, jobId, handlers, { deadline: Date.now() + 300_000 });
   assert.equal(again.outcome, "idle");
   assert.equal(ran.length, 3);
+  assert.equal((await storedJob(s)).status, "succeeded");
 });
 
 // -- Signed hand-off and cron authorization --------------------------------------------------------------------

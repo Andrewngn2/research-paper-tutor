@@ -751,6 +751,9 @@ export type LibraryPageResponse = z.infer<typeof LibraryPageResponseSchema>;
 // PDF delivery (T0045; §5.3, §10.1, G1)
 // ---------------------------------------------------------------------------------------------------------------
 
+/** The stored-delivery route for one version (see {@link PaperPdfDeliverySchema}). */
+const STORED_PDF_PATH = /^\/api\/research\/papers\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/pdf\/file$/;
+
 /**
  * A version's license as delivery sees it. `unknown` means arXiv showed no recognized license (`license_url` is
  * null); `arxiv` is any arXiv-issued license (for example the default non-exclusive license); `other` is any other
@@ -760,18 +763,17 @@ export const LicenseKindSchema = z.enum(["cc-by", "cc-by-sa", "cc-by-nc", "cc-by
 export type LicenseKind = z.infer<typeof LicenseKindSchema>;
 
 /**
- * `GET /api/research/papers/{pvId}/pdf` (§5.3, §10.1, G1). `stored`: a short-lived signed URL for the private stored
- * copy, only for CC BY / BY-SA / BY-NC* / CC0 versions. `arxiv`: the canonical `https://arxiv.org/pdf/<id>vN`. In both
- * modes the viewer hashes the bytes it loads and compares them with `sha256`, the processed copy (§5.3). The viewer
- * shows `license` and `attribution` with the PDF.
+ * `GET /api/research/papers/{pvId}/pdf` (§5.3, §10.1, G1). `stored`: the same-origin route
+ * `/api/research/papers/{pvId}/pdf/file`, which serves the stored copy to the same caller, only for CC BY / BY-SA /
+ * BY-NC* / CC0 versions. `arxiv`: the canonical `https://arxiv.org/pdf/<id>vN`. In both modes the viewer hashes the
+ * bytes it loads and compares them with `sha256`, the processed copy (§5.3). The viewer shows `license` and
+ * `attribution` with the PDF.
  */
 export const PaperPdfDeliverySchema = z
   .strictObject({
     delivery: z.enum(["stored", "arxiv"]),
-    /** https; plain http only on a local Supabase (localhost or 127.0.0.1) during development. */
-    url: z.url({ protocol: /^https?$/ }),
-    /** When a `stored` URL stops working; null for `arxiv`. */
-    expiresAt: z.iso.datetime({ offset: true }).nullable(),
+    /** `stored`: the app's own PDF route (a same-origin path). `arxiv`: the canonical arXiv PDF URL. */
+    url: z.string().min(1).max(500),
     sha256: Sha256Schema,
     byteSize: z.int().min(1),
     license: z.strictObject({ url: z.string().min(1).nullable(), kind: LicenseKindSchema, name: z.string().min(1).nullable() }),
@@ -785,10 +787,8 @@ export const PaperPdfDeliverySchema = z
     }),
   })
   .superRefine((value, ctx) => {
-    if ((value.delivery === "stored") !== (value.expiresAt !== null)) fail(ctx, ["expiresAt"], "expiresAt is set exactly for stored delivery.");
-    const url = new URL(value.url);
-    if (url.protocol === "http:" && !["localhost", "127.0.0.1"].includes(url.hostname)) fail(ctx, ["url"], "Expected an https URL.");
     const versioned = `${value.attribution.arxivId}v${value.attribution.version}`;
+    if (value.delivery === "stored" && !STORED_PDF_PATH.test(value.url)) fail(ctx, ["url"], "stored delivery uses the app's own PDF route.");
     if (value.delivery === "arxiv" && value.url !== `https://arxiv.org/pdf/${versioned}`) fail(ctx, ["url"], "arxiv delivery uses the canonical arXiv PDF URL.");
     if (value.attribution.absUrl !== `https://arxiv.org/abs/${versioned}`) fail(ctx, ["attribution", "absUrl"], "absUrl is the version's abstract page.");
   });

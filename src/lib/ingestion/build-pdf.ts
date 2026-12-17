@@ -1,5 +1,5 @@
 /**
- * The `build_pdf` step (T0046; plan §5.4, §5.6): reads the stored PDF back from the private `paper-sources` bucket,
+ * The `build_pdf` step (T0046; plan §5.4, §5.6): reads the stored PDF back from the `paper-sources` file store,
  * checks it against its `source_files` row, builds the PDF layer and the PDF-only elements, stores the build in one
  * transaction, and hands the job on to `chunk` (T0047). `build_html` and `align` are Phase 2, so Phase 1 skips them;
  * until T0047 ships, the job waits at `chunk` unclaimed (T0043 decision 3).
@@ -17,15 +17,16 @@
  * - storage or database errors, and running out of invocation time → retry with backoff.
  * The PDF stays readable after a failure, if delivery allows (§5.4).
  */
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
+import type { Db } from "../db.ts";
+import { getFileStore, type FileStore } from "../file-store.ts";
 import { Sha256Schema, UuidSchema, type BuildQuality, type DocumentPage } from "../research/contracts.ts";
 import { findDocumentBuild, storeDocumentBuild } from "../document/build-store.ts";
 import { PDF_LAYER_LIMITS, PdfLayerDeadlineError, PdfLayerError, extractPdfLayer, type PdfLayerLimits } from "../document/pdf-layer.ts";
 import { ElementLimitError, MAX_ELEMENTS, PDF_BUILDER_VERSION, buildPdfStructure } from "../document/pdf-structure.ts";
 import { IngestionStepError, type StepContext, type StepHandler, type StepResult } from "./jobs.ts";
 import { stepFailureForError } from "./resolve.ts";
-import { MAX_PDF_BYTES, PAPER_SOURCES_BUCKET, sha256Hex, sourceStoragePath } from "./sources.ts";
+import { MAX_PDF_BYTES, sha256Hex, sourceFileKey, sourceStoragePath } from "./sources.ts";
 
 /** The Phase 1 step after `build_pdf` (§5.4: `build_html` and `align` are Phase 2). */
 export const NEXT_STEP_AFTER_BUILD_PDF = "chunk";
@@ -37,29 +38,23 @@ const pdfSourceRow = z.object({
   id: UuidSchema, sha256: Sha256Schema, byte_size: z.int().min(1).max(MAX_PDF_BYTES), storage_path: z.string().min(1).max(100),
 });
 
-async function loadPdfSource(client: SupabaseClient, paperVersionId: string): Promise<PdfSource | null> {
-  const { data, error } = await client.from("source_files").select("id,sha256,byte_size,storage_path")
-    .eq("paper_version_id", paperVersionId).eq("kind", "pdf").maybeSingle();
+async function loadPdfSource(db: Db, paperVersionId: string): Promise<PdfSource | null> {
+  const { data, error } = await db.rows(
+    "select id, sha256, byte_size, storage_path from public.source_files where paper_version_id = $1 and kind = 'pdf'",
+    [paperVersionId],
+  );
   if (error) throw error;
-  if (!data) return null;
-  const row = pdfSourceRow.parse(data);
+  if (!data[0]) return null;
+  const row = pdfSourceRow.parse(data[0]);
   if (row.storage_path !== sourceStoragePath(row.sha256, "pdf")) throw new IngestionStepError({ outcome: "dead", code: "SOURCE_PATH_INVALID" });
   return { id: row.id, sha256: row.sha256, byteSize: row.byte_size, storagePath: row.storage_path };
 }
 
-/** Supabase Storage answers `download()` of a missing object with HTTP 400 and body `statusCode: "404"`. */
-function isMissingObject(error: unknown): boolean {
-  if (typeof error !== "object" || error === null) return false;
-  return ("status" in error && error.status === 404) || ("statusCode" in error && error.statusCode === "404");
-}
-
-async function downloadPdf(client: SupabaseClient, source: PdfSource): Promise<Uint8Array> {
-  const { data, error } = await client.storage.from(PAPER_SOURCES_BUCKET).download(source.storagePath);
-  if (error) {
-    if (isMissingObject(error)) throw new IngestionStepError({ outcome: "dead", code: "SOURCE_OBJECT_MISSING" });
-    throw error;
-  }
-  return new Uint8Array(await data.arrayBuffer());
+/** The stored PDF's bytes; a missing file is `dead: SOURCE_OBJECT_MISSING`, any other read error is retried. */
+async function readPdf(files: FileStore, source: PdfSource): Promise<Uint8Array> {
+  const bytes = await files.get(sourceFileKey(source.storagePath));
+  if (!bytes) throw new IngestionStepError({ outcome: "dead", code: "SOURCE_OBJECT_MISSING" });
+  return bytes;
 }
 
 function failureFor(error: unknown, now: number): IngestionStepError {
@@ -75,6 +70,8 @@ export type BuildPdfStepDependencies = {
   log?: (event: Record<string, unknown>) => void;
   /** Overrides for tests; production uses the §5.4 limits. */
   limits?: Partial<PdfLayerLimits & { maxElements: number }>;
+  /** Where the stored PDF is read from. Defaults to the app's file store ({@link getFileStore}). */
+  files?: FileStore;
 };
 
 const defaultLog = (event: Record<string, unknown>) => console.warn(JSON.stringify(event));
@@ -84,15 +81,15 @@ export function createBuildPdfStep(dependencies: BuildPdfStepDependencies = {}):
   const log = dependencies.log ?? defaultLog;
   const limits = { ...PDF_LAYER_LIMITS, maxElements: MAX_ELEMENTS, ...dependencies.limits };
   return async (context: StepContext): Promise<StepResult> => {
-    const { client, job } = context;
+    const { db, job } = context;
     try {
       const paperVersionId = job.paperVersionId;
       if (!paperVersionId) throw new IngestionStepError({ outcome: "dead", code: "VERSION_MISSING" });
-      const source = await loadPdfSource(client, paperVersionId);
+      const source = await loadPdfSource(db, paperVersionId);
       // Cannot happen after `store`, but a row could be removed by hand; fetch it again, as `store` does.
       if (!source) return { nextStep: "download_pdf" };
 
-      const existing = await findDocumentBuild(client, paperVersionId, PDF_BUILDER_VERSION, source.id);
+      const existing = await findDocumentBuild(db, paperVersionId, PDF_BUILDER_VERSION, source.id);
       if (existing && (existing.status === "ready" || existing.status === "retired")) {
         log({ event: "ingestion_build_reused", jobId: job.id, buildId: existing.buildId, status: existing.status });
         return { nextStep: NEXT_STEP_AFTER_BUILD_PDF, progress: { pages: existing.quality.pageCount, elements: existing.quality.stats?.["elements"] ?? 0 } };
@@ -100,7 +97,7 @@ export function createBuildPdfStep(dependencies: BuildPdfStepDependencies = {}):
 
       if (source.byteSize > limits.maxBytes) throw new IngestionStepError({ outcome: "failed", code: "LIMIT_EXCEEDED" });
       const startedAt = now();
-      const bytes = await downloadPdf(client, source);
+      const bytes = await readPdf(dependencies.files ?? getFileStore(), source);
       if (bytes.byteLength !== source.byteSize || sha256Hex(bytes) !== source.sha256) {
         throw new IngestionStepError({ outcome: "dead", code: "SOURCE_HASH_MISMATCH" });
       }
@@ -111,7 +108,7 @@ export function createBuildPdfStep(dependencies: BuildPdfStepDependencies = {}):
       const pages: DocumentPage[] = layer.pages.map((page) => ({
         page: page.page, viewBox: page.viewBox, rotation: page.rotation, text: page.text, lineBoxes: page.lineBoxes,
       }));
-      const stored = await storeDocumentBuild(client, {
+      const stored = await storeDocumentBuild(db, {
         paperVersionId, pdfSourceId: source.id, builderVersion: PDF_BUILDER_VERSION, extractorVersion: layer.extractorVersion,
         quality, pages, elements: structure.elements, relations: [],
       });

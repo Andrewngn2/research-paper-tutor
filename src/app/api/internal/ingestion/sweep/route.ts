@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import {
   MAX_SWEEP_JOBS, isConfiguredSecret, kickIngestionJob, listDueIngestionJobs, verifyCronAuthorization, type DueJob, type KickResult,
 } from "../../../../../lib/ingestion/jobs";
-import { createSupabaseAdminClient } from "../../../../../lib/supabase-admin";
+import { getDb } from "../../../../../lib/db";
 
 /**
  * T0043 (plan §5.4): the daily Vercel Cron sweep (see vercel.json). It kicks every ingestion job that is due and
@@ -27,7 +27,7 @@ export async function GET(request: Request): Promise<NextResponse> {
 
   let due: DueJob[];
   try {
-    due = await listDueIngestionJobs(createSupabaseAdminClient(), MAX_SWEEP_JOBS);
+    due = await listDueIngestionJobs(getDb(), MAX_SWEEP_JOBS);
   } catch (error: unknown) {
     console.warn(JSON.stringify({ event: "ingestion_sweep_failed", error: error instanceof Error ? error.name : "unknown" }));
     return reply(503, { code: "DATABASE_UNAVAILABLE", error: "The ingestion sweep could not read jobs." });

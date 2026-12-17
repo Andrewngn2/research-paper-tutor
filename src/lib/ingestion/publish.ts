@@ -34,16 +34,16 @@ function rethrow(error: unknown, now: number, onRejection: () => IngestionStepEr
 export function createValidateStep(dependencies: StepDependencies = {}): StepHandler {
   const now = dependencies.now ?? Date.now;
   const log = dependencies.log ?? defaultLog;
-  return async ({ client, job }: StepContext): Promise<StepResult> => {
+  return async ({ db, job }: StepContext): Promise<StepResult> => {
     try {
       if (!job.paperVersionId) throw new IngestionStepError({ outcome: "dead", code: "VERSION_MISSING" });
-      const target = await findIndexTarget(client, job.paperVersionId);
+      const target = await findIndexTarget(db, job.paperVersionId);
       if (!target) return { nextStep: "chunk" };
-      const index = await findIndexVersion(client, target.chunkSetId);
+      const index = await findIndexVersion(db, target.chunkSetId);
       if (!index || index.status === "failed") return { nextStep: "embed" };
       if (index.status !== "building") return { nextStep: "publish" };
 
-      const result = await validateIndexVersion(client, index.indexVersionId);
+      const result = await validateIndexVersion(db, index.indexVersionId);
       log({
         event: "ingestion_index_validated", jobId: job.id, indexVersionId: index.indexVersionId, status: result.status,
         problemCount: result.problemCount, problems: result.problems.slice(0, 5), pageCount: result.pageCount, pagesCovered: result.pagesCovered,
@@ -60,18 +60,18 @@ export function createValidateStep(dependencies: StepDependencies = {}): StepHan
 export function createPublishStep(dependencies: StepDependencies = {}): StepHandler {
   const now = dependencies.now ?? Date.now;
   const log = dependencies.log ?? defaultLog;
-  return async ({ client, job }: StepContext): Promise<StepResult> => {
+  return async ({ db, job }: StepContext): Promise<StepResult> => {
     try {
       const paperVersionId = job.paperVersionId;
       if (!paperVersionId) throw new IngestionStepError({ outcome: "dead", code: "VERSION_MISSING" });
-      const target = await findIndexTarget(client, paperVersionId);
+      const target = await findIndexTarget(db, paperVersionId);
       if (!target) return { nextStep: "chunk" };
-      const index = await findIndexVersion(client, target.chunkSetId);
+      const index = await findIndexVersion(db, target.chunkSetId);
       if (!index) return { nextStep: "embed" };
 
       for (let round = 1; round <= MAX_PUBLISH_ROUNDS; round += 1) {
-        const expected = await readActiveIndexVersion(client, paperVersionId);
-        const result = await publishIndexVersion(client, index.indexVersionId, expected);
+        const expected = await readActiveIndexVersion(db, paperVersionId);
+        const result = await publishIndexVersion(db, index.indexVersionId, expected);
         log({ event: "ingestion_index_publish", jobId: job.id, indexVersionId: index.indexVersionId, state: result.state, previous: result.previousIndexVersionId, round });
         if (result.state === "published" || result.state === "already_active" || result.state === "superseded") return { nextStep: null };
         if (result.state === "not_validated") return { nextStep: "validate" };

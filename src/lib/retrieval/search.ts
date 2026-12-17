@@ -15,10 +15,10 @@
  *    is loaded with provenance in one query; deduplicated by element overlap; rank bonuses; per-paper alternation for
  *    comparisons.
  *
- * Server-only in use (the caller passes the service-role client and, through {@link defaultSearchDependencies}, the
+ * Server-only in use (the caller passes the database and, through {@link defaultSearchDependencies}, the
  * Gemini embedder); the module itself imports nothing server-only, so tests run it under Node with fakes.
  */
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Db } from "../db.ts";
 import { z } from "zod";
 import { AiUsageLimitedError, AiUsageUnavailableError, readEmbeddingUsageLimits } from "../ai-usage-policy.ts";
 import { GeminiConfigurationError } from "../gemini-errors.ts";
@@ -44,8 +44,8 @@ import { routeQuery, type QueryRoute } from "./route-query.ts";
 export type QueryEmbedder = (text: string, signal?: AbortSignal) => Promise<readonly number[]>;
 
 export type SearchDependencies = {
-  /** The service-role client. */
-  client: SupabaseClient;
+  /** The app's database. */
+  db: Db;
   /** Reserves one item in the project's embedding budget; throws `AiUsageLimitedError` or `AiUsageUnavailableError`. */
   reserveQueryEmbedding: () => Promise<void>;
   embedQuery: QueryEmbedder;
@@ -159,43 +159,43 @@ type FtsRow = z.infer<typeof ftsRowSchema>;
 type LabelRow = z.infer<typeof labelRowSchema>;
 type ChunkRow = z.infer<typeof chunkRowSchema>;
 
-async function callRows<T>(client: SupabaseClient, fn: string, args: Record<string, unknown>, schema: z.ZodType<T>, max: number): Promise<T[]> {
-  const { data, error } = await client.rpc(fn, args);
+async function callRows<T>(db: Db, fn: string, args: Record<string, unknown>, schema: z.ZodType<T>, max: number): Promise<T[]> {
+  const { data, error } = await db.rpc(fn, args);
   if (error) throw error;
   return z.array(schema).max(max).parse(data);
 }
 
 const inScope = <T extends { index_version_id: string }>(rows: T[], ids: ReadonlySet<string>) => rows.filter((row) => ids.has(row.index_version_id));
 
-export async function describeSearchScope(client: SupabaseClient, indexVersionIds: readonly string[]): Promise<ScopeRow[]> {
-  return callRows(client, "describe_search_scope", { p_index_version_ids: indexVersionIds }, scopeRowSchema, indexVersionIds.length);
+export async function describeSearchScope(db: Db, indexVersionIds: readonly string[]): Promise<ScopeRow[]> {
+  return callRows(db, "describe_search_scope", { p_index_version_ids: indexVersionIds }, scopeRowSchema, indexVersionIds.length);
 }
 
-export async function searchDense(client: SupabaseClient, indexVersionIds: readonly string[], spaceId: string, vector: readonly number[], limit: number): Promise<DenseRow[]> {
-  return callRows(client, "search_chunks_dense", {
+export async function searchDense(db: Db, indexVersionIds: readonly string[], spaceId: string, vector: readonly number[], limit: number): Promise<DenseRow[]> {
+  return callRows(db, "search_chunks_dense", {
     p_index_version_ids: indexVersionIds, p_embedding_space_id: spaceId, p_query_embedding: vector, p_limit: limit,
   }, denseRowSchema, limit);
 }
 
 export async function searchFullText(
-  client: SupabaseClient, indexVersionIds: readonly string[], question: string, config: "english" | "simple", includeReferences: boolean, limit: number,
+  db: Db, indexVersionIds: readonly string[], question: string, config: "english" | "simple", includeReferences: boolean, limit: number,
 ): Promise<FtsRow[]> {
-  return callRows(client, "search_chunks_fts", {
+  return callRows(db, "search_chunks_fts", {
     p_index_version_ids: indexVersionIds, p_query: question, p_config: config, p_include_references: includeReferences, p_limit: limit,
   }, ftsRowSchema, limit);
 }
 
 export async function searchLabels(
-  client: SupabaseClient, indexVersionIds: readonly string[], labels: readonly string[], includeReferences: boolean, limit: number,
+  db: Db, indexVersionIds: readonly string[], labels: readonly string[], includeReferences: boolean, limit: number,
 ): Promise<LabelRow[]> {
-  return callRows(client, "search_elements_by_label", {
+  return callRows(db, "search_elements_by_label", {
     p_index_version_ids: indexVersionIds, p_labels: labels, p_include_references: includeReferences, p_limit: limit,
   }, labelRowSchema, limit);
 }
 
-export async function loadSearchChunks(client: SupabaseClient, indexVersionIds: readonly string[], chunkIds: readonly string[]): Promise<ChunkRow[]> {
+export async function loadSearchChunks(db: Db, indexVersionIds: readonly string[], chunkIds: readonly string[]): Promise<ChunkRow[]> {
   // At most every requested child plus one parent each.
-  return callRows(client, "load_search_chunks", { p_index_version_ids: indexVersionIds, p_chunk_ids: chunkIds }, chunkRowSchema, chunkIds.length * 2);
+  return callRows(db, "load_search_chunks", { p_index_version_ids: indexVersionIds, p_chunk_ids: chunkIds }, chunkRowSchema, chunkIds.length * 2);
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -271,10 +271,10 @@ function validQueryVector(vector: readonly number[]): boolean {
 // ---------------------------------------------------------------------------------------------------------------
 
 /** Production dependencies: the project's embedding budget and `embedText()` (loaded lazily; it is server-only). */
-export function defaultSearchDependencies(client: SupabaseClient, environment: Record<string, string | undefined>): SearchDependencies {
+export function defaultSearchDependencies(db: Db, environment: Record<string, string | undefined>): SearchDependencies {
   return {
-    client,
-    reserveQueryEmbedding: async () => reserveEmbeddingUsage(client, 1, readEmbeddingUsageLimits(environment)),
+    db,
+    reserveQueryEmbedding: async () => reserveEmbeddingUsage(db, 1, readEmbeddingUsageLimits(environment)),
     embedQuery: async (text, signal) => {
       const [vector] = await (await import("../gemini-embeddings.ts")).embedText([text], signal);
       return vector;
@@ -296,15 +296,15 @@ export function normalizeQuestion(question: string, config: Readonly<RetrievalCo
  * index versions (409 unless every one is ready and still active). Returns them in request order.
  */
 export async function resolveSearchScope(
-  client: SupabaseClient, userId: string, paperVersionIds: readonly string[], config: Readonly<RetrievalConfig> = RETRIEVAL_CONFIG,
+  db: Db, userId: string, paperVersionIds: readonly string[], config: Readonly<RetrievalConfig> = RETRIEVAL_CONFIG,
 ): Promise<SearchScopeEntry[]> {
   if (new Set(paperVersionIds).size > config.maxScopeVersions) {
     throw new WorkspaceError("TOO_MANY_PAPERS", `Ask about at most ${config.maxScopeVersions} papers at a time.`, 400);
   }
-  const authorized = await requirePaperScope(client, userId, paperVersionIds);
+  const authorized = await requirePaperScope(db, userId, paperVersionIds);
   const pairs = authorized.flatMap((entry) => (entry.activeIndexVersionId === null ? [] : [{ paperVersionId: entry.paperVersionId, indexVersionId: entry.activeIndexVersionId }]));
   if (pairs.length !== authorized.length) throw notReady();
-  const rows = await describeSearchScope(client, pairs.map((pair) => pair.indexVersionId));
+  const rows = await describeSearchScope(db, pairs.map((pair) => pair.indexVersionId));
   const byIndex = new Map(rows.map((row) => [row.index_version_id, row]));
   return pairs.map((pair) => {
     const row = byIndex.get(pair.indexVersionId);
@@ -317,11 +317,11 @@ export async function resolveSearchScope(
 export async function hybridSearch(deps: SearchDependencies, request: HybridSearchRequest): Promise<HybridSearchResult> {
   const config = deps.config ?? RETRIEVAL_CONFIG;
   const now = deps.now ?? (() => performance.now());
-  const { client } = deps;
+  const { db } = deps;
   const started = now();
   const question = normalizeQuestion(request.question, config);
 
-  const scope = await resolveSearchScope(client, request.userId, request.paperVersionIds, config);
+  const scope = await resolveSearchScope(db, request.userId, request.paperVersionIds, config);
   const indexVersionIds = scope.map((entry) => entry.indexVersionId);
   const scopeIds = new Set(indexVersionIds);
   const scopeByIndex = new Map(scope.map((entry) => [entry.indexVersionId, entry]));
@@ -346,10 +346,10 @@ export async function hybridSearch(deps: SearchDependencies, request: HybridSear
   const embeddedAt = now();
 
   const [dense, english, simple, labels] = await Promise.all([
-    vector === null ? Promise.resolve<DenseRow[]>([]) : searchDense(client, denseIds, GEMINI_EMBEDDING_SPACE.id, vector, config.denseLimit),
-    searchFullText(client, indexVersionIds, question, "english", route.includeReferences, config.ftsLimit),
-    searchFullText(client, indexVersionIds, question, "simple", route.includeReferences, config.ftsLimit),
-    route.labels.length === 0 ? Promise.resolve<LabelRow[]>([]) : searchLabels(client, indexVersionIds, route.labels, route.includeReferences, config.labelLimit),
+    vector === null ? Promise.resolve<DenseRow[]>([]) : searchDense(db, denseIds, GEMINI_EMBEDDING_SPACE.id, vector, config.denseLimit),
+    searchFullText(db, indexVersionIds, question, "english", route.includeReferences, config.ftsLimit),
+    searchFullText(db, indexVersionIds, question, "simple", route.includeReferences, config.ftsLimit),
+    route.labels.length === 0 ? Promise.resolve<LabelRow[]>([]) : searchLabels(db, indexVersionIds, route.labels, route.includeReferences, config.labelLimit),
   ]).then(([a, b, c, d]) => [inScope(a, scopeIds), inScope(b, scopeIds), inScope(c, scopeIds), inScope(d, scopeIds)] as const);
   const searchedAt = now();
 
@@ -364,7 +364,7 @@ export async function hybridSearch(deps: SearchDependencies, request: HybridSear
   const fusedById = new Map(fused.map((entry) => [entry.chunkId, entry]));
   const pool = [...pinnedIds, ...fused.map((entry) => entry.chunkId).filter((id) => !pinned.has(id)).slice(0, config.fusionPool)];
 
-  const loaded = pool.length === 0 ? [] : inScope(await loadSearchChunks(client, indexVersionIds, pool), scopeIds);
+  const loaded = pool.length === 0 ? [] : inScope(await loadSearchChunks(db, indexVersionIds, pool), scopeIds);
   const loadedAt = now();
   const children = new Map(loaded.filter((row) => row.level === "child").map((row) => [row.chunk_id, row]));
   const parents = new Map(loaded.filter((row) => row.level === "parent").map((row) => [row.chunk_id, row]));

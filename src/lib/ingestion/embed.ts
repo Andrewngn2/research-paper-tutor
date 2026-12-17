@@ -22,7 +22,7 @@
  * rejected key → defer one hour (an operator fix, not a paper problem); Gemini 400 → `dead: EMBEDDING_REJECTED`;
  * 5xx, invalid output, timeouts and database errors → retry with backoff.
  */
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Db } from "../db.ts";
 import { AiUsageLimitedError, AiUsageUnavailableError, readEmbeddingUsageLimits, type EmbeddingUsageLimits } from "../ai-usage-policy.ts";
 import { GeminiConfigurationError, GeminiInvalidResponseError, GeminiProviderError } from "../gemini-errors.ts";
 import { findDocumentBuild } from "../document/build-store.ts";
@@ -59,19 +59,19 @@ const defaultEmbed: EmbedFunction = async (texts, signal) => (await import("../g
 export type IndexTarget = { paperVersionId: string; chunkSetId: string; chunkSetStatus: "ready" | "retired" };
 
 /** The version's `chunk-v1` chunk set of its `doc-v1` PDF build, when it is ready or retired; otherwise null. */
-export async function findIndexTarget(client: SupabaseClient, paperVersionId: string): Promise<IndexTarget | null> {
-  const sourceId = await loadPdfSourceId(client, paperVersionId);
+export async function findIndexTarget(db: Db, paperVersionId: string): Promise<IndexTarget | null> {
+  const sourceId = await loadPdfSourceId(db, paperVersionId);
   if (!sourceId) return null;
-  const build = await findDocumentBuild(client, paperVersionId, PDF_BUILDER_VERSION, sourceId);
+  const build = await findDocumentBuild(db, paperVersionId, PDF_BUILDER_VERSION, sourceId);
   if (!build || (build.status !== "ready" && build.status !== "retired")) return null;
-  const set = await findChunkSet(client, build.buildId, CHUNKER_VERSION);
+  const set = await findChunkSet(db, build.buildId, CHUNKER_VERSION);
   if (!set || (set.status !== "ready" && set.status !== "retired")) return null;
   return { paperVersionId, chunkSetId: set.chunkSetId, chunkSetStatus: set.status };
 }
 
 const iso = (ms: number) => new Date(ms).toISOString();
 
-/** A PostgREST error carrying a SQLSTATE of class 22 (data), 23 (constraint) or P0 (raised by a function). */
+/** A database error carrying a SQLSTATE of class 22 (data), 23 (constraint) or P0 (raised by a function). */
 export function isDatabaseRejection(error: unknown): boolean {
   if (typeof error !== "object" || error === null || !("code" in error) || typeof error.code !== "string") return false;
   return /^(?:22|23|P0)[0-9A-Z]{3}$/.test(error.code);
@@ -122,27 +122,27 @@ export function createEmbedStep(dependencies: EmbedStepDependencies = {}): StepH
   const log = dependencies.log ?? defaultLog;
 
   return async (context: StepContext): Promise<StepResult> => {
-    const { client, job, deadline } = context;
+    const { db, job, deadline } = context;
     try {
       const paperVersionId = job.paperVersionId;
       if (!paperVersionId) throw new IngestionStepError({ outcome: "dead", code: "VERSION_MISSING" });
-      const target = await findIndexTarget(client, paperVersionId);
+      const target = await findIndexTarget(db, paperVersionId);
       if (!target) return { nextStep: "chunk" };
       if (target.chunkSetStatus === "retired") {
         // Only a superseded pipeline reaches a retired set: finish it through publish, which reports it superseded.
-        const existing = await findIndexVersion(client, target.chunkSetId);
+        const existing = await findIndexVersion(db, target.chunkSetId);
         if (existing && (existing.status === "ready" || existing.status === "retired")) return { nextStep: "publish" };
         // The chunk step would reuse the retired set and hand back to embed, so this cannot be repaired here.
         throw new IngestionStepError({ outcome: "dead", code: "CHUNK_SET_RETIRED" });
       }
-      const index = await ensureIndexVersion(client, target.chunkSetId, GEMINI_EMBEDDING_SPACE.id);
+      const index = await ensureIndexVersion(db, target.chunkSetId, GEMINI_EMBEDDING_SPACE.id);
       const total = index.embeddableCount;
       let embedded = index.embeddedCount;
       if (index.status === "validating") return { nextStep: "validate", progress: { embedded, total } };
       if (index.status === "ready" || index.status === "retired") return { nextStep: "publish", progress: { embedded, total } };
       const limits = usageLimits(env, now());
 
-      const title = await loadTitle(client, paperVersionId);
+      const title = await loadTitle(db, paperVersionId);
       const batchSize = Math.min(EMBED_BATCH_SIZE, limits.minute);
       const startedAt = now();
       let storedThisRun = 0;
@@ -158,7 +158,7 @@ export function createEmbedStep(dependencies: EmbedStepDependencies = {}): StepH
 
       for (;;) {
         if (now() + EMBED_CALL_TIMEOUT_MS + DEADLINE_MARGIN_MS > deadline) return stop("EMBEDDING_BUDGET", 0);
-        const batch = await listMissingEmbeddings(client, index.indexVersionId, batchSize);
+        const batch = await listMissingEmbeddings(db, index.indexVersionId, batchSize);
         if (batch.length === 0) {
           log({ event: "ingestion_embedded", jobId: job.id, indexVersionId: index.indexVersionId, created: index.created, total, storedThisRun, calls, totalMs: now() - startedAt });
           return { nextStep: "validate", progress: { embedded: total, total } };
@@ -167,7 +167,7 @@ export function createEmbedStep(dependencies: EmbedStepDependencies = {}): StepH
         let reserved = false;
         for (let waits = 0; !reserved;) {
           try {
-            await reserveEmbeddingUsage(client, batch.length, limits);
+            await reserveEmbeddingUsage(db, batch.length, limits);
             reserved = true;
           } catch (error: unknown) {
             if (!(error instanceof AiUsageLimitedError)) throw error;
@@ -197,7 +197,7 @@ export function createEmbedStep(dependencies: EmbedStepDependencies = {}): StepH
           return stop("EMBEDDING_RATE_LIMITED", error.retryAfterMs);
         }
         if (vectors.length !== batch.length) throw new GeminiInvalidResponseError();
-        const stored = await storeEmbeddings(client, index.indexVersionId, batch.map((chunk, i) => ({ chunkId: chunk.chunkId, embedding: vectors[i] })));
+        const stored = await storeEmbeddings(db, index.indexVersionId, batch.map((chunk, i) => ({ chunkId: chunk.chunkId, embedding: vectors[i] })));
         const before = embedded;
         storedThisRun += stored.inserted;
         embedded = total - stored.missing;

@@ -136,7 +136,7 @@ export default function ResearchWorkspace({ paperVersionId, initialConversationI
     return () => controller.abort();
   }, [jobId, pollRound]);
 
-  // The PDF's delivery (stored signed URL or arxiv.org), once it is stored.
+  // The PDF's delivery (this app's stored-PDF route or arxiv.org), once it is stored.
   useEffect(() => {
     if (!readable) return;
     const controller = new AbortController();
@@ -219,7 +219,7 @@ export default function ResearchWorkspace({ paperVersionId, initialConversationI
       </div>}
       {delivery.status === "ready" && <Attribution delivery={delivery.delivery} />}
       {delivery.status === "ready" && viewerStatus.kind === "error" && delivery.delivery.delivery === "stored" && <p className={styles.hint}>
-        The PDF link expires after a few minutes. <button type="button" className={styles.textButton} onClick={reloadPdf}>Get a fresh link</button>
+        The stored PDF could not be loaded. <button type="button" className={styles.textButton} onClick={reloadPdf}>Try again</button>
       </p>}
     </section>
   );

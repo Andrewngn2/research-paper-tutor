@@ -2,7 +2,7 @@ import { readWorkspaceJson } from "../../../../lib/paper-workspaces-http";
 import { requireApiUser } from "../../../../lib/required-auth";
 import { MAX_CONVERSATION_BODY_BYTES, createConversation, listConversations } from "../../../../lib/research/conversations-store";
 import { researchErrorResponse, researchJson } from "../../../../lib/research/submission";
-import { createSupabaseAdminClient } from "../../../../lib/supabase-admin";
+import { getDb } from "../../../../lib/db";
 
 /**
  * T0051 (plan §9.3, §10): create a conversation over 1 to 5 papers of the caller's library (201; 404 when any is not
@@ -16,7 +16,7 @@ export async function GET(request: Request): Promise<Response> {
   if ("response" in auth) return auth.response;
   try {
     const params = new URL(request.url).searchParams;
-    const result = await listConversations(createSupabaseAdminClient(), auth.userId, {
+    const result = await listConversations(getDb(), auth.userId, {
       paperVersionId: params.get("paperVersionId"), cursor: params.get("cursor"),
     });
     return researchJson(result.status, result.body);
@@ -30,7 +30,7 @@ export async function POST(request: Request): Promise<Response> {
   if ("response" in auth) return auth.response;
   try {
     const body = await readWorkspaceJson(request, MAX_CONVERSATION_BODY_BYTES);
-    const result = await createConversation(createSupabaseAdminClient(), auth.userId, body);
+    const result = await createConversation(getDb(), auth.userId, body);
     return researchJson(result.status, result.body);
   } catch (error: unknown) {
     return researchErrorResponse(error);

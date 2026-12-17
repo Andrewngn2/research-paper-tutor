@@ -15,7 +15,8 @@
  * `vN` job already exists, the latest job merges into it instead: its waiting accounts are attached to that job and
  * it ends as `succeeded` with the resolved version recorded.
  */
-import type { SupabaseClient } from "@supabase/supabase-js";
+import { z } from "zod";
+import type { Db } from "../db.ts";
 import { parseArxivMetadata } from "../arxiv-parsers.ts";
 import { parseArxivUrl } from "../arxiv-url.ts";
 import { ResearchPaperMetadataSchema } from "../research-paper.ts";
@@ -126,39 +127,43 @@ export function stepFailureForError(error: unknown, now: number): StepFailure {
   return { outcome: "retry", code: "STEP_ERROR" };
 }
 
-async function readPaperArxivId(client: SupabaseClient, paperId: string): Promise<string> {
-  const { data, error } = await client.from("papers").select("arxiv_id").eq("id", paperId).maybeSingle();
+async function readPaperArxivId(db: Db, paperId: string): Promise<string> {
+  const { data, error } = await db.rows("select arxiv_id from public.papers where id = $1", [paperId]);
   if (error) throw error;
-  const parsed = ArxivIdSchema.safeParse(data?.["arxiv_id"]);
+  const parsed = ArxivIdSchema.safeParse(z.object({ arxiv_id: z.unknown() }).nullable().parse(data[0] ?? null)?.arxiv_id);
   if (!parsed.success) throw new IngestionStepError({ outcome: "dead", code: "PAPER_MISSING" });
   return parsed.data;
 }
 
 /** Records what this resolution taught about the paper's latest version, never lowering it (§5.2). */
-async function recordLatestVersion(client: SupabaseClient, paperId: string, version: number, checkedLatest: boolean, now: number): Promise<void> {
-  const update = checkedLatest
-    ? client.from("papers").update({ latest_known_version: version, metadata_checked_at: new Date(now).toISOString() })
-      .eq("id", paperId).or(`latest_known_version.is.null,latest_known_version.lte.${version}`)
-    : client.from("papers").update({ latest_known_version: version })
-      .eq("id", paperId).or(`latest_known_version.is.null,latest_known_version.lt.${version}`);
-  const { error } = await update;
+async function recordLatestVersion(db: Db, paperId: string, version: number, checkedLatest: boolean, now: number): Promise<void> {
+  const { error } = checkedLatest
+    ? await db.execute(
+      `update public.papers set latest_known_version = $2, metadata_checked_at = $3
+       where id = $1 and (latest_known_version is null or latest_known_version <= $2)`,
+      [paperId, version, new Date(now).toISOString()],
+    )
+    : await db.execute(
+      "update public.papers set latest_known_version = $2 where id = $1 and (latest_known_version is null or latest_known_version < $2)",
+      [paperId, version],
+    );
   if (error) throw error;
 }
 
-async function markUnavailable(client: SupabaseClient, paperVersionId: string): Promise<void> {
-  const { error } = await client.from("paper_versions").update({ status: "unavailable" }).eq("id", paperVersionId).eq("status", "pending");
+async function markUnavailable(db: Db, paperVersionId: string): Promise<void> {
+  const { error } = await db.execute("update public.paper_versions set status = 'unavailable' where id = $1 and status = 'pending'", [paperVersionId]);
   if (error) throw error;
 }
 
-async function listRequesters(client: SupabaseClient, jobId: string): Promise<string[]> {
-  const { data, error } = await client.from("ingestion_job_requests").select("user_id").eq("job_id", jobId).limit(MAX_JOB_REQUESTERS);
+async function listRequesters(db: Db, jobId: string): Promise<string[]> {
+  const { data, error } = await db.rows("select user_id from public.ingestion_job_requests where job_id = $1 limit $2", [jobId, MAX_JOB_REQUESTERS]);
   if (error) throw error;
-  return (data ?? []).map((row) => UuidSchema.parse(row["user_id"]));
+  return z.array(z.object({ user_id: UuidSchema })).parse(data).map((row) => row.user_id);
 }
 
-async function addToLibraries(client: SupabaseClient, userIds: readonly string[], paperVersionId: string): Promise<void> {
+async function addToLibraries(db: Db, userIds: readonly string[], paperVersionId: string): Promise<void> {
   for (let start = 0; start < userIds.length; start += 10) {
-    await Promise.all(userIds.slice(start, start + 10).map((userId) => addLibraryItem(client, userId, paperVersionId)));
+    await Promise.all(userIds.slice(start, start + 10).map((userId) => addLibraryItem(db, userId, paperVersionId)));
   }
 }
 
@@ -168,31 +173,36 @@ const UNIQUE_VIOLATION = "23505";
  * Re-keys a latest job to its resolved `vN` key (fenced by the lease token). Returns null when the job now owns
  * that key, or the ID of the active job that already owns it (merge).
  */
-async function rekeyOrFindSurvivor(client: SupabaseClient, context: StepContext, pipelineKey: string): Promise<string | null> {
+async function rekeyOrFindSurvivor(db: Db, context: StepContext, pipelineKey: string): Promise<string | null> {
   for (let attempt = 0; attempt < 3; attempt++) {
-    const { data, error } = await client.from("ingestion_jobs")
-      .update({ pipeline_key: pipelineKey, updated_at: new Date().toISOString() })
-      .eq("id", context.job.id).eq("status", "running").eq("lease_token", context.leaseToken)
-      .select("id");
+    const { data, error } = await db.rows(
+      `update public.ingestion_jobs set pipeline_key = $2, updated_at = $3
+       where id = $1 and status = 'running' and lease_token = $4
+       returning id`,
+      [context.job.id, pipelineKey, new Date().toISOString(), context.leaseToken],
+    );
     if (!error) {
-      if ((data ?? []).length !== 1) throw new IngestionStepError({ outcome: "retry", code: "LEASE_LOST" });
+      if (data.length !== 1) throw new IngestionStepError({ outcome: "retry", code: "LEASE_LOST" });
       return null;
     }
     if (error.code !== UNIQUE_VIOLATION) throw error;
-    const survivor = await client.from("ingestion_jobs").select("id")
-      .eq("pipeline_key", pipelineKey).in("status", ["queued", "running"]).maybeSingle();
+    const survivor = await db.rows("select id from public.ingestion_jobs where pipeline_key = $1 and status in ('queued', 'running')", [pipelineKey]);
     if (survivor.error) throw survivor.error;
-    const survivorId = survivor.data?.["id"];
-    if (typeof survivorId === "string") return UuidSchema.parse(survivorId);
+    const survivorId = z.array(z.object({ id: UuidSchema })).max(1).parse(survivor.data)[0]?.id;
+    if (survivorId !== undefined) return survivorId;
     // The other job finished between the two statements; the key is free again.
   }
   throw new IngestionStepError({ outcome: "retry", code: "PIPELINE_KEY_BUSY" });
 }
 
-async function attachRequesters(client: SupabaseClient, jobId: string, userIds: readonly string[]): Promise<void> {
+async function attachRequesters(db: Db, jobId: string, userIds: readonly string[]): Promise<void> {
   if (userIds.length === 0) return;
-  const { error } = await client.from("ingestion_job_requests")
-    .upsert(userIds.map((userId) => ({ job_id: jobId, user_id: userId })), { onConflict: "job_id,user_id", ignoreDuplicates: true });
+  const { error } = await db.execute(
+    `insert into public.ingestion_job_requests (job_id, user_id)
+     select $1::uuid, user_id from unnest($2::uuid[]) as requester(user_id)
+     on conflict (job_id, user_id) do nothing`,
+    [jobId, userIds],
+  );
   if (error) throw error;
 }
 
@@ -200,20 +210,20 @@ export type ResolveStepDependencies = {
   fetch?: typeof fetch;
   sleep?: (ms: number, signal: AbortSignal) => Promise<void>;
   now?: () => number;
-  /** The arXiv request gate for this run's service-role client. Defaults to the global Postgres gate. */
-  gate?: (client: SupabaseClient) => RequestGate;
+  /** The arXiv request gate for this run's database. Defaults to the global Postgres gate. */
+  gate?: (db: Db) => RequestGate;
 };
 
 export function createResolveStep(dependencies: ResolveStepDependencies = {}): StepHandler {
   const now = dependencies.now ?? Date.now;
-  const gateFor = dependencies.gate ?? ((client: SupabaseClient) => createArxivRequestGate(client));
+  const gateFor = dependencies.gate ?? ((db: Db) => createArxivRequestGate(db));
 
   return async (context: StepContext): Promise<StepResult> => {
-    const { client, job } = context;
-    const download = createArxivDownloader({ fetch: dependencies.fetch, sleep: dependencies.sleep, now, gate: gateFor(client) });
+    const { db, job } = context;
+    const download = createArxivDownloader({ fetch: dependencies.fetch, sleep: dependencies.sleep, now, gate: gateFor(db) });
     const signal = AbortSignal.timeout(Math.max(1000, context.deadline - now() - DEADLINE_MARGIN_MS));
     try {
-      const arxivId = await readPaperArxivId(client, job.paperId);
+      const arxivId = await readPaperArxivId(db, job.paperId);
       const resolved = await fetchArxivVersion(download, arxivId, job.requestedVersion, signal);
       const input = PaperVersionInputSchema.safeParse({
         arxivId: resolved.arxivId, version: resolved.version, title: resolved.title, authors: resolved.authors,
@@ -225,18 +235,18 @@ export function createResolveStep(dependencies: ResolveStepDependencies = {}): S
         },
       });
       if (!input.success) throw new IngestionStepError({ outcome: "failed", code: "INVALID_METADATA" });
-      const stored = await upsertPaperVersion(client, input.data);
+      const stored = await upsertPaperVersion(db, input.data);
       if (stored.paperId !== job.paperId) throw new IngestionStepError({ outcome: "dead", code: "PAPER_MISMATCH" });
       const paperVersionId = stored.summary.id;
-      if (resolved.withdrawn) await markUnavailable(client, paperVersionId);
-      await recordLatestVersion(client, job.paperId, resolved.version, job.requestedVersion === null, now());
+      if (resolved.withdrawn) await markUnavailable(db, paperVersionId);
+      await recordLatestVersion(db, job.paperId, resolved.version, job.requestedVersion === null, now());
 
       const survivor = job.requestedVersion === null && !resolved.withdrawn
-        ? await rekeyOrFindSurvivor(client, context, pipelineKeyFor(resolved.arxivId, resolved.version))
+        ? await rekeyOrFindSurvivor(db, context, pipelineKeyFor(resolved.arxivId, resolved.version))
         : null;
-      const requesters = await listRequesters(client, job.id);
-      if (survivor) await attachRequesters(client, survivor, requesters);
-      await addToLibraries(client, requesters, paperVersionId);
+      const requesters = await listRequesters(db, job.id);
+      if (survivor) await attachRequesters(db, survivor, requesters);
+      await addToLibraries(db, requesters, paperVersionId);
       // A withdrawn version has no full text to process, and a merged job's work continues in the survivor.
       return { nextStep: resolved.withdrawn || survivor ? null : "download_pdf", paperVersionId };
     } catch (error: unknown) {

@@ -8,7 +8,7 @@
  * - E2 full-text only: the dense and label RPCs answer empty;
  * - E3 hybrid RRF: the shipped pipeline unchanged (dense + English and simple full-text + label pinning).
  */
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Db } from "../../../src/lib/db.ts";
 import { assembleEvidencePack, estimateTokens } from "../../../src/lib/retrieval/evidence.ts";
 import { GEMINI_EMBEDDING_SPACE } from "../../../src/lib/retrieval/embeddings.ts";
 import { evidenceAssemblyInput, hybridSearch, type HybridSearchResult, type SearchDependencies } from "../../../src/lib/retrieval/search.ts";
@@ -112,9 +112,9 @@ export const packRanges = (pack: EvidencePack | null, lookup: CorpusLookup) => (
 // ---------------------------------------------------------------------------------------------------------------
 
 /** Search dependencies over the eval database: no budget reservation, query vectors from the cache only. */
-export function evalSearchDependencies(client: SupabaseClient, vectors: JsonlCache<number[]>, model: string): SearchDependencies {
+export function evalSearchDependencies(db: Db, vectors: JsonlCache<number[]>, model: string): SearchDependencies {
   return {
-    client,
+    db,
     reserveQueryEmbedding: async () => {},
     embedQuery: async (text) => {
       const vector = vectors.get(embeddingCacheKey(GEMINI_EMBEDDING_SPACE, model, "query", text));

@@ -11,7 +11,7 @@
  * now delegate to it, so `/api/arxiv` behaves as before.
  */
 import { setTimeout as delay } from "node:timers/promises";
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Db } from "../db.ts";
 import { load } from "cheerio";
 import { parseArxivUrl } from "../arxiv-url.ts";
 
@@ -125,10 +125,10 @@ export type ArxivRequestGateOptions = {
 };
 
 /**
- * The global arXiv request gate (§5.1) on the given service-role client: one request at a time across every
+ * The global arXiv request gate (§5.1) on the given database: one request at a time across every
  * instance, with at least `pauseMs` after each one, or longer when arXiv asked for a cooldown.
  */
-export function createArxivRequestGate(client: SupabaseClient, options: ArxivRequestGateOptions = {}): RequestGate {
+export function createArxivRequestGate(db: Db, options: ArxivRequestGateOptions = {}): RequestGate {
   const minimumPause = options.pauseMs ?? ARXIV_GATE_PAUSE_MS;
   const waitMs = options.waitMs ?? 12_000;
   return async (operation, signal) => {
@@ -136,7 +136,7 @@ export function createArxivRequestGate(client: SupabaseClient, options: ArxivReq
     const deadline = Date.now() + waitMs;
     while (true) {
       signal.throwIfAborted();
-      const { data, error } = await client.rpc("acquire_arxiv_request", { p_token: token }).abortSignal(AbortSignal.any([signal, AbortSignal.timeout(5000)]));
+      const { data, error } = await db.rpc("acquire_arxiv_request", { p_token: token }, { signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]) });
       if (error) throw new ArxivError("GATE_UNAVAILABLE", "arXiv retrieval is temporarily unavailable. Try again later or upload a PDF.", 503);
       if (data === true) break;
       if (Date.now() >= deadline) throw new ArxivError("GATE_BUSY", "arXiv retrieval is busy or cooling down. Please try again later.", 429);
@@ -147,7 +147,7 @@ export function createArxivRequestGate(client: SupabaseClient, options: ArxivReq
     catch (error) { if (error instanceof ArxivError) pause = Math.max(pause, error.retryAfterMs); throw error; }
     finally {
       // Cleanup deliberately uses its own deadline after user cancellation.
-      const { error } = await client.rpc("release_arxiv_request", { p_token: token, p_pause_ms: pause }).abortSignal(AbortSignal.timeout(5000));
+      const { error } = await db.rpc("release_arxiv_request", { p_token: token, p_pause_ms: pause }, { signal: AbortSignal.timeout(5000) });
       if (error) console.warn(JSON.stringify({ event: "arxiv_lease_release_failed" }));
     }
   };

@@ -1,12 +1,12 @@
 /**
  * Shared paper identity and each account's private research library (T0042; plan §5.2, §8.6, §9.1, §9.3–9.5).
  *
- * Server-only: every function takes the service-role client from `createSupabaseAdminClient()` and an account ID
- * the route has already verified. The client is a parameter (as in `paper-deletion.ts`) so tests can pass a fake.
+ * Server-only: every function takes the database from `getDb()` and an account ID the route has already verified.
+ * The database is a parameter so tests can pass a test database.
  * The race-safe and owner-filtered logic lives in the SQL functions of migration
  * `20261117120000_research_paper_tables.sql`; this module validates inputs and maps rows to contract types.
  */
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Db } from "../db.ts";
 import { z } from "zod";
 import { WorkspaceError } from "../paper-workspaces-http.ts";
 import {
@@ -128,10 +128,10 @@ export function filterAuthorizedVersions(requested: readonly string[], rows: rea
 }
 
 /** Returns the paper's ID for an arXiv ID (without version), creating the shared row on first use. */
-export async function upsertPaper(client: SupabaseClient, arxivId: string): Promise<string> {
+export async function upsertPaper(db: Db, arxivId: string): Promise<string> {
   const parsed = ArxivIdSchema.safeParse(arxivId);
   if (!parsed.success) throw new WorkspaceError("INVALID_ARXIV_ID", "Enter an arXiv identifier such as 2401.12345.", 400);
-  const { data, error } = await client.rpc("get_or_create_paper", { p_arxiv_id: parsed.data });
+  const { data, error } = await db.rpc("get_or_create_paper", { p_arxiv_id: parsed.data });
   if (error) throw error;
   return UuidSchema.parse(data);
 }
@@ -140,11 +140,11 @@ export async function upsertPaper(client: SupabaseClient, arxivId: string): Prom
  * Returns the stored version, creating the paper and version on first use. Concurrent calls for the same version
  * converge on one row, and an existing version is returned unchanged (its metadata is immutable).
  */
-export async function upsertPaperVersion(client: SupabaseClient, input: unknown): Promise<StoredPaperVersion> {
+export async function upsertPaperVersion(db: Db, input: unknown): Promise<StoredPaperVersion> {
   const parsed = PaperVersionInputSchema.safeParse(input);
   if (!parsed.success) throw new WorkspaceError("INVALID_PAPER_VERSION", "The paper's arXiv metadata could not be stored.", 400);
   const value = parsed.data;
-  const { data, error } = await client.rpc("get_or_create_paper_version", {
+  const { data, error } = await db.rpc("get_or_create_paper_version", {
     p_arxiv_id: value.arxivId, p_version: value.version, p_title: value.title, p_authors: value.authors,
     p_abstract: value.abstract, p_categories: value.categories, p_license_url: value.licenseUrl,
     p_submitted_at: value.submittedAt, p_metadata: value.metadata,
@@ -156,9 +156,9 @@ export async function upsertPaperVersion(client: SupabaseClient, input: unknown)
 }
 
 /** Adds a stored version to the account's library. Adding it again is not an error (`created` is false). */
-export async function addLibraryItem(client: SupabaseClient, userId: string, paperVersionId: string): Promise<LibraryItemAdded> {
+export async function addLibraryItem(db: Db, userId: string, paperVersionId: string): Promise<LibraryItemAdded> {
   if (!UuidSchema.safeParse(userId).success || !UuidSchema.safeParse(paperVersionId).success) throw versionNotFound();
-  const { data, error } = await client.rpc("add_library_item", { p_user_id: userId, p_paper_version_id: paperVersionId });
+  const { data, error } = await db.rpc("add_library_item", { p_user_id: userId, p_paper_version_id: paperVersionId });
   if (error) throw error;
   const row = z.array(addedRow).max(1).parse(data)[0];
   if (!row || row.paper_version_id !== paperVersionId) throw versionNotFound();
@@ -166,18 +166,21 @@ export async function addLibraryItem(client: SupabaseClient, userId: string, pap
 }
 
 /** Whether the account's library already has this version: one primary-key read, no write (T0131). */
-export async function hasLibraryItem(client: SupabaseClient, userId: string, paperVersionId: string): Promise<boolean> {
+export async function hasLibraryItem(db: Db, userId: string, paperVersionId: string): Promise<boolean> {
   if (!UuidSchema.safeParse(userId).success || !UuidSchema.safeParse(paperVersionId).success) return false;
-  const { data, error } = await client.from("library_items").select("paper_version_id").eq("user_id", userId).eq("paper_version_id", paperVersionId).limit(1);
+  const { data, error } = await db.rows(
+    "select paper_version_id from public.library_items where user_id = $1 and paper_version_id = $2 limit 1",
+    [userId, paperVersionId],
+  );
   if (error) throw error;
-  return Array.isArray(data) && data.length === 1;
+  return data.length === 1;
 }
 
 /** One newest-first page of the account's library. `cursor` is the previous page's `nextCursor`. */
-export async function listLibrary(client: SupabaseClient, userId: string, cursor: string | null): Promise<LibraryPage> {
+export async function listLibrary(db: Db, userId: string, cursor: string | null): Promise<LibraryPage> {
   const after = cursor === null ? null : decodeLibraryCursor(cursor);
   if (!UuidSchema.safeParse(userId).success) return { items: [], nextCursor: null };
-  const { data, error } = await client.rpc("list_library", {
+  const { data, error } = await db.rpc("list_library", {
     p_user_id: userId, p_limit: LIBRARY_PAGE_SIZE + 1,
     p_before_added_at: after?.addedAt ?? null, p_before_paper_version_id: after?.paperVersionId ?? null,
   });
@@ -193,11 +196,11 @@ export async function listLibrary(client: SupabaseClient, userId: string, cursor
  * each in request order. Anything else (malformed, missing, or only in another account's library) is absent.
  * Retrieval must take its index versions only from this result.
  */
-export async function authorizePaperScope(client: SupabaseClient, userId: string, paperVersionIds: readonly string[]): Promise<AuthorizedPaperVersion[]> {
+export async function authorizePaperScope(db: Db, userId: string, paperVersionIds: readonly string[]): Promise<AuthorizedPaperVersion[]> {
   const requested = [...new Set(paperVersionIds.filter((id) => UuidSchema.safeParse(id).success))];
   if (requested.length > MAX_SCOPE_VERSIONS) throw new WorkspaceError("TOO_MANY_PAPERS", "Choose fewer papers and try again.", 400);
   if (requested.length === 0 || !UuidSchema.safeParse(userId).success) return [];
-  const { data, error } = await client.rpc("authorize_paper_scope", { p_user_id: userId, p_paper_version_ids: requested });
+  const { data, error } = await db.rpc("authorize_paper_scope", { p_user_id: userId, p_paper_version_ids: requested });
   if (error) throw error;
   const rows = z.array(scopeRow).parse(data).map((row) => ({ paperVersionId: row.paper_version_id, activeIndexVersionId: row.active_index_version_id }));
   return filterAuthorizedVersions(requested, rows);
@@ -207,8 +210,8 @@ export async function authorizePaperScope(client: SupabaseClient, userId: string
  * Like {@link authorizePaperScope}, but any requested version outside the caller's library is a 404, not a 403, so
  * a caller cannot probe whether another account's version exists (§8.6).
  */
-export async function requirePaperScope(client: SupabaseClient, userId: string, paperVersionIds: readonly string[]): Promise<AuthorizedPaperVersion[]> {
-  const authorized = await authorizePaperScope(client, userId, paperVersionIds);
+export async function requirePaperScope(db: Db, userId: string, paperVersionIds: readonly string[]): Promise<AuthorizedPaperVersion[]> {
+  const authorized = await authorizePaperScope(db, userId, paperVersionIds);
   const wanted = new Set(paperVersionIds);
   if (wanted.size === 0 || authorized.length !== wanted.size) throw versionNotFound();
   return authorized;

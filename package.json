@@ -19,7 +19,6 @@
     "doctor": "node scripts/doctor.mts"
   },
   "dependencies": {
-    "@supabase/supabase-js": "2.119.2",
     "animejs": "4.5.0",
     "cheerio": "1.2.0",
     "katex": "0.19.1",

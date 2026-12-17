@@ -1,13 +1,13 @@
 /**
  * Paper submission, the research library, and ingestion status (T0044; plan §5.2, §5.4, §9.5, §10–10.2).
  *
- * The route files stay thin: they verify the account with `requireApiUser()`, pass the service-role client and the
+ * The route files stay thin: they verify the account with `requireApiUser()`, pass the database and the
  * verified account ID here, and send the returned status and body with `Cache-Control: private, no-store`. Every
  * read is scoped to the caller: a job only through `ingestion_job_requests` (§9.5), a paper version only through
  * `library_items` (§8.6). Anything else, including malformed IDs, is a 404 so callers cannot probe for other
  * accounts' rows.
  */
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Db } from "../db.ts";
 import { z } from "zod";
 import { normalizeArxivInput, parseArxivUrl } from "../arxiv-url.ts";
 import { WorkspaceError } from "../paper-workspaces-http.ts";
@@ -92,24 +92,26 @@ const paperRow = z.object({ arxiv_id: z.string(), latest_known_version: z.int().
 type VersionFacts = { summary: PaperVersionSummary; detail: z.infer<typeof versionDetailRow>; paper: z.infer<typeof paperRow> };
 
 /** One shared version with its paper and PDF state. Not authorization: callers check the library first. */
-async function loadVersion(client: SupabaseClient, paperVersionId: string): Promise<VersionFacts> {
-  const { data, error } = await client.from("paper_versions")
-    .select("id,paper_id,version,title,status,active_index_version_id,authors,abstract,categories,license_url,submitted_at")
-    .eq("id", paperVersionId).maybeSingle();
+async function loadVersion(db: Db, paperVersionId: string): Promise<VersionFacts> {
+  const { data, error } = await db.rows(
+    `select id, paper_id, version, title, status, active_index_version_id, authors, abstract, categories, license_url, submitted_at
+     from public.paper_versions where id = $1`,
+    [paperVersionId],
+  );
   if (error) throw error;
-  if (!data) throw versionNotFound();
-  const detail = versionDetailRow.parse(data);
+  if (!data[0]) throw versionNotFound();
+  const detail = versionDetailRow.parse(data[0]);
   const [paperResult, pdfResult] = await Promise.all([
-    client.from("papers").select("arxiv_id,latest_known_version").eq("id", detail.paper_id).maybeSingle(),
-    client.from("source_files").select("id").eq("paper_version_id", paperVersionId).eq("kind", "pdf").limit(1),
+    db.rows("select arxiv_id, latest_known_version from public.papers where id = $1", [detail.paper_id]),
+    db.rows("select id from public.source_files where paper_version_id = $1 and kind = 'pdf' limit 1", [paperVersionId]),
   ]);
   if (paperResult.error) throw paperResult.error;
   if (pdfResult.error) throw pdfResult.error;
-  if (!paperResult.data) throw versionNotFound();
-  const paper = paperRow.parse(paperResult.data);
+  if (!paperResult.data[0]) throw versionNotFound();
+  const paper = paperRow.parse(paperResult.data[0]);
   const summary = paperVersionSummaryFromRow(detail.id, {
     arxiv_id: paper.arxiv_id, version: detail.version, title: detail.title, status: detail.status,
-    has_pdf: (pdfResult.data ?? []).length > 0, active_index_version_id: detail.active_index_version_id,
+    has_pdf: pdfResult.data.length > 0, active_index_version_id: detail.active_index_version_id,
   });
   return { summary, detail, paper };
 }
@@ -117,15 +119,22 @@ async function loadVersion(client: SupabaseClient, paperVersionId: string): Prom
 const jobRefRow = z.object({ id: UuidSchema, status: z.enum(ACTIVE_STATUSES), step: z.string() });
 
 /** The caller's active job for a version, if any (for example the job a merged "latest" job continues in). */
-async function activeJobForVersion(client: SupabaseClient, userId: string, paperVersionId: string): Promise<IngestionJobRef | null> {
-  const { data, error } = await client.from("ingestion_jobs").select("id,status,step")
-    .eq("paper_version_id", paperVersionId).in("status", [...ACTIVE_STATUSES]).order("created_at", { ascending: true }).limit(10);
+async function activeJobForVersion(db: Db, userId: string, paperVersionId: string): Promise<IngestionJobRef | null> {
+  const { data, error } = await db.rows(
+    `select id, status, step from public.ingestion_jobs
+     where paper_version_id = $1 and status = any ($2::text[])
+     order by created_at asc limit 10`,
+    [paperVersionId, [...ACTIVE_STATUSES]],
+  );
   if (error) throw error;
-  const jobs = z.array(jobRefRow).parse(data ?? []);
+  const jobs = z.array(jobRefRow).parse(data);
   if (jobs.length === 0) return null;
-  const attached = await client.from("ingestion_job_requests").select("job_id").eq("user_id", userId).in("job_id", jobs.map((job) => job.id));
+  const attached = await db.rows(
+    "select job_id from public.ingestion_job_requests where user_id = $1 and job_id = any ($2::uuid[])",
+    [userId, jobs.map((job) => job.id)],
+  );
   if (attached.error) throw attached.error;
-  const ids = new Set((attached.data ?? []).map((row) => String(row["job_id"])));
+  const ids = new Set(z.array(z.object({ job_id: z.string() })).parse(attached.data).map((row) => row.job_id));
   const job = jobs.find((candidate) => ids.has(candidate.id));
   return job ? jobRef(job) : null;
 }
@@ -135,10 +144,10 @@ function jobRef(job: { id: string; status: string; step: string }): IngestionJob
 }
 
 /** `GET /api/research/papers/{pvId}`: 404 unless the version is in the caller's library. */
-export async function getPaperVersionDetail(client: SupabaseClient, userId: string, paperVersionId: string): Promise<RouteResult<PaperVersionDetail>> {
+export async function getPaperVersionDetail(db: Db, userId: string, paperVersionId: string): Promise<RouteResult<PaperVersionDetail>> {
   if (!UuidSchema.safeParse(paperVersionId).success) throw versionNotFound();
-  await requirePaperScope(client, userId, [paperVersionId]);
-  const { summary, detail, paper } = await loadVersion(client, paperVersionId);
+  await requirePaperScope(db, userId, [paperVersionId]);
+  const { summary, detail, paper } = await loadVersion(db, paperVersionId);
   const latestKnownVersion = paper.latest_known_version;
   return {
     status: 200,
@@ -146,14 +155,14 @@ export async function getPaperVersionDetail(client: SupabaseClient, userId: stri
       paperVersion: summary, authors: detail.authors, abstract: detail.abstract, categories: detail.categories,
       licenseUrl: detail.license_url, submittedAt: detail.submitted_at, latestKnownVersion,
       newerVersionAvailable: latestKnownVersion !== null && latestKnownVersion > summary.version,
-      job: await activeJobForVersion(client, userId, paperVersionId),
+      job: await activeJobForVersion(db, userId, paperVersionId),
     }),
   };
 }
 
 /** `GET /api/research/papers?cursor=`: one page of the caller's library (20 per page, newest first). */
-export async function getLibraryPage(client: SupabaseClient, userId: string, cursor: string | null): Promise<RouteResult<LibraryPageResponse>> {
-  const page = await listLibrary(client, userId, cursor);
+export async function getLibraryPage(db: Db, userId: string, cursor: string | null): Promise<RouteResult<LibraryPageResponse>> {
+  const page = await listLibrary(db, userId, cursor);
   return {
     status: 200,
     body: LibraryPageResponseSchema.parse({
@@ -213,14 +222,14 @@ export type IngestionStatusResult = RouteResult<IngestionStatus> & { job: Ingest
  * every requester, so this covers only an account that attached after resolve listed them. A poll therefore writes
  * at most once per account, not on every poll (T0131).
  */
-export async function getIngestionStatus(client: SupabaseClient, userId: string, jobId: string): Promise<IngestionStatusResult> {
-  const job = UuidSchema.safeParse(jobId).success ? await getIngestionJobForUser(client, userId, jobId) : null;
+export async function getIngestionStatus(db: Db, userId: string, jobId: string): Promise<IngestionStatusResult> {
+  const job = UuidSchema.safeParse(jobId).success ? await getIngestionJobForUser(db, userId, jobId) : null;
   if (!job) throw notFound("INGESTION_NOT_FOUND", "This paper request could not be found.");
   let readable = false;
   let askable = false;
   if (job.paperVersionId) {
-    const [inLibrary, { summary }] = await Promise.all([hasLibraryItem(client, userId, job.paperVersionId), loadVersion(client, job.paperVersionId)]);
-    if (!inLibrary) await addLibraryItem(client, userId, job.paperVersionId);
+    const [inLibrary, { summary }] = await Promise.all([hasLibraryItem(db, userId, job.paperVersionId), loadVersion(db, job.paperVersionId)]);
+    if (!inLibrary) await addLibraryItem(db, userId, job.paperVersionId);
     readable = summary.readable;
     askable = summary.askable;
   }
@@ -259,19 +268,19 @@ export function parseSubmission(body: unknown): { arxivId: string; version: numb
   return { arxivId: reference.id, version: reference.version ? Number(reference.version.slice(1)) : null };
 }
 
-async function freshLatestVersion(client: SupabaseClient, paperId: string, now: number): Promise<number | null> {
-  const { data, error } = await client.from("papers").select("latest_known_version,metadata_checked_at").eq("id", paperId).maybeSingle();
+async function freshLatestVersion(db: Db, paperId: string, now: number): Promise<number | null> {
+  const { data, error } = await db.rows("select latest_known_version, metadata_checked_at from public.papers where id = $1", [paperId]);
   if (error) throw error;
-  const row = z.object({ latest_known_version: z.int().positive().nullable(), metadata_checked_at: z.string().nullable() }).nullable().parse(data);
+  const row = z.object({ latest_known_version: z.int().positive().nullable(), metadata_checked_at: z.string().nullable() }).nullable().parse(data[0] ?? null);
   if (!row?.latest_known_version || !row.metadata_checked_at) return null;
   const checkedAt = Date.parse(row.metadata_checked_at);
   return Number.isFinite(checkedAt) && now - checkedAt < METADATA_FRESH_MS ? row.latest_known_version : null;
 }
 
-async function findStoredVersion(client: SupabaseClient, paperId: string, version: number): Promise<z.infer<typeof knownVersionRow> | null> {
-  const { data, error } = await client.from("paper_versions").select("id,status").eq("paper_id", paperId).eq("version", version).maybeSingle();
+async function findStoredVersion(db: Db, paperId: string, version: number): Promise<z.infer<typeof knownVersionRow> | null> {
+  const { data, error } = await db.rows("select id, status from public.paper_versions where paper_id = $1 and version = $2", [paperId, version]);
   if (error) throw error;
-  return data ? knownVersionRow.parse(data) : null;
+  return data[0] ? knownVersionRow.parse(data[0]) : null;
 }
 
 /**
@@ -279,25 +288,29 @@ async function findStoredVersion(client: SupabaseClient, paperId: string, versio
  * submission stays idempotent. Not atomic with the enqueue: concurrent submissions can pass it together, which is
  * acceptable for a soft limit.
  */
-async function checkIngestionLimit(client: SupabaseClient, userId: string, pipelineKey: string, now: number): Promise<void> {
+async function checkIngestionLimit(db: Db, userId: string, pipelineKey: string, now: number): Promise<void> {
   const since = new Date(now - DAY_MS).toISOString();
-  const recent = await client.from("ingestion_job_requests").select("job_id", { count: "exact", head: true })
-    .eq("user_id", userId).gte("created_at", since);
+  const recent = await db.rows(
+    "select count(*)::int as count from public.ingestion_job_requests where user_id = $1 and created_at >= $2",
+    [userId, since],
+  );
   if (recent.error) throw recent.error;
-  if ((recent.count ?? 0) < MAX_INGESTION_REQUESTS_PER_DAY) return;
+  if (z.array(z.object({ count: z.int() })).length(1).parse(recent.data)[0].count < MAX_INGESTION_REQUESTS_PER_DAY) return;
 
-  const active = await client.from("ingestion_jobs").select("id").eq("pipeline_key", pipelineKey).in("status", [...ACTIVE_STATUSES]).maybeSingle();
-  if (active.error) throw active.error;
-  const activeId = active.data?.["id"];
-  if (typeof activeId === "string") {
-    const attached = await client.from("ingestion_job_requests").select("job_id").eq("job_id", activeId).eq("user_id", userId).maybeSingle();
-    if (attached.error) throw attached.error;
-    if (attached.data) return;
-  }
-  const oldest = await client.from("ingestion_job_requests").select("created_at")
-    .eq("user_id", userId).gte("created_at", since).order("created_at", { ascending: true }).limit(1);
+  const attached = await db.rows(
+    `select r.job_id from public.ingestion_jobs j
+       join public.ingestion_job_requests r on r.job_id = j.id and r.user_id = $2
+     where j.pipeline_key = $1 and j.status = any ($3::text[])`,
+    [pipelineKey, userId, [...ACTIVE_STATUSES]],
+  );
+  if (attached.error) throw attached.error;
+  if (attached.data.length > 0) return;
+  const oldest = await db.rows(
+    "select created_at from public.ingestion_job_requests where user_id = $1 and created_at >= $2 order by created_at asc limit 1",
+    [userId, since],
+  );
   if (oldest.error) throw oldest.error;
-  const oldestAt = Date.parse(String(oldest.data?.[0]?.["created_at"] ?? ""));
+  const oldestAt = Date.parse(z.array(z.object({ created_at: z.string() })).max(1).parse(oldest.data)[0]?.created_at ?? "");
   const retryAfterSeconds = Number.isFinite(oldestAt) ? Math.max(1, Math.ceil((oldestAt + DAY_MS - now) / 1000)) : 3600;
   throw new RetryableLimitError("INGESTION_LIMIT_REACHED", "You've added the most papers allowed for today. Try again later.", retryAfterSeconds);
 }
@@ -311,39 +324,39 @@ async function checkIngestionLimit(client: SupabaseClient, userId: string, pipel
  *   library of every account waiting on the job.
  * Duplicate and concurrent submissions converge on one job per pipeline key and one row per paper and version.
  */
-export async function submitPaper(client: SupabaseClient, userId: string, body: unknown, options: SubmitOptions = {}): Promise<SubmitResult> {
+export async function submitPaper(db: Db, userId: string, body: unknown, options: SubmitOptions = {}): Promise<SubmitResult> {
   const now = (options.now ?? Date.now)();
   if (!UuidSchema.safeParse(userId).success) throw new WorkspaceError("AUTH_REQUIRED", "Log in to continue.", 401);
   const requested = parseSubmission(body);
-  const paperId = await upsertPaper(client, requested.arxivId);
-  const version = requested.version ?? await freshLatestVersion(client, paperId, now);
-  const stored = version === null ? null : await findStoredVersion(client, paperId, version);
+  const paperId = await upsertPaper(db, requested.arxivId);
+  const version = requested.version ?? await freshLatestVersion(db, paperId, now);
+  const stored = version === null ? null : await findStoredVersion(db, paperId, version);
 
   if (stored && stored.status !== "pending") {
-    await addLibraryItem(client, userId, stored.id);
-    const summary = (await loadVersion(client, stored.id)).summary;
+    await addLibraryItem(db, userId, stored.id);
+    const summary = (await loadVersion(db, stored.id)).summary;
     return { status: 200, body: PaperSubmissionSchema.parse({ paperVersion: summary, paper: { arxivId: requested.arxivId }, job: null }), runJobId: null };
   }
 
   const pipelineKey = pipelineKeyFor(requested.arxivId, version);
-  await checkIngestionLimit(client, userId, pipelineKey, now);
+  await checkIngestionLimit(db, userId, pipelineKey, now);
   let summary: PaperVersionSummary | null = null;
   if (stored) {
-    await addLibraryItem(client, userId, stored.id);
-    summary = (await loadVersion(client, stored.id)).summary;
+    await addLibraryItem(db, userId, stored.id);
+    summary = (await loadVersion(db, stored.id)).summary;
   }
-  const enqueued = await enqueueIngestionJob(client, {
+  const enqueued = await enqueueIngestionJob(db, {
     userId, paperId, pipelineKey, requestedVersion: version, paperVersionId: stored?.id ?? null,
     firstStep: stored ? "download_pdf" : "resolve",
   });
   let job: IngestionJobRef = jobRef({ id: enqueued.jobId, status: enqueued.status, step: enqueued.step });
   if (!summary && !enqueued.created) {
     // Joining a job that may already have resolved its version.
-    const existing = await getIngestionJobForUser(client, userId, enqueued.jobId);
+    const existing = await getIngestionJobForUser(db, userId, enqueued.jobId);
     if (existing) job = jobRef(existing);
     if (existing?.paperVersionId) {
-      await addLibraryItem(client, userId, existing.paperVersionId);
-      summary = (await loadVersion(client, existing.paperVersionId)).summary;
+      await addLibraryItem(db, userId, existing.paperVersionId);
+      summary = (await loadVersion(db, existing.paperVersionId)).summary;
     }
   }
   const active = job.status === "queued" || job.status === "running";

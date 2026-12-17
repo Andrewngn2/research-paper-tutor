@@ -3,7 +3,7 @@ import {
   INGESTION_SIGNATURE_HEADER, isConfiguredSecret, kickIngestionJob, parseRunRequest, runSteps, verifyIngestionRunSignature,
 } from "../../../../../lib/ingestion/jobs";
 import { INGESTION_STEP_HANDLERS } from "../../../../../lib/ingestion/steps";
-import { createSupabaseAdminClient } from "../../../../../lib/supabase-admin";
+import { getDb } from "../../../../../lib/db";
 
 /**
  * T0043 (plan §5.4): continues an ingestion job in a fresh invocation. Called by the job runner's own hand-off and
@@ -33,7 +33,7 @@ export async function POST(request: Request): Promise<NextResponse> {
 
   after(async () => {
     try {
-      const result = await runSteps(createSupabaseAdminClient(), jobId, INGESTION_STEP_HANDLERS, { deadline: startedAt + DURATION_MS });
+      const result = await runSteps(getDb(), jobId, INGESTION_STEP_HANDLERS, { deadline: startedAt + DURATION_MS });
       const kick = result.outcome === "handoff" ? await kickIngestionJob(jobId, { env: process.env }) : null;
       console.warn(JSON.stringify({
         event: "ingestion_run", jobId, outcome: result.outcome, stepsCompleted: result.stepsCompleted, kick, durationMs: Date.now() - startedAt,

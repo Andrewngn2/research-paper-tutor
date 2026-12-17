@@ -1,40 +1,36 @@
+/** T0042 (ported to PostgreSQL in T0138): shared paper identity and each account's private library, on real tables. */
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createClient } from "@supabase/supabase-js";
+import type { Db, DbResult } from "../src/lib/db.ts";
 import { WorkspaceError } from "../src/lib/paper-workspaces-http.ts";
 import {
   LIBRARY_PAGE_SIZE, MAX_SCOPE_VERSIONS, PaperVersionInputSchema, addLibraryItem, authorizePaperScope,
-  decodeLibraryCursor, encodeLibraryCursor, filterAuthorizedVersions, listLibrary, paperVersionSummaryFromRow,
+  decodeLibraryCursor, encodeLibraryCursor, filterAuthorizedVersions, hasLibraryItem, listLibrary, paperVersionSummaryFromRow,
   requirePaperScope, upsertPaper, upsertPaperVersion,
 } from "../src/lib/research/papers-store.ts";
+import { addToLibrary, seedIndexedPaper, seedPaperVersion, seedSourceFile, seedUser, seedWorkspace, select, spyDb, testDb } from "./test-db.mts";
 
 const userA = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const userB = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
-const paperId = "11111111-1111-4111-8111-111111111111";
 const versionA = "22222222-2222-4222-8222-222222222222";
 const versionB = "33333333-3333-4333-8333-333333333333";
 const indexA = "44444444-4444-4444-8444-444444444444";
 
-type Recorded = { method: string; path: string; body: unknown };
-type Responder = (request: Recorded) => Response;
-
-function fakeClient(respond: Responder) {
-  const requests: Recorded[] = [];
-  const client = createClient("https://database.example", "server-test-key", {
-    auth: { persistSession: false },
-    global: { fetch: async (input, init) => {
-      const request = input instanceof Request ? input : new Request(input, init);
-      const text = request.body ? await request.text() : "";
-      const recorded = { method: request.method, path: new URL(request.url).pathname, body: text ? JSON.parse(text) : null };
-      requests.push(recorded);
-      return respond(recorded);
-    } },
-  });
-  return { client, requests };
+/** A fresh database with accounts A and B. */
+async function setup(t: { after: (fn: () => Promise<void>) => void }) {
+  const s = await testDb();
+  t.after(s.close);
+  await seedUser(s.pg, userA);
+  await seedUser(s.pg, userB);
+  return s;
 }
 
-const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status, headers: { "content-type": "application/json" } });
-const unexpected: Responder = () => json({ message: "unexpected request" }, 500);
+/** A database stand-in whose `rpc()` answers `respond`; anything else fails the test (for shapes SQL cannot produce). */
+function rpcOnlyDb(respond: (fn: string, args: Readonly<Record<string, unknown>>) => DbResult<unknown>): Db {
+  const refuse = () => { throw new Error("unexpected query"); };
+  const db: Db = { rows: refuse, execute: refuse, rpc: async (fn, args = {}) => respond(fn, args), transaction: (work) => work(db) };
+  return db;
+}
 
 async function rejectsWith(promise: Promise<unknown>, code: string, status: number) {
   await assert.rejects(promise, (error: unknown) => error instanceof WorkspaceError && error.code === code && error.status === status);
@@ -68,44 +64,34 @@ test("paper version input: identifiers, URLs, sizes and unknown keys are rejecte
   }
 });
 
-test("upsertPaperVersion rejects invalid metadata before any database request", async () => {
-  const { client, requests } = fakeClient(unexpected);
-  await rejectsWith(upsertPaperVersion(client, { ...validInput, arxivId: "not an id" }), "INVALID_PAPER_VERSION", 400);
-  assert.equal(requests.length, 0);
+test("upsertPaperVersion rejects invalid metadata before any database request", async (t) => {
+  const s = await setup(t);
+  const spy = spyDb(s.db);
+  await rejectsWith(upsertPaperVersion(spy.db, { ...validInput, arxivId: "not an id" }), "INVALID_PAPER_VERSION", 400);
+  assert.equal(spy.calls.length, 0);
 });
 
-test("upsertPaperVersion calls the get-or-create function and maps the row to the contract summary", async () => {
-  const { client, requests } = fakeClient(({ path }) =>
-    path === "/rest/v1/rpc/get_or_create_paper_version" ? json([{ id: versionA, paper_id: paperId, created: false, ...versionColumns() }]) : unexpected({ method: "", path, body: null }));
-  const stored = await upsertPaperVersion(client, validInput);
+test("upsertPaperVersion stores the paper and version once and maps the row to the contract summary", async (t) => {
+  const s = await setup(t);
+  const first = await upsertPaperVersion(s.db, validInput);
+  assert.equal(first.created, true);
+  assert.deepEqual(first.summary, { id: first.summary.id, arxivId: "2401.12345", version: 2, title: "A Paper", status: "pending", readable: false, askable: false });
+  const [paper] = await select(s.pg, "select id, arxiv_id from public.papers");
+  assert.deepEqual(paper, { id: first.paperId, arxiv_id: "2401.12345" });
+  const [row] = await select(s.pg, "select title, authors, abstract, categories, license_url, submitted_at, metadata from public.paper_versions where id = $1", [first.summary.id]);
+  assert.deepEqual(row, {
+    title: "A Paper", authors: ["A. Author", "B. Author"], abstract: "We study things.", categories: [],
+    license_url: "http://creativecommons.org/licenses/by/4.0/", submitted_at: new Date("2024-01-22T18:00:00Z"), metadata: { primaryCategory: "cs.LG" },
+  });
 
-  assert.deepEqual(stored, {
-    paperId, created: false,
-    summary: { id: versionA, arxivId: "2401.12345", version: 2, title: "A Paper", status: "pending", readable: false, askable: false },
-  });
-  assert.equal(requests.length, 1);
-  assert.equal(requests[0].method, "POST");
-  assert.deepEqual(requests[0].body, {
-    p_arxiv_id: "2401.12345", p_version: 2, p_title: "A Paper", p_authors: ["A. Author", "B. Author"], p_abstract: "We study things.",
-    p_categories: [], p_license_url: "http://creativecommons.org/licenses/by/4.0/", p_submitted_at: "2024-01-22T18:00:00Z",
-    p_metadata: { primaryCategory: "cs.LG" },
-  });
+  // The first stored copy wins: a later call returns the stored row unchanged.
+  const again = await upsertPaperVersion(s.db, { ...validInput, title: "Another title" });
+  assert.deepEqual(again, { ...first, created: false });
+  assert.equal((await select(s.pg, "select 1 from public.paper_versions")).length, 1);
 });
 
 test("upsertPaperVersion fails loudly when the function does not return exactly one row", async () => {
-  const { client } = fakeClient(() => json([]));
-  await assert.rejects(upsertPaperVersion(client, validInput));
-});
-
-test("upsertPaper validates the arXiv ID and returns the paper UUID", async () => {
-  const { client, requests } = fakeClient(({ path, body }) => {
-    assert.equal(path, "/rest/v1/rpc/get_or_create_paper");
-    assert.deepEqual(body, { p_arxiv_id: "2401.12345" });
-    return json(paperId);
-  });
-  assert.equal(await upsertPaper(client, "2401.12345"), paperId);
-  await rejectsWith(upsertPaper(client, "2401.12345v1"), "INVALID_ARXIV_ID", 400);
-  assert.equal(requests.length, 1);
+  await assert.rejects(upsertPaperVersion(rpcOnlyDb(() => ({ data: [], error: null })), validInput));
 });
 
 test("summary mapping: askable requires a stored PDF and an active index; unknown statuses are rejected", () => {
@@ -119,19 +105,32 @@ test("summary mapping: askable requires a stored PDF and an active index; unknow
   assert.throws(() => map({ title: "" }));
 });
 
-test("addLibraryItem returns the added item and treats a missing version as not found", async () => {
-  const addedAt = "2026-11-17T12:00:00.123456+00:00";
-  let rows: unknown[] = [{ paper_version_id: versionA, added_at: addedAt, created: true }];
-  const { client, requests } = fakeClient(({ path, body }) => {
-    assert.equal(path, "/rest/v1/rpc/add_library_item");
-    assert.deepEqual(body, { p_user_id: userA, p_paper_version_id: versionA });
-    return json(rows);
-  });
-  assert.deepEqual(await addLibraryItem(client, userA, versionA), { paperVersionId: versionA, addedAt, created: true });
-  rows = [];
-  await rejectsWith(addLibraryItem(client, userA, versionA), "PAPER_VERSION_NOT_FOUND", 404);
-  await rejectsWith(addLibraryItem(client, userA, "not-a-uuid"), "PAPER_VERSION_NOT_FOUND", 404);
-  assert.equal(requests.length, 2);
+test("upsertPaper validates the arXiv ID and returns the paper UUID", async (t) => {
+  const s = await setup(t);
+  const spy = spyDb(s.db);
+  const paperId = await upsertPaper(spy.db, "2401.12345");
+  assert.equal(await upsertPaper(spy.db, "2401.12345"), paperId, "the shared row is created once");
+  assert.deepEqual(await select(s.pg, "select id, arxiv_id from public.papers"), [{ id: paperId, arxiv_id: "2401.12345" }]);
+  await rejectsWith(upsertPaper(spy.db, "2401.12345v1"), "INVALID_ARXIV_ID", 400);
+  assert.equal(spy.calls.length, 2, "an invalid ID makes no request");
+});
+
+test("addLibraryItem returns the added item and treats a missing version as not found", async (t) => {
+  const s = await setup(t);
+  const version = await seedPaperVersion(s.db, "2401.12345", 2);
+  const added = await addLibraryItem(s.db, userA, version);
+  assert.equal(added.paperVersionId, version);
+  assert.equal(added.created, true);
+  assert.match(added.addedAt, /^\d{4}-\d{2}-\d{2}T/);
+  assert.deepEqual(await addLibraryItem(s.db, userA, version), { ...added, created: false }, "adding it again is not an error");
+  assert.equal(await hasLibraryItem(s.db, userA, version), true);
+  assert.equal(await hasLibraryItem(s.db, userB, version), false);
+
+  const spy = spyDb(s.db);
+  await rejectsWith(addLibraryItem(spy.db, userA, versionB), "PAPER_VERSION_NOT_FOUND", 404);
+  await rejectsWith(addLibraryItem(spy.db, userA, "not-a-uuid"), "PAPER_VERSION_NOT_FOUND", 404);
+  assert.equal(spy.calls.length, 1, "a malformed ID makes no request");
+  assert.equal((await select(s.pg, "select 1 from public.library_items")).length, 1);
 });
 
 test("library cursors keep the database timestamp verbatim, including microseconds", () => {
@@ -144,36 +143,44 @@ test("library cursors keep the database timestamp verbatim, including microsecon
   }
 });
 
-test("listLibrary returns a page of entries and a cursor from the last item when more rows exist", async () => {
-  const rows = Array.from({ length: LIBRARY_PAGE_SIZE + 1 }, (_, i) => ({
-    paper_version_id: `22222222-2222-4222-8222-${String(i).padStart(12, "0")}`, added_at: `2026-11-17T12:00:${String(59 - i).padStart(2, "0")}.000001+00:00`,
-    last_opened_at: null, workspace_id: i === 0 ? "a".repeat(64) : null, ...versionColumns({ has_pdf: i === 0 }),
-  }));
-  const { client, requests } = fakeClient(({ body }) => {
-    const params = body as Record<string, unknown>;
-    return json(params.p_before_added_at === null ? rows : rows.slice(0, 3));
-  });
+test("listLibrary returns a page of entries and a cursor from the last item when more rows exist", async (t) => {
+  const s = await setup(t);
+  const workspaceId = "a".repeat(64);
+  await seedWorkspace(s.pg, { userId: userA, id: workspaceId });
+  const ids: string[] = [];
+  for (let i = 0; i <= LIBRARY_PAGE_SIZE; i++) {
+    const id = await seedPaperVersion(s.db, "2401.12345", i + 1, "A Paper");
+    await addToLibrary(s.db, userA, id);
+    // Newest first: version 1 was added last, and every timestamp has microseconds.
+    await s.pg.query("update public.library_items set added_at = $2 where paper_version_id = $1", [id, `2026-11-17T12:00:${String(59 - i).padStart(2, "0")}.000001+00:00`]);
+    ids.push(id);
+  }
+  await s.pg.query("update public.library_items set workspace_id = $2 where paper_version_id = $1", [ids[0], workspaceId]);
+  await seedSourceFile(s.db, ids[0]);
+  const other = await seedPaperVersion(s.db, "2401.54321", 1);
+  await addToLibrary(s.db, userB, other);
 
-  const first = await listLibrary(client, userA, null);
+  const first = await listLibrary(s.db, userA, null);
   assert.equal(first.items.length, LIBRARY_PAGE_SIZE);
   assert.deepEqual(first.items[0], {
-    paper: { id: rows[0].paper_version_id, arxivId: "2401.12345", version: 2, title: "A Paper", status: "pending", readable: true, askable: false },
-    addedAt: rows[0].added_at, lastOpenedAt: null, workspaceId: "a".repeat(64),
+    paper: { id: ids[0], arxivId: "2401.12345", version: 1, title: "A Paper", status: "pending", readable: true, askable: false },
+    addedAt: "2026-11-17T12:00:59.000001+00:00", lastOpenedAt: null, workspaceId,
   });
+  assert.deepEqual(first.items.map((item) => item.paper.id), ids.slice(0, LIBRARY_PAGE_SIZE));
   assert.ok(first.nextCursor);
-  assert.deepEqual(requests[0].body, { p_user_id: userA, p_limit: LIBRARY_PAGE_SIZE + 1, p_before_added_at: null, p_before_paper_version_id: null });
+  assert.deepEqual(decodeLibraryCursor(first.nextCursor), { addedAt: first.items[LIBRARY_PAGE_SIZE - 1].addedAt, paperVersionId: ids[LIBRARY_PAGE_SIZE - 1] });
 
-  const second = await listLibrary(client, userA, first.nextCursor);
-  const last = rows[LIBRARY_PAGE_SIZE - 1];
-  assert.deepEqual(requests[1].body, { p_user_id: userA, p_limit: LIBRARY_PAGE_SIZE + 1, p_before_added_at: last.added_at, p_before_paper_version_id: last.paper_version_id });
-  assert.equal(second.items.length, 3);
+  const second = await listLibrary(s.db, userA, first.nextCursor);
+  assert.deepEqual(second.items.map((item) => item.paper.id), [ids[LIBRARY_PAGE_SIZE]]);
   assert.equal(second.nextCursor, null);
+  assert.deepEqual((await listLibrary(s.db, userB, null)).items.map((item) => item.paper.id), [other], "each account sees only its own library");
 });
 
-test("listLibrary rejects a tampered cursor before any database request", async () => {
-  const { client, requests } = fakeClient(unexpected);
-  await rejectsWith(listLibrary(client, userA, "tampered"), "INVALID_CURSOR", 400);
-  assert.equal(requests.length, 0);
+test("listLibrary rejects a tampered cursor before any database request", async (t) => {
+  const s = await setup(t);
+  const spy = spyDb(s.db);
+  await rejectsWith(listLibrary(spy.db, userA, "tampered"), "INVALID_CURSOR", 400);
+  assert.equal(spy.calls.length, 0);
 });
 
 test("filterAuthorizedVersions keeps only requested, returned IDs once each in request order", () => {
@@ -189,55 +196,51 @@ test("filterAuthorizedVersions keeps only requested, returned IDs once each in r
   assert.deepEqual(filterAuthorizedVersions([], rows), []);
 });
 
-/** An in-memory stand-in for authorize_paper_scope over two accounts' libraries. */
-function libraryDatabase() {
-  const library = [
-    { user_id: userA, paper_version_id: versionA, active_index_version_id: indexA },
-    { user_id: userB, paper_version_id: versionB, active_index_version_id: null },
-  ];
-  return fakeClient(({ path, body }) => {
-    if (path !== "/rest/v1/rpc/authorize_paper_scope") return unexpected({ method: "", path, body });
-    const { p_user_id: userId, p_paper_version_ids: ids } = body as { p_user_id: string; p_paper_version_ids: string[] };
-    return json(library.filter((row) => row.user_id === userId && ids.includes(row.paper_version_id))
-      .map(({ paper_version_id, active_index_version_id }) => ({ paper_version_id, active_index_version_id })));
-  });
+/** Version A (indexed and askable) in A's library, version B in B's. */
+async function libraryDatabase(t: { after: (fn: () => Promise<void>) => void }) {
+  const s = await setup(t);
+  const indexed = await seedIndexedPaper(s.db, { userId: userA });
+  const other = await seedPaperVersion(s.db, "2401.54321", 1);
+  await addToLibrary(s.db, userB, other);
+  return { ...s, a: indexed.paperVersionId, b: other, index: indexed.indexVersionId };
 }
 
-test("authorizePaperScope: another account's version is not authorized", async () => {
-  const { client } = libraryDatabase();
-  assert.deepEqual(await authorizePaperScope(client, userA, [versionA, versionB]), [{ paperVersionId: versionA, activeIndexVersionId: indexA }]);
-  assert.deepEqual(await authorizePaperScope(client, userB, [versionA]), []);
-  assert.deepEqual(await authorizePaperScope(client, userB, [versionB]), [{ paperVersionId: versionB, activeIndexVersionId: null }]);
+test("authorizePaperScope: another account's version is not authorized", async (t) => {
+  const w = await libraryDatabase(t);
+  assert.deepEqual(await authorizePaperScope(w.db, userA, [w.a, w.b]), [{ paperVersionId: w.a, activeIndexVersionId: w.index }]);
+  assert.deepEqual(await authorizePaperScope(w.db, userB, [w.a]), []);
+  assert.deepEqual(await authorizePaperScope(w.db, userB, [w.b]), [{ paperVersionId: w.b, activeIndexVersionId: null }]);
 });
 
 test("authorizePaperScope drops a response row that was never requested", async () => {
-  const { client } = fakeClient(() => json([
+  const db = rpcOnlyDb(() => ({ data: [
     { paper_version_id: versionA, active_index_version_id: indexA },
     { paper_version_id: versionB, active_index_version_id: null },
-  ]));
-  assert.deepEqual(await authorizePaperScope(client, userA, [versionA]), [{ paperVersionId: versionA, activeIndexVersionId: indexA }]);
+  ], error: null }));
+  assert.deepEqual(await authorizePaperScope(db, userA, [versionA]), [{ paperVersionId: versionA, activeIndexVersionId: indexA }]);
 });
 
-test("authorizePaperScope filters malformed and duplicate IDs and bounds the request", async () => {
-  const { client, requests } = libraryDatabase();
-  assert.deepEqual(await authorizePaperScope(client, userA, ["not-a-uuid", versionA, versionA]), [{ paperVersionId: versionA, activeIndexVersionId: indexA }]);
-  assert.deepEqual((requests[0].body as { p_paper_version_ids: string[] }).p_paper_version_ids, [versionA]);
+test("authorizePaperScope filters malformed and duplicate IDs and bounds the request", async (t) => {
+  const w = await libraryDatabase(t);
+  const spy = spyDb(w.db);
+  assert.deepEqual(await authorizePaperScope(spy.db, userA, ["not-a-uuid", w.a, w.a]), [{ paperVersionId: w.a, activeIndexVersionId: w.index }]);
+  assert.deepEqual(spy.calls[0].params, { p_user_id: userA, p_paper_version_ids: [w.a] });
 
-  assert.deepEqual(await authorizePaperScope(client, userA, []), []);
-  assert.deepEqual(await authorizePaperScope(client, userA, ["not-a-uuid"]), []);
-  assert.deepEqual(await authorizePaperScope(client, "not-a-uuid", [versionA]), []);
-  assert.equal(requests.length, 1);
+  assert.deepEqual(await authorizePaperScope(spy.db, userA, []), []);
+  assert.deepEqual(await authorizePaperScope(spy.db, userA, ["not-a-uuid"]), []);
+  assert.deepEqual(await authorizePaperScope(spy.db, "not-a-uuid", [w.a]), []);
+  assert.equal(spy.calls.length, 1);
 
   const many = Array.from({ length: MAX_SCOPE_VERSIONS + 1 }, (_, i) => `77777777-7777-4777-8777-${String(i).padStart(12, "0")}`);
-  await rejectsWith(authorizePaperScope(client, userA, many), "TOO_MANY_PAPERS", 400);
-  assert.equal(requests.length, 1);
+  await rejectsWith(authorizePaperScope(spy.db, userA, many), "TOO_MANY_PAPERS", 400);
+  assert.equal(spy.calls.length, 1);
 });
 
-test("requirePaperScope answers 404 unless every requested version is in the caller's library", async () => {
-  const { client } = libraryDatabase();
-  assert.deepEqual(await requirePaperScope(client, userA, [versionA]), [{ paperVersionId: versionA, activeIndexVersionId: indexA }]);
-  await rejectsWith(requirePaperScope(client, userA, [versionA, versionB]), "PAPER_VERSION_NOT_FOUND", 404);
-  await rejectsWith(requirePaperScope(client, userB, [versionA]), "PAPER_VERSION_NOT_FOUND", 404);
-  await rejectsWith(requirePaperScope(client, userA, [versionA, "not-a-uuid"]), "PAPER_VERSION_NOT_FOUND", 404);
-  await rejectsWith(requirePaperScope(client, userA, []), "PAPER_VERSION_NOT_FOUND", 404);
+test("requirePaperScope answers 404 unless every requested version is in the caller's library", async (t) => {
+  const w = await libraryDatabase(t);
+  assert.deepEqual(await requirePaperScope(w.db, userA, [w.a]), [{ paperVersionId: w.a, activeIndexVersionId: w.index }]);
+  await rejectsWith(requirePaperScope(w.db, userA, [w.a, w.b]), "PAPER_VERSION_NOT_FOUND", 404);
+  await rejectsWith(requirePaperScope(w.db, userB, [w.a]), "PAPER_VERSION_NOT_FOUND", 404);
+  await rejectsWith(requirePaperScope(w.db, userA, [w.a, "not-a-uuid"]), "PAPER_VERSION_NOT_FOUND", 404);
+  await rejectsWith(requirePaperScope(w.db, userA, []), "PAPER_VERSION_NOT_FOUND", 404);
 });

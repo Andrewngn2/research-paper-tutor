@@ -20,11 +20,11 @@
  *
  * Logs carry IDs, counts and durations only, never paper text, questions, answers or notes (§11.1, §11.3).
  *
- * The module imports nothing server-only: the route passes the service-role client, the Gemini-backed search
+ * The module imports nothing server-only: the route passes the database, the Gemini-backed search
  * dependencies and the answer function, and tests pass fakes.
  */
 import { createHash } from "node:crypto";
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Db } from "../db.ts";
 import { z } from "zod";
 import { AiUsageLimitedError, AiUsageUnavailableError } from "../ai-usage-policy.ts";
 import { GeminiConfigurationError, GeminiInvalidResponseError, GeminiProviderError, toPublicGeminiError } from "../gemini-errors.ts";
@@ -57,8 +57,8 @@ export const RESEARCH_PROMPT_VERSION = `sha256:${createHash("sha256")
 export const INSUFFICIENT_EVIDENCE_TEXT = "No passage of the paper matched this question, so it can't be answered from the paper.";
 
 export type AskDependencies = {
-  /** The service-role client. */
-  client: SupabaseClient;
+  /** The app's database. */
+  db: Db;
   /** Production: `defaultSearchDependencies(client, process.env)`. */
   search: SearchDependencies;
   /** Production: `generateResearchAnswer(input, userId)`, which reserves each model call. */
@@ -197,7 +197,7 @@ const citationDocumentRow = z.object({
  * were not loaded are empty placeholders (no element span points at them). A build whose rows do not validate is left
  * out, so its citations are `unlocated` rather than failing the answer.
  */
-export async function loadCitationDocuments(client: SupabaseClient, indexVersionIds: readonly string[], pack: EvidencePack): Promise<CanonicalDocument[]> {
+export async function loadCitationDocuments(db: Db, indexVersionIds: readonly string[], pack: EvidencePack): Promise<CanonicalDocument[]> {
   const refs = new Map<string, Set<string>>();
   for (const item of pack.items) {
     if (item.origin !== "paper" || !item.buildId) continue;
@@ -206,7 +206,7 @@ export async function loadCitationDocuments(client: SupabaseClient, indexVersion
     refs.set(item.buildId, ids);
   }
   if (refs.size === 0 || indexVersionIds.length === 0) return [];
-  const { data, error } = await client.rpc("load_citation_documents", {
+  const { data, error } = await db.rpc("load_citation_documents", {
     p_index_version_ids: indexVersionIds,
     p_refs: [...refs].map(([buildId, ids]) => ({ buildId, elementIds: [...ids].sort() })),
   });
@@ -279,7 +279,7 @@ function run(deps: AskDependencies, context: AskContext, pending: Pending): AskS
   const now = deps.now ?? (() => performance.now());
   const log = deps.log ?? ((event) => console.warn(JSON.stringify(event)));
   const startedAt = now();
-  const { client } = deps;
+  const { db } = deps;
   const { userId } = context;
   const { message, request } = pending;
   const cancel = new AbortController();
@@ -310,7 +310,7 @@ function run(deps: AskDependencies, context: AskContext, pending: Pending): AskS
       answer = insufficientEvidenceAnswer(message.id);
     } else {
       events.send({ type: "evidence", items: evidenceSummaries(pack) });
-      const documents = await loadCitationDocuments(client, search.indexVersionIds, pack);
+      const documents = await loadCitationDocuments(db, search.indexVersionIds, pack);
       signal.throwIfAborted();
       events.send({ type: "progress", stage: "generating" });
       const generationStarted = now();
@@ -330,7 +330,7 @@ function run(deps: AskDependencies, context: AskContext, pending: Pending): AskS
       blocks: answer.blocks.length, citations: citationCounts(answer), rejectedByReason: rejectionCounts(grounded),
       securityEvents: grounded?.verification.securityEvents.length ?? 0,
     });
-    const completed = await completeMessage(client, userId, {
+    const completed = await completeMessage(db, userId, {
       messageId: message.id, answer, warning, indexVersionIds: search.indexVersionIds, evidenceSnapshot: evidenceSnapshot(pack),
       retrieval: retrievalRecord(search, pack, assembly.droppedUnauthorized), model: grounded ? deps.model : null,
       promptVersion: RESEARCH_PROMPT_VERSION, usage: { generationCalls: grounded?.calls ?? 0, repair: grounded?.repair ?? "none", denseSearch: search.degraded === null },
@@ -341,7 +341,7 @@ function run(deps: AskDependencies, context: AskContext, pending: Pending): AskS
       // elsewhere is left as it is (finish only changes a pending row).
       entry.status = "failed";
       entry.errorCode = "INTERRUPTED";
-      await finishMessage(client, userId, message.id, "failed", "INTERRUPTED", now() - startedAt);
+      await finishMessage(db, userId, message.id, "failed", "INTERRUPTED", now() - startedAt);
       events.send({ type: "error", ...messageError("INTERRUPTED") });
       return;
     }
@@ -356,7 +356,7 @@ function run(deps: AskDependencies, context: AskContext, pending: Pending): AskS
     entry.errorCode = failure.code;
     entry.errorName = error instanceof Error ? error.name : "unknown";
     try {
-      await finishMessage(client, userId, message.id, cancelled ? "cancelled" : "failed", failure.code, now() - startedAt);
+      await finishMessage(db, userId, message.id, cancelled ? "cancelled" : "failed", failure.code, now() - startedAt);
     } catch (finishError: unknown) {
       // The lease expires instead; reads then report the message as interrupted.
       entry.finishFailed = finishError instanceof Error ? finishError.name : "unknown";
@@ -381,10 +381,10 @@ export async function startAsk(deps: AskDependencies, context: AskContext): Prom
   const log = deps.log ?? ((event) => console.warn(JSON.stringify(event)));
   if (!UuidSchema.safeParse(context.conversationId).success || !UuidSchema.safeParse(context.userId).success) throw conversationNotFound();
   const request = parseAskRequest(context.body);
-  const conversation = await findConversation(deps.client, context.userId, context.conversationId);
+  const conversation = await findConversation(deps.db, context.userId, context.conversationId);
   if (!conversation) throw conversationNotFound();
 
-  const existing = await findMessageByRequest(deps.client, context.userId, request.requestId);
+  const existing = await findMessageByRequest(deps.db, context.userId, request.requestId);
   if (existing) {
     assertSameRequest(existing, conversation.id, request);
     return replay(existing, log);
@@ -394,9 +394,9 @@ export async function startAsk(deps: AskDependencies, context: AskContext): Prom
     throw new WorkspaceError("CONVERSATION_HAS_NO_PAPERS", "This conversation's papers were removed from your library. Start a new conversation.", 409);
   }
   // 404 for a version no longer in the library, 409 PAPER_NOT_READY until every paper is askable.
-  await resolveSearchScope(deps.client, context.userId, conversation.paperVersionIds, deps.search.config);
+  await resolveSearchScope(deps.db, context.userId, conversation.paperVersionIds, deps.search.config);
 
-  const claimed = await claimMessage(deps.client, context.userId, {
+  const claimed = await claimMessage(deps.db, context.userId, {
     conversationId: conversation.id, requestId: request.requestId, mode: request.mode, depth: request.depth, question: request.question,
     leaseSeconds: deps.leaseSeconds ?? MESSAGE_LEASE_SECONDS,
   });
