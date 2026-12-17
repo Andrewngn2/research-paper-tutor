@@ -1,84 +1,125 @@
 # HUGRPT: Research Paper Tutor
 
-HUGRPT helps students learn from research papers one section at a time. You paste an arXiv link (or upload a PDF). The app splits the paper into units, teaches each unit's key ideas, asks you to explain them in your own words, and grades your answers against what the paper actually says. Progress, results and a paper library are saved to your account.
+HUGRPT helps you learn from research papers one section at a time, on your own computer. Paste an arXiv link or upload a PDF. The app splits the paper into units, gives you a short lesson for each one, asks you to explain the ideas in your own words, and grades your answers against what the paper actually says. A research workspace lets you ask questions about arXiv papers and get answers that cite the exact passages.
 
-Production runs at [hugrpt.com](https://hugrpt.com). It is an invite-only beta: only emails in `BETA_ALLOWED_EMAILS` can use the dashboard.
+Everything you save stays in a database and a folder on your machine. The only things sent over the internet are paper text and your answers to Google Gemini (using your own API key) and paper downloads from arXiv.
 
-**Stack:** Next.js 16 (App Router), React 19, strict TypeScript, Zod, Supabase (Auth, Postgres, Storage), the Gemini API, hosted on Vercel.
+![The HUGRPT workspace](docs/images/workspace.jpg)
 
-## First-time setup
+## What you need
 
-1. **Node.js 24 and npm 11.** The exact version is in `.nvmrc`. With nvm, run `nvm install && nvm use`.
-2. **Install:** `npm ci`.
-3. **Environment:** `cp .env.example .env.local`, then fill in the values. `.env.example` explains each one. In short:
+- **Node.js 24.** The exact version is in [`.nvmrc`](.nvmrc); with [nvm](https://github.com/nvm-sh/nvm), run `nvm install && nvm use`.
+- **Docker Desktop** (or Docker Engine with Compose), to run the bundled PostgreSQL database. Already have PostgreSQL 16+ with the [pgvector](https://github.com/pgvector/pgvector) extension? Then you don't need Docker; see [Using your own PostgreSQL](#using-your-own-postgresql).
+- **A Gemini API key.** It's free: create one in [Google AI Studio](https://aistudio.google.com/apikey). The free tier is enough for normal use.
 
-   | Purpose | Variables | Needed for |
-   | --- | --- | --- |
-   | AI | `GEMINI_API_KEY`; `GEMINI_MODEL` (optional, defaults to `gemini-3.1-flash-lite`) | lessons, questions, grading, research answers |
-   | AI spending limits | `AI_ACCOUNT_MINUTE_LIMIT`, `AI_ACCOUNT_DAY_LIMIT`, `AI_PROJECT_MINUTE_LIMIT`, `AI_PROJECT_DAY_LIMIT`; optional `AI_USAGE_PAUSED`, `AI_EMBED_MINUTE_LIMIT`, `AI_EMBED_DAY_LIMIT` | AI routes refuse to call Gemini until the four limits are set |
-   | Database (server only) | `SUPABASE_URL`, `SUPABASE_SECRET_KEY` | saving papers, progress and results |
-   | Sign-in (public) | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | `/login` and the dashboard |
-   | Beta access | `BETA_ALLOWED_EMAILS` (left unset locally, everyone may sign in); optional `BETA_FEEDBACK_URL` | who may use the app |
-   | Research workspace | `RESEARCH_WORKSPACE_ENABLED=true` | `/dashboard/research` (off otherwise) |
-   | Background ingestion | `INGESTION_HMAC_SECRET`, `CRON_SECRET` (32+ characters each) | research paper ingestion and the daily sweep |
+## Quickstart
 
-   Never put a secret in a `NEXT_PUBLIC_` variable. `.env.local` is ignored by Git.
-4. **Database:** in a Supabase project you control (use a development project, not production), apply every file in `supabase/migrations/` in filename order, for example by pasting each one into the SQL Editor. In **Authentication**, enable email/password sign-in and allow these redirect URLs: `http://localhost:3000/auth/confirm` and `http://localhost:3000/auth/confirm?flow=recovery`.
-5. **Run:** `npm run dev`, open [http://localhost:3000](http://localhost:3000), and sign in at `/login`.
+```bash
+git clone https://github.com/Andrewngn2/research-paper-tutor.git
+cd research-paper-tutor
+npm ci
+npm run setup
+```
 
-The landing page and the guide pages work with no keys at all.
+`npm run setup` creates `.env.local`, starts the database container, creates the tables and checks everything. Then:
 
-## Daily commands
+1. Open `.env.local` and paste your key after `GEMINI_API_KEY=`.
+2. Start the app with `npm run dev`.
+3. Open [http://localhost:3000](http://localhost:3000).
+
+The first `npm run setup` downloads the database image (a few hundred MB), so give it a few minutes. Running it again is always safe.
+
+To stop: press Ctrl+C in the terminal running the app. The database container keeps running in the background (it uses very little); stop it with `docker compose stop`, and the next `npm run setup` or `docker compose start` brings it back with your data.
+
+## Using it
+
+- **Learn a paper:** on the home page, paste an arXiv link or ID (or choose *Upload a PDF instead*). Each unit starts with a short lesson, then questions; answers are graded with feedback, and your progress is saved as you go.
+- **Research workspace:** *Research* in the sidebar. Add an arXiv paper, wait while it is processed (a minute or two), then ask questions; answers cite passages you can open in the PDF.
+- **Results and library:** past answers, grades and every saved paper are in the sidebar.
+
+### AI usage limits
+
+AI calls are capped by default to suit Gemini's free tier: 5 per minute and 60 per day for you, 10 per minute and 450 per day in total. Learning one section uses about 6 to 9 calls. With a paid key, raise the limits in `.env.local` (`AI_ACCOUNT_MINUTE_LIMIT`, `AI_ACCOUNT_DAY_LIMIT`, `AI_PROJECT_MINUTE_LIMIT`, `AI_PROJECT_DAY_LIMIT`) and restart the app.
+
+## Configuration
+
+All settings live in `.env.local`, which Git ignores. [`.env.example`](.env.example) explains each one.
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| `GEMINI_API_KEY` | none (required) | Your Gemini API key |
+| `GEMINI_MODEL` | `gemini-3.1-flash-lite` | The Gemini model for lessons, questions and grading |
+| `DATABASE_URL` | the bundled container | PostgreSQL connection string |
+| `DATA_DIR` | `./data` | Where saved PDFs and downloaded paper sources are kept |
+| `AI_*_LIMIT` | see above | AI call limits |
+| `RESEARCH_WORKSPACE_ENABLED` | on | Set to `false` to hide the research workspace |
+
+## Using your own PostgreSQL
+
+Any PostgreSQL 16 or newer works if the `vector` extension (pgvector) is installed on the server. Create a database, put its connection string in `.env.local` as `DATABASE_URL=postgres://user:password@host:5432/dbname`, then run `npm run setup`. It sees that `DATABASE_URL` isn't the bundled database, skips Docker, and creates the tables there. The user needs permission to create extensions the first time (or create the extension yourself with `create extension vector;`).
+
+## Commands
 
 | Command | What it does |
 | --- | --- |
-| `npm run dev` | Start the development server on port 3000 |
-| `npm run check` | Run every check in order (lint, typecheck, tests, production build) and stop at the first failure |
-| `npm run lint` | ESLint; any warning fails |
-| `npm run typecheck` | Generate Next.js route types, then strict `tsc` |
-| `npm test` | Unit tests with Node's built-in runner (no network; every external call is stubbed) |
-| `npm run build` / `npm start` | Production build, then serve it locally |
+| `npm run setup` | Prepare or repair a local install (settings file, database, migrations, checks) |
+| `npm run dev` | Start the app at http://localhost:3000 |
+| `npm run doctor` | Check Node, settings, the database, pgvector, migrations and the data folder; add `-- --ai` to also test the Gemini key with one tiny request |
+| `npm run db -- migrate` | Apply new database migrations (after pulling updates) |
+| `npm run db -- status` | List applied and pending migrations |
+| `npm run db -- reset --yes` | **Delete all data** and recreate the tables |
+| `npm run build` then `npm start` | A production build, served at http://localhost:3000 (faster than dev) |
+| `npm run check` | Lint, type check, tests and a production build (what CI runs) |
 
-## Before you merge
+**After pulling updates:** run `npm ci` and `npm run db -- migrate`, then restart the app.
 
-1. Run `npm run check`. GitHub Actions runs the same four checks on every push (`.github/workflows/ci.yml`).
-2. Work one ticket at a time on its `codex/<ticket>-…` branch, as `AGENTS.md` describes. Record manual checks in `docs/verification/<ticket>.md`.
-3. If the change adds a migration, apply it to the production Supabase project **before** deploying code that needs it.
+## Your data
 
-## Deploying
+- Papers, lessons, progress, answers and grades are in the PostgreSQL database (`DATABASE_URL`).
+- Saved original PDFs and the arXiv files the research workspace downloads are in the data folder (`DATA_DIR`, default `data/`).
+- Paper text, your answers and research questions are sent to Google Gemini with your key. On the free tier, Google's [Gemini API terms](https://ai.google.dev/gemini-api/terms) allow it to use that data to improve its products. Don't send anything you wouldn't want Google to see.
+- To delete everything: stop the app, run `npm run db -- reset --yes`, and delete the `data/` folder. To remove the database container and its volume too, run `docker compose down -v`.
 
-- Pushing to `main` on GitHub deploys to Vercel Production (hugrpt.com). Other branches get protected preview URLs.
-- Runtime settings live in the Vercel project's environment variables. Changing one takes effect only after a new deployment.
-- To undo a bad release, use Vercel's **Instant Rollback** on the previous production deployment. It does not undo database migrations.
-- The full checklist, smoke checks and current production settings are in [docs/Deployment.md](docs/Deployment.md).
+The in-app page *Settings → Data and privacy* says the same.
 
-## Keeping dependencies current
+## Security
 
-Dependabot (`.github/dependabot.yml`) opens a weekly pull request that groups minor and patch npm updates, and a monthly one for GitHub Actions. Security fixes arrive as their own pull requests once **Dependabot alerts** and **Dependabot security updates** are turned on in the GitHub repository settings (Settings → Code security). CI runs on each one; merge it when CI is green, after a quick look at the changelog for anything user-facing.
-
-## Where things are
-
-| Path | Contents |
-| --- | --- |
-| `src/app` | Pages, layouts and API route handlers (`src/app/api`) |
-| `src/components` | React components and their CSS modules |
-| `src/lib` | Domain logic, AI calls (`gemini.ts`), Supabase stores, validation schemas |
-| `src/proxy.ts` | Session refresh and the cross-site write check for `/dashboard` and `/api` |
-| `tests` | Unit tests (`*.test.mts`) |
-| `supabase/migrations` | Database schema, in apply order |
-| `scripts/eval` | The research-retrieval evaluation harness |
-| `docs` | Tickets, design, verification records, follow-ups |
-
-## Docs
-
-- [Repository rules](AGENTS.md): read this before changing code.
-- [Tickets](docs/Tickets.md) and [known issues and follow-ups](docs/Known_Issues_And_Followups.md).
-- [Current repository state](docs/Repo_Current_State.md) and [MVP technical design](docs/MVP_Technical_Design.md).
-- [Deployment](docs/Deployment.md), [AI usage controls](docs/AI_Usage_Controls.md) and the [manual verification guide](docs/Manual_Verification_Guide.md).
-- [Older README notes](docs/archive/README_History.md): per-ticket setup history (T0001–T0025).
+HUGRPT has **no sign-in**: whoever can reach the server can see and change everything. It listens on `127.0.0.1` only, refuses requests addressed to any other host name, and rejects writes coming from other websites. Don't expose it to a network or the internet (no port forwarding, no `-H 0.0.0.0`). See [SECURITY.md](SECURITY.md).
 
 ## Troubleshooting
 
-- **AI calls fail with `GEMINI_NOT_CONFIGURED` or a usage-limit error:** set `GEMINI_API_KEY` and the four `AI_*_LIMIT` values, then restart `npm run dev`.
-- **Check your setup:** `npm run doctor` checks Node, `.env.local`, the database, pgvector, migrations and the data folder; `npm run doctor -- --ai` also sends one tiny request to Gemini to prove the key works.
-- **Signed in but told the account is "not on the invite list":** the deployment sets `BETA_ALLOWED_EMAILS` and your email is not in it.
+- **Something's wrong and you're not sure what:** run `npm run doctor`. Each failed check says how to fix it.
+- **`npm run setup` says Docker was not found, or the container won't start:** start Docker Desktop and run it again. If the error says port 54329 is already allocated, another program uses that port: stop it, or change the port in `docker-compose.yml` and `DATABASE_URL` to match.
+- **The home page says "Add a Gemini API key":** paste the key into `.env.local`, then stop the app (Ctrl+C) and run `npm run dev` again. Settings are read when the app starts.
+- **AI requests fail right after adding a key:** run `npm run doctor -- --ai`. HTTP 400 or 403 means the key is wrong or not enabled for the Gemini API; HTTP 429 means its quota is used up for now.
+- **"Usage limit reached":** you hit the per-minute or daily AI limit. Wait, or raise the limits (see [AI usage limits](#ai-usage-limits)).
+- **A research paper stays at "processing" after you restarted the app:** a job interrupted by a restart resumes on its own within about 6 minutes.
+- **Wrong Node version:** `npm ci` warns about the engine and `npm run doctor` fails its Node check; the app is built and tested on Node 24 only. Run `nvm install && nvm use` (or install Node 24 from [nodejs.org](https://nodejs.org)).
+- **`Migrations: 1 pending` or similar:** run `npm run db -- migrate`.
+
+### Windows
+
+Use [WSL 2](https://learn.microsoft.com/windows/wsl/install) with Docker Desktop's WSL integration turned on, and clone the repository inside the WSL file system (for example `~/research-paper-tutor`, not `/mnt/c/...`), which is much faster. Install Node 24 inside WSL with nvm, then follow the quickstart in the WSL terminal. Open http://localhost:3000 in your Windows browser as usual.
+
+Running directly on Windows (PowerShell, no WSL) should also work with Docker Desktop and Node 24, but it is less tested.
+
+## Contributing
+
+Bug reports and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). In short, run `npm run check` before opening a pull request.
+
+**Stack:** Next.js 16 (App Router), React 19, strict TypeScript, Zod, PostgreSQL with pgvector ([postgres.js](https://github.com/porsager/postgres)), the Gemini API. Tests run on Node's built-in runner against an in-process PostgreSQL ([PGlite](https://pglite.dev)), so `npm test` needs no database or network.
+
+| Path | Contents |
+| --- | --- |
+| `src/app` | Pages, layouts and API routes (`src/app/api`) |
+| `src/components` | React components and their CSS modules |
+| `src/lib` | Domain logic, AI calls (`gemini.ts`), database stores (`db.ts`), file storage (`file-store.ts`), research ingestion and retrieval |
+| `src/proxy.ts` | Host and cross-site request checks |
+| `db/migrations` | Database schema, applied in order by `npm run db -- migrate` |
+| `scripts` | `setup`, `doctor`, `db`, and the retrieval evaluation harness (`scripts/eval`) |
+| `tests` | Unit and database tests (`*.test.mts`) |
+| `docs` | Design notes and the project's history |
+
+## License
+
+[MIT](LICENSE)

@@ -1594,7 +1594,7 @@ These tickets replace the hosted product's assumptions (Vercel, Supabase Auth/St
 | T0141 | Ingestion and sweeps in-process | VERIFY |
 | T0142 | The Gemini key is the only required setting | VERIFY |
 | T0143 | Remove the hosted product surface | VERIFY |
-| T0144 | First-run setup and a README for cloners | PLANNED |
+| T0144 | First-run setup and a README for cloners | VERIFY |
 | T0145 | License, community files, repository hygiene | PLANNED |
 
 ### T0135 — Land the unmerged T0121–T0132 branches
@@ -1683,7 +1683,7 @@ These tickets replace the hosted product's assumptions (Vercel, Supabase Auth/St
 
 ### T0144 — First-run setup and a README for cloners
 
-- **Status:** PLANNED · **Branch:** `codex/t0144-setup-readme` · **Depends on:** T0143.
+- **Status:** VERIFY · **Branch:** `codex/t0144-setup-readme` (stacked on T0143) · **Depends on:** T0143.
 - **Allowed areas:** a new `scripts/setup.mts`, `package.json` (scripts, `engines`), `README.md`, `docker-compose.yml` (optional app profile), `.env.example`.
 - **Requirements:** `npm run setup` copies `.env.example` to `.env.local` if missing, starts the database container, waits until healthy, migrates and runs `doctor`; the README covers what the app is, prerequisites, a four-step quickstart, using an existing Postgres, troubleshooting and Windows/WSL; `engines.npm` accepts the npm that ships with Node 24.
 - **Verification:** `docs/verification/T0144.md` — a fresh clone in an empty folder, following only the README.

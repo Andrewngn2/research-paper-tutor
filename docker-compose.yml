@@ -2,6 +2,8 @@
 #   docker compose up -d db      start it (data persists in the hugrpt-db volume)
 #   docker compose down          stop it (add -v to delete the data too)
 # It listens on 127.0.0.1 only. The password only guards this local container; DATABASE_URL in .env.example matches.
+# A fixed project name, so every copy of the repository on this computer shares one container and volume.
+name: hugrpt
 services:
   db:
     image: pgvector/pgvector:0.8.1-pg18
