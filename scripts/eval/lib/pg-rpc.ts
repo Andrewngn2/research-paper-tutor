@@ -1,7 +1,7 @@
 /**
  * A Supabase client whose `rpc()` calls run the real SQL functions of a THROWAWAY evaluation database through
- * `psql` (generalized from T0049's `real-search.mts`): each `rpc/<fn>` request becomes one `psql` call as
- * `service_role` with the same named arguments, typed from `pg_proc`. Only `rpc()` is supported; table reads
+ * `psql` (generalized from T0049's `real-search.mts`): each `rpc/<fn>` request becomes one `psql` call with the
+ * same named arguments, typed from `pg_proc`. Only `rpc()` is supported; table reads
  * (`client.from(...)`) fail with 404, so the harness uses the shipped RPC-based stores only.
  *
  * Safety: {@link assertEvalDatabase} refuses any database without the `eval_harness.marker` table that
@@ -122,7 +122,7 @@ export function createRpcClient(target: PgTarget, options: RpcClientOptions = {}
           const sql = shape.retset || shape.composite
             ? `select ${shape.retset ? "coalesce(json_agg(r), '[]'::json)" : "to_json(r)"} from ${source}, lateral ${call} r;`
             : `select to_json(${call}) from ${source};`;
-          const out = psql(target, `set role service_role;\n${sql}`).trim();
+          const out = psql(target, sql).trim();
           return new Response(out || "null", { status: 200, headers: { "content-type": "application/json" } });
         } catch (error) {
           const message = error instanceof Error ? error.message.split("\n").find((line) => line.includes("ERROR")) ?? error.message : String(error);

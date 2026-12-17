@@ -8,9 +8,9 @@
  *
  * Needs PostgreSQL 18 binaries on PATH (Homebrew `postgresql@18`, as T0042–T0051 used). The cluster lives in
  * `.eval-cache/pg/` (gitignored), listens on localhost:55454 (`--port`) over TCP only with trust authentication, and
- * gets the same Supabase stand-ins the earlier tickets verified with: docs/verification/T0042/local-stubs.sql,
- * docs/verification/T0048/local-vector-stub.sql, a stub `pg_cron` (scripts/eval/db/stub-pg-cron/) and, unless real
- * pgvector is installed (it is found first through `$system`), the T0049 stub `vector` with its SQL `<=>` operator.
+ * gets the app's plain-PostgreSQL schema (`db/migrations/`, T0136) and, unless real pgvector is installed (it is found
+ * first through `$system`), the T0049 stub `vector` with its SQL `<=>` operator. The Supabase stand-ins earlier tickets
+ * needed (roles, `auth`, `storage`, a stub `pg_cron`) are gone with Supabase.
  * The stub orders by exact cosine distance like pgvector (up to float detail) but is slow; it is fine for metrics
  * and meaningless for latency. Finally it creates `eval_harness.marker`, which every harness script checks.
  */
@@ -39,16 +39,12 @@ function running(): boolean {
 
 function installStubs(): void {
   mkdirSync(`${EXT_DIR}/extension`, { recursive: true });
-  const sources = [`${REPO_ROOT}scripts/eval/db/stub-pg-cron/`, `${REPO_ROOT}docs/verification/T0049/stub-vector/`];
+  const sources = [`${REPO_ROOT}docs/verification/T0049/stub-vector/`];
   for (const source of sources) for (const file of readdirSync(source)) copyFileSync(`${source}${file}`, `${EXT_DIR}/extension/${file}`);
 }
 
 function applySchema(target: PgTarget): void {
-  const files = [
-    `${REPO_ROOT}docs/verification/T0042/local-stubs.sql`,
-    `${REPO_ROOT}docs/verification/T0048/local-vector-stub.sql`,
-    ...readdirSync(`${REPO_ROOT}supabase/migrations`).filter((name) => name.endsWith(".sql")).sort().map((name) => `${REPO_ROOT}supabase/migrations/${name}`),
-  ];
+  const files = readdirSync(`${REPO_ROOT}db/migrations`).filter((name) => name.endsWith(".sql")).sort().map((name) => `${REPO_ROOT}db/migrations/${name}`);
   for (const file of files) {
     run("psql", ["-X", "-q", "-1", "-v", "ON_ERROR_STOP=1", "-h", target.host, "-p", target.port, "-U", target.user, "-d", target.database, "-f", file]);
   }
@@ -57,7 +53,7 @@ create table eval_harness.marker (purpose text primary key, created_at timestamp
 insert into eval_harness.marker (purpose) values ('t0054-eval');
 -- Which corpus and embedder the indexed papers were built with (scripts/eval/lib/ingest.ts).
 create table eval_harness.corpus_state (id boolean primary key default true check (id), fingerprint text not null, papers jsonb not null, updated_at timestamptz not null default now());`);
-  console.log(`applied ${files.length} files (2 local stand-ins + ${files.length - 2} migrations) and the eval_harness marker`);
+  console.log(`applied ${files.length} migration file(s) and the eval_harness marker`);
 }
 
 function createDatabase(target: PgTarget): void {

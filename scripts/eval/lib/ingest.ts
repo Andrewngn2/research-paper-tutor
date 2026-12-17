@@ -21,7 +21,7 @@ import { CORPUS_LICENSE_URL, type CorpusBuild, type CorpusPaper } from "./corpus
 import type { EmbeddingRequest } from "./embedders.ts";
 import { psql, sqlJson, sqlText, type PgTarget } from "./pg-rpc.ts";
 
-/** The one account that owns the eval library (auth.users of the throwaway database). */
+/** The one account that owns the eval library (public.app_users of the throwaway database). */
 export const EVAL_USER_ID = "e0540000-0000-4000-8000-0000000000e1";
 
 export type CorpusEntry = { paper: CorpusPaper; build: CorpusBuild; set: ChunkSet };
@@ -83,8 +83,7 @@ async function indexPaper(client: SupabaseClient, target: PgTarget, entry: Corpu
   if (version.error) throw version.error;
   const paperVersionId = versionRowSchema.parse(version.data)[0].id;
   const sha = paper.pdfSha256;
-  const pdfSourceId = psql(target, `set role service_role;
-insert into public.source_files (paper_version_id, kind, sha256, byte_size, storage_path, fetched_url)
+  const pdfSourceId = psql(target, `insert into public.source_files (paper_version_id, kind, sha256, byte_size, storage_path, fetched_url)
   values ('${paperVersionId}', 'pdf', '${sha}', 1, 'sha256/${sha.slice(0, 2)}/${sha}.pdf', ${sqlText(`https://export.arxiv.org/pdf/${paper.key}`)})
   on conflict (paper_version_id, kind) do update set sha256 = excluded.sha256 returning id;`).trim();
   const library = await client.rpc("add_library_item", { p_user_id: EVAL_USER_ID, p_paper_version_id: paperVersionId });
@@ -131,7 +130,7 @@ export async function ensureIndexedCorpus(
   }
   log(`indexing ${entries.length} papers in the eval database`);
   deleteEvalPapers(target, allArxivIds);
-  psql(target, `insert into auth.users (id) values ('${EVAL_USER_ID}') on conflict do nothing;`);
+  psql(target, `insert into public.app_users (id) values ('${EVAL_USER_ID}') on conflict do nothing;`);
   const papers: IndexedPaper[] = [];
   for (const entry of entries) {
     const started = performance.now();

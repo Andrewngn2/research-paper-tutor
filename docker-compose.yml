@@ -1,0 +1,25 @@
+# The app's database: PostgreSQL 18 with pgvector, for a local install.
+#   docker compose up -d db      start it (data persists in the hugrpt-db volume)
+#   docker compose down          stop it (add -v to delete the data too)
+# It listens on 127.0.0.1 only. The password only guards this local container; DATABASE_URL in .env.example matches.
+services:
+  db:
+    image: pgvector/pgvector:0.8.1-pg18
+    environment:
+      POSTGRES_USER: hugrpt
+      POSTGRES_PASSWORD: hugrpt
+      POSTGRES_DB: hugrpt
+    ports:
+      - "127.0.0.1:54329:5432"
+    volumes:
+      # PostgreSQL 18 images keep their data in a versioned folder under /var/lib/postgresql.
+      - hugrpt-db:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hugrpt -d hugrpt"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+volumes:
+  hugrpt-db:

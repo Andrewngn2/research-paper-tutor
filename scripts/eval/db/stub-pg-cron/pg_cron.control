@@ -1,8 +1,0 @@
-# STUB for the T0054 throwaway evaluation database only: NOT pg_cron. It provides cron.job and cron.schedule() so
-# the migration 202610210002_attempt_retention_and_deletion.sql applies unmodified (as T0042's local stub did).
-# Nothing is ever scheduled or run.
-comment = 'stub pg_cron for the T0054 evaluation database (schedules nothing)'
-default_version = '1.0'
-relocatable = false
-schema = cron
-trusted = false

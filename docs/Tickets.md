@@ -1585,7 +1585,7 @@ These tickets replace the hosted product's assumptions (Vercel, Supabase Auth/St
 | Ticket | Title | Status |
 | --- | --- | --- |
 | T0135 | Land the unmerged T0121–T0132 branches | VERIFY |
-| T0136 | Postgres baseline schema, migration runner, docker compose | PLANNED |
+| T0136 | Postgres baseline schema, migration runner, docker compose | VERIFY |
 | T0137 | Database access layer; port the SQL function calls | PLANNED |
 | T0138a | Port the learning-side table queries | PLANNED |
 | T0138b | Port the research-side table queries; remove supabase-js | PLANNED |
@@ -1607,16 +1607,16 @@ These tickets replace the hosted product's assumptions (Vercel, Supabase Auth/St
 
 ### T0136 — Postgres baseline schema, migration runner, docker compose
 
-- **Status:** PLANNED · **Branch:** `codex/t0136-postgres-baseline` · **Depends on:** T0135.
-- **Allowed areas:** a new `db/migrations/0001_baseline.sql`; a new `scripts/db.mts` and its `package.json` scripts; a new `docker-compose.yml`; `.env.example` (`DATABASE_URL`); `scripts/eval/local-db.mts` and `scripts/eval/lib/pg-rpc.ts`; the `postgres` dependency; tests for the runner.
+- **Status:** VERIFY · **Branch:** `codex/t0136-postgres-baseline` (stacked on T0135) · **Depends on:** T0135.
+- **Allowed areas:** a new `db/migrations/0001_baseline.sql`; a new `scripts/db.mts`, `scripts/lib/migrations.mts` and their `package.json` script; `tsconfig.json` (include them); a new `docker-compose.yml`; `.env.example` (`DATABASE_URL`); `scripts/eval/local-db.mts`, `scripts/eval/lib/pg-rpc.ts`, `scripts/eval/lib/ingest.ts` and the stub `pg_cron`; the `postgres` dependency; tests for the runner; `docs/verification/T0136/`; follow-up rows.
 - **Requirements:**
   - The baseline is the squashed result of every `supabase/migrations/` file, without `service_role` grants, row level security, `storage.*` statements or the pg_cron job. A new `app_users` table replaces each `auth.users` reference and is seeded with one fixed local user ID. Every SQL function the app calls keeps its name, arguments and result.
   - `scripts/db.mts migrate | reset | status` applies `db/migrations/*.sql` in order in one transaction each, recording them in `schema_migrations`; cloners need no `psql`.
-  - `docker-compose.yml` runs `pgvector/pgvector:pg18` with a named volume, published on `127.0.0.1:54329` only.
-  - The eval harness applies the same baseline against real pgvector; its Supabase stand-ins are retired.
+  - `docker-compose.yml` runs pgvector on PostgreSQL 18 (`pgvector/pgvector:0.8.1-pg18`, the pgvector line the schema was built on; F171) with a named volume, published on `127.0.0.1:54329` only.
+  - The eval harness applies the same baseline (real pgvector when installed, else T0049's stub `vector`); its Supabase stand-ins (roles, `auth`, `storage`, the stub `pg_cron`) are retired.
   - `supabase/migrations/` stays until T0138b so the hosted path keeps building; nothing in `src/` changes here.
 - **Non-goals:** changing application data access (T0137–T0138b).
-- **Verification:** `docs/verification/T0136.md` — `reset` on an empty container, `status` shows the baseline, a call to each SQL function the app uses succeeds.
+- **Verification:** `docs/verification/T0136.md` — `reset` on an empty container; `status` shows the baseline; the schema matches the old Supabase migrations object for object; every SQL function the app calls exists, and a representative set runs.
 
 ### T0137 — Database access layer; port the SQL function calls
 
