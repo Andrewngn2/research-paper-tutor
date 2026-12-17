@@ -91,9 +91,9 @@ function run(state: ChatState, actions: ChatAction[]): ChatState {
 }
 
 describe("research workspace flag", () => {
-  it("is on only for exactly \"true\"", () => {
-    assert.equal(isResearchWorkspaceEnabled({ RESEARCH_WORKSPACE_ENABLED: "true" }), true);
-    for (const value of [undefined, "", "1", "TRUE", "yes", "false"]) assert.equal(isResearchWorkspaceEnabled({ RESEARCH_WORKSPACE_ENABLED: value }), false, String(value));
+  it("is on unless set to \"false\"", () => {
+    for (const value of [undefined, "", "true", "1", "TRUE", "yes"]) assert.equal(isResearchWorkspaceEnabled({ RESEARCH_WORKSPACE_ENABLED: value }), true, String(value));
+    for (const value of ["false", "FALSE", " false "]) assert.equal(isResearchWorkspaceEnabled({ RESEARCH_WORKSPACE_ENABLED: value }), false, value);
   });
 });
 

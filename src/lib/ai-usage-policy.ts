@@ -32,13 +32,31 @@ function positiveInteger(value: string | undefined, maximum: number): number {
   return parsed;
 }
 
+/**
+ * Built-in limits for a local install on the Gemini free tier (T0142). Each `AI_*_LIMIT` variable overrides one value.
+ */
+export const DEFAULT_AI_USAGE_LIMITS: Readonly<AiUsageLimits> = Object.freeze({
+  accountMinute: 5,
+  accountDay: 60,
+  projectMinute: 10,
+  projectDay: 450,
+});
+
+function limitOrDefault(value: string | undefined, fallback: number, maximum: number): number {
+  return value === undefined || value.trim() === "" ? fallback : positiveInteger(value.trim(), maximum);
+}
+
+/**
+ * The generation limits, from `AI_*_LIMIT` or {@link DEFAULT_AI_USAGE_LIMITS} when unset. A set value that is not a
+ * positive integer in range, or `AI_USAGE_PAUSED=true`, throws {@link AiUsageUnavailableError}.
+ */
 export function readAiUsageLimits(environment: Record<string, string | undefined>): AiUsageLimits {
   if (environment.AI_USAGE_PAUSED === "true") throw new AiUsageUnavailableError();
   return {
-    accountMinute: positiveInteger(environment.AI_ACCOUNT_MINUTE_LIMIT, 10_000),
-    accountDay: positiveInteger(environment.AI_ACCOUNT_DAY_LIMIT, 1_000_000),
-    projectMinute: positiveInteger(environment.AI_PROJECT_MINUTE_LIMIT, 10_000),
-    projectDay: positiveInteger(environment.AI_PROJECT_DAY_LIMIT, 1_000_000),
+    accountMinute: limitOrDefault(environment.AI_ACCOUNT_MINUTE_LIMIT, DEFAULT_AI_USAGE_LIMITS.accountMinute, 10_000),
+    accountDay: limitOrDefault(environment.AI_ACCOUNT_DAY_LIMIT, DEFAULT_AI_USAGE_LIMITS.accountDay, 1_000_000),
+    projectMinute: limitOrDefault(environment.AI_PROJECT_MINUTE_LIMIT, DEFAULT_AI_USAGE_LIMITS.projectMinute, 10_000),
+    projectDay: limitOrDefault(environment.AI_PROJECT_DAY_LIMIT, DEFAULT_AI_USAGE_LIMITS.projectDay, 1_000_000),
   };
 }
 
@@ -62,11 +80,9 @@ export const DEFAULT_EMBEDDING_USAGE_LIMITS: Readonly<EmbeddingUsageLimits> = Ob
  */
 export function readEmbeddingUsageLimits(environment: Record<string, string | undefined>): EmbeddingUsageLimits {
   if (environment.AI_USAGE_PAUSED === "true") throw new AiUsageUnavailableError();
-  const read = (value: string | undefined, fallback: number, maximum: number) =>
-    value === undefined || value.trim() === "" ? fallback : positiveInteger(value.trim(), maximum);
   return {
-    minute: read(environment.AI_EMBED_MINUTE_LIMIT, DEFAULT_EMBEDDING_USAGE_LIMITS.minute, 10_000),
-    day: read(environment.AI_EMBED_DAY_LIMIT, DEFAULT_EMBEDDING_USAGE_LIMITS.day, 1_000_000),
+    minute: limitOrDefault(environment.AI_EMBED_MINUTE_LIMIT, DEFAULT_EMBEDDING_USAGE_LIMITS.minute, 10_000),
+    day: limitOrDefault(environment.AI_EMBED_DAY_LIMIT, DEFAULT_EMBEDDING_USAGE_LIMITS.day, 1_000_000),
   };
 }
 

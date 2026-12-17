@@ -25,11 +25,13 @@ export default async function DashboardLayout({ children }: { children: ReactNod
   // A local install has no sign-in (T0140): the workspace always opens. Feedback goes to the project's GitHub issues.
   const feedbackUrl = PROJECT_ISSUES_URL;
   const researchEnabled = isResearchWorkspaceEnabled(process.env);
+  // T0142: the Gemini key is the one required setting; without it the home view explains how to add one.
+  const aiSetupNeeded = !process.env.GEMINI_API_KEY?.trim();
   return (
     <div className={`dashboard ${faces}`}>
       <a className="skip-link" href="#main-content">Skip to content</a>
       {/* The sidebar holds navigation, the AI allowance and the account menu, so there is no separate top bar. */}
-      <PaperUpload feedbackUrl={feedbackUrl} researchEnabled={researchEnabled} />
+      <PaperUpload feedbackUrl={feedbackUrl} researchEnabled={researchEnabled} aiSetupNeeded={aiSetupNeeded} />
       {children}
     </div>
   );

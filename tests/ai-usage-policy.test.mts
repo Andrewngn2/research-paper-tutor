@@ -4,6 +4,7 @@ import test from "node:test";
 import {
   AiUsageLimitedError,
   AiUsageUnavailableError,
+  DEFAULT_AI_USAGE_LIMITS,
   DailyUsageSchema,
   callWithReservation,
   nextPacificMidnight,
@@ -19,13 +20,17 @@ const configured = {
   AI_PROJECT_DAY_LIMIT: "1000",
 };
 
-test("AI limits require explicit positive server-side values and support an emergency pause", () => {
+test("AI limits default to the free-tier values, accept overrides and support an emergency pause", () => {
+  assert.deepEqual(readAiUsageLimits({}), DEFAULT_AI_USAGE_LIMITS);
+  assert.deepEqual(DEFAULT_AI_USAGE_LIMITS, { accountMinute: 5, accountDay: 60, projectMinute: 10, projectDay: 450 });
+  assert.equal(readAiUsageLimits({ AI_ACCOUNT_DAY_LIMIT: " " }).accountDay, 60);
   assert.deepEqual(readAiUsageLimits(configured), {
     accountMinute: 6, accountDay: 100, projectMinute: 30, projectDay: 1000,
   });
   assert.throws(() => readAiUsageLimits({ ...configured, AI_ACCOUNT_DAY_LIMIT: "0" }), AiUsageUnavailableError);
   assert.throws(() => readAiUsageLimits({ ...configured, AI_PROJECT_MINUTE_LIMIT: "1.5" }), AiUsageUnavailableError);
-  assert.throws(() => readAiUsageLimits({ ...configured, AI_PROJECT_DAY_LIMIT: undefined }), AiUsageUnavailableError);
+  assert.equal(readAiUsageLimits({ ...configured, AI_PROJECT_DAY_LIMIT: undefined }).projectDay, 450);
+  assert.throws(() => readAiUsageLimits({ ...configured, AI_PROJECT_DAY_LIMIT: "lots" }), AiUsageUnavailableError);
   assert.throws(() => readAiUsageLimits({ ...configured, AI_USAGE_PAUSED: "true" }), AiUsageUnavailableError);
 });
 

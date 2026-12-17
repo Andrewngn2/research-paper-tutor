@@ -1586,13 +1586,13 @@ These tickets replace the hosted product's assumptions (Vercel, Supabase Auth/St
 | --- | --- | --- |
 | T0135 | Land the unmerged T0121–T0132 branches | VERIFY |
 | T0136 | Postgres baseline schema, migration runner, docker compose | VERIFY |
-| T0137 | Database access layer; port the SQL function calls | PLANNED |
-| T0138a | Port the learning-side table queries | PLANNED |
-| T0138b | Port the research-side table queries; remove supabase-js | PLANNED |
-| T0139 | Paper files on local disk | PLANNED |
-| T0140 | Single local user instead of sign-in | PLANNED |
+| T0137 | Database access layer; port the SQL function calls (also took T0138a and T0139) | VERIFY |
+| T0138a | Port the learning-side table queries | FOLDED into T0137 |
+| T0138b | Port the research-side table queries; remove supabase-js | IN_PROGRESS |
+| T0139 | Paper files on local disk | FOLDED into T0137 and T0138b |
+| T0140 | Single local user instead of sign-in | VERIFY |
 | T0141 | Ingestion and sweeps in-process | PLANNED |
-| T0142 | The Gemini key is the only required setting | PLANNED |
+| T0142 | The Gemini key is the only required setting | VERIFY |
 | T0143 | Remove the hosted product surface | PLANNED |
 | T0144 | First-run setup and a README for cloners | PLANNED |
 | T0145 | License, community files, repository hygiene | PLANNED |
@@ -1620,7 +1620,8 @@ These tickets replace the hosted product's assumptions (Vercel, Supabase Auth/St
 
 ### T0137 — Database access layer; port the SQL function calls
 
-- **Status:** PLANNED · **Branch:** `codex/t0137-db-layer` · **Depends on:** T0136.
+- **Status:** VERIFY · **Branch:** `codex/t0137-db-layer` (stacked on T0136) · **Depends on:** T0136.
+- **Scope as built (2026-12-17):** the SQL-function and table queries turned out to share stores, so this ticket also did all of T0138a (learning-side tables) and the learning half of T0139 (`src/lib/file-store.ts`, PDF upload, viewing and deletion on local disk). A per-install `DATA_DIR/app-secret` replaces `SUPABASE_SECRET_KEY` for signing generation-recovery tokens. Tests run real SQL against in-process PGlite instead of HTTP fakes.
 - **Allowed areas:** a new `src/lib/db.ts`; every `.rpc(` call site; their tests.
 - **Requirements:** one shared `postgres` client from `DATABASE_URL`; a typed `callFunction(name, args)` helper that issues `select * from fn(arg => $n …)` with parameters only, never interpolated SQL; results are validated by the existing Zod schemas before use; all 32 `.rpc()` sites move to it with unchanged behaviour.
 - **Non-goals:** table queries (T0138a/b).
@@ -1628,28 +1629,28 @@ These tickets replace the hosted product's assumptions (Vercel, Supabase Auth/St
 
 ### T0138a — Port the learning-side table queries
 
-- **Status:** PLANNED · **Branch:** `codex/t0138a-learning-queries` · **Depends on:** T0137.
+- **Status:** FOLDED into T0137 · **Branch:** `codex/t0138a-learning-queries` · **Depends on:** T0137.
 - **Allowed areas:** paper workspaces, folders, threads, attempts (including `api/attempts` routes), content flags, generation cache, grade challenges, paper and attempt deletion, AI usage; their tests and fakes.
 - **Requirements:** each `.from("…")` query becomes parameterized SQL through `db.ts`; every ownership filter (`user_id = …`) is kept; tests fake `db.ts` instead of the Supabase client.
 - **Verification:** `docs/verification/T0138a.md`.
 
 ### T0138b — Port the research-side table queries; remove supabase-js
 
-- **Status:** PLANNED · **Branch:** `codex/t0138b-research-queries` · **Depends on:** T0138a.
+- **Status:** IN_PROGRESS · **Branch:** `codex/t0138-research-queries` (from T0137); also does the research half of T0139 (ingestion sources, built PDFs, PDF delivery) · **Depends on:** T0138a.
 - **Allowed areas:** `src/lib/research/`, `src/lib/ingestion/`, `src/lib/retrieval/`, `src/lib/document/`; their tests and `tests/research-fake-db.mts`; `package.json` (remove `@supabase/supabase-js`, `@supabase/ssr` once unused); delete `supabase/migrations/`.
 - **Requirements:** as T0138a; after it, `rg "@supabase|createSupabase" src tests` finds nothing except the auth code T0140 removes (which may keep `@supabase/ssr` until then).
 - **Verification:** `docs/verification/T0138b.md` — the full app works end to end against local Postgres.
 
 ### T0139 — Paper files on local disk
 
-- **Status:** PLANNED · **Branch:** `codex/t0139-local-files` · **Depends on:** T0138b.
+- **Status:** FOLDED into T0137 (learning side) and T0138b (research side) · **Branch:** `codex/t0139-local-files` · **Depends on:** T0138b.
 - **Allowed areas:** a new `src/lib/file-store.ts`; the PDF upload, download and deletion paths (`paper-upload.tsx`, `paper-workspaces-store.ts`, `api/papers/[paperId]/pdf/*`, `paper-deletion.ts`, `research/pdf-delivery.ts`, `ingestion/sources.ts`, `ingestion/build-pdf.ts`); `.env.example` (`DATA_DIR`); `.gitignore` (`data/`); their tests.
 - **Requirements:** `put`, `get`, `exists`, `remove` under `DATA_DIR` (default `./data`), rejecting any key that resolves outside it; upload is a size-limited multipart POST to the existing upload route; viewing streams the file from the server; ingestion reads and writes sources through the same module.
 - **Verification:** `docs/verification/T0139.md`.
 
 ### T0140 — Single local user instead of sign-in
 
-- **Status:** PLANNED · **Branch:** `codex/t0140-local-user` · **Depends on:** T0139.
+- **Status:** VERIFY · **Branch:** `codex/t0140-local-user` (stacked on T0137) · **Depends on:** T0137.
 - **Allowed areas:** `src/proxy.ts`, `src/lib/required-auth.ts`, `src/app/login/`, `src/app/auth/`, `src/components/auth-form.tsx`, `auth-nav.tsx`, `reset-password-form.tsx`, `profile-panel.tsx`, `src/app/dashboard/profile/`, the beta allowlist and feedback-link code, `package.json` (`dev`/`start` host, `@supabase/ssr`), their tests.
 - **Requirements:**
   - Every route acts as the seeded local user; no sign-in, sign-up, password reset or sign-out remains.
@@ -1668,7 +1669,7 @@ These tickets replace the hosted product's assumptions (Vercel, Supabase Auth/St
 
 ### T0142 — The Gemini key is the only required setting
 
-- **Status:** PLANNED · **Branch:** `codex/t0142-byo-key` · **Depends on:** T0141.
+- **Status:** VERIFY · **Branch:** `codex/t0142-byo-key` (stacked on T0140; done before T0141, which it does not need) · **Depends on:** T0140.
 - **Allowed areas:** `src/lib/ai-usage.ts` and the limit parsing, the research workspace flag, a first-run setup card on the dashboard, `api/internal/database-check` and `gemini-check` (delete), a new `scripts/doctor.mts`, `.env.example`, their tests.
 - **Requirements:** unset AI limits default to 60/day and 5/min per account and 450/day and 10/min per project (env vars still override; `AI_USAGE_PAUSED` stays); the research workspace is on unless disabled; with no `GEMINI_API_KEY` the dashboard explains how to get one instead of failing on the first AI call; `npm run doctor` checks Node, `DATABASE_URL`, pgvector, pending migrations, a writable `DATA_DIR` and, with `--ai`, one small Gemini call.
 - **Verification:** `docs/verification/T0142.md`.

@@ -83,7 +83,7 @@ test("at most 20 chats are listed", async (t) => {
 test("flag off: research is null", async (t) => {
   const s = await scenario();
   t.after(s.close);
-  const result = await loadPaperThreads(s.db, user, paperId, {});
+  const result = await loadPaperThreads(s.db, user, paperId, { RESEARCH_WORKSPACE_ENABLED: "false" });
   assert.equal(result.research, null);
   assert.equal(result.lessonQuestions.length, 1);
 });

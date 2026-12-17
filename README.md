@@ -80,5 +80,5 @@ Dependabot (`.github/dependabot.yml`) opens a weekly pull request that groups mi
 ## Troubleshooting
 
 - **AI calls fail with `GEMINI_NOT_CONFIGURED` or a usage-limit error:** set `GEMINI_API_KEY` and the four `AI_*_LIMIT` values, then restart `npm run dev`.
-- **Check the Gemini key or the database connection:** in development only, `curl -i -X POST http://localhost:3000/api/internal/gemini-check`, or open `/api/internal/database-check` while signed in. Both return 404 in production.
+- **Check your setup:** `npm run doctor` checks Node, `.env.local`, the database, pgvector, migrations and the data folder; `npm run doctor -- --ai` also sends one tiny request to Gemini to prove the key works.
 - **Signed in but told the account is "not on the invite list":** the deployment sets `BETA_ALLOWED_EMAILS` and your email is not in it.

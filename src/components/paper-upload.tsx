@@ -35,6 +35,7 @@ import { ACTIVITY_DISPLAY_WEEKS, buildActivityCalendar } from "../lib/activity";
 import ContinueLearning from "./continue-learning";
 import PaperDetailsPanel from "./paper-details-panel";
 import styles from "./paper-upload.module.css";
+import AiSetupCard from "./ai-setup-card";
 import BeginnerLesson from "./beginner-lesson";
 import { UnitFlowProgress } from "./unit-lesson";
 import LearningToolbar from "./learning-toolbar";
@@ -83,7 +84,7 @@ const ARXIV_PROGRESS: Record<ArxivProgress, string> = {
  * The signed-in workspace. It lives in the dashboard layout so drafts, in-flight AI requests, and a selected PDF
  * survive moving between pages; the URL decides which page (home, library, paper, results) is shown.
  */
-export default function PaperUpload({ feedbackUrl = null, researchEnabled = false }: { feedbackUrl?: string | null; researchEnabled?: boolean }) {
+export default function PaperUpload({ feedbackUrl = null, researchEnabled = false, aiSetupNeeded = false }: { feedbackUrl?: string | null; researchEnabled?: boolean; aiSetupNeeded?: boolean }) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -1558,6 +1559,7 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
           {workspace.recoveryWarning && <p role="alert" className={styles.error}>{workspace.recoveryWarning}</p>}
           {pdfError && <p className={styles.error} role="alert">{pdfError}</p>}
           {error && <p id={errorId} className={styles.error} role="alert">{error}</p>}
+          {view.name === "home" && aiSetupNeeded && <AiSetupCard />}
           {view.name === "home" && renderHome()}
           {view.name === "library" && <PaperLibrary papers={libraryCourses} attempts={savedAttempts} attemptsReady={!attemptsLoading && !attemptsError} loading={workspace.libraryLoading} error={workspace.libraryError} hasMore={workspace.nextCursor !== null} onLoadMore={() => void workspace.refreshLibrary(workspace.nextCursor ?? undefined)} onRetry={() => void workspace.refreshLibrary()} />}
           {view.name === "paper" && renderCourse(view.paperId)}
