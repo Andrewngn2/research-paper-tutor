@@ -1572,6 +1572,129 @@ Several of these tickets touch `src/components/paper-upload.tsx`. Their branches
 - **Acceptance:** after the migration, the advisor no longer lists those four. Lint, typecheck, tests and build pass.
 - **Verification:** `docs/verification/T0132.md`.
 
+## Milestone 17 — Open-source local edition (2026-12-17)
+
+**Owner request (2026-12-17):** "I think I want to just open source this on GitHub … I probably don't need a domain and everything, and it would just run locally on someone's PC … make a giant plan about porting everything", then "do I have to use Supabase? Can I not just use a Postgres database and have everything run via that on their computer?"
+
+**Decisions (owner, 2026-12-17):** plain PostgreSQL with pgvector, started with `docker compose` (or any Postgres 16+ with pgvector through `DATABASE_URL`), not Supabase; a single local user with no sign-in; the existing GitHub repository is made public with its full history; MIT license; each user brings their own Gemini API key.
+
+**Outcome:** someone with Node 24, Docker and a Gemini key runs `git clone`, `npm ci`, `npm run setup`, `npm run dev` and can learn a paper end to end within minutes, with every byte of data on their own machine.
+
+These tickets replace the hosted product's assumptions (Vercel, Supabase Auth/Storage/pg_cron, the beta allowlist, SEO, hugrpt.com). Where an earlier ticket's requirement depends on hosting (for example T0124's JWT verification or T0121's Storage contract), this milestone supersedes it. Phases 1–3 run in order. The owner approved this plan in chat on 2026-12-17; the cards below are its authoritative form. The owner approved the milestone as a batch: tickets are implemented and committed in sequence; pushing, merging to `main`, making the repository public and shutting down hosted services each still need the owner's yes.
+
+| Ticket | Title | Status |
+| --- | --- | --- |
+| T0135 | Land the unmerged T0121–T0132 branches | VERIFY |
+| T0136 | Postgres baseline schema, migration runner, docker compose | PLANNED |
+| T0137 | Database access layer; port the SQL function calls | PLANNED |
+| T0138a | Port the learning-side table queries | PLANNED |
+| T0138b | Port the research-side table queries; remove supabase-js | PLANNED |
+| T0139 | Paper files on local disk | PLANNED |
+| T0140 | Single local user instead of sign-in | PLANNED |
+| T0141 | Ingestion and sweeps in-process | PLANNED |
+| T0142 | The Gemini key is the only required setting | PLANNED |
+| T0143 | Remove the hosted product surface | PLANNED |
+| T0144 | First-run setup and a README for cloners | PLANNED |
+| T0145 | License, community files, repository hygiene | PLANNED |
+
+### T0135 — Land the unmerged T0121–T0132 branches
+
+- **Status:** VERIFY · **Branch:** `codex/t0135-baseline` · **Depends on:** T0134.
+- **Allowed areas:** merge commits of `codex/t0122-pdfjs-6-5-upgrade` (stacked on T0121) and `codex/t0132-growth-indexes` (stacked T0123–T0132) onto `main`; conflict resolution only; this section; `docs/verification/T0135.md`.
+- **Requirements:** both stacks merge with no change beyond conflict resolution; `npm run check` passes; the three new migrations are carried into T0136's baseline instead of being applied to the hosted project.
+- **Non-goals:** applying migrations to production, deploying, changing any merged ticket's behaviour.
+- **Verification:** `docs/verification/T0135.md`.
+
+### T0136 — Postgres baseline schema, migration runner, docker compose
+
+- **Status:** PLANNED · **Branch:** `codex/t0136-postgres-baseline` · **Depends on:** T0135.
+- **Allowed areas:** a new `db/migrations/0001_baseline.sql`; a new `scripts/db.mts` and its `package.json` scripts; a new `docker-compose.yml`; `.env.example` (`DATABASE_URL`); `scripts/eval/local-db.mts` and `scripts/eval/lib/pg-rpc.ts`; the `postgres` dependency; tests for the runner.
+- **Requirements:**
+  - The baseline is the squashed result of every `supabase/migrations/` file, without `service_role` grants, row level security, `storage.*` statements or the pg_cron job. A new `app_users` table replaces each `auth.users` reference and is seeded with one fixed local user ID. Every SQL function the app calls keeps its name, arguments and result.
+  - `scripts/db.mts migrate | reset | status` applies `db/migrations/*.sql` in order in one transaction each, recording them in `schema_migrations`; cloners need no `psql`.
+  - `docker-compose.yml` runs `pgvector/pgvector:pg18` with a named volume, published on `127.0.0.1:54329` only.
+  - The eval harness applies the same baseline against real pgvector; its Supabase stand-ins are retired.
+  - `supabase/migrations/` stays until T0138b so the hosted path keeps building; nothing in `src/` changes here.
+- **Non-goals:** changing application data access (T0137–T0138b).
+- **Verification:** `docs/verification/T0136.md` — `reset` on an empty container, `status` shows the baseline, a call to each SQL function the app uses succeeds.
+
+### T0137 — Database access layer; port the SQL function calls
+
+- **Status:** PLANNED · **Branch:** `codex/t0137-db-layer` · **Depends on:** T0136.
+- **Allowed areas:** a new `src/lib/db.ts`; every `.rpc(` call site; their tests.
+- **Requirements:** one shared `postgres` client from `DATABASE_URL`; a typed `callFunction(name, args)` helper that issues `select * from fn(arg => $n …)` with parameters only, never interpolated SQL; results are validated by the existing Zod schemas before use; all 32 `.rpc()` sites move to it with unchanged behaviour.
+- **Non-goals:** table queries (T0138a/b).
+- **Verification:** `docs/verification/T0137.md`.
+
+### T0138a — Port the learning-side table queries
+
+- **Status:** PLANNED · **Branch:** `codex/t0138a-learning-queries` · **Depends on:** T0137.
+- **Allowed areas:** paper workspaces, folders, threads, attempts (including `api/attempts` routes), content flags, generation cache, grade challenges, paper and attempt deletion, AI usage; their tests and fakes.
+- **Requirements:** each `.from("…")` query becomes parameterized SQL through `db.ts`; every ownership filter (`user_id = …`) is kept; tests fake `db.ts` instead of the Supabase client.
+- **Verification:** `docs/verification/T0138a.md`.
+
+### T0138b — Port the research-side table queries; remove supabase-js
+
+- **Status:** PLANNED · **Branch:** `codex/t0138b-research-queries` · **Depends on:** T0138a.
+- **Allowed areas:** `src/lib/research/`, `src/lib/ingestion/`, `src/lib/retrieval/`, `src/lib/document/`; their tests and `tests/research-fake-db.mts`; `package.json` (remove `@supabase/supabase-js`, `@supabase/ssr` once unused); delete `supabase/migrations/`.
+- **Requirements:** as T0138a; after it, `rg "@supabase|createSupabase" src tests` finds nothing except the auth code T0140 removes (which may keep `@supabase/ssr` until then).
+- **Verification:** `docs/verification/T0138b.md` — the full app works end to end against local Postgres.
+
+### T0139 — Paper files on local disk
+
+- **Status:** PLANNED · **Branch:** `codex/t0139-local-files` · **Depends on:** T0138b.
+- **Allowed areas:** a new `src/lib/file-store.ts`; the PDF upload, download and deletion paths (`paper-upload.tsx`, `paper-workspaces-store.ts`, `api/papers/[paperId]/pdf/*`, `paper-deletion.ts`, `research/pdf-delivery.ts`, `ingestion/sources.ts`, `ingestion/build-pdf.ts`); `.env.example` (`DATA_DIR`); `.gitignore` (`data/`); their tests.
+- **Requirements:** `put`, `get`, `exists`, `remove` under `DATA_DIR` (default `./data`), rejecting any key that resolves outside it; upload is a size-limited multipart POST to the existing upload route; viewing streams the file from the server; ingestion reads and writes sources through the same module.
+- **Verification:** `docs/verification/T0139.md`.
+
+### T0140 — Single local user instead of sign-in
+
+- **Status:** PLANNED · **Branch:** `codex/t0140-local-user` · **Depends on:** T0139.
+- **Allowed areas:** `src/proxy.ts`, `src/lib/required-auth.ts`, `src/app/login/`, `src/app/auth/`, `src/components/auth-form.tsx`, `auth-nav.tsx`, `reset-password-form.tsx`, `profile-panel.tsx`, `src/app/dashboard/profile/`, the beta allowlist and feedback-link code, `package.json` (`dev`/`start` host, `@supabase/ssr`), their tests.
+- **Requirements:**
+  - Every route acts as the seeded local user; no sign-in, sign-up, password reset or sign-out remains.
+  - The cross-site write check in `proxy.ts` stays and is tested: a state-changing request whose `Origin` or `Sec-Fetch-Site` is cross-site is refused.
+  - `npm run dev` and `npm start` listen on `127.0.0.1` only.
+  - The profile page becomes "Data & settings": AI usage and deleting all local data.
+  - `BETA_ALLOWED_EMAILS` is removed; the feedback link points to the repository's GitHub Issues.
+- **Verification:** `docs/verification/T0140.md`.
+
+### T0141 — Ingestion and sweeps in-process
+
+- **Status:** PLANNED · **Branch:** `codex/t0141-in-process-jobs` · **Depends on:** T0140.
+- **Allowed areas:** `src/app/api/internal/ingestion/`, the callers of the ingestion kick, a new `src/instrumentation.ts`, `vercel.json` (delete), `.env.example`, route `maxDuration` settings, their tests.
+- **Requirements:** a new ingestion job starts in-process with `after()` instead of a signed HTTP self-call; on server start and every 10 minutes the server runs the ingestion sweep and the attempt-retention cleanup formerly done by pg_cron; `INGESTION_HMAC_SECRET`, `CRON_SECRET`, `VERCEL_ENV` and Vercel plan limits are removed; a restart resumes stuck jobs.
+- **Verification:** `docs/verification/T0141.md`.
+
+### T0142 — The Gemini key is the only required setting
+
+- **Status:** PLANNED · **Branch:** `codex/t0142-byo-key` · **Depends on:** T0141.
+- **Allowed areas:** `src/lib/ai-usage.ts` and the limit parsing, the research workspace flag, a first-run setup card on the dashboard, `api/internal/database-check` and `gemini-check` (delete), a new `scripts/doctor.mts`, `.env.example`, their tests.
+- **Requirements:** unset AI limits default to 60/day and 5/min per account and 450/day and 10/min per project (env vars still override; `AI_USAGE_PAUSED` stays); the research workspace is on unless disabled; with no `GEMINI_API_KEY` the dashboard explains how to get one instead of failing on the first AI call; `npm run doctor` checks Node, `DATABASE_URL`, pgvector, pending migrations, a writable `DATA_DIR` and, with `--ai`, one small Gemini call.
+- **Verification:** `docs/verification/T0142.md`.
+
+### T0143 — Remove the hosted product surface
+
+- **Status:** PLANNED · **Branch:** `codex/t0143-local-surface` · **Depends on:** T0142.
+- **Allowed areas:** `robots.ts`, `sitemap.ts`, `opengraph-image.tsx`, `public/llms.txt`, the public guide pages, `data-handling`, the landing page, hugrpt.com references in `src/` and `public/`, Cloudflare leftovers, their tests.
+- **Requirements:** no page or metadata names hugrpt.com or a personal email; `/` opens the dashboard; the data note says data stays on this machine and paper text is sent to Google Gemini; the HUGRPT name stays.
+- **Verification:** `docs/verification/T0143.md`.
+
+### T0144 — First-run setup and a README for cloners
+
+- **Status:** PLANNED · **Branch:** `codex/t0144-setup-readme` · **Depends on:** T0143.
+- **Allowed areas:** a new `scripts/setup.mts`, `package.json` (scripts, `engines`), `README.md`, `docker-compose.yml` (optional app profile), `.env.example`.
+- **Requirements:** `npm run setup` copies `.env.example` to `.env.local` if missing, starts the database container, waits until healthy, migrates and runs `doctor`; the README covers what the app is, prerequisites, a four-step quickstart, using an existing Postgres, troubleshooting and Windows/WSL; `engines.npm` accepts the npm that ships with Node 24.
+- **Verification:** `docs/verification/T0144.md` — a fresh clone in an empty folder, following only the README.
+
+### T0145 — License, community files, repository hygiene
+
+- **Status:** PLANNED · **Branch:** `codex/t0145-oss-hygiene` · **Depends on:** T0144.
+- **Allowed areas:** `LICENSE`, `CONTRIBUTING.md`, `SECURITY.md`, `.github/` (issue and PR templates, `ci.yml`), `AGENTS.md`, `.gitignore`, moving internal planning and production documents into `docs/history/`.
+- **Requirements:** MIT license; contributor guide around `npm run check`; a security note that the app has no authentication and must stay on localhost; CI adds a pgvector service job that migrates and runs a database smoke test; `.gitignore` covers `data/`, `.agents/`, `output/`, `backups/`, `.mcp.json`, `graphify-out/`, `.env.local.save`; a full-history secret scan and a tree search for the hosted project reference, personal emails and production URLs are recorded.
+- **Non-goals (owner actions):** rotating hosted keys, making the repository public, deleting the Vercel and Supabase projects, the domain.
+- **Verification:** `docs/verification/T0145.md`.
+
 ## Future work — Not MVP
 
 Do not implement without new tickets: paper recommendations, Semantic Scholar search, OpenAlex integration, vector similarity search and paper-scoped RAG outside Milestone 16 tickets, cross-paper RAG (allowed only through Milestone 16 Phase 6 tickets, which are written after Phase 3 completes), user mastery graphs, adaptive curricula, spaced repetition (T0036's single delayed re-check is the only authorized exception), social features, collaborative annotation, mobile applications, autonomous agents, fine-tuning, or citation graph visualization.
