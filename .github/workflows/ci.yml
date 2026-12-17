@@ -1,8 +1,8 @@
-# Runs the same checks as a local release check (lint, typecheck, unit tests, production build) on every push and on
-# pull requests from forks. Pull requests from branches in this repository are covered by the push run on the same
-# commit, so the check is not run twice (the repository is private and Actions minutes are metered).
+# Runs `npm run check` (lint, typecheck, tests, production build) and a database job on every push and on pull
+# requests from forks. Pull requests from branches in this repository are covered by the push run on the same commit,
+# so the checks are not run twice.
 #
-# No secrets are used: the unit tests stub every network call, and the build does not need Supabase or Gemini keys.
+# No secrets are used: tests stub every network call, and nothing needs a Gemini key.
 name: CI
 
 on:
@@ -50,3 +50,56 @@ jobs:
 
       - name: Production build
         run: npm run build
+
+  database:
+    name: Migrate and test against PostgreSQL + pgvector
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        # The same image docker-compose.yml runs for a local install.
+        image: pgvector/pgvector:0.8.1-pg18
+        env:
+          POSTGRES_USER: hugrpt
+          POSTGRES_PASSWORD: hugrpt
+          POSTGRES_DB: hugrpt
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U hugrpt -d hugrpt"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 30
+    env:
+      DATABASE_URL: postgres://hugrpt:hugrpt@127.0.0.1:5432/hugrpt
+      TEST_DATABASE_URL: postgres://hugrpt:hugrpt@127.0.0.1:5432/hugrpt
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v5
+
+      - name: Set up Node 24
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install exactly what package-lock.json lists
+        run: npm ci
+
+      - name: Apply the migrations to an empty database
+        run: npm run db -- migrate
+
+      - name: Migrating again changes nothing
+        run: npm run db -- status
+
+      - name: Doctor passes every check except the Gemini key, which CI does not have
+        run: |
+          cp .env.example .env.local
+          npm run --silent doctor > doctor.txt || true
+          cat doctor.txt
+          test "$(grep -c '^FAIL' doctor.txt)" = "1"
+          grep -q '^FAIL  Gemini API key' doctor.txt
+
+      - name: The db layer on a real server (postgres.js)
+        run: node --import ./tests/support/register.mts --test tests/db-postgres.test.mts

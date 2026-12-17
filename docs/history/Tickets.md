@@ -1595,7 +1595,7 @@ These tickets replace the hosted product's assumptions (Vercel, Supabase Auth/St
 | T0142 | The Gemini key is the only required setting | VERIFY |
 | T0143 | Remove the hosted product surface | VERIFY |
 | T0144 | First-run setup and a README for cloners | VERIFY |
-| T0145 | License, community files, repository hygiene | PLANNED |
+| T0145 | License, community files, repository hygiene | VERIFY |
 
 ### T0135 — Land the unmerged T0121–T0132 branches
 
@@ -1690,7 +1690,7 @@ These tickets replace the hosted product's assumptions (Vercel, Supabase Auth/St
 
 ### T0145 — License, community files, repository hygiene
 
-- **Status:** PLANNED · **Branch:** `codex/t0145-oss-hygiene` · **Depends on:** T0144.
+- **Status:** VERIFY · **Branch:** `codex/t0145-oss-hygiene` (stacked on T0144) · **Depends on:** T0144.
 - **Allowed areas:** `LICENSE`, `CONTRIBUTING.md`, `SECURITY.md`, `.github/` (issue and PR templates, `ci.yml`), `AGENTS.md`, `.gitignore`, moving internal planning and production documents into `docs/history/`.
 - **Requirements:** MIT license; contributor guide around `npm run check`; a security note that the app has no authentication and must stay on localhost; CI adds a pgvector service job that migrates and runs a database smoke test; `.gitignore` covers `data/`, `.agents/`, `output/`, `backups/`, `.mcp.json`, `graphify-out/`, `.env.local.save`; a full-history secret scan and a tree search for the hosted project reference, personal emails and production URLs are recorded.
 - **Non-goals (owner actions):** rotating hosted keys, making the repository public, deleting the Vercel and Supabase projects, the domain.

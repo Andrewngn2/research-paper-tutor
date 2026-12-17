@@ -8,11 +8,7 @@ next-env.d.ts
 !.env.example
 .DS_Store
 npm-debug.log*
-.vercel/
 /dist/
-
-# Supabase CLI local state
-supabase/.temp/
 
 # Local database backups (contain user data; never commit)
 backups/
@@ -23,5 +19,16 @@ backups/
 # Brainstorming mockups (local)
 .superpowers/
 
-# T0139 local install data (uploaded PDFs, paper sources)
+# Local install data: saved PDFs, paper sources and the signing key (DATA_DIR default)
 /data/
+
+# Local tooling and scratch output (never part of the app)
+.agents/
+.claude/worktrees/
+.claude/settings.local.json
+.claude/skills/
+.mcp.json
+skills-lock.json
+output/
+graphify-out/
+*.save

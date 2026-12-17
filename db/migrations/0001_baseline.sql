@@ -13,7 +13,7 @@ create table public.app_users (
   id uuid primary key,
   created_at timestamptz not null default now()
 );
-comment on table public.app_users is 'T0136 local accounts; replaces Supabase auth.users. A local install has one row.';
+comment on table public.app_users is 'T0136 local accounts; every user_id references this table. A local install has one row.';
 insert into public.app_users (id) values ('00000000-0000-4000-8000-000000000001');
 
 -- ==== 202610050001_supabase_foundation.sql ====
@@ -28,8 +28,7 @@ AS $$
   SELECT true;
 $$;
 
--- The function is reachable through PostgREST's public schema, but executable
--- only with the server-side service role credential used by the dev check.
+-- Hosted builds limited this to the server role; a local install grants nothing beyond the database owner.
 REVOKE ALL ON FUNCTION public.verify_database_access() FROM PUBLIC;
 
 -- ==== 202610050002_question_attempts.sql ====
@@ -67,7 +66,7 @@ CREATE INDEX question_attempts_user_created_idx
 -- ==== 202610210001_ai_usage_limits.sql ====
 
 -- One short transaction reserves each outbound Gemini call, including retries.
--- Only the server-side service role may inspect counters or execute this RPC.
+-- Only server code inspects counters or executes this function.
 CREATE TABLE public.ai_usage_windows (
   owner_id uuid NOT NULL,
   window_kind text NOT NULL CHECK (window_kind IN ('account_minute', 'account_day', 'project_minute', 'project_day')),
@@ -164,7 +163,7 @@ create table public.paper_workspaces (
 );
 
 -- The composite primary key covers owner filtering, lookup, and cursor pagination.
-comment on table public.paper_workspaces is 'T0024 private saved paper text, deterministic sections, reading progress and opt-in PDF reference; server-role access only.';
+comment on table public.paper_workspaces is 'T0024 private saved paper text, deterministic sections, reading progress and opt-in PDF reference; server-only access.';
 
 -- ==== 20261028194754_saved_generation_versions.sql ====
 
@@ -373,14 +372,14 @@ create table public.paper_folder_items (
 
 create index paper_folder_items_folder_idx on public.paper_folder_items (user_id, folder_id);
 
-comment on table public.paper_folders is 'Private nested folders for organizing saved papers; server-role access only.';
-comment on table public.paper_folder_items is 'Which folder (if any) each saved paper is filed in; server-role access only.';
+comment on table public.paper_folders is 'Private nested folders for organizing saved papers; server-only access.';
+comment on table public.paper_folder_items is 'Which folder (if any) each saved paper is filed in; server-only access.';
 
 -- ==== 20261106120000_content_flags.sql ====
 
 -- T0031: learners flag AI-generated items they find wrong or confusing. A flag points at its item by a stable reference
 -- and never copies paper text or answers. As with paper_workspaces, browser roles have no direct table access:
--- authenticated server routes verify identity and filter by user_id. The owner reviews rows in the Supabase dashboard.
+-- server routes act as the local user and filter by user_id. Rows can be reviewed with any PostgreSQL client.
 
 create table public.content_flags (
   user_id uuid not null references public.app_users(id) on delete cascade,
@@ -409,20 +408,20 @@ create table public.content_flags (
 
 create index content_flags_section_idx on public.content_flags (user_id, paper_id, section_id);
 
-comment on table public.content_flags is 'T0031 learner flags on wrong or confusing AI content (reference, reason, optional note; no paper text or answers); server-role access only.';
+comment on table public.content_flags is 'T0031 learner flags on wrong or confusing AI content (reference, reason, optional note; no paper text or answers); server-only access.';
 
 -- ==== 20261117120000_research_paper_tables.sql ====
 
 -- T0042 (Milestone 16, plan §9.1, §9.3–9.6): shared arXiv paper identity, each user's private library, and the
--- private bucket for downloaded sources.
+-- files of downloaded sources (in the data folder).
 --
 -- papers, paper_versions and source_files are shared and public-derived: they are keyed by arXiv ID, version and
 -- file hash and hold no user identifiers, so two users who import the same version share these rows. library_items
 -- is private: it records which account has which version and is the only authorization source for research reads
--- (§8.6). As with every other table, browser roles have no direct access; server routes use the service role,
--- verify the account and filter by user_id. Shared rows are not deleted when a user is deleted (§9.4).
+-- (§8.6). As with every other table, the browser never queries them directly; server routes
+-- act for the account and filter by user_id. Shared rows are not deleted when a user is deleted (§9.4).
 --
--- The get-or-create functions assume READ COMMITTED (the Supabase Data API default): INSERT ... ON CONFLICT DO
+-- The get-or-create functions assume READ COMMITTED (PostgreSQL's default): INSERT ... ON CONFLICT DO
 -- NOTHING waits for a concurrent inserter, and the next statement's fresh snapshot then sees its committed row.
 
 create table public.papers (
@@ -463,7 +462,7 @@ create table public.source_files (
   kind text not null check (kind in ('pdf', 'html', 'eprint')),
   sha256 text not null check (sha256 ~ '^[a-f0-9]{64}$'),
   byte_size integer not null check (byte_size between 1 and 52428800),
-  -- Content-addressed object name in bucket paper-sources: sha256/<first two hex>/<sha256>.<ext>.
+  -- Content-addressed file name under DATA_DIR/files/paper-sources: sha256/<first two hex>/<sha256>.<ext>.
   storage_path text not null check (
     char_length(storage_path) <= 100
     and storage_path ~ '^sha256/[a-f0-9]{2}/[a-f0-9]{64}\.[a-z0-9]+(\.[a-z0-9]+)?$'
@@ -492,10 +491,10 @@ create table public.library_items (
 -- Serves list_library's newest-first keyset pages.
 create index library_items_added_idx on public.library_items (user_id, added_at desc, paper_version_id desc);
 
-comment on table public.papers is 'T0042 shared arXiv paper identity (no user data); server-role access only.';
-comment on table public.paper_versions is 'T0042 shared, immutable metadata per arXiv version (no user data); server-role access only.';
-comment on table public.source_files is 'T0042 shared downloaded sources per version, content-addressed in bucket paper-sources; server-role access only.';
-comment on table public.library_items is 'T0042 private: which account has which paper version; the authorization source for research reads; server-role access only.';
+comment on table public.papers is 'T0042 shared arXiv paper identity (no user data); server-only access.';
+comment on table public.paper_versions is 'T0042 shared, immutable metadata per arXiv version (no user data); server-only access.';
+comment on table public.source_files is 'T0042 shared downloaded sources per version, content-addressed under DATA_DIR/files/paper-sources; server-only access.';
+comment on table public.library_items is 'T0042 private: which account has which paper version; the authorization source for research reads; server-only access.';
 
 -- Returns the paper's ID, creating the row on first use. Concurrent callers converge on one row.
 create function public.get_or_create_paper(p_arxiv_id text) returns uuid
@@ -603,8 +602,8 @@ $$;
 --
 -- ingestion_jobs is shared and holds no user identifiers: one active job per pipeline key does the work for every
 -- account that asked for it. ingestion_job_requests is private: it records which accounts are waiting on a job, and
--- is the only way a user-facing route may find a job (§9.5). As with every other table, browser roles have no direct
--- access; server code uses the service role.
+-- is the only way a user-facing route may find a job (§9.5). As with every other table, only server code reads
+-- them.
 --
 -- A job runs one step at a time under a lease. claim_ingestion_step sets a fresh random lease token (the fencing
 -- token); complete_ingestion_step and fail_ingestion_step change the job only when that token still matches, so a
@@ -615,7 +614,7 @@ $$;
 -- Status: queued = waiting for a worker (new, between steps, or backing off); running = a lease was taken (and has
 -- not been released, so a running job whose lease expired is a stale lease); succeeded, failed and dead are final.
 --
--- The functions assume READ COMMITTED (the Supabase Data API default), as the T0042 functions do.
+-- The functions assume READ COMMITTED (PostgreSQL's default), as the T0042 functions do.
 
 create table public.ingestion_jobs (
   id uuid primary key default gen_random_uuid(),
@@ -659,11 +658,11 @@ create table public.ingestion_job_requests (
   created_at timestamptz not null default now(),
   constraint ingestion_job_requests_pkey primary key (job_id, user_id)
 );
--- Serves per-account lookups and the cascade from auth.users.
+-- Serves per-account lookups and the cascade from app_users.
 create index ingestion_job_requests_user_idx on public.ingestion_job_requests (user_id, created_at desc);
 
-comment on table public.ingestion_jobs is 'T0043 shared ingestion jobs with leased, fenced steps (no user data); server-role access only.';
-comment on table public.ingestion_job_requests is 'T0043 private: which accounts are waiting on a shared ingestion job; server-role access only.';
+comment on table public.ingestion_jobs is 'T0043 shared ingestion jobs with leased, fenced steps (no user data); server-only access.';
+comment on table public.ingestion_job_requests is 'T0043 private: which accounts are waiting on a shared ingestion job; server-only access.';
 
 -- Returns the active job for the pipeline key, creating it on first use, and attaches the account to it privately.
 -- Concurrent callers converge on one active job (created = true for exactly one of them). Attaching again is a no-op.
@@ -822,7 +821,7 @@ $$;
 -- elements (paragraphs, headings, equations, captions, references, ...) with exact PDF spans, plus element relations.
 --
 -- These tables are shared and public-derived like papers and source_files (T0042): they hold no user identifiers.
--- As with every other table, browser roles have no direct access; server code uses the service role. A build is
+-- As with every other table, only server code reads them. A build is
 -- written in one transaction by insert_document_build(), so a reader never sees a partial build.
 --
 -- Offsets: pdf_spans start/end and line box offsets are UTF-16 code-unit offsets into document_pages.text (JavaScript
@@ -919,10 +918,10 @@ create index element_relations_to_idx on public.element_relations (build_id, to_
 alter table public.paper_versions add constraint paper_versions_active_build_fkey
   foreign key (active_build_id, id) references public.document_builds(id, paper_version_id);
 
-comment on table public.document_builds is 'T0046 shared, immutable document builds per paper version (no user data); server-role access only.';
-comment on table public.document_pages is 'T0046 shared page text streams and line boxes of a build (no user data); server-role access only.';
-comment on table public.document_elements is 'T0046 shared elements of a build with exact PDF spans (no user data); server-role access only.';
-comment on table public.element_relations is 'T0046 shared relations between elements of one build (no user data); server-role access only.';
+comment on table public.document_builds is 'T0046 shared, immutable document builds per paper version (no user data); server-only access.';
+comment on table public.document_pages is 'T0046 shared page text streams and line boxes of a build (no user data); server-only access.';
+comment on table public.document_elements is 'T0046 shared elements of a build with exact PDF spans (no user data); server-only access.';
+comment on table public.element_relations is 'T0046 shared relations between elements of one build (no user data); server-only access.';
 
 -- Stores a whole build in one transaction and returns it (created = true), or returns the stored build for the same
 -- (version, builder version, PDF source) when one is ready or retired (created = false): builds are immutable. A
@@ -1018,8 +1017,8 @@ $$;
 -- every chunk (which slice of which element each part of its text is). Embeddings are not here (T0048): a later
 -- embedding space reuses the same chunk set.
 --
--- These tables are shared and public-derived like the document tables (T0046): they hold no user identifiers. Browser
--- roles have no direct access; server code uses the service role. A set is written in one transaction by
+-- These tables are shared and public-derived like the document tables (T0046): they hold no user identifiers. Only
+-- server code reads them. A set is written in one transaction by
 -- insert_chunk_set(), and it can become 'ready' only when its provenance is complete (chunk_set_provenance_problems()
 -- finds nothing, enforced by a trigger for any writer). Once a set is ready or retired, its chunks and provenance can
 -- no longer be inserted, changed or deleted on their own.
@@ -1126,9 +1125,9 @@ create table public.chunk_elements (
 );
 create index chunk_elements_element_idx on public.chunk_elements (build_id, element_id);
 
-comment on table public.chunk_sets is 'T0047 shared, immutable chunk sets per document build and chunker version (no user data); server-role access only.';
-comment on table public.chunks is 'T0047 shared child and parent chunks with full-text vectors (no user data); server-role access only.';
-comment on table public.chunk_elements is 'T0047 shared chunk provenance: element slices in UTF-16 offsets (no user data); server-role access only.';
+comment on table public.chunk_sets is 'T0047 shared, immutable chunk sets per document build and chunker version (no user data); server-only access.';
+comment on table public.chunks is 'T0047 shared child and parent chunks with full-text vectors (no user data); server-only access.';
+comment on table public.chunk_elements is 'T0047 shared chunk provenance: element slices in UTF-16 offsets (no user data); server-only access.';
 
 -- Everything that keeps a chunk set from being complete, one row per problem; no rows means its provenance is
 -- complete: the set has child chunks; every chunk has provenance rows from the set's build; each chunk's pieces
@@ -1365,8 +1364,8 @@ $$;
 -- Also: the embedding usage budget (its own windows and limits, separate from generation calls), and a non-counting
 -- `defer` outcome for ingestion steps that wait on a quota (F039).
 --
--- These tables are shared and public-derived like the chunk tables (T0047): they hold no user identifiers. Browser
--- roles have no direct access; server code uses the service role.
+-- These tables are shared and public-derived like the chunk tables (T0047): they hold no user identifiers. Only
+-- server code reads them.
 --
 -- Completeness is enforced in SQL for every writer: an index version can become 'validating' or 'ready' only when
 -- index_version_problems() finds nothing (every embeddable child chunk has an embedding of the space's dimensions, the
@@ -1376,7 +1375,7 @@ $$;
 --
 -- Search is exact and scoped (§6.4), so there is no ANN index.
 --
--- The functions assume READ COMMITTED (the Supabase Data API default), as the earlier research functions do.
+-- The functions assume READ COMMITTED (PostgreSQL's default), as the earlier research functions do.
 
 create extension if not exists vector with schema extensions;
 
@@ -1441,9 +1440,9 @@ alter table public.paper_versions
     references public.index_versions(id, build_id, paper_version_id),
   add constraint paper_versions_active_pair check (active_index_version_id is null or active_build_id is not null);
 
-comment on table public.embedding_spaces is 'T0048 shared embedding spaces (model, dimensions, prefixes); server-role access only.';
-comment on table public.index_versions is 'T0048 shared index versions: one chunk set embedded in one space (no user data); server-role access only.';
-comment on table public.chunk_embeddings is 'T0048 shared chunk embeddings per space (no user data); server-role access only.';
+comment on table public.embedding_spaces is 'T0048 shared embedding spaces (model, dimensions, prefixes); server-only access.';
+comment on table public.index_versions is 'T0048 shared index versions: one chunk set embedded in one space (no user data); server-only access.';
+comment on table public.chunk_embeddings is 'T0048 shared chunk embeddings per space (no user data); server-only access.';
 
 -- Everything that keeps an index version from being complete, one row per problem; no rows means it may be published:
 -- the version exists; its chunk set is ready, with complete provenance and a correct chunk_count; its space is active;
@@ -1924,8 +1923,7 @@ $$;
 -- anything else in the list is silently left out, and src/lib/retrieval/search.ts refuses a scope that
 -- describe_search_scope() does not return in full.
 --
--- All functions are read-only (stable), security invoker with an empty search_path, and executable by service_role
--- only. With search_path = '' the pgvector operator is written schema-qualified: operator(extensions.<=>).
+-- All functions are read-only (stable) and security invoker with an empty search_path. With search_path = '' the pgvector operator is written schema-qualified: operator(extensions.<=>).
 --
 -- Reference chunks (kind 'reference') are never embedded (T0048 decision 1), so dense search cannot return them; the
 -- full-text and label functions return them only when p_include_references is true, which the router sets only when
@@ -2173,7 +2171,7 @@ comment on function public.load_search_chunks(uuid[], uuid[]) is 'T0049 §6.4: c
 -- T0051 (Milestone 16, plan §8.7, §9.3–9.5, §10–10.2, §11.2): private research conversations, their messages and the
 -- validated citations of each answer.
 --
--- Everything here is private per account. conversations.user_id cascades from auth.users; conversation_papers,
+-- Everything here is private per account. conversations.user_id cascades from app_users; conversation_papers,
 -- messages and message_citations cascade from their conversation or message. A conversation's papers are proved to be
 -- in the owner's library by a composite foreign key to library_items (user_id, paper_version_id), so removing a paper
 -- from the library also removes it from that account's conversations (§9.4). Messages carry user_id and a composite
@@ -2190,9 +2188,8 @@ comment on function public.load_search_chunks(uuid[], uuid[]) is 'T0049 §6.4: c
 -- Citations (§8.5, §9.5): each row keeps the element reference (build_id, element_ids) and the parser-independent
 -- pdf_anchor of a verified citation. build_id has no cascade, so a build that an answer cites cannot be deleted (F062).
 --
--- As with every other table, browser roles have no direct access: RLS is on with no policies, privileges are revoked
--- from the API roles, and server code uses the service role after requireApiUser(). Functions are security invoker
--- with an empty search_path. They assume READ COMMITTED (the Supabase Data API default).
+-- Only server code reads these tables, after requireApiUser(); the browser never connects to the database. Functions are security invoker
+-- with an empty search_path. They assume READ COMMITTED (PostgreSQL's default).
 
 create table public.conversations (
   id uuid primary key default gen_random_uuid(),
@@ -2303,10 +2300,10 @@ create table public.message_citations (
 -- For the retention task (F062): which builds are still cited.
 create index message_citations_build_idx on public.message_citations (build_id) where build_id is not null;
 
-comment on table public.conversations is 'T0051 private research conversations; cascade from auth.users; server-role access only.';
-comment on table public.conversation_papers is 'T0051 private: the paper versions a conversation asks about, each in the owner''s library; server-role access only.';
-comment on table public.messages is 'T0051 private questions and validated answers, idempotent per (user_id, request_id); server-role access only.';
-comment on table public.message_citations is 'T0051 private validated citations of an answer, with element refs and pdf_anchor; server-role access only.';
+comment on table public.conversations is 'T0051 private research conversations; cascade from app_users; server-only access.';
+comment on table public.conversation_papers is 'T0051 private: the paper versions a conversation asks about, each in the owner''s library; server-only access.';
+comment on table public.messages is 'T0051 private questions and validated answers, idempotent per (user_id, request_id); server-only access.';
+comment on table public.message_citations is 'T0051 private validated citations of an answer, with element refs and pdf_anchor; server-only access.';
 
 -- ---------------------------------------------------------------------------------------------------------------
 -- Conversations
@@ -2648,13 +2645,13 @@ create table public.lesson_figure_images (
   primary key (versioned_id, figure_id)
 );
 
-comment on table public.lesson_figure_papers is 'T0129 figures extracted from a paper''s arXiv HTML, shared by every lesson of that paper version; server-role access only.';
-comment on table public.lesson_figure_images is 'T0129 downloaded arXiv figure images (base64), so later lessons make no arXiv request; server-role access only.';
+comment on table public.lesson_figure_papers is 'T0129 figures extracted from a paper''s arXiv HTML, shared by every lesson of that paper version; server-only access.';
+comment on table public.lesson_figure_images is 'T0129 downloaded arXiv figure images (base64), so later lessons make no arXiv request; server-only access.';
 
 -- ==== 20261202140000_growth_foreign_key_indexes.sql ====
 
--- T0132: covering indexes for the foreign keys on tables that grow with use, as the Supabase performance advisor lists
--- them (unindexed_foreign_keys). Each index starts with the constraint's columns in its order, so the parent's deletes and
+-- T0132: covering indexes for the foreign keys on tables that grow with use, as a foreign-key index audit lists
+-- them (unindexed foreign keys). Each index starts with the constraint's columns in its order, so the parent's deletes and
 -- the lookups that filter by them use an index. Today's tables are small; these keep them fast as they grow.
 
 -- ingestion_jobs_version_fkey (paper_version_id, paper_id): also serves the active-job lookup by paper version.

@@ -6,7 +6,7 @@
  * its provenance (element ranges inside the elements' `pdfSpans`). A gold span is **covered** by a set of ranges when
  * at least {@link COVERAGE_THRESHOLD} of its non-whitespace characters lie inside them. Coverage is per span, not per
  * element, so a span split across two chunks counts once both halves are retrieved, and an element boundary that a
- * rebuild moves does not change the gold (decision recorded in docs/evaluation/T0054-baseline.md).
+ * rebuild moves does not change the gold (decision recorded in docs/history/evaluation/T0054-baseline.md).
  */
 
 export type PageRange = { paper: string; page: number; start: number; end: number };

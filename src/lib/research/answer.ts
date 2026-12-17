@@ -31,7 +31,7 @@ export const RESEARCH_ANSWER_TEMPERATURE = 0.2;
 
 /**
  * The `responseJsonSchema` sent to Gemini. It is the T0040 schema unchanged: a live call on 2026-11-17 accepted it
- * (`docs/verification/T0050.md`).
+ * (`docs/history/verification/T0050.md`).
  */
 export const RESEARCH_ANSWER_RESPONSE_SCHEMA = RESEARCH_ANSWER_JSON_SCHEMA;
 

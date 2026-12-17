@@ -39,7 +39,7 @@ function running(): boolean {
 
 function installStubs(): void {
   mkdirSync(`${EXT_DIR}/extension`, { recursive: true });
-  const sources = [`${REPO_ROOT}docs/verification/T0049/stub-vector/`];
+  const sources = [`${REPO_ROOT}docs/history/verification/T0049/stub-vector/`];
   for (const source of sources) for (const file of readdirSync(source)) copyFileSync(`${source}${file}`, `${EXT_DIR}/extension/${file}`);
 }
 
