@@ -22,3 +22,6 @@ backups/
 
 # Brainstorming mockups (local)
 .superpowers/
+
+# T0139 local install data (uploaded PDFs, paper sources)
+/data/
