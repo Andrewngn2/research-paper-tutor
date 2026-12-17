@@ -39,8 +39,9 @@ test("the app's own writes and reads pass", () => {
   assert.equal(isCrossSiteWrite(request("GET", "/api/usage", { "sec-fetch-site": "cross-site" })), false, "reads are not writes");
 });
 
-test("internal and non-API routes are exempt", () => {
-  assert.equal(isCrossSiteWrite(request("POST", "/api/internal/ingestion/run", { "sec-fetch-site": "cross-site" })), false);
+test("every API route is checked; non-API routes are exempt", () => {
+  assert.equal(isCrossSiteWrite(request("POST", "/api/internal/anything", { "sec-fetch-site": "cross-site" })), true);
+  assert.equal(isCrossSiteWrite(request("POST", "/api/research/papers", { "sec-fetch-site": "cross-site" })), true);
   assert.equal(isCrossSiteWrite(request("POST", "/dashboard", { "sec-fetch-site": "cross-site" })), false);
 });
 

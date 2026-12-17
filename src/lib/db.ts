@@ -197,12 +197,26 @@ function poolDriver(sql: Sql): DbDriver {
   };
 }
 
+/**
+ * postgres.js JSON-encodes every parameter the server types as json or jsonb. This layer already sends JSON as text
+ * (`asJson`, the rpc argument object), so encoding it again would turn `{"a":1}` into the JSON string `"{\"a\":1}"`
+ * and every rpc argument would read as null. Strings pass through; anything else is encoded once. Results are
+ * selected as text, so the parser is never used on them.
+ */
+export const POSTGRES_JSON_TYPE = {
+  to: 114,
+  from: [114, 3802],
+  serialize: (value: unknown): string => (typeof value === "string" ? value : JSON.stringify(value)),
+  parse: (text: string): unknown => JSON.parse(text),
+};
+
 /** A {@link Db} over postgres.js for `url`, in UTC like the Data API answered. */
 export function createPostgresDb(url: string, options: { max?: number } = {}): { db: Db; end: () => Promise<void> } {
   const sql = postgres(url, {
     max: options.max ?? 10,
     onnotice: () => {},
     connection: { TimeZone: "UTC" },
+    types: { json: POSTGRES_JSON_TYPE },
   });
   return { db: createDb(poolDriver(sql)), end: () => sql.end({ timeout: 5 }) };
 }

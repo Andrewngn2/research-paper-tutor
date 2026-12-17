@@ -1,13 +1,11 @@
 /** T0043 (ported to PostgreSQL in T0138): the job store and step loop on the real ingestion SQL functions. */
 import assert from "node:assert/strict";
-import { createHmac } from "node:crypto";
 import test from "node:test";
 import type { Db } from "../src/lib/db.ts";
 import {
-  INGESTION_RUN_PATH, INGESTION_SIGNATURE_HEADER, IngestionStepError, MAX_LEASE_SECONDS,
+  IngestionStepError, MAX_LEASE_SECONDS,
   MIN_LEASE_SECONDS, MIN_STEP_BUDGET_MS, claimIngestionStep, completeIngestionStep, enqueueIngestionJob, failIngestionStep,
-  getIngestionJobForUser, ingestionJobFromRow, ingestionRunUrl, isConfiguredSecret, kickIngestionJob, leaseSecondsFor,
-  INGESTION_SIGNATURE_MAX_AGE_MS, listDueIngestionJobs, parseRunRequest, runSteps, signIngestionRun, verifyCronAuthorization, verifyIngestionRunSignature,
+  getIngestionJobForUser, ingestionJobFromRow, leaseSecondsFor, listDueIngestionJobs, runSteps,
   type StepHandlers,
 } from "../src/lib/ingestion/jobs.ts";
 import { INGESTION_STEP_HANDLERS } from "../src/lib/ingestion/steps.ts";
@@ -20,7 +18,6 @@ const paperId = "11111111-1111-4111-8111-111111111111";
 const jobId = "55555555-5555-4555-8555-555555555555";
 const otherJobId = "66666666-6666-4666-8666-666666666666";
 const otherToken = "88888888-8888-4888-8888-888888888888";
-const secret = "s".repeat(32);
 const pipelineKey = "2401.12345|v2|doc-v1|chunk-v1|gemini-embedding-001-768";
 
 type JobRow = Record<string, unknown> & { id: string; status: string; step: string; attempts: number; lease_token: string | null };
@@ -396,90 +393,4 @@ test("a duplicate run of the same job after success is harmless", async (t) => {
   assert.equal(again.outcome, "idle");
   assert.equal(ran.length, 3);
   assert.equal((await storedJob(s)).status, "succeeded");
-});
-
-// -- Signed hand-off and cron authorization --------------------------------------------------------------------
-
-test("run signatures: only the right secret, job and a fresh time verify, compared in constant time (T0119, F145)", () => {
-  const at = 1_765_000_000_000;
-  const signature = signIngestionRun(jobId, secret, at);
-  assert.equal(signature, `${at}.${createHmac("sha256", secret).update(`${jobId}.${at}`).digest("hex")}`);
-  assert.equal(verifyIngestionRunSignature(jobId, signature, secret, at), true);
-  assert.equal(verifyIngestionRunSignature(jobId, signature, secret, at + INGESTION_SIGNATURE_MAX_AGE_MS), true);
-  assert.equal(verifyIngestionRunSignature(otherJobId, signature, secret, at), false);
-  assert.equal(verifyIngestionRunSignature(jobId, signIngestionRun(jobId, "t".repeat(32), at), secret, at), false);
-  const [stamp, mac] = signature.split(".");
-  const flipped = `${stamp}.${mac.slice(0, -1)}${mac.endsWith("0") ? "1" : "0"}`;
-  for (const bad of [null, "", flipped, signature.toUpperCase(), `${stamp}.${mac.slice(0, 62)}`, `${signature}00`, `${stamp}.${"z".repeat(64)}`, mac, `${at + 1}.${mac}`, `x.${mac}`]) {
-    assert.equal(verifyIngestionRunSignature(jobId, bad, secret, at), false, String(bad));
-  }
-  assert.equal(verifyIngestionRunSignature("not-a-uuid", signature, secret, at), false);
-});
-
-test("a captured run signature stops working after a few minutes (T0119, F145)", () => {
-  const at = 1_765_000_000_000;
-  const signature = signIngestionRun(jobId, secret, at);
-  assert.equal(verifyIngestionRunSignature(jobId, signature, secret, at + INGESTION_SIGNATURE_MAX_AGE_MS + 1), false, "too old");
-  assert.equal(verifyIngestionRunSignature(jobId, signature, secret, at - 60_001), false, "more than a minute in the future");
-  assert.equal(verifyIngestionRunSignature(jobId, signature, secret, at - 30_000), true, "small clock skew is allowed");
-  // The old format, an HMAC of the job id alone, is no longer accepted.
-  assert.equal(verifyIngestionRunSignature(jobId, createHmac("sha256", secret).update(jobId).digest("hex"), secret, at), false);
-});
-
-test("an unset or short secret fails closed", () => {
-  for (const unset of [undefined, "", " ".repeat(40), "short-secret"]) {
-    assert.equal(isConfiguredSecret(unset), false);
-    assert.throws(() => signIngestionRun(jobId, unset));
-    assert.equal(verifyIngestionRunSignature(jobId, `${Date.now()}.${createHmac("sha256", unset ?? "").update(`${jobId}.${Date.now()}`).digest("hex")}`, unset), false);
-    assert.equal(verifyCronAuthorization(`Bearer ${unset ?? ""}`, unset), false);
-  }
-});
-
-test("cron authorization requires the exact bearer secret", () => {
-  assert.equal(verifyCronAuthorization(`Bearer ${secret}`, secret), true);
-  for (const bad of [null, "", secret, `bearer ${secret}`, `Bearer ${secret} `, `Bearer ${secret}x`, "Bearer "]) {
-    assert.equal(verifyCronAuthorization(bad, secret), false, String(bad));
-  }
-});
-
-test("the hand-off target comes only from Vercel system variables", () => {
-  assert.equal(ingestionRunUrl({ VERCEL_ENV: "production", VERCEL_PROJECT_PRODUCTION_URL: "hugrpt.com", VERCEL_URL: "app-abc.vercel.app" }), `https://hugrpt.com${INGESTION_RUN_PATH}`);
-  assert.equal(ingestionRunUrl({ VERCEL_ENV: "preview", VERCEL_PROJECT_PRODUCTION_URL: "hugrpt.com", VERCEL_URL: "app-git-x.vercel.app" }), `https://app-git-x.vercel.app${INGESTION_RUN_PATH}`);
-  assert.equal(ingestionRunUrl({ VERCEL_ENV: "preview", VERCEL_URL: "evil.example/path?x" }), null);
-  assert.equal(ingestionRunUrl({ NODE_ENV: "development", PORT: "3100" }), `http://localhost:3100${INGESTION_RUN_PATH}`);
-  assert.equal(ingestionRunUrl({ NODE_ENV: "development", PORT: "abc" }), `http://localhost:3000${INGESTION_RUN_PATH}`);
-  assert.equal(ingestionRunUrl({ NODE_ENV: "production" }), null);
-});
-
-test("a kick sends one signed POST and reports the outcome without throwing", async () => {
-  const env = { VERCEL_ENV: "preview", VERCEL_URL: "app-git-x.vercel.app", INGESTION_HMAC_SECRET: secret, VERCEL_AUTOMATION_BYPASS_SECRET: "bypass-value" };
-  const calls: { url: string; init: RequestInit | undefined }[] = [];
-  let status = 202;
-  const fakeFetch: typeof fetch = async (input, init) => {
-    calls.push({ url: String(input), init });
-    return new Response("{}", { status });
-  };
-  assert.equal(await kickIngestionJob(jobId, { env, fetch: fakeFetch }), "kicked");
-  const headers = new Headers(calls[0].init?.headers);
-  assert.equal(calls[0].url, `https://app-git-x.vercel.app${INGESTION_RUN_PATH}`);
-  assert.equal(calls[0].init?.method, "POST");
-  assert.equal(calls[0].init?.redirect, "error");
-  assert.equal(calls[0].init?.body, JSON.stringify({ jobId }));
-  // The kick signs with its own clock reading, so check that the header verifies rather than matching a second signature.
-  assert.equal(verifyIngestionRunSignature(jobId, headers.get(INGESTION_SIGNATURE_HEADER), secret), true);
-  assert.equal(headers.get("x-vercel-protection-bypass"), "bypass-value");
-
-  status = 401;
-  assert.equal(await kickIngestionJob(jobId, { env, fetch: fakeFetch }), "rejected");
-  assert.equal(await kickIngestionJob(jobId, { env, fetch: async () => { throw new TypeError("network"); } }), "unreachable");
-  assert.equal(await kickIngestionJob(jobId, { env: { ...env, INGESTION_HMAC_SECRET: "" }, fetch: fakeFetch }), "not_configured");
-  assert.equal(await kickIngestionJob(jobId, { env: { INGESTION_HMAC_SECRET: secret }, fetch: fakeFetch }), "not_configured");
-  assert.equal(calls.length, 2);
-});
-
-test("the run body must be exactly { jobId: <uuid> } and small", () => {
-  assert.equal(parseRunRequest(JSON.stringify({ jobId })), jobId);
-  for (const bad of ["", "not json", "null", JSON.stringify({ jobId: "x" }), JSON.stringify({ jobId, extra: 1 }), JSON.stringify({ jobId, pad: "x".repeat(300) })]) {
-    assert.equal(parseRunRequest(bad), null, bad.slice(0, 40));
-  }
 });

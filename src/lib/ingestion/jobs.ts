@@ -1,6 +1,7 @@
 /**
  * The ingestion job runner (T0043; plan §5.4, §9.2, §9.5, ADR-09): shared jobs with leased, fenced steps, a
- * time-budgeted step loop, and the signed hand-off that continues a job in a fresh serverless invocation.
+ * time-budgeted step loop. `local-runner.ts` drives jobs in this server process (T0141; a signed HTTP hand-off
+ * between serverless invocations before).
  *
  * Server-only: the store functions take the database from `getDb()` as a parameter (as `papers-store.ts` does)
  * so tests can pass a test database. The race-safe and fencing logic lives in the SQL functions of
@@ -11,7 +12,7 @@
  * handler must be idempotent: it checks for its own output by unique key, so a duplicate run after a lost lease is
  * harmless (§5.4).
  */
-import { createHash, createHmac, randomUUID, timingSafeEqual } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import type { Db } from "../db.ts";
 import { z } from "zod";
 import {
@@ -19,19 +20,15 @@ import {
   type IngestionJobStatus, type IngestionStep,
 } from "../research/contracts.ts";
 
-/** A step is claimed only while the invocation has more than this much time left; otherwise the job is handed off. */
+/** A step is claimed only while the round has more than this much time left; otherwise the round ends in `handoff`. */
 export const MIN_STEP_BUDGET_MS = 60_000;
-/** The lease outlives the invocation's remaining budget by this much (§9.2: step budget + 30 s). */
+/** The lease outlives the round's remaining budget by this much (§9.2: step budget + 30 s). */
 export const LEASE_GRACE_SECONDS = 30;
 /** Matches the bounds `claim_ingestion_step` accepts. */
 export const MIN_LEASE_SECONDS = 30;
 export const MAX_LEASE_SECONDS = 900;
 /** Matches the sweep function's cap. */
 export const MAX_SWEEP_JOBS = 100;
-/** Shorter secrets are treated as unset, so a placeholder value cannot authorize a run. */
-export const MIN_SECRET_LENGTH = 32;
-export const INGESTION_RUN_PATH = "/api/internal/ingestion/run";
-export const INGESTION_SIGNATURE_HEADER = "x-ingestion-signature";
 
 export const IngestionProgressSchema = IngestionStatusSchema.shape.progress;
 export type IngestionProgress = z.infer<typeof IngestionProgressSchema>;
@@ -269,8 +266,7 @@ function failureFor(error: unknown): StepFailure {
 /**
  * Claims and runs the job's steps one at a time while more than {@link MIN_STEP_BUDGET_MS} of budget remains. Each
  * step runs under its own lease and fencing token, and its result is kept only if that token still holds the lease.
- * Returns `handoff` when the budget runs low with work left; the caller then continues the job with
- * {@link kickIngestionJob}.
+ * Returns `handoff` when the budget runs low with work left; the caller then starts another round (`local-runner.ts`).
  */
 export async function runSteps(db: Db, jobId: string, handlers: StepHandlers, budget: RunBudget): Promise<RunResult> {
   const now = budget.now ?? Date.now;
@@ -306,122 +302,4 @@ export async function runSteps(db: Db, jobId: string, handlers: StepHandlers, bu
     if (completed.status === "succeeded") return { outcome: "succeeded", stepsCompleted, job: completed };
   }
   return { outcome: "handoff", stepsCompleted, job: last };
-}
-
-// ---------------------------------------------------------------------------------------------------------------
-// Signed hand-off and cron authorization
-// ---------------------------------------------------------------------------------------------------------------
-
-type Env = Readonly<Record<string, string | undefined>>;
-
-function configuredSecret(secret: string | undefined): string | null {
-  return secret !== undefined && secret.trim().length >= MIN_SECRET_LENGTH ? secret : null;
-}
-
-/** Whether a server secret is set and long enough to be used. Routes fail closed when it is not. */
-export function isConfiguredSecret(secret: string | undefined): boolean {
-  return configuredSecret(secret) !== null;
-}
-
-/** How long a run signature stays valid (T0119, F145). A kick is sent and checked within seconds. */
-export const INGESTION_SIGNATURE_MAX_AGE_MS = 5 * 60_000;
-/** How far ahead of the receiver's clock a signature may be, for clock skew between instances. */
-const INGESTION_SIGNATURE_MAX_SKEW_MS = 60_000;
-
-/**
- * `<unix ms>.<hex HMAC-SHA256 of "jobId.unix ms">` (§5.4, T0119). Signing the time means a captured header stops
- * working after {@link INGESTION_SIGNATURE_MAX_AGE_MS}. Throws when the secret is unset or too short.
- */
-export function signIngestionRun(jobId: string, secret: string | undefined, now = Date.now()): string {
-  const key = configuredSecret(secret);
-  if (!key) throw new Error("INGESTION_HMAC_SECRET is not configured.");
-  const at = Math.trunc(now);
-  return `${at}.${createHmac("sha256", key).update(`${UuidSchema.parse(jobId)}.${at}`).digest("hex")}`;
-}
-
-/**
- * Constant-time check of a run signature. False for a missing, malformed, expired or future-dated signature, or an
- * unset secret.
- */
-export function verifyIngestionRunSignature(jobId: string, signature: string | null, secret: string | undefined, now = Date.now()): boolean {
-  const key = configuredSecret(secret);
-  const parts = signature === null ? null : /^(\d{1,15})\.([a-f0-9]{64})$/.exec(signature);
-  if (!key || !parts || !UuidSchema.safeParse(jobId).success) return false;
-  const at = Number(parts[1]);
-  if (now - at > INGESTION_SIGNATURE_MAX_AGE_MS || at - now > INGESTION_SIGNATURE_MAX_SKEW_MS) return false;
-  const expected = createHmac("sha256", key).update(`${jobId}.${at}`).digest();
-  return timingSafeEqual(Buffer.from(parts[2], "hex"), expected);
-}
-
-/**
- * Vercel Cron sends `Authorization: Bearer <CRON_SECRET>`. Compared as SHA-256 digests so the comparison is
- * constant-time whatever the header's length. False when the secret is unset or too short.
- */
-export function verifyCronAuthorization(authorization: string | null, secret: string | undefined): boolean {
-  const key = configuredSecret(secret);
-  if (!key || authorization === null) return false;
-  const digest = (value: string) => createHash("sha256").update(value, "utf8").digest();
-  return timingSafeEqual(digest(authorization), digest(`Bearer ${key}`));
-}
-
-const HOST_PATTERN = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
-
-/**
- * Where a hand-off is sent: this deployment's own run route, taken only from Vercel system variables (never from a
- * request's Host header). Production uses the production domain, which Standard Protection leaves public; a preview
- * uses its own deployment URL, so a preview never kicks production. Local development uses localhost. Null when
- * none is available, in which case the job continues on the next poll or cron sweep.
- */
-export function ingestionRunUrl(env: Env): string | null {
-  const host = env["VERCEL_ENV"] === "production" ? env["VERCEL_PROJECT_PRODUCTION_URL"] || env["VERCEL_URL"] : env["VERCEL_URL"];
-  if (host) return HOST_PATTERN.test(host) ? `https://${host}${INGESTION_RUN_PATH}` : null;
-  if (env["NODE_ENV"] === "development") {
-    const port = env["PORT"] && /^\d{2,5}$/.test(env["PORT"]) ? env["PORT"] : "3000";
-    return `http://localhost:${port}${INGESTION_RUN_PATH}`;
-  }
-  return null;
-}
-
-export type KickResult = "kicked" | "not_configured" | "rejected" | "unreachable";
-export type KickOptions = { env: Env; fetch?: typeof fetch; timeoutMs?: number };
-
-/**
- * Starts a fresh invocation of the run route for the job, signed with `INGESTION_HMAC_SECRET`. Protected deployments
- * (previews) are reached with Vercel's automation bypass header when `VERCEL_AUTOMATION_BYPASS_SECRET` is set.
- * Never throws: a lost kick is recovered by the next poll or the daily sweep.
- */
-export async function kickIngestionJob(jobId: string, options: KickOptions): Promise<KickResult> {
-  const url = ingestionRunUrl(options.env);
-  const secret = options.env["INGESTION_HMAC_SECRET"];
-  if (!url || !configuredSecret(secret) || !UuidSchema.safeParse(jobId).success) return "not_configured";
-  const headers: Record<string, string> = { "content-type": "application/json", [INGESTION_SIGNATURE_HEADER]: signIngestionRun(jobId, secret) };
-  const bypass = options.env["VERCEL_AUTOMATION_BYPASS_SECRET"];
-  if (bypass) headers["x-vercel-protection-bypass"] = bypass;
-  try {
-    const response = await (options.fetch ?? fetch)(url, {
-      method: "POST", headers, body: JSON.stringify({ jobId }), redirect: "error", cache: "no-store",
-      signal: AbortSignal.timeout(options.timeoutMs ?? 10_000),
-    });
-    await response.body?.cancel();
-    return response.status === 202 ? "kicked" : "rejected";
-  } catch {
-    return "unreachable";
-  }
-}
-
-export const RunRequestSchema = z.strictObject({ jobId: UuidSchema });
-/** The run route's body is `{"jobId":"<uuid>"}`; anything much larger is rejected before parsing. */
-export const MAX_RUN_BODY_BYTES = 256;
-
-/** Parses the run route's body; null for anything other than `{ jobId: <uuid> }` within the size limit. */
-export function parseRunRequest(text: string): string | null {
-  if (new TextEncoder().encode(text).byteLength > MAX_RUN_BODY_BYTES) return null;
-  let decoded: unknown;
-  try {
-    decoded = JSON.parse(text);
-  } catch {
-    return null;
-  }
-  const parsed = RunRequestSchema.safeParse(decoded);
-  return parsed.success ? parsed.data.jobId : null;
 }

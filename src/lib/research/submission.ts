@@ -61,7 +61,15 @@ export function researchErrorResult(error: unknown): RouteResult<ApiError> {
       ...(error instanceof RetryableLimitError ? { headers: { "Retry-After": String(error.retryAfterSeconds) } } : {}),
     };
   }
+  // Logged on the server only (T0141: on a local install the terminal is where the owner looks).
+  console.warn(JSON.stringify({ event: "research_unavailable", error: describeError(error) }));
   return { status: 503, body: { code: "RESEARCH_UNAVAILABLE", error: "The research library is temporarily unavailable. Try again later." } };
+}
+
+function describeError(error: unknown): Record<string, unknown> {
+  if (typeof error !== "object" || error === null) return { value: String(error) };
+  const { name, code, message } = error as { name?: unknown; code?: unknown; message?: unknown };
+  return { name, code, message };
 }
 
 /** A route response: JSON, never cached (§10). */

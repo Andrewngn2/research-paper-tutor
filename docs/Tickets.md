@@ -1588,10 +1588,10 @@ These tickets replace the hosted product's assumptions (Vercel, Supabase Auth/St
 | T0136 | Postgres baseline schema, migration runner, docker compose | VERIFY |
 | T0137 | Database access layer; port the SQL function calls (also took T0138a and T0139) | VERIFY |
 | T0138a | Port the learning-side table queries | FOLDED into T0137 |
-| T0138b | Port the research-side table queries; remove supabase-js | IN_PROGRESS |
+| T0138b | Port the research-side table queries; remove supabase-js | VERIFY |
 | T0139 | Paper files on local disk | FOLDED into T0137 and T0138b |
 | T0140 | Single local user instead of sign-in | VERIFY |
-| T0141 | Ingestion and sweeps in-process | PLANNED |
+| T0141 | Ingestion and sweeps in-process | VERIFY |
 | T0142 | The Gemini key is the only required setting | VERIFY |
 | T0143 | Remove the hosted product surface | PLANNED |
 | T0144 | First-run setup and a README for cloners | PLANNED |
@@ -1636,7 +1636,7 @@ These tickets replace the hosted product's assumptions (Vercel, Supabase Auth/St
 
 ### T0138b — Port the research-side table queries; remove supabase-js
 
-- **Status:** IN_PROGRESS · **Branch:** `codex/t0138-research-queries` (from T0137); also does the research half of T0139 (ingestion sources, built PDFs, PDF delivery) · **Depends on:** T0138a.
+- **Status:** VERIFY · **Branch:** `codex/t0138-research-queries` (from T0137), merged onto the chain as `codex/t0138b-research-merge`; also does the research half of T0139 (ingestion sources, built PDFs, PDF delivery) · **Depends on:** T0138a.
 - **Allowed areas:** `src/lib/research/`, `src/lib/ingestion/`, `src/lib/retrieval/`, `src/lib/document/`; their tests and `tests/research-fake-db.mts`; `package.json` (remove `@supabase/supabase-js`, `@supabase/ssr` once unused); delete `supabase/migrations/`.
 - **Requirements:** as T0138a; after it, `rg "@supabase|createSupabase" src tests` finds nothing except the auth code T0140 removes (which may keep `@supabase/ssr` until then).
 - **Verification:** `docs/verification/T0138b.md` — the full app works end to end against local Postgres.
@@ -1662,7 +1662,7 @@ These tickets replace the hosted product's assumptions (Vercel, Supabase Auth/St
 
 ### T0141 — Ingestion and sweeps in-process
 
-- **Status:** PLANNED · **Branch:** `codex/t0141-in-process-jobs` · **Depends on:** T0140.
+- **Status:** VERIFY · **Branch:** `codex/t0141-in-process-jobs` (stacked on `codex/t0138b-research-merge`) · **Depends on:** T0138b.
 - **Allowed areas:** `src/app/api/internal/ingestion/`, the callers of the ingestion kick, a new `src/instrumentation.ts`, `vercel.json` (delete), `.env.example`, route `maxDuration` settings, their tests.
 - **Requirements:** a new ingestion job starts in-process with `after()` instead of a signed HTTP self-call; on server start and every 10 minutes the server runs the ingestion sweep and the attempt-retention cleanup formerly done by pg_cron; `INGESTION_HMAC_SECRET`, `CRON_SECRET`, `VERCEL_ENV` and Vercel plan limits are removed; a restart resumes stuck jobs.
 - **Verification:** `docs/verification/T0141.md`.

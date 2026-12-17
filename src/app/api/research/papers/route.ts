@@ -1,5 +1,4 @@
-import { after } from "next/server";
-import { runIngestionJob } from "../../../../lib/ingestion/steps";
+import { startIngestionJob } from "../../../../lib/ingestion/local-runner";
 import { readWorkspaceJson } from "../../../../lib/paper-workspaces-http";
 import { requireApiUser } from "../../../../lib/required-auth";
 import { MAX_SUBMIT_BODY_BYTES, getLibraryPage, researchErrorResponse, researchJson, submitPaper } from "../../../../lib/research/submission";
@@ -7,13 +6,11 @@ import { getDb } from "../../../../lib/db";
 
 /**
  * T0044 (plan §5.2, §5.4, §10): submit an arXiv paper to the research library, and list the caller's library.
- * A submission answers at once (200 already processed, 202 queued) and runs the job's steps after the response.
+ * A submission answers at once (200 already processed, 202 queued); the job's steps run in this server process
+ * (T0141, `local-runner.ts`).
  */
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-// Work scheduled with after() counts toward this; runSteps claims a step only with more than 60 s left.
-export const maxDuration = 300;
-const DURATION_MS = 300_000;
 
 export async function GET(request: Request): Promise<Response> {
   const auth = await requireApiUser();
@@ -27,7 +24,6 @@ export async function GET(request: Request): Promise<Response> {
 }
 
 export async function POST(request: Request): Promise<Response> {
-  const startedAt = Date.now();
   const auth = await requireApiUser();
   if ("response" in auth) return auth.response;
   try {
@@ -35,7 +31,7 @@ export async function POST(request: Request): Promise<Response> {
     const db = getDb();
     const result = await submitPaper(db, auth.userId, body);
     const jobId = result.runJobId;
-    if (jobId) after(() => runIngestionJob(db, jobId, startedAt + DURATION_MS, process.env));
+    if (jobId) startIngestionJob(jobId);
     return researchJson(result.status, result.body);
   } catch (error: unknown) {
     return researchErrorResponse(error);
