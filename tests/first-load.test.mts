@@ -27,21 +27,19 @@ test("one interface face: Plex Sans and Plex Mono are gone, Geist Mono is not pr
   assert.match(read("src/app/fonts/geist-mono.ts"), /Geist_Mono\(\{[^}]*preload: false/);
 });
 
-test("public pages do not preload Newsreader italic", () => {
-  assert.doesNotMatch(read("src/app/fonts/newsreader.ts"), /italic/);
+test("only the workspace loads Newsreader (T0143 removed the public pages that used the upright file)", () => {
+  assert.ok(!existsSync(new URL("../src/app/fonts/newsreader.ts", import.meta.url)));
   assert.match(read("src/app/dashboard/layout.tsx"), /Newsreader\(\{[^}]*style: \["normal", "italic"\]/);
 });
 
-test("the root layout declares only Geist, so guide pages preload only Geist (T0116, F154)", () => {
+test("the root layout declares only Geist, so the data page preloads only Geist (T0116, F154)", () => {
   assert.doesNotMatch(rootLayout, /next\/font\/google/);
-  for (const page of ["src/app/how-it-works/page.tsx", "src/app/how-to-read-a-research-paper/page.tsx", "src/app/how-to-understand-an-arxiv-paper/page.tsx", "src/app/data-handling/page.tsx"]) {
-    assert.doesNotMatch(read(page), /fonts\/|next\/font/, page);
-  }
-  assert.match(read("src/app/page.tsx"), /className=\{newsreader\.variable\}/);
+  assert.doesNotMatch(read("src/app/data-handling/page.tsx"), /fonts\/|next\/font/);
 });
 
-test("AuthNav needs no account client: public pages link into the app (T0140)", () => {
+test("/ opens the workspace and the settings menu needs no account client (T0140, T0143)", () => {
+  assert.match(read("src/app/page.tsx"), /redirect\("\/dashboard"\)/);
   const authNav = read("src/components/auth-nav.tsx");
   assert.doesNotMatch(authNav, /supabase/i);
-  assert.match(authNav, /href="\/dashboard">Open app</);
+  assert.doesNotMatch(authNav, /href="\/"/);
 });

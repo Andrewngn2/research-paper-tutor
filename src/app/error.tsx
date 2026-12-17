@@ -24,7 +24,7 @@ export default function ErrorPage({ error, reset }: { error: Error & { digest?: 
       </header>
       <main id="main-content" tabIndex={-1} className="status-main">
         <h1>Something went wrong on this page</h1>
-        <p className="status-lede">Work already saved to your account is safe. Changes that hadn’t saved yet are kept in this browser and come back when you reopen the paper.</p>
+        <p className="status-lede">Work already saved is safe. Changes that hadn’t saved yet are kept in this browser and come back when you reopen the paper.</p>
         <div className="status-actions">
           <button type="button" className="button button--light" onClick={reset}>Try again</button>
           <Link className="status-link" href="/dashboard">Go to your papers</Link>

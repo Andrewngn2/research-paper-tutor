@@ -1593,7 +1593,7 @@ These tickets replace the hosted product's assumptions (Vercel, Supabase Auth/St
 | T0140 | Single local user instead of sign-in | VERIFY |
 | T0141 | Ingestion and sweeps in-process | VERIFY |
 | T0142 | The Gemini key is the only required setting | VERIFY |
-| T0143 | Remove the hosted product surface | PLANNED |
+| T0143 | Remove the hosted product surface | VERIFY |
 | T0144 | First-run setup and a README for cloners | PLANNED |
 | T0145 | License, community files, repository hygiene | PLANNED |
 
@@ -1676,7 +1676,7 @@ These tickets replace the hosted product's assumptions (Vercel, Supabase Auth/St
 
 ### T0143 — Remove the hosted product surface
 
-- **Status:** PLANNED · **Branch:** `codex/t0143-local-surface` · **Depends on:** T0142.
+- **Status:** VERIFY · **Branch:** `codex/t0143-local-surface` (stacked on T0141) · **Depends on:** T0142.
 - **Allowed areas:** `robots.ts`, `sitemap.ts`, `opengraph-image.tsx`, `public/llms.txt`, the public guide pages, `data-handling`, the landing page, hugrpt.com references in `src/` and `public/`, Cloudflare leftovers, their tests.
 - **Requirements:** no page or metadata names hugrpt.com or a personal email; `/` opens the dashboard; the data note says data stays on this machine and paper text is sent to Google Gemini; the HUGRPT name stays.
 - **Verification:** `docs/verification/T0143.md`.

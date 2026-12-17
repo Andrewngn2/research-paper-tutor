@@ -11,9 +11,7 @@ export const dynamic = "force-dynamic";
 /** The workspace is private, so it is never indexed. */
 export const metadata: Metadata = { robots: { index: false, follow: false } };
 
-/** Newsreader with its italic, which only the workspace sets, preloaded only on /dashboard pages. The landing page and
- * guide pages load upright Newsreader (src/app/fonts/newsreader.ts). Next.js names a Google font after its family and content-hashes its files, so this
- * is the same family and the upright file is shared, not downloaded twice. */
+/** Newsreader with its italic, the workspace's reading face, preloaded only on /dashboard pages. */
 const serif = Newsreader({ subsets: ["latin"], variable: "--font-serif", display: "swap", style: ["normal", "italic"] });
 
 /**

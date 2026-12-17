@@ -1,22 +1,6 @@
-import type { Metadata } from "next";
-import LandingExperience from "../components/landing-experience";
-import "./landing.css";
-import { newsreader } from "./fonts/newsreader";
-import { buildStructuredData } from "../lib/site";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = {
-  alternates: { canonical: "/" },
-};
-
-/** JSON-LD is inert data; escaping "<" keeps the string from closing the script element early. */
-const structuredData = JSON.stringify(buildStructuredData()).replace(/</g, "\\u003c");
-
-export default function Home() {
-  return (
-    <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: structuredData }} />
-      {/* The landing page sets Newsreader for the paper text in its product mock; display: contents keeps the layout as it was (T0116). */}
-      <div className={newsreader.variable} style={{ display: "contents" }}><LandingExperience /></div>
-    </>
-  );
+/** A local install has no public landing page (T0143): the app opens straight into the workspace. */
+export default function Home(): never {
+  redirect("/dashboard");
 }

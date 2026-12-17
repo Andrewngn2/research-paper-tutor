@@ -5,9 +5,9 @@ import { isCrossSiteWrite } from "../src/lib/cross-site-write.ts";
 import { isArxivId } from "../src/lib/arxiv-url.ts";
 import { ResearchPaperMetadataSchema } from "../src/lib/research-paper.ts";
 
-const ORIGIN = "https://hugrpt.com";
+const ORIGIN = "http://localhost:3000";
 function request(method: string, path: string, headers: Record<string, string> = {}) {
-  const all = new Headers({ host: "hugrpt.com", ...headers });
+  const all = new Headers({ host: "localhost:3000", ...headers });
   return { method, url: `${ORIGIN}${path}`, headers: all };
 }
 

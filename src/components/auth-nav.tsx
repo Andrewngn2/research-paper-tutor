@@ -8,12 +8,10 @@ import { parseThemePreference, THEME_STORAGE_KEY, type ThemePreference } from ".
 const WORKSPACE_THEMES: readonly ThemePreference[] = ["dark", "light"];
 
 /**
- * The top-right account control (T0140: a local install has no sign-in). Public pages link into the app; inside the
- * workspace it is a menu with the theme and links.
+ * The workspace's settings menu (T0140: a local install has no sign-in; T0143: and no public pages to link to).
  */
-export default function AuthNav({ variant = "link" }: { variant?: "link" | "menu" }) {
-  if (variant === "menu") return <AccountMenu />;
-  return <Link className="auth-nav-link" href="/dashboard">Open app</Link>;
+export default function AuthNav() {
+  return <AccountMenu />;
 }
 
 /** GitHub-style avatar menu: a disclosure button with the theme and links. */
@@ -67,7 +65,6 @@ function AccountMenu() {
           <li><Link href="/dashboard/profile" onClick={() => setOpen(false)}>Your profile</Link></li>
           <li><Link href="/data-handling" onClick={() => setOpen(false)}>Data and privacy</Link></li>
           <li><a href={PROJECT_ISSUES_URL} target="_blank" rel="noreferrer" onClick={() => setOpen(false)}>Report an issue</a></li>
-          <li><Link href="/" onClick={() => setOpen(false)}>HUGRPT home</Link></li>
         </ul>
       </div>
     </div>

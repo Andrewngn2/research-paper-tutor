@@ -335,7 +335,7 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
   }
 
   async function deleteSavedAttempts(attemptId?: string) {
-    const label = attemptId ? "this saved attempt" : "all saved attempts in your account, including attempts for other papers";
+    const label = attemptId ? "this saved attempt" : "all saved attempts, including attempts for other papers";
     if (!window.confirm(`Permanently delete ${label}? This cannot be undone.`)) return;
     setDeleteError(null);
     setDeleteFeedback(null);
@@ -350,7 +350,7 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
         throw new Error(typeof result === "object" && result !== null && "error" in result && typeof result.error === "string" ? result.error : "Saved attempts could not be deleted.");
       }
       setSavedAttempts((current) => attemptId ? current.filter(({ id }) => id !== attemptId) : []);
-      setDeleteFeedback(attemptId ? "Saved attempt deleted." : `${result.deletedCount} saved attempt${result.deletedCount === 1 ? "" : "s"} deleted from your account.`);
+      setDeleteFeedback(attemptId ? "Saved attempt deleted." : `${result.deletedCount} saved attempt${result.deletedCount === 1 ? "" : "s"} deleted.`);
     } catch (deletionError: unknown) {
       setDeleteError(deletionError instanceof Error ? deletionError.message : "Saved attempts could not be deleted. Try again.");
     } finally {
@@ -958,7 +958,7 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
     setJustSaved(lastSaveStatus === "saving" && workspace.saveStatus === "saved");
     setLastSaveStatus(workspace.saveStatus);
   }
-  const saveLabel = workspace.saveStatus === "saved" ? "All changes saved to your account" : workspace.saveStatus === "saving" ? "Saving your progress…" : workspace.saveStatus === "conflict" ? "Conflicting saved versions" : workspace.saveStatus === "failed" ? "Save failed" : "";
+  const saveLabel = workspace.saveStatus === "saved" ? "All changes saved" : workspace.saveStatus === "saving" ? "Saving your progress…" : workspace.saveStatus === "conflict" ? "Conflicting saved versions" : workspace.saveStatus === "failed" ? "Save failed" : "";
 
   function renderHome() {
     const arxivStatus = arxivProgress ? ARXIV_PROGRESS[arxivProgress] : "Retrieving the paper from arXiv…";

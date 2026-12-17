@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import "./globals.css";
 import "./workspace.css";
 import { THEME_BOOTSTRAP_SCRIPT } from "../lib/theme";
-import { SITE_DESCRIPTION, SITE_TITLE, SITE_URL } from "../lib/site";
+import { SITE_DESCRIPTION, SITE_TITLE } from "../lib/site";
 
 /** Body and interface text: Geist, a calm neo-grotesk (OFL, bundled in public/fonts as woff2). */
 const geist = localFont({
@@ -15,26 +15,15 @@ const geist = localFont({
 });
 
 // Newsreader and Geist Mono are declared in src/app/fonts/ and imported only by the pages that set them,
-// because Next.js preloads a font on every route that imports its declaration (T0116, F154). The guide and error pages
+// because Next.js preloads a font on every route that imports its declaration (T0116, F154). The data and error pages
 // use only Geist, so they preload only Geist.
 
+/** A local app: nothing is published, so there is no canonical URL, link preview or search indexing (T0143). */
 export const metadata: Metadata = {
-  metadataBase: new URL(SITE_URL),
   title: SITE_TITLE,
   description: SITE_DESCRIPTION,
   applicationName: "HUGRPT",
-  openGraph: {
-    type: "website",
-    siteName: "HUGRPT",
-    locale: "en_US",
-    title: SITE_TITLE,
-    description: SITE_DESCRIPTION,
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: SITE_TITLE,
-    description: SITE_DESCRIPTION,
-  },
+  robots: { index: false, follow: false },
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
