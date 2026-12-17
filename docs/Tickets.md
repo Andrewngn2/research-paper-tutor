@@ -1308,6 +1308,35 @@ Requested by the owner on 2026-12-02 ("the font just doesn't feel right and it's
   - Pages keep preloading only the fonts they set (T0116). Geist Mono is not preloaded.
 - **Verification:** `docs/verification/T0134.md`.
 
+### T0121 — Storage's `exists()` reads object info (F167)
+
+- **Status:** VERIFY · **Branch:** `codex/t0121-storage-exists-contract` · **Depends on:** T0120.
+- **Allowed areas:** `package.json` and `package-lock.json` (Dependabot PR #5's updates except `pdfjs-dist`), `objectExists` in `src/lib/ingestion/sources.ts`, the fake Storage API in `tests/research-fake-db.mts`, the `store` tests in `tests/research-sources.test.mts`, this card, `docs/verification/T0121.md`, rows F167 and F168.
+- **Requirements:**
+  - Apply `@supabase/supabase-js` 2.119.2, React and React DOM 19.3.1, `@types/react` 19.3.3 and `@types/node` 24.19.4.
+  - `pdfjs-dist` stays at 6.4.299. Upgrading it changes the stored extractor version and needs its own ticket (F168).
+  - storage-js 2.119 `exists()` reads `object/info` and returns `false` only for a missing key. Every other failure throws. `objectExists` relies on that, so a rejected request (an invalid key, a missing bucket) makes `store` retry rather than mark the job dead with `SOURCE_OBJECT_MISSING`.
+  - The fake answers `GET object/info/<bucket>/<path>` like Supabase Storage: the object's info, or HTTP 400 with `statusCode: "404"`, `code: "NoSuchKey"`. Its HEAD route is removed.
+- **Verification:** `docs/verification/T0121.md`.
+
+### T0122 — Upgrade `pdfjs-dist` to 6.5.438 deliberately (F168)
+
+- **Status:** VERIFY · **Branch:** `codex/t0122-pdfjs-6-5-upgrade` · **Depends on:** T0121.
+- **Allowed areas:** `package.json` and `package-lock.json` (`pdfjs-dist` only), `.github/dependabot.yml`, the version-stating comments in `src/lib/document/pdf-layer.ts`, `src/lib/anchors/page-text.ts`, `src/lib/anchors/coords.ts` and `src/components/research/pdf-document-viewer.module.css`, the extractor-version and eval-guard assertions in `tests/document-pdf-layer.test.mts` and `tests/document-build.test.mts`, the six `fixtures/research/benchmark/pages/*.json` (`extractorVersion` only, unless the owner approves a regeneration) and the extraction section of `fixtures/research/benchmark/README.md`, this card, `docs/verification/T0122.md`, rows F051 and F168.
+- **Do not touch:** the applied migration `supabase/migrations/20261118120000_document_builds.sql` (its comment is an example of the version pattern, and applied migrations stay as applied), the `doc-v1-elements` fixtures (they record the build that produced them), the anchor test data in `tests/research-viewer.test.mts` and `tests/research-workspace.test.mts` (a 6.4.299 anchor is still valid data), stored builds, and the pdf.js renderer worker (`GlobalWorkerOptions.rendererSrc` stays unset).
+- **Requirements:**
+  - `pdfjs-dist` is exactly 6.5.438, and new builds record `pdfjs-6.5.438/pt-v1`. The tests are changed first and fail on 6.4.299.
+  - **Server parity:** for the sample paper and the T0039 corpus (12 arXiv PDFs, held locally and not committed), the 6.5.438 legacy build in Node gives the same page count, `page.view`, rotation, page text and item geometry (`str`, `transform`, `width`, `height`, `dir`, `fontName`, `hasEOL`) as 6.4.299.
+  - **Browser parity:** the T0039 harness (`scripts/spikes/research/`), run on 6.5.438 in the built-in browser, again shows that browser `TextLayer` page text equals the Node page text on every page, with the same div-to-item correspondence and selection round-trip checks.
+  - **Benchmark fixtures:** each of the six is re-extracted with 6.5.438 as the README describes, from a PDF whose SHA-256 matches the README. If every page text is byte-identical, only `extractorVersion` changes. **If any page text differs, stop and ask the owner** before regenerating anything (the gold spans point into that text).
+  - **Eval guard (F051):** the guard test is version-neutral and also covers the new `legacy/build/pdf.renderer.mjs`: no `isEvalSupported`, no `eval(`/`new Function(`, and only core-js's `Function('return this')`.
+  - **Viewer CSS:** the `.textLayer` rules in `pdfjs-dist/web/pdf_viewer.css` are compared with those copied into `pdf-document-viewer.module.css`, and any difference is applied or recorded.
+  - **`TextLayer.update()`:** 6.5 no longer re-measures each div on update (pdf.js #22045); the viewer calls it on zoom and rotation. Confirm in the harness that a zoomed text layer still lines up with the canvas, or record what does not.
+  - **Stored 6.4.299 builds stay as they are.** The build key (`paper_version_id`, `builder_version`, `pdf_source_id`) does not include the extractor version, so nothing is rebuilt, and no code compares versions at runtime. With identical page text, their offsets hold on the 6.5.438 text layer. The §7.6 recovery ladder has no stored annotations to run on yet.
+  - **Dependabot:** `pdfjs-dist` leaves the `minor-and-patch` group, so a future pdf.js update arrives as its own pull request instead of blocking routine updates.
+- **Non-goals:** the renderer worker, other pdf.js features in 6.5, rebuilding stored papers, the plan's own mentions of 6.4.299.
+- **Verification:** `docs/verification/T0122.md`.
+
 ## Future work — Not MVP
 
 Do not implement without new tickets: paper recommendations, Semantic Scholar search, OpenAlex integration, vector similarity search and paper-scoped RAG outside Milestone 16 tickets, cross-paper RAG (allowed only through Milestone 16 Phase 6 tickets, which are written after Phase 3 completes), user mastery graphs, adaptive curricula, spaced repetition (T0036's single delayed re-check is the only authorized exception), social features, collaborative annotation, mobile applications, autonomous agents, fine-tuning, or citation graph visualization.

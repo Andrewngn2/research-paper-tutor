@@ -51,12 +51,15 @@ text stream of plan §7.3: `buildPageText(content.items).text` from `src/lib/anc
 `item.str` in content order, adding `"\n"` after an item with `hasEOL` and `" "` after any other item. `view` is pdf.js
 `page.view` in U space, and the test uses it to bound region selections. The extraction used:
 
-- `pdfjs-dist` **6.4.299**, legacy build in Node (`pdfjs-dist/legacy/build/pdf.mjs`);
+- `pdfjs-dist` **6.5.438**, legacy build in Node (`pdfjs-dist/legacy/build/pdf.mjs`);
 - `getDocument({ data, verbosity: 0, isEvalSupported: false })`, then `page.getTextContent()` with default options;
-- `extractorVersion = "pdfjs-6.4.299/pt-v1"`.
+- `extractorVersion = "pdfjs-6.5.438/pt-v1"`.
 
-Two extraction runs gave byte-identical output. T0039 found the browser text layer produces the same stream (255 of
-255 pages), so the offsets also hold for browser selections. The text keeps pdf.js artefacts as they are: spaces
+The fixtures were extracted with 6.4.299 on 2026-11-17. T0122 re-extracted them with 6.5.438 from PDFs with the SHA-256
+values above and found every page text and `view` byte-identical, so only `extractorVersion` changed
+(`docs/verification/T0122.md`). Two extraction runs gave byte-identical output. T0039 (6.4.299) and T0122 (6.5.438)
+found the browser text layer produces the same stream (255 of 255 pages), so the offsets also hold for browser
+selections. The text keeps pdf.js artefacts as they are: spaces
 between items (`"0 . 259"`), split diacritics (`"F´ ısica"`), table cells in content order, and axis tick labels mixed
 into the text. Spans were chosen to avoid those tick labels.
 

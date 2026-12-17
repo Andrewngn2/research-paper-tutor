@@ -158,7 +158,7 @@
   height: 100%;
 }
 
-/* pdf.js text layer: the minimal rules from pdfjs-dist/web/pdf_viewer.css (6.4.299) that TextLayer relies on. */
+/* pdf.js text layer: the minimal rules from pdfjs-dist/web/pdf_viewer.css (6.5.438) that TextLayer relies on. */
 .textLayer {
   position: absolute;
   inset: 0;

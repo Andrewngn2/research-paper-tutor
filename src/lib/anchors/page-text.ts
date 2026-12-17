@@ -3,7 +3,8 @@
  *
  * The server builds it at ingestion from `getTextContent()` with the pinned `pdfjs-dist` version and stores it as
  * `document_pages.text`. The browser builds the identical stream from the same `getTextContent()` result it passes
- * to `TextLayer`. T0039 measured byte-identical output on 255 of 255 pages for pdfjs-dist 6.4.299, so both sides
+ * to `TextLayer`. T0039 measured byte-identical output on 255 of 255 pages for pdfjs-dist 6.4.299, and T0122 measured
+ * it again for 6.5.438, whose page text also equals 6.4.299's on all 273 pages it compared. Both sides therefore
  * record the extractor version {@link PAGE_TEXT_VERSION} with `pdfjs-<version>/`.
  */
 

@@ -200,7 +200,7 @@ test("a new job for an already stored version skips both downloads and only re-c
   const result = await w.run(again.runJobId ?? "");
   assert.deepEqual([result.outcome, result.stepsCompleted, w.db.jobById(again.runJobId)?.["step"]], ["idle", 3, "build_pdf"]);
   assert.equal(w.arxiv.calls.length, calls, "no arXiv request");
-  assert.deepEqual(w.db.storageCalls.slice(-1).map((call) => call.method), ["HEAD"]);
+  assert.deepEqual(w.db.storageCalls.slice(-1).map((call) => [call.method, call.path.split("/").slice(0, 3).join("/")]), [["GET", "object/info/paper-sources"]]);
   assert.equal(w.db.tables.source_files.length, 2);
 });
 
@@ -415,6 +415,19 @@ test("store sends a job without a PDF row back to download_pdf and stops on a mi
   await stepRejects(store(w.context(jobId)), "dead", "SOURCE_OBJECT_MISSING");
   Object.assign(w.db.storageFault, { status: 503, remaining: 1 });
   await stepRejects(store(w.context(jobId)), "retry", "STEP_ERROR");
+});
+
+test("store retries when Storage rejects the request, instead of calling the object missing (T0121)", async () => {
+  const w = world();
+  const { jobId } = await resolved(w);
+  const store = w.handlers.store;
+  assert.ok(store);
+  await w.handlers.download_pdf?.(w.context(jobId));
+  // An expired or invalid key answers 400 with code InvalidJWT. Before storage-js 2.119 `exists()` reported every 400
+  // as a missing object, which made `store` mark the job dead (SOURCE_OBJECT_MISSING) and needed an operator.
+  Object.assign(w.db.storageFault, { status: 400, code: "InvalidJWT", remaining: 1 });
+  await stepRejects(store(w.context(jobId)), "retry", "STEP_ERROR");
+  assert.deepEqual(await store(w.context(jobId)), { nextStep: "build_pdf", progress: { pdfStored: true } });
 });
 
 test("source steps need a resolved version", async () => {

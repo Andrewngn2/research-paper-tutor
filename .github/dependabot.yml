@@ -13,6 +13,9 @@ updates:
       minor-and-patch:
         applies-to: version-updates
         update-types: [minor, patch]
+        # pdf.js sets the stored extractor version, so its updates arrive as their own pull request and are upgraded
+        # deliberately (T0122, F168) instead of blocking the routine group.
+        exclude-patterns: ["pdfjs-dist"]
     # Major versions (for example TypeScript 7, ESLint 10) need a planned ticket, not an automatic bump.
     ignore:
       - dependency-name: "*"

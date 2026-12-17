@@ -6,8 +6,8 @@
  * - **V, viewport space:** CSS pixels of a pdf.js `PageViewport(scale, rotation)`, origin top-left, y down. Used only
  *   for rendering and for reading a selection; never stored.
  *
- * The matrix reproduces pdf.js `PageViewport` (pdfjs-dist 6.4.299) with `offsetX = offsetY = 0` and
- * `dontFlip = false`, so `uToV` equals `viewport.convertToViewportPoint` and `vToU` equals
+ * The matrix reproduces pdf.js `PageViewport` (pdfjs-dist 6.5.438, as in 6.4.299) with `offsetX = offsetY = 0`
+ * and `dontFlip = false`, so `uToV` equals `viewport.convertToViewportPoint` and `vToU` equals
  * `viewport.convertToPdfPoint`. Because stored values never contain pixels, zoom, rotation, devicePixelRatio and
  * re-renders cannot change what an anchor points to.
  */

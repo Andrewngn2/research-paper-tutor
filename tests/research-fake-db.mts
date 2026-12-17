@@ -7,7 +7,8 @@
  *
  * T0045 adds `source_files` inserts (insert-if-absent on `(paper_version_id, kind)`) and a fake Storage API for the
  * private `paper-sources` bucket: upload with `x-upsert: false` (an existing path answers like Supabase, 400 with
- * statusCode "409"), HEAD for `exists()`, and signed URLs. The bucket's size and MIME limits are enforced.
+ * statusCode "409"), object info for `exists()` (T0121: storage-js 2.119 reads `object/info` instead of sending HEAD), and
+ * signed URLs. The bucket's size and MIME limits are enforced.
  *
  * T0046 adds object downloads (GET; a missing object answers 400 with statusCode "404", like Supabase), the
  * document tables, and `insert_document_build` (one build per (version, builder version, PDF source); a ready or
@@ -548,22 +549,28 @@ export function fakeResearchDb() {
   const objects = new Map<string, StoredObject>();
   const storageCalls: StorageCall[] = [];
   /** Set to make the next storage requests fail with this HTTP status (a storage outage). */
-  const storageFault: { status: number | null; remaining: number } = { status: null, remaining: 0 };
+  const storageFault: { status: number | null; remaining: number; code?: string } = { status: null, remaining: 0 };
   let signatures = 0;
 
   async function storage(request: Request, url: URL): Promise<Response> {
     const route = url.pathname.replace("/storage/v1/", "");
     const sign = route.startsWith("object/sign/");
-    const key = decodeURIComponent(route.replace(/^object\/(sign\/)?/, ""));
+    const info = route.startsWith("object/info/");
+    const key = decodeURIComponent(route.replace(/^object\/(sign\/|info\/)?/, ""));
     const bucket = key.slice(0, key.indexOf("/"));
     const call: StorageCall = { method: request.method, path: route, upsert: request.headers.get("x-upsert") };
     storageCalls.push(call);
     if (storageFault.status !== null && storageFault.remaining > 0) {
       storageFault.remaining -= 1;
-      return json({ statusCode: String(storageFault.status), error: "Internal", message: "fake storage outage" }, storageFault.status);
+      return json({ statusCode: String(storageFault.status), code: storageFault.code, error: "Internal", message: "fake storage outage" }, storageFault.status);
     }
     if (!route.startsWith("object/") || !(bucket in BUCKET_LIMITS)) return json({ statusCode: "400", error: "invalid", message: `fake: unexpected storage ${request.method} ${route}` }, 400);
-    if (request.method === "HEAD") return new Response(null, { status: objects.has(key) ? 200 : 400 });
+    if (request.method === "GET" && info) {
+      const object = objects.get(key);
+      // Like Supabase Storage: HTTP 400 with statusCode "404" and code NoSuchKey, which `exists()` reads as missing.
+      if (!object) return json({ statusCode: "404", code: "NoSuchKey", error: "not_found", message: "Object not found" }, 400);
+      return json({ id: randomUUID(), name: key.slice(bucket.length + 1), bucket_id: bucket, size: object.bytes.byteLength, content_type: object.contentType });
+    }
     if (request.method === "GET" && !sign) {
       const object = objects.get(key);
       if (!object) return json({ statusCode: "404", error: "not_found", message: "Object not found" }, 400);
