@@ -1,14 +1,14 @@
 /**
  * Index versions, chunk embeddings, publishing and the embedding usage budget (T0048; plan §5.4 embed/validate/
- * publish, §6.3, §9.1). Server-only: functions take the service-role client as a parameter (as `chunk-store.ts` does)
- * so tests can pass a fake.
+ * publish, §6.3, §9.1). Server-only: functions take the database as a parameter (as `chunk-store.ts` does) so tests
+ * can pass a test database.
  *
  * The race-safe and completeness logic lives in the SQL functions of migration `20261118140000_embeddings_index.sql`:
  * an index version can be validated or published only when `index_version_problems()` finds nothing, embeddings can
  * be written only while it is `building`, and publishing is one compare-and-set transaction. This module validates
  * inputs and maps rows to domain types.
  */
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Db } from "../db.ts";
 import { z } from "zod";
 import { UuidSchema } from "../research/contracts.ts";
 import { AiUsageLimitedError, AiUsageUnavailableError, type EmbeddingUsageLimits } from "../ai-usage-policy.ts";
@@ -33,8 +33,8 @@ const ensuredRow = z.object({
 });
 
 /** The chunk set's index version in the space, created on first use; a failed one is reopened for embedding. */
-export async function ensureIndexVersion(client: SupabaseClient, chunkSetId: string, spaceId: string = GEMINI_EMBEDDING_SPACE.id): Promise<IndexVersion> {
-  const { data, error } = await client.rpc("ensure_index_version", { p_chunk_set_id: UuidSchema.parse(chunkSetId), p_embedding_space_id: SpaceIdSchema.parse(spaceId) });
+export async function ensureIndexVersion(db: Db, chunkSetId: string, spaceId: string = GEMINI_EMBEDDING_SPACE.id): Promise<IndexVersion> {
+  const { data, error } = await db.rpc("ensure_index_version", { p_chunk_set_id: UuidSchema.parse(chunkSetId), p_embedding_space_id: SpaceIdSchema.parse(spaceId) });
   if (error) throw error;
   const row = z.array(ensuredRow).length(1).parse(data)[0];
   return {
@@ -47,12 +47,14 @@ export type IndexVersionSummary = { indexVersionId: string; status: IndexVersion
 const summaryRow = z.object({ id: UuidSchema, status: IndexVersionStatusSchema });
 
 /** The stored index version of the chunk set in the space, or null. */
-export async function findIndexVersion(client: SupabaseClient, chunkSetId: string, spaceId: string = GEMINI_EMBEDDING_SPACE.id): Promise<IndexVersionSummary | null> {
-  const { data, error } = await client.from("index_versions").select("id,status")
-    .eq("chunk_set_id", UuidSchema.parse(chunkSetId)).eq("embedding_space_id", SpaceIdSchema.parse(spaceId)).maybeSingle();
+export async function findIndexVersion(db: Db, chunkSetId: string, spaceId: string = GEMINI_EMBEDDING_SPACE.id): Promise<IndexVersionSummary | null> {
+  const { data, error } = await db.rows(
+    "select id, status from public.index_versions where chunk_set_id = $1 and embedding_space_id = $2",
+    [UuidSchema.parse(chunkSetId), SpaceIdSchema.parse(spaceId)],
+  );
   if (error) throw error;
-  if (!data) return null;
-  const row = summaryRow.parse(data);
+  if (!data[0]) return null;
+  const row = summaryRow.parse(data[0]);
   return { indexVersionId: row.id, status: row.status };
 }
 
@@ -60,9 +62,9 @@ export type MissingChunk = { chunkId: string; ordinal: number; contextHeader: st
 const missingRow = z.object({ chunk_id: UuidSchema, ordinal: countSchema, context_header: z.string().min(1), text: z.string().min(1) });
 
 /** The next (at most `limit`) embeddable children without an embedding in the version's space, in reading order. */
-export async function listMissingEmbeddings(client: SupabaseClient, indexVersionId: string, limit: number): Promise<MissingChunk[]> {
+export async function listMissingEmbeddings(db: Db, indexVersionId: string, limit: number): Promise<MissingChunk[]> {
   const size = z.int().min(1).max(MAX_BATCH_ITEMS).parse(limit);
-  const { data, error } = await client.rpc("list_missing_chunk_embeddings", { p_index_version_id: UuidSchema.parse(indexVersionId), p_limit: size });
+  const { data, error } = await db.rpc("list_missing_chunk_embeddings", { p_index_version_id: UuidSchema.parse(indexVersionId), p_limit: size });
   if (error) throw error;
   return z.array(missingRow).max(size).parse(data)
     .map((row) => ({ chunkId: row.chunk_id, ordinal: row.ordinal, contextHeader: row.context_header, text: row.text }));
@@ -74,14 +76,14 @@ const storedRow = z.object({ inserted: countSchema, missing: countSchema });
 
 /**
  * Stores one batch in one statement. A chunk that already has an embedding keeps it, so a duplicate run is harmless.
- * Throws before any request when an item is malformed or has the wrong dimensions, and the PostgREST error when the
+ * Throws before any request when an item is malformed or has the wrong dimensions, and the database error when the
  * database refuses the batch (for example, the version is no longer building).
  */
 export async function storeEmbeddings(
-  client: SupabaseClient, indexVersionId: string, items: readonly ChunkEmbedding[], dimensions: number = GEMINI_EMBEDDING_SPACE.dimensions,
+  db: Db, indexVersionId: string, items: readonly ChunkEmbedding[], dimensions: number = GEMINI_EMBEDDING_SPACE.dimensions,
 ): Promise<{ inserted: number; missing: number }> {
   const embeddings = z.array(z.strictObject({ chunkId: UuidSchema, embedding: embeddingSchema.length(dimensions) })).min(1).max(MAX_BATCH_ITEMS).parse(items);
-  const { data, error } = await client.rpc("insert_chunk_embeddings", { p_index_version_id: UuidSchema.parse(indexVersionId), p_embeddings: embeddings });
+  const { data, error } = await db.rpc("insert_chunk_embeddings", { p_index_version_id: UuidSchema.parse(indexVersionId), p_embeddings: embeddings });
   if (error) throw error;
   return z.array(storedRow).length(1).parse(data)[0];
 }
@@ -93,8 +95,8 @@ const validationRow = z.object({
 });
 
 /** Runs the SQL completeness check: `building` becomes `validating` when complete and `failed` otherwise. */
-export async function validateIndexVersion(client: SupabaseClient, indexVersionId: string): Promise<IndexValidation> {
-  const { data, error } = await client.rpc("validate_index_version", { p_index_version_id: UuidSchema.parse(indexVersionId) });
+export async function validateIndexVersion(db: Db, indexVersionId: string): Promise<IndexValidation> {
+  const { data, error } = await db.rpc("validate_index_version", { p_index_version_id: UuidSchema.parse(indexVersionId) });
   if (error) throw error;
   const row = z.array(validationRow).length(1).parse(data)[0];
   return { status: row.status, problemCount: row.problem_count, problems: row.problems ?? [], pageCount: row.page_count, pagesCovered: row.pages_covered };
@@ -111,8 +113,8 @@ const publishRow = z.object({
  * Publishes the validated index version in one transaction, only if the paper version's active pointer is still
  * `expectedActive` (compare-and-set; null for a first publish). See `publish_index_version` for the states.
  */
-export async function publishIndexVersion(client: SupabaseClient, indexVersionId: string, expectedActive: string | null): Promise<PublishResult> {
-  const { data, error } = await client.rpc("publish_index_version", {
+export async function publishIndexVersion(db: Db, indexVersionId: string, expectedActive: string | null): Promise<PublishResult> {
+  const { data, error } = await db.rpc("publish_index_version", {
     p_index_version_id: UuidSchema.parse(indexVersionId), p_expected_active: expectedActive === null ? null : UuidSchema.parse(expectedActive),
   });
   if (error) throw error;
@@ -123,11 +125,11 @@ export async function publishIndexVersion(client: SupabaseClient, indexVersionId
 const pointerRow = z.object({ active_index_version_id: UuidSchema.nullable() });
 
 /** The paper version's active index version (the compare-and-set's expected value), or null; throws when it is missing. */
-export async function readActiveIndexVersion(client: SupabaseClient, paperVersionId: string): Promise<string | null> {
-  const { data, error } = await client.from("paper_versions").select("active_index_version_id").eq("id", UuidSchema.parse(paperVersionId)).maybeSingle();
+export async function readActiveIndexVersion(db: Db, paperVersionId: string): Promise<string | null> {
+  const { data, error } = await db.rows("select active_index_version_id from public.paper_versions where id = $1", [UuidSchema.parse(paperVersionId)]);
   if (error) throw error;
-  if (!data) throw new RangeError("The paper version does not exist.");
-  return pointerRow.parse(data).active_index_version_id;
+  if (!data[0]) throw new RangeError("The paper version does not exist.");
+  return pointerRow.parse(data[0]).active_index_version_id;
 }
 
 /**
@@ -135,9 +137,9 @@ export async function readActiveIndexVersion(client: SupabaseClient, paperVersio
  * {@link AiUsageLimitedError} with the seconds until the full window resets, and {@link AiUsageUnavailableError}
  * when the reservation cannot be made (a database error or an unexpected answer).
  */
-export async function reserveEmbeddingUsage(client: SupabaseClient, items: number, limits: EmbeddingUsageLimits): Promise<void> {
+export async function reserveEmbeddingUsage(db: Db, items: number, limits: EmbeddingUsageLimits): Promise<void> {
   const count = z.int().min(1).max(Math.min(MAX_BATCH_ITEMS, limits.minute)).parse(items);
-  const { data, error } = await client.rpc("reserve_embedding_usage", { p_items: count, p_minute_limit: limits.minute, p_day_limit: limits.day });
+  const { data, error } = await db.rpc("reserve_embedding_usage", { p_items: count, p_minute_limit: limits.minute, p_day_limit: limits.day });
   if (error) throw new AiUsageUnavailableError();
   if (data === 0) return;
   if (typeof data === "number" && Number.isSafeInteger(data) && data > 0 && data <= 90_000) throw new AiUsageLimitedError(data);

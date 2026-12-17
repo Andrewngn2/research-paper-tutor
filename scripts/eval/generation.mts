@@ -14,7 +14,8 @@
  * `score` reads the filled `audit.csv` and writes `audit-score.json`, which gate.mts uses.
  */
 import { existsSync, readFileSync } from "node:fs";
-import { loadBenchmarkItems, phaseOneItems, resolveSplit, stratifiedSample, verificationStatus } from "./lib/benchmark.ts";
+import { loadBenchmarkItems, phaseOneItems, resolveSplit, stratifiedSample, verificationStatus, type Split } from "./lib/benchmark.ts";
+import type { BenchmarkItem } from "../../src/lib/research/contracts.ts";
 import { auditRows, parseAuditCsv, scoreAudit, toCsv } from "./lib/audit.ts";
 import { JsonlCache } from "./lib/cache.ts";
 import { CACHE_DIR, UsageError, intOption, parseArgs, readJson, runMain, writeFileAtomic, writeJson } from "./lib/common.ts";
@@ -24,7 +25,7 @@ import {
   summarizeGeneration, toAuditItem, type GenerationRecord, type Generator,
 } from "./lib/generate.ts";
 import { BudgetExhaustedError, Pacer, RateLimitStopError } from "./lib/pacer.ts";
-import { DEFAULT_GENERATE_PER_MINUTE, DEFAULT_GENERATION_SAMPLE, RUN_OPTIONS, outDir, prepareRun, runMode } from "./lib/run.ts";
+import { DEFAULT_GENERATE_PER_MINUTE, DEFAULT_GENERATION_SAMPLE, RUN_OPTIONS, outDir, prepareRun, runMode, type PreparedRun } from "./lib/run.ts";
 
 const log = (line: string) => console.error(line);
 
@@ -71,8 +72,19 @@ async function run(args: ReturnType<typeof parseArgs>): Promise<number> {
     if (error instanceof BudgetExhaustedError || error instanceof RateLimitStopError) { console.error(`stopped cleanly: ${error.message}`); return 3; }
     throw error;
   }
-  const client = prepared.client();
-  const deps = evalSearchDependencies(client, prepared.vectors, prepared.embedder.model);
+  try {
+    return await generateSample(prepared, { sample, split, generator, pacer, dir });
+  } finally {
+    await prepared.end();
+  }
+}
+
+async function generateSample(
+  prepared: PreparedRun,
+  { sample, split, generator, pacer, dir }: { sample: BenchmarkItem[]; split: Split; generator: Generator; pacer: Pacer; dir: string },
+): Promise<number> {
+  const db = prepared.db();
+  const deps = evalSearchDependencies(db, prepared.vectors, prepared.embedder.model);
   const cache = new JsonlCache(`${CACHE_DIR}generations/${generator.model}.jsonl`, GenerationCacheValueSchema);
   const counter = { calls: 0, cached: 0 };
   const generate = cachedGenerate(generator, cache, pacer, counter);
@@ -84,7 +96,7 @@ async function run(args: ReturnType<typeof parseArgs>): Promise<number> {
       return 3;
     }
     try {
-      records.push(await generateForItem(item, deps, client, prepared.lookup, generate));
+      records.push(await generateForItem(item, deps, db, prepared.lookup, generate));
     } catch (error) {
       if (error instanceof RateLimitStopError || error instanceof BudgetExhaustedError) {
         console.error(`stopped cleanly at ${item.id}: ${error.message}`);

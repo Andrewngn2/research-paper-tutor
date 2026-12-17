@@ -80,46 +80,50 @@ await runMain(async () => {
     throw error;
   }
 
-  const results: RetrievalReport["experiments"] = {};
-  const summaries = new Map<ExperimentId, ReturnType<typeof summarize>>();
-  for (const id of EXPERIMENT_IDS.filter((candidate) => experiments.includes(candidate))) {
-    const deps = evalSearchDependencies(prepared.client(EXPERIMENTS[id].disabled), prepared.vectors, prepared.embedder.model);
-    const outcomes: ItemOutcome[] = [];
-    for (const item of evaluated) outcomes.push((await runItem(item, deps, prepared.lookup, intentOf(id))).outcome);
-    const summary = summarize(outcomes);
-    summaries.set(id, summary);
-    results[id] = { label: EXPERIMENTS[id].label, summary, items: outcomes };
-    log(`${id} ${EXPERIMENTS[id].label}: gold-in-pack ${summary.goldInPack.toFixed(3)}, Recall@10 ${summary.recallAt10.toFixed(3)} (${summary.answerable} answerable)`);
-  }
-  const [e1, e2, e3] = [summaries.get("E1"), summaries.get("E2"), summaries.get("E3")];
-  const adoption = e1 && e2 && e3 ? e3AdoptionRule(e1, e2, e3) : { bestSingle: "E1" as const, gainPp: 0, regressions: [], adopt: false };
+  try {
+    const results: RetrievalReport["experiments"] = {};
+    const summaries = new Map<ExperimentId, ReturnType<typeof summarize>>();
+    for (const id of EXPERIMENT_IDS.filter((candidate) => experiments.includes(candidate))) {
+      const deps = evalSearchDependencies(prepared.db(EXPERIMENTS[id].disabled), prepared.vectors, prepared.embedder.model);
+      const outcomes: ItemOutcome[] = [];
+      for (const item of evaluated) outcomes.push((await runItem(item, deps, prepared.lookup, intentOf(id))).outcome);
+      const summary = summarize(outcomes);
+      summaries.set(id, summary);
+      results[id] = { label: EXPERIMENTS[id].label, summary, items: outcomes };
+      log(`${id} ${EXPERIMENTS[id].label}: gold-in-pack ${summary.goldInPack.toFixed(3)}, Recall@10 ${summary.recallAt10.toFixed(3)} (${summary.answerable} answerable)`);
+    }
+    const [e1, e2, e3] = [summaries.get("E1"), summaries.get("E2"), summaries.get("E3")];
+    const adoption = e1 && e2 && e3 ? e3AdoptionRule(e1, e2, e3) : { bestSingle: "E1" as const, gainPp: 0, regressions: [], adopt: false };
 
-  const report: RetrievalReport = {
-    meta: {
-      ticket: "T0054", generatedAt: new Date().toISOString(), split, embedder: prepared.embedder.kind, embeddingModel: prepared.embedder.model,
-      buildSources: Object.fromEntries(prepared.entries.map((entry) => [entry.paper.key, entry.build.source])),
-      retrievalConfigVersion: RETRIEVAL_CONFIG.version, retrievalConfigHash: retrievalConfigHash(), chunkerVersion: CHUNKER_VERSION,
-      items: {
-        total: all.length, evaluated: evaluated.length, answerable: evaluated.filter(isAnswerable).length,
-        unanswerable: evaluated.filter((item) => !isAnswerable(item)).length, skippedModes,
+    const report: RetrievalReport = {
+      meta: {
+        ticket: "T0054", generatedAt: new Date().toISOString(), split, embedder: prepared.embedder.kind, embeddingModel: prepared.embedder.model,
+        buildSources: Object.fromEntries(prepared.entries.map((entry) => [entry.paper.key, entry.build.source])),
+        retrievalConfigVersion: RETRIEVAL_CONFIG.version, retrievalConfigHash: retrievalConfigHash(), chunkerVersion: CHUNKER_VERSION,
+        items: {
+          total: all.length, evaluated: evaluated.length, answerable: evaluated.filter(isAnswerable).length,
+          unanswerable: evaluated.filter((item) => !isAnswerable(item)).length, skippedModes,
+        },
+        verification: verificationStatus(evaluated),
+        embedding: prepared.embedStats,
+        rpcCalls: Object.fromEntries([...prepared.rpcCalls].sort(([a], [b]) => (a < b ? -1 : 1))),
+        elapsedMs: Math.round(performance.now() - started),
+        note: prepared.embedder.kind === "fake"
+          ? "HARNESS VALIDATION ONLY: dense vectors are a hashed bag of words, so these numbers measure nothing about retrieval quality."
+          : verificationStatus(evaluated).unverified > 0
+            ? "Live Gemini embeddings, but the benchmark items are not owner-verified yet: the numbers are provisional."
+            : "Live Gemini embeddings over owner-verified items.",
       },
-      verification: verificationStatus(evaluated),
-      embedding: prepared.embedStats,
-      rpcCalls: Object.fromEntries([...prepared.rpcCalls].sort(([a], [b]) => (a < b ? -1 : 1))),
-      elapsedMs: Math.round(performance.now() - started),
-      note: prepared.embedder.kind === "fake"
-        ? "HARNESS VALIDATION ONLY: dense vectors are a hashed bag of words, so these numbers measure nothing about retrieval quality."
-        : verificationStatus(evaluated).unverified > 0
-          ? "Live Gemini embeddings, but the benchmark items are not owner-verified yet: the numbers are provisional."
-          : "Live Gemini embeddings over owner-verified items.",
-    },
-    experiments: results,
-    adoption,
-  };
-  const base = `${outDir(args)}retrieval-${split}-${prepared.embedder.kind}`;
-  writeJson(`${base}.json`, report);
-  writeFileAtomic(`${base}.md`, renderRetrievalMarkdown(report));
-  console.log(renderRetrievalMarkdown(report));
-  log(`wrote ${base}.json and ${base}.md`);
-  return 0;
+      experiments: results,
+      adoption,
+    };
+    const base = `${outDir(args)}retrieval-${split}-${prepared.embedder.kind}`;
+    writeJson(`${base}.json`, report);
+    writeFileAtomic(`${base}.md`, renderRetrievalMarkdown(report));
+    console.log(renderRetrievalMarkdown(report));
+    log(`wrote ${base}.json and ${base}.md`);
+    return 0;
+  } finally {
+    await prepared.end();
+  }
 });

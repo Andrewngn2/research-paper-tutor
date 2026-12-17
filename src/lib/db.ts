@@ -65,6 +65,14 @@ function arrayLiteral(values: readonly unknown[]): string {
   return `{${values.map(element).join(",")}}`;
 }
 
+/**
+ * A value for a `::jsonb` (or `::json`) parameter. Always wrap JSON values with this: a bare JS array would otherwise
+ * be sent as a PostgreSQL array literal (for `::text[]`/`::uuid[]` parameters), which is not JSON.
+ */
+export function asJson(value: unknown): string {
+  return JSON.stringify(value);
+}
+
 /** Every parameter crosses as text, a number, a boolean or null, so both drivers treat it the same way. */
 export function toParam(value: DbParam): string | number | boolean | null {
   if (value === undefined || value === null) return null;

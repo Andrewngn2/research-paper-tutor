@@ -2,7 +2,7 @@
  * What retrieval.mts and generation.mts share: choosing the embedder, planning and paying for the embeddings
  * (cached, paced, budgeted), the dry-run estimate, and indexing the split's papers in the evaluation database.
  */
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Db } from "../../../src/lib/db.ts";
 import { GEMINI_EMBEDDING_SPACE } from "../../../src/lib/retrieval/embeddings.ts";
 import type { BenchmarkItem } from "../../../src/lib/research/contracts.ts";
 import { papersOf, type Split } from "./benchmark.ts";
@@ -14,7 +14,7 @@ import { corpusLookup, type CorpusLookup } from "./evaluate.ts";
 import { embeddableChildren, ensureIndexedCorpus, planEmbeddingRequests, type CorpusEntry, type IndexedPaper } from "./ingest.ts";
 import type { EmbedderKind } from "./metrics.ts";
 import { Pacer, estimatePace, type PaceEstimate } from "./pacer.ts";
-import { assertEvalDatabase, createRpcClient, pgTargetFromEnv, type PgTarget } from "./pg-rpc.ts";
+import { assertEvalDatabase, connectEvalDb, instrumentEvalDb, pgTargetFromEnv, type PgTarget } from "./pg-rpc.ts";
 
 export type RunMode = "dry-run" | "fake" | "live";
 
@@ -107,9 +107,11 @@ export type PreparedRun = {
   lookup: CorpusLookup;
   embedStats: EmbeddingRunStats;
   embedPacer: Pacer;
-  /** A stand-in client; `disabled` RPCs answer empty (the E1/E2 ablations). */
-  client: (disabled?: readonly string[]) => SupabaseClient;
+  /** The eval database, counting RPCs; `disabled` RPCs answer empty (the E1/E2 ablations). */
+  db: (disabled?: readonly string[]) => Db;
   rpcCalls: Map<string, number>;
+  /** Closes the eval database's connections; call it when the run is done. */
+  end: () => Promise<void>;
 };
 
 /**
@@ -142,8 +144,14 @@ export async function prepareRun(options: {
   const embedStats = await ensureEmbeddings([...documents, ...queries], { embedder, cache: vectors, pacer: embedPacer, batchSize: 100, log });
   log(`embeddings: ${embedStats.requested} needed, ${embedStats.cached} cached, ${embedStats.embedded} embedded in ${embedStats.calls} calls (waited ${Math.round(embedPacer.waitedMs / 1000)} s)`);
   const rpcCalls = new Map<string, number>();
-  const client = (disabled: readonly string[] = []) => createRpcClient(target, { disabled: new Set(disabled), onCall: (fn) => rpcCalls.set(fn, (rpcCalls.get(fn) ?? 0) + 1) });
+  const connection = connectEvalDb(target);
+  const db = (disabled: readonly string[] = []) => instrumentEvalDb(connection.db, { disabled: new Set(disabled), onCall: (fn) => rpcCalls.set(fn, (rpcCalls.get(fn) ?? 0) + 1) });
   const allArxivIds = loadCorpus().map((paper) => paper.arxivId);
-  const { papers: indexed } = await ensureIndexedCorpus(client(), target, entries, vectors, embedder.model, allArxivIds, log);
-  return { split: options.split, embedder, vectors, target, entries, indexed, lookup: corpusLookup(entries, indexed), embedStats, embedPacer, client, rpcCalls };
+  try {
+    const { papers: indexed } = await ensureIndexedCorpus(db(), target, entries, vectors, embedder.model, allArxivIds, log);
+    return { split: options.split, embedder, vectors, target, entries, indexed, lookup: corpusLookup(entries, indexed), embedStats, embedPacer, db, rpcCalls, end: connection.end };
+  } catch (error) {
+    await connection.end();
+    throw error;
+  }
 }

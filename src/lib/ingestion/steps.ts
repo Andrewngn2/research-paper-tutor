@@ -6,7 +6,7 @@
  * (Phase 1 skips `build_html` and `align`). T0047: `chunk`. T0048: `embed`, `validate` and `publish`, which ends the
  * job (succeeded) with the paper askable.
  */
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Db } from "../db.ts";
 import { IngestionStepSchema, type IngestionStep } from "../research/contracts.ts";
 import { kickIngestionJob, runSteps, type RunResult, type StepHandlers } from "./jobs.ts";
 import { createBuildPdfStep } from "./build-pdf.ts";
@@ -37,10 +37,10 @@ type Env = Readonly<Record<string, string | undefined>>;
  * Runs the job's steps within the invocation's budget, and continues it in a fresh invocation when the budget runs
  * low (§5.4 points 1–2). For `after()` callbacks: it never throws; a lost run is resumed by the next poll or sweep.
  */
-export async function runIngestionJob(client: SupabaseClient, jobId: string, deadline: number, env: Env): Promise<RunResult | null> {
+export async function runIngestionJob(db: Db, jobId: string, deadline: number, env: Env): Promise<RunResult | null> {
   const startedAt = Date.now();
   try {
-    const result = await runSteps(client, jobId, INGESTION_STEP_HANDLERS, { deadline });
+    const result = await runSteps(db, jobId, INGESTION_STEP_HANDLERS, { deadline });
     const kick = result.outcome === "handoff" ? await kickIngestionJob(jobId, { env }) : null;
     console.warn(JSON.stringify({ event: "ingestion_run", jobId, outcome: result.outcome, stepsCompleted: result.stepsCompleted, kick, durationMs: Date.now() - startedAt }));
     return result;

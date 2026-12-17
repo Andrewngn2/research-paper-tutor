@@ -1,13 +1,13 @@
 /**
  * Research conversations and their messages (T0051; plan §8.7, §9.3–9.4, §10–10.2).
  *
- * Server-only in use: every function takes the service-role client and an account ID the route has already verified
- * with `requireApiUser()` (the client is a parameter so tests can pass a fake). The owner filters, the idempotent
+ * Server-only in use: every function takes the database and an account ID the route has already verified
+ * with `requireApiUser()` (the database is a parameter so tests can pass a test database). The owner filters, the idempotent
  * claim, the lease and the one-transaction completion live in the SQL functions of migration
  * `20261118160000_research_conversations.sql`; this module validates inputs, maps rows to the contract types and
  * builds the read routes' results. Anything the caller does not own, including malformed IDs, is a 404.
  */
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Db } from "../db.ts";
 import { z } from "zod";
 import { WorkspaceError } from "../paper-workspaces-http.ts";
 import {
@@ -132,8 +132,8 @@ export function decodeConversationCursor(cursor: string): { updatedAt: string; i
 
 const isForeignKeyViolation = (error: unknown) => typeof error === "object" && error !== null && "code" in error && error.code === "23503";
 
-async function rpcRows(client: SupabaseClient, fn: string, args: Record<string, unknown>, max: number): Promise<unknown[]> {
-  const { data, error } = await client.rpc(fn, args);
+async function rpcRows(db: Db, fn: string, args: Record<string, unknown>, max: number): Promise<unknown[]> {
+  const { data, error } = await db.rpc(fn, args);
   if (error) throw error;
   return z.array(z.unknown()).max(max).parse(data);
 }
@@ -141,24 +141,24 @@ async function rpcRows(client: SupabaseClient, fn: string, args: Record<string, 
 const validId = (value: string) => UuidSchema.safeParse(value).success;
 
 /** The account's conversation, or null (also for a malformed ID). */
-export async function findConversation(client: SupabaseClient, userId: string, conversationId: string): Promise<Conversation | null> {
+export async function findConversation(db: Db, userId: string, conversationId: string): Promise<Conversation | null> {
   if (!validId(userId) || !validId(conversationId)) return null;
-  const rows = await rpcRows(client, "get_conversation", { p_user_id: userId, p_conversation_id: conversationId }, 1);
+  const rows = await rpcRows(db, "get_conversation", { p_user_id: userId, p_conversation_id: conversationId }, 1);
   return rows.length === 0 ? null : conversationFromRow(rows[0]);
 }
 
 /** The account's message for a request ID, or null (§10.2: looked up before any other work). */
-export async function findMessageByRequest(client: SupabaseClient, userId: string, requestId: string): Promise<ResearchMessage | null> {
+export async function findMessageByRequest(db: Db, userId: string, requestId: string): Promise<ResearchMessage | null> {
   if (!validId(userId) || !validId(requestId)) return null;
-  const rows = await rpcRows(client, "get_message_by_request", { p_user_id: userId, p_request_id: requestId }, 1);
+  const rows = await rpcRows(db, "get_message_by_request", { p_user_id: userId, p_request_id: requestId }, 1);
   return rows.length === 0 ? null : messageFromRow(rows[0]);
 }
 
 export type ClaimInput = { conversationId: string; requestId: string; mode: ResearchMessage["mode"]; depth: ResearchMessage["depth"]; question: string; leaseSeconds: number };
 
 /** Inserts the pending message, or returns the account's existing one for the request ID. Null: not the account's conversation. */
-export async function claimMessage(client: SupabaseClient, userId: string, input: ClaimInput): Promise<ClaimedMessage | null> {
-  const rows = await rpcRows(client, "claim_message", {
+export async function claimMessage(db: Db, userId: string, input: ClaimInput): Promise<ClaimedMessage | null> {
+  const rows = await rpcRows(db, "claim_message", {
     p_user_id: userId, p_conversation_id: input.conversationId, p_request_id: input.requestId, p_mode: input.mode,
     p_depth: input.depth, p_question: input.question, p_lease_seconds: input.leaseSeconds,
   }, 1);
@@ -210,8 +210,8 @@ export function citationRows(answer: z.infer<typeof AnswerMessageSchema>): Citat
 }
 
 /** Completes the pending message and inserts its citations in one transaction. False: no longer pending or lease expired. */
-export async function completeMessage(client: SupabaseClient, userId: string, input: CompletionInput): Promise<boolean> {
-  const { data, error } = await client.rpc("complete_message", {
+export async function completeMessage(db: Db, userId: string, input: CompletionInput): Promise<boolean> {
+  const { data, error } = await db.rpc("complete_message", {
     p_user_id: userId, p_message_id: input.messageId, p_outcome: input.answer.outcome, p_warning: input.warning,
     p_answer: input.answer, p_index_version_ids: input.indexVersionIds, p_evidence_snapshot: input.evidenceSnapshot,
     p_retrieval: input.retrieval, p_model: input.model, p_prompt_version: input.promptVersion, p_usage: input.usage,
@@ -223,9 +223,9 @@ export async function completeMessage(client: SupabaseClient, userId: string, in
 
 /** Ends the pending message as failed or cancelled. False: it was no longer pending. */
 export async function finishMessage(
-  client: SupabaseClient, userId: string, messageId: string, status: "failed" | "cancelled", errorCode: string, latencyMs: number,
+  db: Db, userId: string, messageId: string, status: "failed" | "cancelled", errorCode: string, latencyMs: number,
 ): Promise<boolean> {
-  const { data, error } = await client.rpc("finish_message", {
+  const { data, error } = await db.rpc("finish_message", {
     p_user_id: userId, p_message_id: messageId, p_status: status, p_error_code: errorCode, p_latency_ms: Math.max(0, Math.round(latencyMs)),
   });
   if (error) throw error;
@@ -237,13 +237,13 @@ export async function finishMessage(
 // ---------------------------------------------------------------------------------------------------------------
 
 /** `POST /api/research/conversations`: 201, or 404 when any version is not in the caller's library. */
-export async function createConversation(client: SupabaseClient, userId: string, body: unknown): Promise<RouteResult<{ conversation: Conversation }>> {
+export async function createConversation(db: Db, userId: string, body: unknown): Promise<RouteResult<{ conversation: Conversation }>> {
   const parsed = CreateConversationRequestSchema.safeParse(body);
   if (!parsed.success) {
     throw new WorkspaceError("INVALID_CONVERSATION", "Choose 1 to 5 different papers from your library, and a title of at most 200 characters.", 400);
   }
   if (!validId(userId)) throw versionNotFound();
-  const { data, error } = await client.rpc("create_conversation", {
+  const { data, error } = await db.rpc("create_conversation", {
     p_user_id: userId, p_paper_version_ids: parsed.data.paperVersionIds, p_title: parsed.data.title ?? null,
   });
   // A library item removed between the check and the insert fails the composite foreign key: same answer.
@@ -256,14 +256,14 @@ export async function createConversation(client: SupabaseClient, userId: string,
 
 /** `GET /api/research/conversations?paperVersionId=&cursor=`: newest activity first, 20 per page. */
 export async function listConversations(
-  client: SupabaseClient, userId: string, options: { paperVersionId: string | null; cursor: string | null },
+  db: Db, userId: string, options: { paperVersionId: string | null; cursor: string | null },
 ): Promise<RouteResult<ConversationPage>> {
   const after = options.cursor === null ? null : decodeConversationCursor(options.cursor);
   if (options.paperVersionId !== null && !validId(options.paperVersionId)) {
     throw new WorkspaceError("INVALID_REQUEST", "The paper filter must be a paper version ID.", 400);
   }
   if (!validId(userId)) return { status: 200, body: { items: [], nextCursor: null } };
-  const rows = await rpcRows(client, "list_conversations", {
+  const rows = await rpcRows(db, "list_conversations", {
     p_user_id: userId, p_limit: CONVERSATION_PAGE_SIZE + 1, p_paper_version_id: options.paperVersionId,
     p_before_updated_at: after?.updatedAt ?? null, p_before_id: after?.id ?? null,
   }, CONVERSATION_PAGE_SIZE + 1);
@@ -273,8 +273,8 @@ export async function listConversations(
   return { status: 200, body: { items, nextCursor: all.length > CONVERSATION_PAGE_SIZE && last ? encodeConversationCursor(last) : null } };
 }
 
-async function messagePage(client: SupabaseClient, userId: string, conversationId: string, before: number | null): Promise<MessagePage> {
-  const rows = await rpcRows(client, "list_conversation_messages", {
+async function messagePage(db: Db, userId: string, conversationId: string, before: number | null): Promise<MessagePage> {
+  const rows = await rpcRows(db, "list_conversation_messages", {
     p_user_id: userId, p_conversation_id: conversationId, p_limit: MESSAGE_PAGE_SIZE + 1, p_before_ordinal: before,
   }, MESSAGE_PAGE_SIZE + 1);
   const newestFirst = rows.map(messageFromRow);
@@ -283,18 +283,18 @@ async function messagePage(client: SupabaseClient, userId: string, conversationI
 }
 
 /** `GET /api/research/conversations/{id}`: the conversation with its latest 30 messages, oldest first. */
-export async function getConversationDetail(client: SupabaseClient, userId: string, conversationId: string): Promise<RouteResult<ConversationDetail>> {
-  const conversation = await findConversation(client, userId, conversationId);
+export async function getConversationDetail(db: Db, userId: string, conversationId: string): Promise<RouteResult<ConversationDetail>> {
+  const conversation = await findConversation(db, userId, conversationId);
   if (!conversation) throw conversationNotFound();
-  const page = await messagePage(client, userId, conversation.id, null);
+  const page = await messagePage(db, userId, conversation.id, null);
   return { status: 200, body: { conversation, ...page } };
 }
 
 /** `GET /api/research/conversations/{id}/messages?before=`: the 30 messages before an ordinal, oldest first. */
 export async function getMessageHistory(
-  client: SupabaseClient, userId: string, conversationId: string, before: string | null,
+  db: Db, userId: string, conversationId: string, before: string | null,
 ): Promise<RouteResult<MessagePage>> {
-  const conversation = await findConversation(client, userId, conversationId);
+  const conversation = await findConversation(db, userId, conversationId);
   if (!conversation) throw conversationNotFound();
   let beforeOrdinal: number | null = null;
   if (before !== null) {
@@ -302,13 +302,13 @@ export async function getMessageHistory(
     if (!/^\d{1,10}$/.test(before) || !parsed.success) throw new WorkspaceError("INVALID_CURSOR", "Reload the conversation and try again.", 400);
     beforeOrdinal = parsed.data;
   }
-  return { status: 200, body: await messagePage(client, userId, conversation.id, beforeOrdinal) };
+  return { status: 200, body: await messagePage(db, userId, conversation.id, beforeOrdinal) };
 }
 
 /** `GET /api/research/messages/{id}`: the final (or current) state of one of the caller's messages (§8.7). */
-export async function getMessage(client: SupabaseClient, userId: string, messageId: string): Promise<RouteResult<{ message: ResearchMessage }>> {
+export async function getMessage(db: Db, userId: string, messageId: string): Promise<RouteResult<{ message: ResearchMessage }>> {
   if (!validId(userId) || !validId(messageId)) throw messageNotFound();
-  const rows = await rpcRows(client, "get_message", { p_user_id: userId, p_message_id: messageId }, 1);
+  const rows = await rpcRows(db, "get_message", { p_user_id: userId, p_message_id: messageId }, 1);
   if (rows.length === 0) throw messageNotFound();
   return { status: 200, body: { message: messageFromRow(rows[0]) } };
 }

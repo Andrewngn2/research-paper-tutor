@@ -15,7 +15,7 @@ import { loadCitationDocuments } from "../../../src/lib/research/ask.ts";
 import type { AnswerMessage, BenchmarkItem, ResearchAnswer } from "../../../src/lib/research/contracts.ts";
 import { requestResearchAnswerText } from "../../../src/lib/research/gemini-research-request.ts";
 import type { SearchDependencies } from "../../../src/lib/retrieval/search.ts";
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Db } from "../../../src/lib/db.ts";
 import { isAnswerable, paperKey } from "./benchmark.ts";
 import type { AuditItem } from "./audit.ts";
 import { JsonlCache } from "./cache.ts";
@@ -154,7 +154,7 @@ function overlapsGold(ranges: readonly PageRange[], gold: readonly PageRange[]):
 }
 
 export async function generateForItem(
-  item: BenchmarkItem, deps: SearchDependencies, client: SupabaseClient, lookup: CorpusLookup, generate: GenerateResearchText,
+  item: BenchmarkItem, deps: SearchDependencies, db: Db, lookup: CorpusLookup, generate: GenerateResearchText,
 ): Promise<GenerationRecord> {
   const { result, pack } = await runItem(item, deps, lookup, intentOf("E3"));
   const started = performance.now();
@@ -163,7 +163,7 @@ export async function generateForItem(
   if (!pack) {
     message = { id: randomUUID(), outcome: "insufficient_evidence", blocks: [{ type: "uncertainty", text: INSUFFICIENT_TEXT }] };
   } else {
-    const documents = await loadCitationDocuments(client, result.indexVersionIds, pack);
+    const documents = await loadCitationDocuments(db, result.indexVersionIds, pack);
     grounded = await answerWithEvidence({
       question: item.question, pack, depth: "standard", weakRetrieval: result.weakRetrieval,
       authorizedPaperVersionIds: result.paperVersionIds, documents, messageId: randomUUID(),

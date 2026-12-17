@@ -2,8 +2,8 @@
  * The ingestion job runner (T0043; plan §5.4, §9.2, §9.5, ADR-09): shared jobs with leased, fenced steps, a
  * time-budgeted step loop, and the signed hand-off that continues a job in a fresh serverless invocation.
  *
- * Server-only: the store functions take the service-role client from `createSupabaseAdminClient()` as a parameter
- * (as `papers-store.ts` does) so tests can pass a fake. The race-safe and fencing logic lives in the SQL functions of
+ * Server-only: the store functions take the database from `getDb()` as a parameter (as `papers-store.ts` does)
+ * so tests can pass a test database. The race-safe and fencing logic lives in the SQL functions of
  * migration `20261117130000_ingestion_jobs.sql`; this module validates inputs and maps rows to domain types.
  *
  * Step handlers are injected. The shipped registry is `INGESTION_STEP_HANDLERS` in `steps.ts`, kept apart so this
@@ -12,7 +12,7 @@
  * harmless (§5.4).
  */
 import { createHash, createHmac, randomUUID, timingSafeEqual } from "node:crypto";
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Db } from "../db.ts";
 import { z } from "zod";
 import {
   ApiErrorSchema, IngestionJobStatusSchema, IngestionStatusSchema, IngestionStepSchema, UuidSchema,
@@ -104,9 +104,9 @@ const enqueuedRow = z.object({ job_id: UuidSchema, status: IngestionJobStatusSch
  * Duplicate and concurrent submissions converge on one active job; exactly one caller sees `created: true`.
  * `input` is an {@link EnqueueInput}; it is validated here, so anything else is rejected before any request.
  */
-export async function enqueueIngestionJob(client: SupabaseClient, input: unknown): Promise<EnqueuedJob> {
+export async function enqueueIngestionJob(db: Db, input: unknown): Promise<EnqueuedJob> {
   const value = EnqueueInputSchema.parse(input);
-  const { data, error } = await client.rpc("enqueue_ingestion_job", {
+  const { data, error } = await db.rpc("enqueue_ingestion_job", {
     p_user_id: value.userId, p_paper_id: value.paperId, p_pipeline_key: value.pipelineKey,
     p_requested_version: value.requestedVersion, p_paper_version_id: value.paperVersionId, p_first_step: value.firstStep,
   });
@@ -127,10 +127,10 @@ export function leaseSecondsFor(remainingMs: number): number {
  * left (the job is then dead).
  */
 export async function claimIngestionStep(
-  client: SupabaseClient, jobId: string, token: string, leaseSeconds: number, steps: readonly IngestionStep[],
+  db: Db, jobId: string, token: string, leaseSeconds: number, steps: readonly IngestionStep[],
 ): Promise<IngestionJob | null> {
   if (!UuidSchema.safeParse(jobId).success || steps.length === 0) return null;
-  const { data, error } = await client.rpc("claim_ingestion_step", {
+  const { data, error } = await db.rpc("claim_ingestion_step", {
     p_job_id: jobId, p_token: UuidSchema.parse(token),
     p_lease_seconds: z.int().min(MIN_LEASE_SECONDS).max(MAX_LEASE_SECONDS).parse(leaseSeconds),
     p_steps: z.array(IngestionStepSchema).parse(steps),
@@ -149,9 +149,9 @@ export const StepResultSchema = z.strictObject({
 export type StepResult = z.input<typeof StepResultSchema>;
 
 /** Finishes the leased step. Returns null when the token no longer holds the lease (fencing). */
-export async function completeIngestionStep(client: SupabaseClient, jobId: string, token: string, result: StepResult): Promise<IngestionJob | null> {
+export async function completeIngestionStep(db: Db, jobId: string, token: string, result: StepResult): Promise<IngestionJob | null> {
   const value = StepResultSchema.parse(result);
-  const { data, error } = await client.rpc("complete_ingestion_step", {
+  const { data, error } = await db.rpc("complete_ingestion_step", {
     p_job_id: UuidSchema.parse(jobId), p_token: UuidSchema.parse(token), p_next_step: value.nextStep,
     p_progress: value.progress, p_paper_version_id: value.paperVersionId ?? null,
   });
@@ -181,9 +181,9 @@ export type StepFailure = z.infer<typeof StepFailureSchema>;
  * max attempts; `failed` and `dead` are final; `defer` queues the job until `retryAt` without using an attempt
  * (migration `20261118140000_embeddings_index.sql`). Returns null when the token no longer holds the lease (fencing).
  */
-export async function failIngestionStep(client: SupabaseClient, jobId: string, token: string, failure: StepFailure): Promise<IngestionJob | null> {
+export async function failIngestionStep(db: Db, jobId: string, token: string, failure: StepFailure): Promise<IngestionJob | null> {
   const value = StepFailureSchema.parse(failure);
-  const { data, error } = await client.rpc("fail_ingestion_step", {
+  const { data, error } = await db.rpc("fail_ingestion_step", {
     p_job_id: UuidSchema.parse(jobId), p_token: UuidSchema.parse(token), p_outcome: value.outcome,
     p_error_code: value.code, p_retry_at: value.retryAt ?? null,
   });
@@ -195,9 +195,9 @@ export async function failIngestionStep(client: SupabaseClient, jobId: string, t
  * §9.5: the job as this account may see it, or null when the account is not attached to it (or either ID is
  * malformed). Status routes must look jobs up only through this function and answer 404 for null.
  */
-export async function getIngestionJobForUser(client: SupabaseClient, userId: string, jobId: string): Promise<IngestionJob | null> {
+export async function getIngestionJobForUser(db: Db, userId: string, jobId: string): Promise<IngestionJob | null> {
   if (!UuidSchema.safeParse(userId).success || !UuidSchema.safeParse(jobId).success) return null;
-  const { data, error } = await client.rpc("get_ingestion_job_for_user", { p_user_id: userId, p_job_id: jobId });
+  const { data, error } = await db.rpc("get_ingestion_job_for_user", { p_user_id: userId, p_job_id: jobId });
   if (error) throw error;
   const job = optionalJob(data);
   return job && job.id === jobId ? job : null;
@@ -207,8 +207,8 @@ export type DueJob = { jobId: string; step: IngestionStep; attempts: number; sta
 const dueRow = z.object({ job_id: UuidSchema, step: IngestionStepSchema, attempts: z.int().min(0), stale_lease: z.boolean() });
 
 /** Active jobs that are due and unleased, or whose lease expired, oldest due first. */
-export async function listDueIngestionJobs(client: SupabaseClient, limit: number): Promise<DueJob[]> {
-  const { data, error } = await client.rpc("list_due_ingestion_jobs", { p_limit: z.int().min(1).max(MAX_SWEEP_JOBS).parse(limit) });
+export async function listDueIngestionJobs(db: Db, limit: number): Promise<DueJob[]> {
+  const { data, error } = await db.rpc("list_due_ingestion_jobs", { p_limit: z.int().min(1).max(MAX_SWEEP_JOBS).parse(limit) });
   if (error) throw error;
   return z.array(dueRow).max(MAX_SWEEP_JOBS).parse(data)
     .map((row) => ({ jobId: row.job_id, step: row.step, attempts: row.attempts, staleLease: row.stale_lease }));
@@ -231,7 +231,7 @@ export class IngestionStepError extends Error {
 }
 
 export type StepContext = {
-  client: SupabaseClient;
+  db: Db;
   /** The job as claimed: `step` is the step to run and `attempts` includes this attempt. */
   job: IngestionJob;
   /** The fencing token for this attempt, for steps that fence their own writes. */
@@ -272,7 +272,7 @@ function failureFor(error: unknown): StepFailure {
  * Returns `handoff` when the budget runs low with work left; the caller then continues the job with
  * {@link kickIngestionJob}.
  */
-export async function runSteps(client: SupabaseClient, jobId: string, handlers: StepHandlers, budget: RunBudget): Promise<RunResult> {
+export async function runSteps(db: Db, jobId: string, handlers: StepHandlers, budget: RunBudget): Promise<RunResult> {
   const now = budget.now ?? Date.now;
   const steps = IngestionStepSchema.options.filter((step) => handlers[step] !== undefined);
   let stepsCompleted = 0;
@@ -280,26 +280,26 @@ export async function runSteps(client: SupabaseClient, jobId: string, handlers: 
 
   while (budget.deadline - now() > MIN_STEP_BUDGET_MS) {
     const token = randomUUID();
-    const job = await claimIngestionStep(client, jobId, token, leaseSecondsFor(budget.deadline - now()), steps);
+    const job = await claimIngestionStep(db, jobId, token, leaseSecondsFor(budget.deadline - now()), steps);
     if (!job) return { outcome: "idle", stepsCompleted, job: last };
     const handler = handlers[job.step];
     if (!handler) throw new Error(`No handler for claimed step ${job.step}.`);
 
     let result: StepResult;
     try {
-      const returned = await handler({ client, job, leaseToken: token, deadline: budget.deadline });
+      const returned = await handler({ db, job, leaseToken: token, deadline: budget.deadline });
       const parsed = StepResultSchema.safeParse(returned);
       // A malformed result is a bug in the step, so retrying cannot help (§5.4: failure = bug → dead).
       if (!parsed.success) throw new IngestionStepError({ outcome: "dead", code: "INVALID_STEP_RESULT" });
       result = parsed.data;
     } catch (error: unknown) {
       const failure = failureFor(error);
-      const failed = await failIngestionStep(client, jobId, token, failure);
+      const failed = await failIngestionStep(db, jobId, token, failure);
       if (!failed) return { outcome: "lease_lost", stepsCompleted, job: last };
       return { outcome: failed.status === "dead" ? "dead" : failure.outcome, stepsCompleted, job: failed };
     }
 
-    const completed = await completeIngestionStep(client, jobId, token, result);
+    const completed = await completeIngestionStep(db, jobId, token, result);
     if (!completed) return { outcome: "lease_lost", stepsCompleted, job: last };
     stepsCompleted += 1;
     last = completed;

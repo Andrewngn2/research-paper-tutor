@@ -14,7 +14,7 @@
  * - no ready build (missing, or left `building`/`failed`) → back to `build_pdf`, which builds or replaces it;
  * - any other database error (connection, timeout) → retry with backoff.
  */
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Db } from "../db.ts";
 import { z, ZodError } from "zod";
 import { UuidSchema } from "../research/contracts.ts";
 import { findDocumentBuild } from "../document/build-store.ts";
@@ -31,21 +31,21 @@ const sourceRow = z.object({ id: UuidSchema });
 const versionRow = z.object({ title: z.string() });
 
 /** The version's PDF source row ID, or null when no PDF is stored. Also used by the T0048 index steps. */
-export async function loadPdfSourceId(client: SupabaseClient, paperVersionId: string): Promise<string | null> {
-  const { data, error } = await client.from("source_files").select("id").eq("paper_version_id", paperVersionId).eq("kind", "pdf").maybeSingle();
+export async function loadPdfSourceId(db: Db, paperVersionId: string): Promise<string | null> {
+  const { data, error } = await db.rows("select id from public.source_files where paper_version_id = $1 and kind = 'pdf'", [paperVersionId]);
   if (error) throw error;
-  return data ? sourceRow.parse(data).id : null;
+  return data[0] ? sourceRow.parse(data[0]).id : null;
 }
 
 /** The version's title; `dead: VERSION_MISSING` when the version row is gone. Also used by the T0048 embed step. */
-export async function loadTitle(client: SupabaseClient, paperVersionId: string): Promise<string> {
-  const { data, error } = await client.from("paper_versions").select("title").eq("id", paperVersionId).maybeSingle();
+export async function loadTitle(db: Db, paperVersionId: string): Promise<string> {
+  const { data, error } = await db.rows("select title from public.paper_versions where id = $1", [paperVersionId]);
   if (error) throw error;
-  if (!data) throw new IngestionStepError({ outcome: "dead", code: "VERSION_MISSING" });
-  return versionRow.parse(data).title;
+  if (!data[0]) throw new IngestionStepError({ outcome: "dead", code: "VERSION_MISSING" });
+  return versionRow.parse(data[0]).title;
 }
 
-/** A PostgREST error carrying a SQLSTATE of class 22 (data), 23 (constraint) or P0 (raised by a function). */
+/** A database error carrying a SQLSTATE of class 22 (data), 23 (constraint) or P0 (raised by a function). */
 function isDatabaseRejection(error: unknown): boolean {
   if (typeof error !== "object" || error === null || !("code" in error) || typeof error.code !== "string") return false;
   return /^(?:22|23|P0)[0-9A-Z]{3}$/.test(error.code);
@@ -86,28 +86,28 @@ export function createChunkStep(dependencies: ChunkStepDependencies = {}): StepH
   const log = dependencies.log ?? defaultLog;
   const chunk = dependencies.chunk ?? defaultChunk;
   return async (context: StepContext): Promise<StepResult> => {
-    const { client, job } = context;
+    const { db, job } = context;
     try {
       const paperVersionId = job.paperVersionId;
       if (!paperVersionId) throw new IngestionStepError({ outcome: "dead", code: "VERSION_MISSING" });
-      const sourceId = await loadPdfSourceId(client, paperVersionId);
+      const sourceId = await loadPdfSourceId(db, paperVersionId);
       if (!sourceId) return { nextStep: "build_pdf" };
-      const build = await findDocumentBuild(client, paperVersionId, PDF_BUILDER_VERSION, sourceId);
+      const build = await findDocumentBuild(db, paperVersionId, PDF_BUILDER_VERSION, sourceId);
       if (build?.status === "retired") throw new IngestionStepError({ outcome: "dead", code: "BUILD_RETIRED" });
       if (!build || build.status !== "ready") return { nextStep: "build_pdf" };
 
-      const existing = await findChunkSet(client, build.buildId, CHUNKER_VERSION);
+      const existing = await findChunkSet(db, build.buildId, CHUNKER_VERSION);
       if (existing && (existing.status === "ready" || existing.status === "retired")) {
         log({ event: "ingestion_chunks_reused", jobId: job.id, buildId: build.buildId, chunkSetId: existing.chunkSetId, status: existing.status });
         return { nextStep: NEXT_STEP_AFTER_CHUNK, progress: { chunks: existing.chunkCount ?? 0 } };
       }
 
       const startedAt = now();
-      const title = await loadTitle(client, paperVersionId);
-      const elements = await loadChunkerElements(client, build.buildId);
+      const title = await loadTitle(db, paperVersionId);
+      const elements = await loadChunkerElements(db, build.buildId);
       const set = runChunker(chunk, title, elements);
       const chunkedAt = now();
-      const stored = await storeChunkSet(client, build.buildId, set, elements);
+      const stored = await storeChunkSet(db, build.buildId, set, elements);
       log({
         event: "ingestion_chunks_stored", jobId: job.id, buildId: build.buildId, chunkSetId: stored.chunkSetId, created: stored.created,
         children: set.children.length, parents: set.parents.length, retrievable: set.stats["retrievableChildren"],
