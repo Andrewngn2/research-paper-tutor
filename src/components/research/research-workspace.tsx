@@ -219,7 +219,7 @@ export default function ResearchWorkspace({ paperVersionId, initialConversationI
       </div>}
       {delivery.status === "ready" && <Attribution delivery={delivery.delivery} />}
       {delivery.status === "ready" && viewerStatus.kind === "error" && delivery.delivery.delivery === "stored" && <p className={styles.hint}>
-        The stored PDF couldn't be loaded. <button type="button" className={styles.textButton} onClick={reloadPdf}>Try again</button>
+        The stored PDF could not be loaded. <button type="button" className={styles.textButton} onClick={reloadPdf}>Try again</button>
       </p>}
     </section>
   );
