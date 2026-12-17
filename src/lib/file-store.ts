@@ -113,7 +113,8 @@ export function createFileStore(root: string): FileStore {
 
 /** The install's data folder: `DATA_DIR`, else `./data` in the working directory. */
 export function dataDir(env: Readonly<Record<string, string | undefined>> = process.env): string {
-  return resolve(env["DATA_DIR"] || "data");
+  // The hint keeps the bundler from tracing the whole project for this runtime-only path.
+  return resolve(/* turbopackIgnore: true */ process.cwd(), env["DATA_DIR"] || "data");
 }
 
 /** The app's file store, under `<DATA_DIR>/files`. */

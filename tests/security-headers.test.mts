@@ -57,3 +57,19 @@ test("saved metadata with a bad arXiv id still loads, without the id", () => {
   assert.equal(parsed.arxivId, undefined);
   assert.equal(parsed.title, "T");
 });
+
+test("only loopback hosts reach the app's data, against DNS rebinding (T0140)", async () => {
+  const { hostnameOf, isAllowedHost } = await import("../src/lib/local-host.ts");
+  for (const host of ["localhost:3000", "127.0.0.1:3000", "[::1]:3000", "LOCALHOST", "app.localhost:3000"]) assert.equal(isAllowedHost(host, {}), true, host);
+  for (const host of ["evil.example:3000", "localhost.evil.example", "127.0.0.1.nip.io", "192.168.1.20:3000", "", null]) assert.equal(isAllowedHost(host, {}), false, String(host));
+  assert.equal(isAllowedHost("hugrpt.lan:3000", { HUGRPT_ALLOWED_HOSTS: "hugrpt.lan, other.lan" }), true);
+  assert.equal(hostnameOf("[::1]:3000"), "[::1]");
+});
+
+test("every route acts as the one local user; there is no sign-in (T0140)", async () => {
+  const { requireApiUser, requireVerifiedApiUser, requireApiAuth } = await import("../src/lib/required-auth.ts");
+  const { LOCAL_USER_ID } = await import("../src/lib/local-user.ts");
+  assert.deepEqual(await requireApiUser(), { userId: LOCAL_USER_ID });
+  assert.deepEqual(await requireVerifiedApiUser(), { userId: LOCAL_USER_ID });
+  assert.equal(await requireApiAuth(), null);
+});

@@ -38,11 +38,10 @@ test("the root layout declares only Geist, so guide pages preload only Geist (T0
     assert.doesNotMatch(read(page), /fonts\/|next\/font/, page);
   }
   assert.match(read("src/app/page.tsx"), /className=\{newsreader\.variable\}/);
-  assert.match(read("src/app/login/page.tsx"), /auth-page \$\{newsreader\.variable\}/);
 });
 
-test("AuthNav loads the Supabase client with a dynamic import", () => {
+test("AuthNav needs no account client: public pages link into the app (T0140)", () => {
   const authNav = read("src/components/auth-nav.tsx");
-  assert.doesNotMatch(authNav, /^import .*supabase/m);
-  assert.match(authNav, /await import\("\.\.\/lib\/supabase-auth"\)/);
+  assert.doesNotMatch(authNav, /supabase/i);
+  assert.match(authNav, /href="\/dashboard">Open app</);
 });

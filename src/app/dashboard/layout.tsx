@@ -1,21 +1,18 @@
-import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { Newsreader } from "next/font/google";
 import type { ReactNode } from "react";
 import PaperUpload from "../../components/paper-upload";
-import BetaInviteOnly from "../../components/beta-invite-only";
 import { geistMono } from "../fonts/geist-mono";
-import { betaFeedbackUrl } from "../../lib/beta-access";
-import { getAuthStatus } from "../../lib/required-auth";
+import { PROJECT_ISSUES_URL } from "../../lib/project-links";
 import { isResearchWorkspaceEnabled } from "../../lib/research/workspace-flag";
 
 export const dynamic = "force-dynamic";
 
-/** The workspace is private to each signed-in account, so search engines should not index it. */
+/** The workspace is private, so it is never indexed. */
 export const metadata: Metadata = { robots: { index: false, follow: false } };
 
 /** Newsreader with its italic, which only the workspace sets, preloaded only on /dashboard pages. The landing page and
- * /login load upright Newsreader (src/app/fonts/newsreader.ts). Next.js names a Google font after its family and content-hashes its files, so this
+ * guide pages load upright Newsreader (src/app/fonts/newsreader.ts). Next.js names a Google font after its family and content-hashes its files, so this
  * is the same family and the upright file is shared, not downloaded twice. */
 const serif = Newsreader({ subsets: ["latin"], variable: "--font-serif", display: "swap", style: ["normal", "italic"] });
 
@@ -24,13 +21,9 @@ const serif = Newsreader({ subsets: ["latin"], variable: "--font-serif", display
  * drafts, in-flight AI requests, and a selected PDF survive navigation; each page only names what to show.
  */
 export default async function DashboardLayout({ children }: { children: ReactNode }) {
-  const authStatus = await getAuthStatus();
   const faces = `${serif.variable} ${geistMono.variable}`;
-  if (authStatus === "not_invited") return <div className={faces} style={{ display: "contents" }}><BetaInviteOnly /></div>;
-  if (authStatus !== "authenticated") {
-    redirect(authStatus === "unavailable" ? "/login?next=%2Fdashboard&auth=unavailable" : "/login?next=%2Fdashboard");
-  }
-  const feedbackUrl = betaFeedbackUrl(process.env.BETA_FEEDBACK_URL);
+  // A local install has no sign-in (T0140): the workspace always opens. Feedback goes to the project's GitHub issues.
+  const feedbackUrl = PROJECT_ISSUES_URL;
   const researchEnabled = isResearchWorkspaceEnabled(process.env);
   return (
     <div className={`dashboard ${faces}`}>

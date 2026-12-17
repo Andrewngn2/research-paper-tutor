@@ -116,11 +116,6 @@ body:has(:is(.dashboard, .auth-page)) { background: #141414; }
 .beta-page > header { position: fixed; top: 16px; right: 16px; left: 16px; display: flex; align-items: center; justify-content: space-between; }
 .beta-page .account-menu { width: 240px; }
 .beta-page .account-menu-panel { top: calc(100% + 6px); bottom: auto; right: 0; left: auto; transform-origin: top right; }
-.beta-invite-only { width: min(100%, 560px); color: var(--ws-text); line-height: 1.7; }
-.beta-invite-only h1 { margin: 0 0 16px; max-width: none; font-family: var(--font-display); font-size: var(--ws-fs-hero); font-weight: 500; line-height: 1.1; letter-spacing: -.025em; }
-.beta-invite-only p { color: var(--ws-text-2); }
-.beta-invite-only p + p { margin-top: 10px; }
-.beta-invite-only a { color: var(--ws-text); text-decoration: underline; text-decoration-color: var(--ws-line-strong); text-underline-offset: 4px; }
 
 /* ---------- Account pages ---------- */
 .auth-page { min-height: 100svh; }

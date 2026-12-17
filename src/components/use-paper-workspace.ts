@@ -15,11 +15,9 @@ const LibrarySchema = z.object({ userId: z.string().uuid(), papers: z.array(Pape
 const SavedProgressSchema = z.object({ revision: z.number().int().nonnegative(), updatedAt: z.string() });
 type SaveStatus = "idle" | "saving" | "saved" | "failed" | "conflict";
 
+/** A local install has no sign-in (T0140), so a refused request is reported as an error rather than sent to a login page. */
 export function requireSignedInResponse(response: Response): void {
-  if (response.status === 401) {
-    window.location.replace("/login?next=%2Fdashboard");
-    throw new Error("Log in to continue. Your recoverable draft is kept for this account.");
-  }
+  if (response.status === 401) throw new Error("The app refused this request. Reload the page and try again.");
 }
 
 export async function readApiResponse(response: Response): Promise<unknown> {
