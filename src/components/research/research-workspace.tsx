@@ -72,6 +72,8 @@ export default function ResearchWorkspace({ paperVersionId, initialConversationI
   const [resubmitting, setResubmitting] = useState(false);
   const [resubmitError, setResubmitError] = useState<string | null>(null);
   const viewerRef = useRef<PdfDocumentViewerHandle>(null);
+  // The passage opened last stays highlighted after its flash, so it can still be found after reading the answer.
+  const [openedPassage, setOpenedPassage] = useState<readonly JumpChip["anchor"][]>([]);
   const viewerPanelRef = useRef<HTMLElement>(null);
   const layoutRef = useRef<HTMLDivElement>(null);
   // Side by side from 800px: with the app sidebar open, a 1280px laptop leaves about 914px here, and the 50/50 split
@@ -175,6 +177,7 @@ export default function ResearchWorkspace({ paperVersionId, initialConversationI
   function jump(chip: JumpChip) {
     if (!wide) viewerPanelRef.current?.scrollIntoView({ block: "start" });
     const result = viewerRef.current?.scrollToAnchor(chip.anchor) ?? "not_ready";
+    setOpenedPassage(result === "shown" ? [chip.anchor] : []);
     setJumpMessage(jumpFeedback(result, viewerStatus));
   }
 
@@ -210,6 +213,7 @@ export default function ResearchWorkspace({ paperVersionId, initialConversationI
       </div>}
       {delivery.status === "ready" && <div className={styles.viewerFrame}>
         <PdfDocumentViewer
+          highlights={openedPassage}
           ref={viewerRef}
           url={delivery.delivery.url}
           expectedSha256={delivery.delivery.sha256}

@@ -14,7 +14,7 @@ export default function AuthNav() {
   return <AccountMenu />;
 }
 
-/** GitHub-style avatar menu: a disclosure button with the theme and links. */
+/** A disclosure button with the theme and links. */
 function AccountMenu() {
   const [open, setOpen] = useState(false);
   // While closing, the panel plays its exit back into the trigger before it is hidden.
@@ -45,7 +45,7 @@ function AccountMenu() {
   return (
     <div className="account-menu" ref={root}>
       <button ref={button} type="button" className="account-avatar" aria-expanded={open} aria-controls={menuId} aria-label="Settings menu" onClick={() => { if (open) close(); else { setClosing(false); setOpen(true); } }}>
-        <span aria-hidden="true">·</span>
+        <span aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M2.5 5h6M12.5 5h1M2.5 11h1M7.5 11h6" /><circle cx="10.5" cy="5" r="1.75" /><circle cx="5.5" cy="11" r="1.75" /></svg></span>
         <span className="account-avatar-email" aria-hidden="true">Settings</span>
         <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 7.5 6 4.5l3 3" /></svg>
       </button>
