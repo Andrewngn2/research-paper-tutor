@@ -14,6 +14,20 @@ export function readSettings(environment: Record<string, string | undefined>, cw
   return { ...fromFile, ...environment };
 }
 
+/** `.env` text with `key` set to `value`: its first `KEY=` line is replaced, or a line is added at the end. */
+export function withEnvValue(text: string, key: string, value: string): string {
+  const line = `${key}=${value}`;
+  const pattern = new RegExp(`^${key}=.*$`, "m");
+  if (pattern.test(text)) return text.replace(pattern, () => line);
+  return `${text}${text === "" || text.endsWith("\n") ? "" : "\n"}${line}\n`;
+}
+
+/** A pasted API key without surrounding spaces or quotes, or null when it cannot be one. */
+export function cleanApiKey(input: string): string | null {
+  const key = input.trim().replace(/^(["'])(.*)\1$/, "$2");
+  return /^[A-Za-z0-9_.-]{20,200}$/.test(key) ? key : null;
+}
+
 /** The running Node against the `engines.node` major in package.json, for example ">=24.0.0 <25.0.0". */
 export function checkNodeVersion(version: string, enginesNode: string | undefined): CheckResult {
   const name = "Node.js version";

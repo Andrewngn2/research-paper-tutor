@@ -1,3 +1,5 @@
+# Unix line endings everywhere, so migration checksums and byte-exact fixtures match on Windows too.
+* text=auto eol=lf
 # Verbatim byte slices of arXiv LaTeXML pages; their SHA-256 is checked by tests, so whitespace must stay as published.
 fixtures/research/html/*.html -whitespace
 # T0054 audit sheets: quote columns are verbatim PDF text with trailing spaces.

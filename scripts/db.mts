@@ -1,16 +1,19 @@
 /**
- * The database's schema, for a local install on plain PostgreSQL with pgvector (T0136).
+ * The database's schema, for the built-in database or a PostgreSQL server with pgvector.
  *
  *   npm run db -- migrate        apply every db/migrations/*.sql file that has not run yet
  *   npm run db -- status         list applied and pending migrations
  *   npm run db -- reset --yes    DELETE ALL DATA, then migrate from scratch
  *
- * The database comes from DATABASE_URL, or from DATABASE_URL in .env.local. Each migration runs in its own
- * transaction under an advisory lock and is recorded with its checksum in public.schema_migrations.
+ * DATABASE_URL (from the environment or .env.local) names a server. When it is empty, these commands act on the
+ * built-in database in the data folder, which must not be in use by a running app. Each migration runs in its own
+ * transaction and is recorded with its checksum in public.schema_migrations.
  */
 import postgres from "postgres";
 import { fileURLToPath } from "node:url";
-import { describeDatabaseUrl, planMigrations, readMigrationFiles, resolveDatabaseUrl, type AppliedMigration } from "./lib/migrations.mts";
+import { deleteEmbeddedDatabase, embeddedDatabaseDir, openEmbeddedDatabase, readPlan } from "../src/lib/embedded-db.ts";
+import { describeDatabaseUrl, planMigrations, readMigrationFiles, resolveDatabaseUrl, type AppliedMigration, type MigrationPlan } from "../src/lib/migrations.ts";
+import { readSettings } from "./lib/doctor-checks.mts";
 
 const MIGRATIONS_DIR = fileURLToPath(new URL("../db/migrations/", import.meta.url));
 /** Any fixed number; it only has to differ from other advisory locks the app takes. */
@@ -52,13 +55,32 @@ async function migrate(sql: Sql): Promise<void> {
   }
 }
 
-async function status(sql: Sql): Promise<void> {
-  await ensureLedger(sql);
-  const plan = planMigrations(readMigrationFiles(MIGRATIONS_DIR), await readLedger(sql));
+function printPlan(plan: MigrationPlan): void {
   for (const name of plan.applied) console.log(`applied  ${name}`);
   for (const file of plan.pending) console.log(`pending  ${file.name}`);
   for (const problem of plan.problems) console.log(`problem  ${problem}`);
   if (plan.problems.length) process.exitCode = 1;
+}
+
+async function status(sql: Sql): Promise<void> {
+  await ensureLedger(sql);
+  printPlan(planMigrations(readMigrationFiles(MIGRATIONS_DIR), await readLedger(sql)));
+}
+
+/** The same commands on the built-in database. */
+async function runEmbedded(command: string): Promise<void> {
+  const env = readSettings(process.env, process.cwd());
+  console.log(`database: built-in, in ${embeddedDatabaseDir(env)}`);
+  if (command === "reset") await deleteEmbeddedDatabase(env);
+  const database = await openEmbeddedDatabase({ env, migrationsDir: MIGRATIONS_DIR, migrate: command !== "status" });
+  try {
+    const plan = await readPlan(database.pg, MIGRATIONS_DIR);
+    if (command === "status") printPlan(plan);
+    else if (!database.applied.length) console.log(`Up to date (${plan.applied.length} applied).`);
+    else for (const name of database.applied) console.log(`applied ${name}`);
+  } finally {
+    await database.close();
+  }
 }
 
 /** Drops everything this app's migrations create, then migrates. */
@@ -79,8 +101,8 @@ async function main(argv: string[]): Promise<number> {
   }
   const url = resolveDatabaseUrl(process.env, process.cwd());
   if (!url) {
-    console.error("DATABASE_URL is not set. Copy .env.example to .env.local (it has the docker compose URL), or export DATABASE_URL.");
-    return 2;
+    await runEmbedded(command);
+    return Number(process.exitCode ?? 0);
   }
   console.log(`database: ${describeDatabaseUrl(url)}`);
   const sql = postgres(url, { max: 1, onnotice: () => {} });

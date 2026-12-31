@@ -9,11 +9,13 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after } from "node:test";
-import { PGlite, type PGliteInterface, type Transaction } from "@electric-sql/pglite";
+import { fileURLToPath } from "node:url";
+import { PGlite, type PGliteInterface } from "@electric-sql/pglite";
 import { vector } from "@electric-sql/pglite-pgvector";
 import { bagOfWordsVector } from "../scripts/eval/lib/embedders.ts";
-import { readMigrationFiles } from "../scripts/lib/migrations.mts";
-import { createDb, type Db, type DbDriver, type DbError, type DbParam } from "../src/lib/db.ts";
+import { readMigrationFiles } from "../src/lib/migrations.ts";
+import { createDb, type Db, type DbError, type DbParam } from "../src/lib/db.ts";
+import { pgliteDriver } from "../src/lib/embedded-db.ts";
 import { storeDocumentBuild } from "../src/lib/document/build-store.ts";
 import { createFileStore, type FileStore } from "../src/lib/file-store.ts";
 import { sha256Hex, sourceFileKey, sourceStoragePath, type SourceKind } from "../src/lib/ingestion/sources.ts";
@@ -35,35 +37,8 @@ after(async () => {
 
 async function migratedTemplate(): Promise<PGliteInterface> {
   const pg = await PGlite.create({ extensions: { vector } });
-  for (const file of readMigrationFiles(new URL("../db/migrations/", import.meta.url).pathname)) await pg.exec(file.sql);
+  for (const file of readMigrationFiles(fileURLToPath(new URL("../db/migrations/", import.meta.url)))) await pg.exec(file.sql);
   return pg;
-}
-
-type Queryable = Pick<PGliteInterface, "query" | "exec"> | Transaction;
-
-function driver(pg: Queryable, depth: number, transact: (work: (tx: Transaction) => Promise<unknown>) => Promise<unknown>): DbDriver {
-  return {
-    async query(text, params) {
-      const result = await pg.query<Record<string, unknown>>(text, [...params]);
-      return { rows: result.rows, count: result.affectedRows ?? result.rows.length };
-    },
-    async transaction(work) {
-      if (depth === 0) {
-        return (await transact((tx) => work(driver(tx, 1, transact)))) as Awaited<ReturnType<typeof work>>;
-      }
-      // Nested: a savepoint, like postgres.js inside a transaction.
-      const name = `sp_${depth}`;
-      await pg.exec(`savepoint ${name}`);
-      try {
-        const value = await work(driver(pg, depth + 1, transact));
-        await pg.exec(`release savepoint ${name}`);
-        return value;
-      } catch (error) {
-        await pg.exec(`rollback to savepoint ${name}`);
-        throw error;
-      }
-    },
-  };
 }
 
 export type TestDb = { db: Db; pg: PGliteInterface; close: () => Promise<void> };
@@ -72,7 +47,7 @@ export type TestDb = { db: Db; pg: PGliteInterface; close: () => Promise<void> }
 export async function testDb(): Promise<TestDb> {
   template ??= migratedTemplate();
   const pg = await (await template).clone();
-  const db = createDb(driver(pg, 0, (work) => pg.transaction(work)));
+  const db = createDb(pgliteDriver(pg));
   return { db, pg, close: () => pg.close() };
 }
 

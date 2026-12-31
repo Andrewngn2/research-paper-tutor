@@ -1,20 +1,21 @@
 /**
- * `npm run setup` (T0144): gets a fresh clone ready to run.
+ * `npm run setup`: gets a fresh clone ready to run.
  *
  *   1. Creates .env.local from .env.example if it does not exist (never overwrites it).
- *   2. Starts the bundled PostgreSQL + pgvector container with Docker and waits until it is healthy, unless
- *      DATABASE_URL points somewhere other than the bundled database (then that database is used as it is).
- *   3. Applies the database migrations (npm run db -- migrate).
- *   4. Runs npm run doctor and says what is left to do.
+ *   2. Prepares the database. With DATABASE_URL empty that is the built-in one, which needs nothing installed. With
+ *      the bundled Docker address it starts that container; any other address is used as it is.
+ *   3. Applies the database migrations and runs npm run doctor.
+ *   4. In a terminal, asks for the Gemini API key if there is none and saves it in .env.local.
  *
  * Safe to run again at any time.
  */
 import { spawnSync } from "node:child_process";
-import { copyFileSync, existsSync } from "node:fs";
+import { copyFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { createInterface } from "node:readline/promises";
 import { fileURLToPath } from "node:url";
-import { describeDatabaseUrl } from "./lib/migrations.mts";
-import { readSettings } from "./lib/doctor-checks.mts";
+import { describeDatabaseUrl } from "../src/lib/migrations.ts";
+import { cleanApiKey, readSettings, resolveDataDir, withEnvValue } from "./lib/doctor-checks.mts";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 /** The address docker-compose.yml publishes the bundled database on. */
@@ -38,7 +39,30 @@ function hasDocker(): boolean {
   return !result.error && result.status === 0;
 }
 
-function main(): number {
+/** Asks for the key and saves it. Returns whether one was saved; Enter skips. */
+async function askForKey(envFile: string): Promise<boolean> {
+  step("Gemini API key");
+  console.log("  Lessons, grading and research answers use Google Gemini. Create a free key at https://aistudio.google.com/apikey");
+  const prompt = createInterface({ input: process.stdin, output: process.stdout });
+  try {
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const answer = (await prompt.question("  Paste it here, or press Enter to add it later: ")).trim();
+      if (!answer) return false;
+      const key = cleanApiKey(answer);
+      if (key) {
+        writeFileSync(envFile, withEnvValue(readFileSync(envFile, "utf8"), "GEMINI_API_KEY", key));
+        console.log("  Saved in .env.local. It stays on this computer.");
+        return true;
+      }
+      console.log("  That does not look like an API key.");
+    }
+    return false;
+  } finally {
+    prompt.close();
+  }
+}
+
+async function main(): Promise<number> {
   step("Settings file");
   const envFile = join(ROOT, ".env.local");
   if (existsSync(envFile)) {
@@ -50,19 +74,16 @@ function main(): number {
 
   const settings = readSettings(process.env, ROOT);
   const databaseUrl = settings.DATABASE_URL?.trim();
-  if (!databaseUrl) {
-    console.error("  DATABASE_URL is empty in .env.local. Set it (see .env.example), then run npm run setup again.");
-    return 1;
-  }
-
   step("Database");
-  const where = describeDatabaseUrl(databaseUrl);
-  if (where === BUNDLED_DATABASE) {
+  const where = databaseUrl ? describeDatabaseUrl(databaseUrl) : null;
+  if (where === null) {
+    console.log(`  Using the built-in PostgreSQL. Its files are in ${join(resolveDataDir(settings, ROOT), "db")}.`);
+  } else if (where === BUNDLED_DATABASE) {
     if (!hasDocker()) {
       console.error([
         "  Docker (with Compose) was not found. Either:",
         "    - install Docker Desktop (https://docs.docker.com/get-docker/), start it, and run npm run setup again, or",
-        "    - point DATABASE_URL in .env.local at your own PostgreSQL 16+ that has the pgvector extension.",
+        "    - empty DATABASE_URL in .env.local to use the built-in database, which needs no Docker.",
       ].join("\n"));
       return 1;
     }
@@ -86,11 +107,12 @@ function main(): number {
   const doctor = run(process.execPath, [join(ROOT, "scripts", "doctor.mts"), "--setup"]);
   if (doctor !== 0) return doctor;
 
-  const keySet = Boolean(settings.GEMINI_API_KEY?.trim());
+  let keySet = Boolean(settings.GEMINI_API_KEY?.trim());
+  if (!keySet && process.stdin.isTTY && process.stdout.isTTY) keySet = await askForKey(envFile);
   console.log("\nNext:");
   if (!keySet) console.log("  1. Paste a Gemini API key after GEMINI_API_KEY= in .env.local (free: https://aistudio.google.com/apikey).");
   console.log(`  ${keySet ? "1" : "2"}. npm run dev, then open http://localhost:3000`);
   return 0;
 }
 
-process.exitCode = main();
+process.exitCode = await main();

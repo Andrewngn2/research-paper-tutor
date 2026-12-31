@@ -21,6 +21,8 @@
     "setup": "node scripts/setup.mts"
   },
   "dependencies": {
+    "@electric-sql/pglite": "0.6.1",
+    "@electric-sql/pglite-pgvector": "0.1.1",
     "animejs": "4.5.0",
     "cheerio": "1.2.0",
     "domutils": "4.1.2-hugrpt.0",
@@ -41,8 +43,6 @@
     }
   },
   "devDependencies": {
-    "@electric-sql/pglite": "0.6.1",
-    "@electric-sql/pglite-pgvector": "0.1.1",
     "@types/node": "24.19.4",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",

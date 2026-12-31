@@ -1,5 +1,5 @@
 /**
- * T0136: the plain-PostgreSQL migration runner's pure parts (scripts/lib/migrations.mts) and the shipped baseline.
+ * T0136: the plain-PostgreSQL migration runner's pure parts (src/lib/migrations.ts) and the shipped baseline.
  * Offline: no database.
  */
 import assert from "node:assert/strict";
@@ -7,6 +7,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import {
   checksum,
   describeDatabaseUrl,
@@ -14,7 +15,7 @@ import {
   readMigrationFiles,
   resolveDatabaseUrl,
   type MigrationFile,
-} from "../scripts/lib/migrations.mts";
+} from "../src/lib/migrations.ts";
 
 function withDir(files: Record<string, string>, run: (dir: string) => void): void {
   const dir = mkdtempSync(join(tmpdir(), "t0136-"));
@@ -86,7 +87,7 @@ test("database descriptions never include the password", () => {
 });
 
 test("the shipped baseline is plain PostgreSQL: no Supabase roles, auth, storage or pg_cron, and one local user", () => {
-  const files = readMigrationFiles(new URL("../db/migrations/", import.meta.url).pathname);
+  const files = readMigrationFiles(fileURLToPath(new URL("../db/migrations/", import.meta.url)));
   assert.equal(files[0].name, "0001_baseline.sql");
   const sql = readFileSync(new URL("../db/migrations/0001_baseline.sql", import.meta.url), "utf8");
   // Comments and quoted text (table comments) may name the old pieces; statements may not.

@@ -5,7 +5,7 @@ import { join } from "node:path";
 import test from "node:test";
 
 import {
-  checkDataDir, checkEnvFile, checkGeminiKey, checkNodeVersion, formatResult, readSettings, resolveDataDir,
+  checkDataDir, checkEnvFile, checkGeminiKey, checkNodeVersion, cleanApiKey, formatResult, readSettings, resolveDataDir, withEnvValue,
 } from "../scripts/lib/doctor-checks.mts";
 
 function tempDir(t: { after: (fn: () => void) => void }): string {
@@ -58,4 +58,16 @@ test("an unwritable data folder fails with a fix", { skip: process.getuid?.() ==
   const result = checkDataDir(locked);
   assert.equal(result.ok, false);
   assert.match(formatResult(result), /FAIL.*\n.*DATA_DIR/);
+});
+
+test("setup writes the key into the existing line and leaves the rest alone", () => {
+  assert.equal(withEnvValue("# note\nGEMINI_API_KEY=\nGEMINI_MODEL=m\n", "GEMINI_API_KEY", "k$&1"), "# note\nGEMINI_API_KEY=k$&1\nGEMINI_MODEL=m\n");
+  assert.equal(withEnvValue("A=1", "GEMINI_API_KEY", "k"), "A=1\nGEMINI_API_KEY=k\n");
+});
+
+test("a pasted key loses quotes and spaces; text that cannot be a key is refused", () => {
+  const key = "test-key-0123456789-abcdef";
+  assert.equal(cleanApiKey(`  "${key}" `), key);
+  assert.equal(cleanApiKey("GEMINI_API_KEY=abc"), null);
+  assert.equal(cleanApiKey("two words of text here"), null);
 });

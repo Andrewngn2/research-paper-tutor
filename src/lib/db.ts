@@ -6,9 +6,11 @@
  * `{ data, error }` where `error` has PostgREST's fields (`code`, `message`, `details`, `hint`). SQL is always
  * parameterized (`$1`, `$2`, ...); values are never spliced into the text.
  *
- * The app uses {@link getDb} (postgres.js, `DATABASE_URL`); tests build a {@link Db} over PGlite with {@link createDb}.
+ * {@link getDb} picks the database: a PostgreSQL server when `DATABASE_URL` is set, else the built-in one that runs
+ * inside this process (`embedded-db.ts`).
  */
 import postgres, { type Sql, type TransactionSql } from "postgres";
+import { lazyEmbeddedDriver } from "./embedded-db.ts";
 
 export type DbError = { code: string; message: string; details: string | null; hint: string | null };
 export type DbResult<T> = { data: T; error: null } | { data: null; error: DbError };
@@ -33,13 +35,6 @@ export interface Db {
 export interface DbDriver {
   query(text: string, params: readonly (string | number | boolean | null)[], options?: QueryOptions): Promise<{ rows: Record<string, unknown>[]; count: number }>;
   transaction<T>(work: (driver: DbDriver) => Promise<T>): Promise<T>;
-}
-
-export class DbConfigError extends Error {
-  constructor() {
-    super("DATABASE_URL is not set.");
-    this.name = "DbConfigError";
-  }
 }
 
 const IDENTIFIER = /^[a-z_][a-z0-9_]*$/;
@@ -224,21 +219,20 @@ export function createPostgresDb(url: string, options: { max?: number } = {}): {
 const GLOBAL_KEY = Symbol.for("hugrpt.db");
 type GlobalWithDb = typeof globalThis & { [GLOBAL_KEY]?: Db };
 
-/** Replaces the app's database (tests, scripts); `null` makes the next {@link getDb} connect from `DATABASE_URL` again. */
+/** Replaces the app's database (tests, scripts); `null` makes the next {@link getDb} choose from the settings again. */
 export function setDb(db: Db | null): void {
   const store = globalThis as GlobalWithDb;
   if (db) store[GLOBAL_KEY] = db;
   else delete store[GLOBAL_KEY];
 }
 
-/** The app's database, created on first use from `DATABASE_URL` and kept across dev-server reloads. */
+/** The app's database, opened on first use (`DATABASE_URL`, else the built-in one) and kept across dev-server reloads. */
 export function getDb(env: Readonly<Record<string, string | undefined>> = process.env): Db {
   const store = globalThis as GlobalWithDb;
   const existing = store[GLOBAL_KEY];
   if (existing) return existing;
-  const url = env["DATABASE_URL"];
-  if (!url) throw new DbConfigError();
-  const { db } = createPostgresDb(url);
+  const url = env["DATABASE_URL"]?.trim();
+  const db = url ? createPostgresDb(url).db : createDb(lazyEmbeddedDriver({ env }).driver);
   store[GLOBAL_KEY] = db;
   return db;
 }

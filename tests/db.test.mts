@@ -4,7 +4,7 @@
  */
 import assert from "node:assert/strict";
 import test from "node:test";
-import { asJson, DbConfigError, getDb, toParam } from "../src/lib/db.ts";
+import { asJson, toParam } from "../src/lib/db.ts";
 import { LOCAL_USER_ID, select, testDb } from "./test-db.mts";
 
 test("rows() returns JSON objects in result order, with ISO timestamps", async (t) => {
@@ -106,10 +106,9 @@ test("transaction() commits on success, rolls back on failure, and nests as a sa
   assert.deepEqual(rows.map((row) => row.id), [LOCAL_USER_ID, ids[0]]);
 });
 
-test("parameters and configuration", () => {
+test("parameters cross as text, numbers, booleans or null", () => {
   assert.equal(toParam(['a"b', "c\\d", null]), '{"a\\"b","c\\\\d",NULL}');
   assert.equal(toParam(new Date("2026-12-17T00:00:00Z")), "2026-12-17T00:00:00.000Z");
   assert.equal(toParam({ k: 1 }), '{"k":1}');
   assert.equal(toParam(undefined), null);
-  assert.throws(() => getDb({}), DbConfigError);
 });

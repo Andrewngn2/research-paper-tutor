@@ -18,8 +18,8 @@ const nextConfig: NextConfig = {
   },
   // Keep the repository's maintained AGENTS.md unchanged during development.
   agentRules: false,
-  // PDF.js resolves its Node worker relative to the installed package at runtime.
-  serverExternalPackages: ["pdfjs-dist"],
+  // Both load files relative to their installed package at runtime: PDF.js its Node worker, PGlite its WebAssembly.
+  serverExternalPackages: ["pdfjs-dist", "@electric-sql/pglite", "@electric-sql/pglite-pgvector"],
   outputFileTracingIncludes: {
     "/api/arxiv": ["./node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs"],
     // The routes that start ingestion jobs; build_pdf (T0046) parses PDFs on the server.
