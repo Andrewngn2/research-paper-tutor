@@ -14,10 +14,14 @@ function tempDir(t: { after: (fn: () => void) => void }): string {
   return dir;
 }
 
-test("Node version must match the engines major", () => {
-  assert.equal(checkNodeVersion("v24.21.0", ">=24.0.0 <25.0.0").ok, true);
-  const old = checkNodeVersion("v22.3.0", ">=24.0.0 <25.0.0");
+test("Node version must match one of the engines majors", () => {
+  const engines = "^24.0.0 || ^26.0.0";
+  assert.equal(checkNodeVersion("v24.21.0", engines).ok, true);
+  assert.equal(checkNodeVersion("v26.15.1", engines).ok, true);
+  assert.equal(checkNodeVersion("v25.9.0", engines).ok, false);
+  const old = checkNodeVersion("v22.3.0", engines);
   assert.equal(old.ok, false);
+  assert.match(old.detail, /24 or 26/);
   assert.match(old.fix ?? "", /\.nvmrc/);
   assert.equal(checkNodeVersion("v22.3.0", undefined).ok, true);
 });

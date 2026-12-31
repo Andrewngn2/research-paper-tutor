@@ -4,13 +4,13 @@ Thanks for helping. Bug reports, fixes and focused improvements are all welcome.
 
 ## Getting set up
 
-For local checks, use Node 24 (`nvm use` reads `.nvmrc`) and run `npm ci`. The tests need no database server, network or Gemini key. You can run a single file. For example, to check the setup diagnostics, run
+For local checks, use Node 24 or 26 (`nvm use` reads `.nvmrc`) and run `npm ci`. The tests need no database server, network or Gemini key. You can run a single file. For example, to check the setup diagnostics, run
 
 ```bash
 node --import ./tests/support/register.mts --test tests/doctor-checks.test.mts
 ```
 
-To use the app, follow the [README quickstart](README.md#quickstart). Run `npm run doctor` after setup and resolve any failures. A missing Gemini key is expected until you add yours.
+To use the app, follow the [README quick start](README.md#quick-start). Run `npm run doctor` after setup and resolve any failures. A missing Gemini key is expected until you add yours.
 
 ## Before you open a pull request
 

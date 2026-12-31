@@ -7,19 +7,21 @@
 
 ![Importing a paper, taking a lesson, getting an answer graded, then asking a question and opening the cited passage in the PDF](docs/images/demo.gif)
 
-## Quickstart
+## Quick start
 
-You need [Node.js 24](https://nodejs.org) and a free [Gemini API key](https://aistudio.google.com/apikey). There is no database to install, no account and no Docker.
+**1.** Install [Node.js](https://nodejs.org) (the LTS version) and [Git](https://git-scm.com/downloads), and get a free [Gemini API key](https://aistudio.google.com/apikey).
+
+**2.** Paste this into a terminal (on Windows, use Command Prompt):
 
 ```bash
-git clone https://github.com/Andrewngn2/research-paper-tutor.git
-cd research-paper-tutor
-npm ci
-npm run setup
-npm run dev
+git clone https://github.com/Andrewngn2/research-paper-tutor.git && cd research-paper-tutor && npm ci && npm run setup && npm run dev
 ```
 
-`npm run setup` asks for your key and saves it on your computer. Then open [http://localhost:3000](http://localhost:3000) and pick a starter paper.
+**3.** Paste your key when it asks, then open **[localhost:3000](http://localhost:3000)** and click a starter paper, such as **Attention Is All You Need**.
+
+That's it: no Docker, no database to install, no account. Next time, run `npm run dev` in the `research-paper-tutor` folder.
+
+Something not working? `npm run doctor` checks your install and says how to fix it.
 
 ## What it does
 
@@ -133,12 +135,12 @@ HUGRPT has **no sign-in**: whoever can reach the server can see and change every
 - **AI requests fail right after adding a key:** run `npm run doctor -- --ai`. HTTP 400 or 403 means the key is wrong or not enabled for the Gemini API; HTTP 429 means its quota is used up for now.
 - **"Usage limit reached":** you hit the per-minute or daily AI limit. Wait, or raise the limits (see [AI usage limits](#ai-usage-limits)).
 - **A research paper stays at "processing" after you restarted the app:** a job interrupted by a restart resumes on its own within about 6 minutes.
-- **Wrong Node version:** `npm ci` warns about the engine and `npm run doctor` fails its Node check; the app is built and tested on Node 24 only. Run `nvm install && nvm use` (or install Node 24 from [nodejs.org](https://nodejs.org)).
+- **Wrong Node version:** the app is tested on Node 24 and 26, and `npm run doctor` fails its Node check on any other. Install the LTS version from [nodejs.org](https://nodejs.org), or run `nvm install && nvm use`.
 - **`Migrations: 1 pending` or similar:** run `npm run db -- migrate`.
 
 ### Windows
 
-HUGRPT runs in PowerShell with Node 24, and in [WSL 2](https://learn.microsoft.com/windows/wsl/install). In WSL, clone into the Linux file system (for example `~/research-paper-tutor`, not `/mnt/c/...`), which is much faster.
+Use Command Prompt. Windows PowerShell can refuse to run `npm` and doesn't accept `&&`. HUGRPT also runs in [WSL 2](https://learn.microsoft.com/windows/wsl/install). In WSL, clone into the Linux file system (for example `~/research-paper-tutor`, not `/mnt/c/...`), which is much faster.
 
 ## Contributing
 

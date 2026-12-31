@@ -20,20 +20,24 @@ concurrency:
 
 jobs:
   checks:
-    name: Lint, typecheck, test, build
+    name: Lint, typecheck, test, build (Node ${{ matrix.node }})
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [24, 26]
     env:
       NEXT_TELEMETRY_DISABLED: "1"
     steps:
       - name: Check out the code
         uses: actions/checkout@v5
 
-      - name: Set up Node 24 (package.json requires >=24 <25)
+      - name: Set up Node
         uses: actions/setup-node@v5
         with:
-          node-version: 24
+          node-version: ${{ matrix.node }}
           cache: npm
 
       - name: Install exactly what package-lock.json lists
@@ -139,10 +143,10 @@ jobs:
       - name: Check out the code
         uses: actions/checkout@v5
 
-      - name: Set up Node 24
+      - name: Set up Node LTS, the version nodejs.org offers by default
         uses: actions/setup-node@v5
         with:
-          node-version: 24
+          node-version: lts/*
           cache: npm
 
       - name: npm ci
@@ -156,6 +160,11 @@ jobs:
 
       - name: npm run setup again changes nothing
         run: npm run setup | grep -E 'Up to date \([1-9][0-9]* applied\)'
+
+      - name: The README's one-line install works in Command Prompt
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: git clone --quiet . ..\oneline && cd ..\oneline && npm ci && npm run setup
 
       - name: npm run build
         run: npm run build

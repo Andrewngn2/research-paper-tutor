@@ -28,14 +28,14 @@ export function cleanApiKey(input: string): string | null {
   return /^[A-Za-z0-9_.-]{20,200}$/.test(key) ? key : null;
 }
 
-/** The running Node against the `engines.node` major in package.json, for example ">=24.0.0 <25.0.0". */
+/** The running Node against the `engines.node` majors in package.json, for example "^24.0.0 || ^26.0.0". */
 export function checkNodeVersion(version: string, enginesNode: string | undefined): CheckResult {
   const name = "Node.js version";
-  const required = enginesNode?.match(/>=\s*(\d+)/)?.[1];
+  const supported = [...(enginesNode ?? "").matchAll(/\^(\d+)/g)].map((match) => match[1]);
   const major = version.replace(/^v/, "").split(".")[0];
-  if (!required) return { name, ok: true, detail: `${version} (package.json sets no minimum)` };
-  if (major === required) return { name, ok: true, detail: version };
-  return { name, ok: false, detail: `${version}, but this project needs Node ${required}`, fix: `Install Node ${required} (the version in .nvmrc), for example with nvm: nvm install && nvm use` };
+  if (supported.length === 0) return { name, ok: true, detail: `${version} (package.json names no version)` };
+  if (supported.includes(major)) return { name, ok: true, detail: version };
+  return { name, ok: false, detail: `${version}, but this project needs Node ${supported.join(" or ")}`, fix: "Install the LTS version from https://nodejs.org, or with nvm (reads .nvmrc): nvm install && nvm use" };
 }
 
 export function checkEnvFile(cwd: string): CheckResult {
