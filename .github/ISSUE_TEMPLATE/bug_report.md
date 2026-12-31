@@ -12,6 +12,8 @@ labels: bug
 1.
 2.
 
+Before posting either log, remove API keys, connection strings, private paper text, and identifying details such as your home folder and database host.
+
 **`npm run doctor` output**
 ```
 (paste here)
@@ -19,7 +21,7 @@ labels: bug
 
 **Error from the terminal running the app, if any**
 ```
-(paste here; remove your API key and any private paper text)
+(paste here)
 ```
 
 **Environment:** operating system, Node version (`node -v`), Docker or your own PostgreSQL, browser.

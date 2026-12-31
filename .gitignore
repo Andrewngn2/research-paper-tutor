@@ -24,11 +24,16 @@ backups/
 
 # Local tooling and scratch output (never part of the app)
 .agents/
-.claude/worktrees/
-.claude/settings.local.json
-.claude/skills/
+.claude/
 .mcp.json
 skills-lock.json
 output/
 graphify-out/
 *.save
+
+# Local files left by older hosted checkouts
+.vercel/
+.open-next/
+.wrangler/
+.dev.vars
+supabase/.temp/

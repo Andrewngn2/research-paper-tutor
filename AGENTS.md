@@ -21,4 +21,4 @@ HUGRPT is a local, single-user app that teaches research papers section by secti
 
 ## Where things are
 
-`src/app` (pages and API routes), `src/components`, `src/lib` (domain logic, `gemini.ts`, `db.ts`, `file-store.ts`, `ingestion/`, `retrieval/`, `research/`), `db/migrations`, `scripts` (`setup`, `doctor`, `db`, `eval`), `tests`. The project's planning history (tickets, design notes, verification records) is in `docs/history/` and is not needed for normal work.
+`src/app` (pages and API routes), `src/components`, `src/lib` (domain logic, `gemini.ts`, `db.ts`, `file-store.ts`, `ingestion/`, `retrieval/`, `research/`), `db/migrations`, `scripts` (`setup`, `doctor`, `db`, `eval`), `tests`. See [CONTRIBUTING.md](CONTRIBUTING.md#updating-the-html-parser) for the npm workspace in `compat/domutils`.

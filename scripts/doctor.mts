@@ -94,17 +94,20 @@ async function checkGeminiCall(settings: Record<string, string | undefined>): Pr
 
 async function main(argv: string[]): Promise<number> {
   const settings = readSettings(process.env, ROOT);
+  // Setup prompts for the key after the local installation succeeds.
+  const setup = argv.includes("--setup");
   const results: CheckResult[] = [
     checkNodeVersion(process.version, enginesNode()),
     checkEnvFile(ROOT),
-    checkGeminiKey(settings),
+    ...(setup ? [] : [checkGeminiKey(settings)]),
     ...(await checkDatabase(settings.DATABASE_URL?.trim() || undefined)),
     checkDataDir(resolveDataDir(settings, ROOT)),
   ];
   if (argv.includes("--ai")) results.push(await checkGeminiCall(settings));
   for (const result of results) console.log(formatResult(result));
   const failed = results.filter((result) => !result.ok).length;
-  console.log(failed ? `\n${failed} check${failed === 1 ? "" : "s"} failed.` : "\nAll checks passed. Start the app with npm run dev.");
+  if (failed) console.log(`\n${failed} check${failed === 1 ? "" : "s"} failed.`);
+  else if (!setup) console.log("\nAll checks passed. Start the app with npm run dev.");
   return failed ? 1 : 0;
 }
 

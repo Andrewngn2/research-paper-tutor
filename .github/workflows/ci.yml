@@ -91,15 +91,32 @@ jobs:
         run: npm run db -- migrate
 
       - name: Migrating again changes nothing
-        run: npm run db -- status
+        shell: bash
+        run: |
+          npm run db -- migrate | tee migrate.txt
+          grep -Eq '^Up to date \([1-9][0-9]* applied\)\.$' migrate.txt
+          npm run db -- status
 
       - name: Doctor passes every check except the Gemini key, which CI does not have
         run: |
           cp .env.example .env.local
-          npm run --silent doctor > doctor.txt || true
+          doctor_status=0
+          npm run --silent doctor > doctor.txt || doctor_status=$?
           cat doctor.txt
+          test "$doctor_status" = "1"
           test "$(grep -c '^FAIL' doctor.txt)" = "1"
           grep -q '^FAIL  Gemini API key' doctor.txt
+
+      - name: Setup allows a missing key but stops on a data folder error
+        run: |
+          npm run setup > setup.txt
+          grep -q 'Paste a Gemini API key' setup.txt
+          setup_status=0
+          DATA_DIR="$PWD/package.json" npm run setup > blocked.txt || setup_status=$?
+          cat blocked.txt
+          test "$setup_status" = "1"
+          grep -q '^FAIL  Data folder' blocked.txt
+          if grep -q 'npm run dev' blocked.txt; then exit 1; fi
 
       - name: The db layer on a real server (postgres.js)
         run: node --import ./tests/support/register.mts --test tests/db-postgres.test.mts

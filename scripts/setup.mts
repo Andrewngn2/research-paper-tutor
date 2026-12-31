@@ -83,14 +83,14 @@ function main(): number {
   if (run(process.execPath, [join(ROOT, "scripts", "db.mts"), "migrate"]) !== 0) return 1;
 
   step("Checking the setup (npm run doctor)");
-  const doctor = run(process.execPath, [join(ROOT, "scripts", "doctor.mts")]);
+  const doctor = run(process.execPath, [join(ROOT, "scripts", "doctor.mts"), "--setup"]);
+  if (doctor !== 0) return doctor;
 
-  const keySet = Boolean(readSettings(process.env, ROOT).GEMINI_API_KEY?.trim());
+  const keySet = Boolean(settings.GEMINI_API_KEY?.trim());
   console.log("\nNext:");
   if (!keySet) console.log("  1. Paste a Gemini API key after GEMINI_API_KEY= in .env.local (free: https://aistudio.google.com/apikey).");
   console.log(`  ${keySet ? "1" : "2"}. npm run dev, then open http://localhost:3000`);
-  // A missing key is expected on a first run; anything else doctor reports is a real problem.
-  return doctor === 0 || !keySet ? 0 : 1;
+  return 0;
 }
 
 process.exitCode = main();

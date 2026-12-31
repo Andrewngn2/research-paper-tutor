@@ -10,7 +10,7 @@ Everything you save stays in a database and a folder on your machine. The only t
 
 - **Node.js 24.** The exact version is in [`.nvmrc`](.nvmrc); with [nvm](https://github.com/nvm-sh/nvm), run `nvm install && nvm use`.
 - **Docker Desktop** (or Docker Engine with Compose), to run the bundled PostgreSQL database. Already have PostgreSQL 16+ with the [pgvector](https://github.com/pgvector/pgvector) extension? Then you don't need Docker; see [Using your own PostgreSQL](#using-your-own-postgresql).
-- **A Gemini API key.** It's free: create one in [Google AI Studio](https://aistudio.google.com/apikey). The free tier is enough for normal use.
+- **A Gemini API key for AI features.** Get one in [Google AI Studio](https://aistudio.google.com/apikey). You can finish local setup and run the tests before adding a key.
 
 ## Quickstart
 
@@ -21,10 +21,10 @@ npm ci
 npm run setup
 ```
 
-`npm run setup` creates `.env.local`, starts the database container, creates the tables and checks everything. Then:
+`npm run setup` creates `.env.local`, starts the database container, creates the tables and checks your local installation. If a check fails, follow its suggested fix and rerun setup. Once setup succeeds, follow these steps.
 
 1. Open `.env.local` and paste your key after `GEMINI_API_KEY=`.
-2. Start the app with `npm run dev`.
+2. Run `npm run doctor` to check your settings, then start the app with `npm run dev`.
 3. Open [http://localhost:3000](http://localhost:3000).
 
 The first `npm run setup` downloads the database image (a few hundred MB), so give it a few minutes. Running it again is always safe.
@@ -118,8 +118,8 @@ Bug reports and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md
 | `db/migrations` | Database schema, applied in order by `npm run db -- migrate` |
 | `scripts` | `setup`, `doctor`, `db`, and the retrieval evaluation harness (`scripts/eval`) |
 | `tests` | Unit and database tests (`*.test.mts`) |
-| `docs` | Design notes and the project's history |
+| `docs/images` | Workspace screenshot |
 
 ## License
 
-[MIT](LICENSE)
+The project code uses the [MIT License](LICENSE). The bundled [Geist font](public/fonts/Geist-OFL.txt) and paper fixtures have separate terms. See the attribution and source records for the [sample PDF](fixtures/papers/README.md), [benchmark papers and derived document fixtures](fixtures/research/benchmark/README.md), and [HTML excerpts](fixtures/research/html/README.md).
