@@ -65,3 +65,12 @@ export function withStageTransition(section: SectionProgress, action: LearningFl
   const stage = transitionLearningStage(section.stage, action);
   return stage === section.stage ? section : { ...section, stage };
 }
+
+/** Marks a unit finished once every one of its questions has a grade for the answer as it now stands. */
+export function finishWhenGraded(section: SectionProgress, questionIds: readonly string[]): SectionProgress {
+  const allGraded = questionIds.length > 0 && questionIds.every((id) => {
+    const answer = section.answers[id];
+    return answer?.grade != null && answer.gradedAnswer === answer.draft;
+  });
+  return allGraded ? withStageTransition(section, { type: "CHECKPOINT_COMPLETE" }) : section;
+}

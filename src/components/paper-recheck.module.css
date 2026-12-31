@@ -1,15 +1,11 @@
-.recheck { margin-bottom: 24px; }
-.buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.field { display: grid; gap: 10px; }
-
 .comparison { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 12px; }
-.column { display: grid; align-content: start; gap: 6px; min-width: 0; padding: 14px 16px; border: 1px solid var(--ws-line); border-radius: 10px; background: var(--ws-bg); }
+.column { display: grid; align-content: start; gap: 6px; min-width: 0; padding: 14px 16px; border-radius: 14px; background: var(--ws-surface); }
 .column h3 { margin: 0; color: var(--ws-text-3); font-size: var(--ws-fs-caption); font-weight: 600; }
 .columnScore { margin: 0; color: var(--ws-text-2); font-size: var(--ws-fs-meta); }
 .columnScore strong { color: var(--ws-text); font-size: var(--ws-fs-input); }
 .answerText { margin: 0; color: var(--ws-text); font-size: var(--ws-fs-control); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
 
-.home { display: grid; gap: 8px; margin-bottom: 40px; padding: 18px 20px; border: 1px solid var(--ws-line); border-left: 3px solid var(--ws-highlight); border-radius: 12px; background: var(--ws-surface); }
+.home { display: grid; gap: 8px; padding: 16px 18px; border: 1px solid var(--ws-line-strong); border-radius: 14px; background: var(--ws-surface); }
 .home h2 { margin: 0; color: var(--ws-text); font-size: var(--ws-fs-reading); font-weight: 600; }
 .home p { margin: 0; color: var(--ws-text-2); font-size: var(--ws-fs-control); line-height: 1.6; }
 .home ul { display: grid; gap: 4px; margin: 4px 0 0; padding: 0; list-style: none; }

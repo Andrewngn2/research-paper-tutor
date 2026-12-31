@@ -81,12 +81,12 @@ export default function ActivityTracker({ calendar, loading, error, size = "comp
         <p className={styles.activitySummary}>{loading ? "Loading…" : error ? "Unavailable" : "Last 12 months"}</p>
       </div>
       {error ? <p className={styles.error} role="alert">{error}</p> : (<div className={styles.activityPanel}>
-        <dl className={styles.activityStats} data-loading={loading || undefined}>
+        {size === "compact" && <dl className={styles.activityStats} data-loading={loading || undefined}>
           <div><dt>Answers</dt><dd>{loading ? "–" : <CountUp to={calendar.total} />}</dd></div>
           <div><dt>Active days</dt><dd>{loading ? "–" : <CountUp to={calendar.activeDays} />}</dd></div>
           <div data-lit={calendar.answeredToday || undefined}><dt>Day streak</dt><dd>{loading ? "–" : <CountUp to={calendar.currentStreak} />}</dd></div>
           <div><dt>Longest streak</dt><dd>{loading ? "–" : <CountUp to={calendar.longestStreak} />}</dd></div>
-        </dl>
+        </dl>}
         <div ref={frameRef} className={styles.activityFrame} data-loading={loading || undefined} onPointerOver={showDay} onPointerLeave={() => setHover(null)}>
           <div className={styles.activityMonths} aria-hidden="true" style={{ "--weeks": calendar.weeks.length } as CSSProperties}>
             {calendar.months.map((month) => <span key={`${month.label}-${month.column}`} style={{ gridColumn: month.column + 1 }}>{month.label}</span>)}

@@ -1,0 +1,21 @@
+/* A checkpoint question, the answer to it, and its feedback inside the session thread. */
+.turn :is(p, h2, h3, ul) { margin: 0; }
+.meta { color: var(--ws-text-3); font-size: var(--ws-fs-meta); }
+.question { font-size: var(--ws-fs-lead); font-weight: 600; line-height: 1.45; letter-spacing: -.01em; }
+.aside, .record { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 20px; }
+.aside > *, .record > * { min-width: 0; }
+.record > :is(details, form, div, section)[open] { flex-basis: 100%; }
+.hint { font-size: var(--ws-fs-control); }
+.hint summary { color: var(--ws-text-3); font-size: var(--ws-fs-meta); cursor: pointer; }
+.hint summary:hover { color: var(--ws-text); }
+.hint[open] { flex-basis: 100%; }
+.hint p { margin-top: 6px; color: var(--ws-text-2); }
+.score { color: var(--ws-text); font-weight: 600; }
+.concepts { display: grid; gap: 4px; }
+.concepts h3 { font-size: var(--ws-fs-body); font-weight: 600; }
+.concepts ul { display: grid; gap: 4px; padding: 0; list-style: none; }
+.concepts li { position: relative; padding-left: 22px; }
+.concepts li::before { position: absolute; left: 2px; color: var(--ws-text-3); font-family: var(--font-mono), monospace; content: "-"; }
+.concepts[data-tone="right"] li::before { color: var(--ws-success-text); content: "+"; }
+.concepts[data-tone="wrong"] li::before { color: var(--ws-danger-text); content: "×"; }
+.turn summary:focus-visible { outline: 2px solid var(--ws-highlight); outline-offset: 2px; }

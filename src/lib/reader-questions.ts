@@ -43,6 +43,8 @@ export const ReaderQuestionEntrySchema = z.object({
   answer: ReaderAnswerSchema,
   /** Present only for figure questions; older saved entries have no `figure`. */
   figure: FigureReferenceSchema.optional(),
+  /** Where in the unit it was asked, so the thread shows it there again; older saved entries have no `place`. */
+  place: z.string().regex(/^(?:background|vocabulary|reading|question-\d{1,2})$/).optional(),
 }).strict();
 export type ReaderQuestionEntry = z.infer<typeof ReaderQuestionEntrySchema>;
 

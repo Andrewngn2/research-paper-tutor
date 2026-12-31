@@ -1,35 +1,28 @@
-.outline { display: grid; gap: 16px; max-width: 760px; padding: 24px; border: 1px solid var(--ws-line); box-shadow: var(--ws-shadow); border-radius: 14px; background: var(--ws-surface); }
-.header { display: grid; gap: 6px; }
-.headingRow { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
-.header h3 { margin: 0; color: var(--ws-text); font-family: var(--font-display); font-size: var(--ws-fs-heading); font-weight: 500; letter-spacing: -.01em; line-height: 1.25; }
-.header p { margin: 0; color: var(--ws-text-2); font-size: var(--ws-fs-control); line-height: 1.6; }
+/* The paper's sections as a plan the reader approves: tick what to learn, then start. */
+/* Flex, not grid: the sticky footer has to travel the whole list, not only its own grid row. */
+.outline { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.header { display: grid; gap: 4px; }
+.header h2 { margin: 0; font-size: var(--ws-fs-lead); font-weight: 600; line-height: 1.35; }
+.header p { margin: 0; color: var(--ws-text-2); font-size: var(--ws-fs-control); }
 
-.warning { display: grid; gap: 6px; padding: 2px 0 2px 14px; border-left: 2px solid var(--ws-warn); color: var(--ws-warn-text); font-size: var(--ws-fs-meta); line-height: 1.6; }
+.warning { display: grid; gap: 6px; padding: 2px 0 2px 14px; border-left: 2px solid var(--ws-warn); color: var(--ws-warn-text); font-size: var(--ws-fs-control); }
 .warning p { margin: 0; }
 .linkButton { padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 
-.list { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--ws-line); }
-.row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 12px 0; border-bottom: 1px solid var(--ws-line); }
-.row[data-skipped] .title { color: var(--ws-text-3); text-decoration: line-through; text-decoration-color: var(--ws-line-strong); }
-.rowText { display: grid; flex: 1 1 260px; gap: 2px; min-width: 0; }
-.title { overflow-wrap: anywhere; color: var(--ws-text); font-size: var(--ws-fs-body); font-weight: 600; line-height: 1.4; }
-.meta { color: var(--ws-text-3); font-size: var(--ws-fs-caption); line-height: 1.5; }
-.meta strong { color: var(--ws-text-2); font-weight: 600; }
-.actions { display: flex; flex-wrap: wrap; gap: 6px; }
-.action { min-height: 32px; padding: 4px 11px; border: 1px solid var(--ws-line-strong); border-radius: 8px; background: transparent; color: var(--ws-text); font: inherit; font-size: var(--ws-fs-caption); font-weight: 600; cursor: pointer; }
-.action:hover:not(:disabled) { background: var(--ws-hover); }
-.action:disabled, .done:disabled { cursor: not-allowed; opacity: .45; }
+.list { display: grid; margin: 0; padding: 0; list-style: none; }
+.row { display: grid; grid-template-columns: minmax(0, 1fr) auto 72px; align-items: baseline; gap: 0 14px; margin: 0 -10px; padding: 0 10px; border-radius: 10px; }
+.row:hover { background: var(--ws-hover); }
+.pick { display: flex; align-items: baseline; gap: 12px; min-width: 0; padding: 8px 0; cursor: pointer; }
+.pick input { flex: none; width: 15px; height: 15px; margin: 0; accent-color: var(--ws-ink); transform: translateY(2px); cursor: inherit; }
+.pick:has(input:disabled) { cursor: not-allowed; }
+.title { min-width: 0; line-height: 1.45; overflow-wrap: anywhere; }
+.row[data-skipped] .title { color: var(--ws-text-3); }
+.meta { color: var(--ws-text-3); font-family: var(--font-mono), ui-monospace, monospace; font-size: var(--ws-fs-caption); text-align: right; }
+.rowActions { text-align: right; white-space: nowrap; }
+@media (hover: hover) { .row:not(:hover, :focus-within) .rowActions { opacity: 0; } }
 
-.estimate { margin: 0; color: var(--ws-text-2); font-size: var(--ws-fs-meta); line-height: 1.6; }
-.estimate strong { color: var(--ws-text); font-weight: 600; }
+.footer { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 14px 0; background: var(--ws-bg); }
+.estimate { flex: 1 1 300px; margin: 0; color: var(--ws-text-3); font-size: var(--ws-fs-meta); line-height: 1.5; }
+.outline :is(button, input):focus-visible { outline: 2px solid var(--ws-highlight); outline-offset: 2px; }
 
-.footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
-.summary { margin: 0; color: var(--ws-text-2); font-size: var(--ws-fs-meta); }
-.done { min-height: 44px; padding: 10px 20px; border: 1px solid var(--ws-ink); border-radius: 10px; background: var(--ws-ink); color: var(--ws-ink-contrast); font: inherit; font-size: var(--ws-fs-control); font-weight: 600; cursor: pointer; }
-.done:hover:not(:disabled) { border-color: var(--ws-ink-hover); background: var(--ws-ink-hover); }
-.outline :is(button):focus-visible { outline: 2px solid var(--ws-highlight); outline-offset: 2px; }
-
-@media (max-width: 600px) {
-  .outline { padding: 18px 16px; }
-  .actions { width: 100%; }
-}
+@media (max-width: 600px) { .row { grid-template-columns: minmax(0, 1fr) auto; padding-bottom: 6px; } .pick { grid-column: 1 / -1; } .meta { padding-left: 27px; text-align: left; } }

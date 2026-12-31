@@ -8,8 +8,8 @@
  *
  * Type (T0134): one rule across the whole site. Geist sets everything the app says: the interface, page titles,
  * headings and numbers (counts use its tabular figures) — --font-display. Newsreader sets only the paper's own words:
- * its title, passages and quotes — --font-reading. Geist Mono sets only keyboard hints and LaTeX
- * source. Every size is a --ws-fs-* step (rem, so the reader's browser font size still applies): 12 caption · 13 meta
+ * its title, passages and quotes — --font-reading. Geist Mono sets what the
+ * machine reports: tool calls and their results, the plan, totals, keyboard hints and LaTeX source. Every size is a --ws-fs-* step (rem, so the reader's browser font size still applies): 12 caption · 13 meta
  * · 14 control · 15 body · 16 input · 17 reading · 20 lead · 26 heading · 34 title, and two fluid title sizes
  * (26–34, 34–44). Weights: 400 body and reading, 500 headings and titles, 600 labels and buttons.
  *
@@ -189,13 +189,9 @@ body:has(:is(.dashboard, .auth-page)) { background: #141414; }
 }
 
 /* Research pages (T0053) render beside the workspace sidebar: the sidebar is the first column, the page the second. */
-.dashboard:has(> [data-research-nav]) { display: grid; grid-template-columns: 264px minmax(0, 1fr); align-items: start; min-height: 100svh; }
+.dashboard:has(> [data-research-nav]) { display: grid; grid-template-columns: 264px minmax(0, 1fr); height: 100dvh; overflow: clip; }
 .dashboard:has(> [data-research-nav] aside[data-collapsed]) { grid-template-columns: 0 minmax(0, 1fr); }
 @media (max-width: 860px) { .dashboard:has(> [data-research-nav]) { grid-template-columns: minmax(0, 1fr); } }
-
-/* The tutor's mark beside answers (components/agent-mark.tsx). */
-.ws-agent-mark { display: grid; flex-shrink: 0; place-items: center; width: 28px; height: 28px; border: 1px solid var(--ws-line-strong); border-radius: 8px; background: var(--ws-bg); color: var(--ws-text); }
-.ws-agent-mark svg { width: 14px; height: 10px; fill: currentColor; }
 
 /*
  * Motion system. Small rules, applied everywhere, so motion feels like one hand made it:

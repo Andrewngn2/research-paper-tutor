@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import type { IngestionStatus } from "../../lib/research/contracts";
 import { INGESTION_STAGES, formatElapsed, ingestionProgress, ingestionStatusText } from "./ingestion-view";
+import hx from "../harness/harness.module.css";
+import { ToolRow } from "../harness/turns";
 import styles from "./research-workspace.module.css";
 
 type Clock = { start: number; now: number };
@@ -47,11 +49,12 @@ export default function IngestionProgress({ status, pendingText = "Sending the p
   const stageLabel = INGESTION_STAGES[stageNumber - 1]?.label ?? "";
 
   return (
-    <div className={styles.ingest}>
-      <div className={styles.ingestHead}>
-        <p className={styles.ingestText} role="status" aria-live="polite">{status ? ingestionStatusText(status) : pendingText}</p>
-        <span className={styles.ingestTime}><span className={styles.visuallyHidden}>Elapsed </span>{elapsed}</span>
-      </div>
+    <ToolRow
+      state="running"
+      name="Import paper"
+      arg={<><span className={hx.visuallyHidden}>Elapsed </span>{elapsed}</>}
+      result={<span role="status" aria-live="polite">{status ? ingestionStatusText(status) : pendingText}</span>}
+    >
       <div
         className={styles.ingestBar}
         role="progressbar"
@@ -65,10 +68,12 @@ export default function IngestionProgress({ status, pendingText = "Sending the p
       </div>
       <ol className={styles.ingestStages} aria-label="Processing stages">
         {INGESTION_STAGES.map((stage, index) => {
-          const state = index < view.stageIndex ? "done" : index === view.stageIndex ? "current" : "pending";
-          return <li key={stage.label} data-state={state} aria-current={state === "current" ? "step" : undefined}>{stage.label}</li>;
+          const state = index < view.stageIndex ? "done" : index === view.stageIndex ? "current" : "todo";
+          return <li key={stage.label} data-state={state} aria-current={state === "current" ? "step" : undefined}>
+            <span className={hx.mark} aria-hidden="true">{state === "done" && <svg viewBox="0 0 12 12"><path d="m2.5 6.5 2.5 2.5 4.5-6" /></svg>}</span>{stage.label}
+          </li>;
         })}
       </ol>
-    </div>
+    </ToolRow>
   );
 }

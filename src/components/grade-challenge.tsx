@@ -2,6 +2,7 @@
 
 import { useId, useState } from "react";
 import { CHALLENGE_REASON_MAX, type ChallengeDecision } from "../lib/grade-challenge";
+import hx from "./harness/harness.module.css";
 import styles from "./grade-challenge.module.css";
 import PassageText from "./passage-text";
 
@@ -69,10 +70,7 @@ export function GradeChallenge({ challenge, unavailable, onSubmit }: Props) {
   if (unavailable) return <p className={styles.note}>{unavailable}</p>;
 
   if (!open) {
-    return <div className={styles.offer}>
-      <button type="button" className={styles.secondary} onClick={() => setOpen(true)}>Challenge this grade</button>
-      <span className={styles.note}>Think the grade missed something? You can challenge each graded answer once.</span>
-    </div>;
+    return <button type="button" className={hx.link} title="Think the grade missed something? You can challenge each graded answer once." onClick={() => setOpen(true)}>Challenge this grade</button>;
   }
 
   async function submit() {
@@ -101,8 +99,8 @@ export function GradeChallenge({ challenge, unavailable, onSubmit }: Props) {
     <div className={styles.actions}>
       <span className={styles.count}>{reason.length} / {CHALLENGE_REASON_MAX}</span>
       <span className={styles.buttons}>
-        <button type="button" className={styles.secondary} disabled={submitting} onClick={() => { setOpen(false); setError(null); }}>Cancel</button>
-        <button type="submit" className={styles.primary} disabled={submitting || !reason.trim()}>{submitting ? "Re-grading…" : "Submit challenge"}</button>
+        <button type="button" className={hx.quiet} disabled={submitting} onClick={() => { setOpen(false); setError(null); }}>Cancel</button>
+        <button type="submit" className={hx.next} disabled={submitting || !reason.trim()}>{submitting ? "Re-grading…" : "Submit challenge"}</button>
       </span>
     </div>
     {/* Stays mounted while the form is open, so the re-grade is announced when it starts; the visible copy is hidden from it. */}
@@ -118,7 +116,7 @@ export function CheckpointRubricEvidence({ rubric, section }: { rubric: readonly
     <h3>Rubric used for this grade</h3>
     <ol>{rubric.map((criterion, index) => <li key={`criterion-${index}`}><PassageText text={criterion} /></li>)}</ol>
     <details>
-      <summary>Paper text used for grading · {section.title}</summary>
+      <summary>Paper text used for grading: {section.title}</summary>
       <div className={styles.passage} tabIndex={0}><PassageText text={section.content} /></div>
     </details>
   </section>;

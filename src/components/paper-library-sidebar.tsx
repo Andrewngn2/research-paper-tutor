@@ -19,14 +19,9 @@ export function byRecentActivity(papers: PaperSummary[]): PaperSummary[] {
   return [...papers].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 
-export function DocumentIcon() {
-  return <svg className={styles.docIcon} viewBox="0 0 16 16" aria-hidden="true"><path d="M4 1.5h5.5L13 5v9.5H4zM9.5 1.5V5H13M6 8h5M6 10.5h5" /></svg>;
-}
-
-/** Home, Library and Results only: the profile lives behind the streak and the account menu (fewer choices up top). */
+/** "New session" is the home page, so the pages here are the rest: the profile lives behind the streak and the account menu (fewer choices up top). */
 const RESEARCH_ITEM = { name: "research" as const, href: "/dashboard/research", label: "Research", icon: "M7 2.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9ZM10.3 10.3l3.2 3.2M5 7h4M7 5v4" };
 const NAV_ITEMS: { name: WorkspaceView["name"]; href: string; label: string; icon: string }[] = [
-  { name: "home", href: "/dashboard", label: "Home", icon: "M2.5 7.5 8 3l5.5 4.5V13a.5.5 0 0 1-.5.5H9.5V10h-3v3.5H3a.5.5 0 0 1-.5-.5z" },
   { name: "library", href: "/dashboard/papers", label: "Library", icon: "M3 2.5h3v11H3zM7 2.5h3v11H7zM11 3.2l2.6-.7 2 10.4-2.6.6z" },
   { name: "results", href: "/dashboard/results", label: "Results", icon: "M2.5 13.5h11M4 11V8M7 11V5M10 11V7M13 11V3.5" },
 ];
@@ -92,7 +87,6 @@ function SearchResults({ papers, query, activePaperId }: { papers: PaperSummary[
             <li key={paper.id} className={styles.treeItem}>
               <div className={styles.treeRow} data-current={current || undefined}>
                 <Link href={paperHref(paper.id)} className={styles.treeLabel} aria-current={current ? "page" : undefined}>
-                  <DocumentIcon />
                   <span className={styles.treeText}>
                     <span className={styles.treeName}>{paperDisplayName(paper.filename).title}</span>
                     <span className={styles.treeMeta}>{formatRelativeTime(paper.updatedAt)}</span>
@@ -130,7 +124,7 @@ function SidebarIcon() {
 }
 
 /**
- * The workspace sidebar: brand, "New paper", the three pages, your papers and folders, then streak, AI allowance and
+ * The workspace sidebar: brand, "New session", the pages, your papers and folders, then streak, AI allowance and
  * account at the foot. On wide screens it collapses (button or Mod+B); under 860px it is a drawer behind a menu button.
  */
 export default function WorkspaceNav({ view, papers, loading, error, activePaperId, onNewPaper, onRetry, streak, feedbackUrl = null, researchEnabled = false }: Props) {
@@ -244,19 +238,19 @@ export default function WorkspaceNav({ view, papers, loading, error, activePaper
           </button>
         </div>
 
-        <button type="button" className={styles.sidebarNew} onClick={() => { flushSync(() => setDrawerOpen(false)); onNewPaper(); }}>
+        <button type="button" className={styles.sidebarNew} data-active={view.name === "home" || undefined} onClick={() => { flushSync(() => setDrawerOpen(false)); onNewPaper(); }}>
           <svg className={styles.plusIcon} viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>
-          New paper
+          New session
         </button>
 
         <nav className={styles.navWrap} aria-label="Workspace pages">
           <span ref={navIndicator} className={styles.navIndicator} data-ready={markerReady || undefined} aria-hidden="true" />
           <ul ref={navList} className={styles.navList}>
             {(researchEnabled ? [...NAV_ITEMS, RESEARCH_ITEM] : NAV_ITEMS).map((item) => {
-              const current = view.name === item.name || (item.name === "library" && (view.name === "paper" || view.name === "unit" || view.name === "summary"));
+              const current = view.name === item.name;
               return (
                 <li key={item.name}>
-                  <Link href={item.href} aria-current={view.name === item.name ? "page" : undefined} data-active={current || undefined}>
+                  <Link href={item.href} aria-current={current ? "page" : undefined} data-active={current || undefined}>
                     <svg className={styles.navIcon} viewBox="0 0 16 16" aria-hidden="true"><path d={item.icon} /></svg>
                     {item.label}
                   </Link>
@@ -278,7 +272,7 @@ export default function WorkspaceNav({ view, papers, loading, error, activePaper
           {error && <div role="alert" className={styles.error}><p>{error}</p><button type="button" className={styles.retryGrade} onClick={onRetry}>Try again</button></div>}
           {query.trim()
             ? <SearchResults papers={papers} query={query} activePaperId={activePaperId} />
-            : <FolderTree papers={byRecentActivity(papers)} activePaperId={activePaperId} onViewPaper={view.name === "paper" || view.name === "unit"} collapsed={collapsed} />}
+            : <FolderTree papers={byRecentActivity(papers)} activePaperId={activePaperId} onViewPaper={"paperId" in view} collapsed={collapsed} />}
         </div>
 
         <div className={styles.sidebarFoot}>

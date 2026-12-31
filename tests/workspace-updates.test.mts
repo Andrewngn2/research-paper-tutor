@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { emptySectionProgress, emptyWorkspaceProgress, type SectionProgress } from "../src/lib/paper-workspaces.ts";
-import { SAVE_DELAY_MS, createRecoveryScheduler, updateSectionIn, withStageTransition, type Timers } from "../src/lib/workspace-updates.ts";
+import { emptySectionProgress, emptyWorkspaceAnswer, emptyWorkspaceProgress, type SectionProgress } from "../src/lib/paper-workspaces.ts";
+import { SAVE_DELAY_MS, createRecoveryScheduler, finishWhenGraded, updateSectionIn, withStageTransition, type Timers } from "../src/lib/workspace-updates.ts";
 
 /** A manual clock: `advance` runs every timer that is due, in order. */
 function fakeTimers() {
@@ -122,5 +122,22 @@ describe("skipping unchanged updates (T0100)", () => {
     const added = updateSectionIn(progress, "methods", (section) => section);
     assert.deepEqual(added.sections.methods, emptySectionProgress());
     assert.equal(added.sections.intro, checkpoint);
+  });
+});
+
+describe("finishing a unit", () => {
+  const grade = { score: 3, maxScore: 4 } as NonNullable<SectionProgress["answers"][string]["grade"]>;
+  const graded = { ...emptyWorkspaceAnswer(), draft: "An answer", gradedAnswer: "An answer", grade };
+  const section = (answers: SectionProgress["answers"]): SectionProgress => ({ ...emptySectionProgress(), stage: "CHECKPOINT", answers });
+
+  it("finishes the unit when the last question is graded", () => {
+    assert.equal(finishWhenGraded(section({ q1: graded, q2: graded }), ["q1", "q2"]).stage, "FEEDBACK");
+  });
+
+  it("keeps the unit open while a question is unanswered, edited since its grade, or there are no questions", () => {
+    for (const [answers, ids] of [[{ q1: graded }, ["q1", "q2"]], [{ q1: { ...graded, draft: "Edited" } }, ["q1"]], [{}, []]] as const) {
+      const open = section(answers);
+      assert.equal(finishWhenGraded(open, ids), open);
+    }
   });
 });

@@ -211,8 +211,8 @@ export function buildPaperSummary({ title, sections, progress, guides, attempts,
 
 /** Empty-state and label text shared by the page and the Markdown copy. */
 export const SUMMARY_TEXT = {
-  synthesisNotStarted: "You haven't started the synthesis yet.",
-  hiddenForRecheck: "A re-check is waiting for this paper, so your earlier synthesis answers are hidden. Answer or dismiss it in the paper's Synthesis panel to see them again.",
+  synthesisNotStarted: "You haven't started the paper test yet.",
+  hiddenForRecheck: "A re-check is waiting for this paper, so your earlier paper test answers are hidden. Answer or dismiss it in the paper to see them again.",
   partNotAnswered: "Not answered yet.",
   partNotGraded: "Not graded yet.",
   editedSinceGrading: "You edited this answer after it was graded. The grade is for the answer shown.",
@@ -222,10 +222,10 @@ export const SUMMARY_TEXT = {
   lessonLoading: "Loading this lesson…",
   lessonError: "This lesson could not be loaded.",
   noTermsInLesson: "No new key terms in this lesson.",
-  noWeakSpots: "No weak spots. Every checkpoint concept's latest result was correct.",
-  noCheckpointAnswers: "No checkpoint answers saved yet.",
-  weakSpotsLoading: "Loading checkpoint results…",
-  weakSpotsError: "Checkpoint results could not be loaded.",
+  noWeakSpots: "No weak spots. Your latest answer got every idea right.",
+  noCheckpointAnswers: "No answers saved yet.",
+  weakSpotsLoading: "Loading your answers…",
+  weakSpotsError: "Your answers could not be loaded.",
   noReaderQuestions: "You haven't asked any questions about this paper yet.",
   notInOutline: "not in your current outline",
   background: "Background, not from the paper",
@@ -250,10 +250,10 @@ export function synthesisStatusLine(synthesis: SynthesisSummary, formatDate: Sum
   const { score, completedAt, startedEarly, status } = synthesis;
   const parts = [
     status === "complete" && completedAt ? `Completed ${formatDate(completedAt)}` : `${score.graded} of ${SYNTHESIS_PARTS.length} parts graded`,
-    score.graded > 0 ? `${score.score} / ${score.maxScore} points` : null,
-    startedEarly ? "Started early" : null,
+    score.graded > 0 ? `${score.score} of ${score.maxScore} points` : null,
+    startedEarly ? "started early" : null,
   ];
-  return parts.filter((part) => part !== null).join(" · ");
+  return parts.filter((part) => part !== null).join(", ");
 }
 
 function synthesisPartMarkdown(part: SynthesisPartSummary, formatDate: SummaryDateFormatter): string[] {
@@ -333,7 +333,7 @@ export function paperSummaryMarkdown(model: PaperSummaryModel, formatDate: Summa
     "",
     `Your paper summary · ${model.checkpoints.completed} of ${plural(model.checkpoints.total, "section")} with a completed checkpoint`,
     "",
-    "## Synthesis",
+    "## Paper test",
     "",
   ];
   if (synthesis.status === "not-started") lines.push(`_${SUMMARY_TEXT.synthesisNotStarted}_`, "");

@@ -14,6 +14,8 @@ import { buildSectionOutline, navigableSections } from "../lib/section-outline";
 import { readApiResponse } from "./use-paper-workspace";
 import { fetchSavedGuides } from "./fetch-saved-guides";
 import { paperHref } from "./paper-library-sidebar";
+import hx from "./harness/harness.module.css";
+import { ToolRow } from "./harness/turns";
 import styles from "./paper-summary.module.css";
 
 type Props = {
@@ -89,7 +91,7 @@ export default function PaperSummary({ paperId, livePaper, attempts, onRetryAtte
 
   if (!paper) {
     return (
-      <section className={styles.summary} aria-label="Paper summary">
+      <section className={`${hx.page} ${styles.summary}`} aria-label="Paper summary">
         {loadError
           ? <div role="alert" className={styles.error}><p>{loadError}</p><Link href="/dashboard/papers">Back to your library</Link></div>
           : <p role="status" className={styles.muted}>Loading your summary…</p>}
@@ -116,19 +118,14 @@ export default function PaperSummary({ paperId, livePaper, attempts, onRetryAtte
   }
 
   return (
-    <article className={`${styles.summary} paper-summary-print`} aria-labelledby="paper-summary-heading">
+    <article className={`${hx.page} ${styles.summary} paper-summary-print`} aria-labelledby="paper-summary-heading">
       <header className={styles.header}>
-        <nav className={styles.breadcrumb} aria-label="Breadcrumb">
-          <Link href="/dashboard/papers">Library</Link><span aria-hidden="true">/</span>
-          <Link href={paperHref(paper.id)}>Paper</Link><span aria-hidden="true">/</span>
-        </nav>
-        <p className={styles.eyebrow}>Your paper summary</p>
         <h1 id="paper-summary-heading">{model.title}</h1>
-        <p className={styles.muted}>{model.checkpoints.completed} of {model.checkpoints.total} section{model.checkpoints.total === 1 ? "" : "s"} with a completed checkpoint</p>
-        <div className={styles.actions}>
-          <button type="button" className={styles.primary} onClick={() => void copyMarkdown()}>Copy as Markdown</button>
-          <button type="button" className={styles.secondary} onClick={() => window.print()}>Print</button>
-          <Link className={styles.secondary} href={paperHref(paper.id)}>Back to the paper</Link>
+        <ToolRow state="done" name="Summarize paper" result={`${model.checkpoints.completed} of ${model.checkpoints.total} ${model.checkpoints.total === 1 ? "unit" : "units"} finished, from what you’ve saved`} />
+        <div className={hx.actions}>
+          <button type="button" className={hx.next} onClick={() => void copyMarkdown()}>Copy as Markdown</button>
+          <button type="button" className={hx.quiet} onClick={() => window.print()}>Print</button>
+          <Link className={hx.link} href={paperHref(paper.id)}>Back to the paper</Link>
         </div>
         {copyStatus && <p role={copyStatus.kind === "failed" ? "alert" : "status"} className={copyStatus.kind === "failed" ? styles.errorText : styles.muted}>{copyStatus.message}</p>}
       </header>
@@ -138,17 +135,17 @@ export default function PaperSummary({ paperId, livePaper, attempts, onRetryAtte
 
       <section className={styles.block} aria-labelledby="summary-weak-spots">
         <h2 id="summary-weak-spots">Weak spots</h2>
-        <p className={styles.note}>Checkpoint concepts whose latest answer missed them.</p>
+        <p className={styles.note}>Ideas your latest answers missed.</p>
         {model.weakSpots.status === "ready" && model.weakSpots.items.length > 0 ? (
           <ul className={styles.list}>
             {model.weakSpots.items.map(({ concept, sectionTitle, question, answeredAt }) => (
-              <li key={concept}><strong>{concept}</strong> <span className={styles.muted}>— {sectionTitle}, {formatDate(answeredAt)}</span><br /><span className={styles.muted}>Question: {question}</span></li>
+              <li key={concept}><strong>{concept}</strong> <span className={styles.muted}>({sectionTitle}, {formatDate(answeredAt)})</span><br /><span className={styles.muted}>Question: {question}</span></li>
             ))}
           </ul>
         ) : (
           <div className={styles.empty}>
             <p>{weakSpotsEmptyText(model.weakSpots)}</p>
-            {model.weakSpots.status === "error" && <button type="button" className={styles.secondary} onClick={onRetryAttempts}>Retry loading</button>}
+            {model.weakSpots.status === "error" && <button type="button" className={hx.quiet} onClick={onRetryAttempts}>Retry loading</button>}
           </div>
         )}
       </section>
@@ -160,9 +157,9 @@ export default function PaperSummary({ paperId, livePaper, attempts, onRetryAtte
             <h3>{sectionTitle}{!inOutline && <span className={styles.muted}> ({SUMMARY_TEXT.notInOutline})</span>}</h3>
             {questions.map((entry) => (
               <div key={entry.id} className={styles.qa}>
-                <p><strong>Q</strong> <span className={styles.muted}>({formatDate(entry.askedAt)})</span> {entry.question}</p>
+                <p><strong>You asked</strong> <span className={styles.muted}>({formatDate(entry.askedAt)})</span>: {entry.question}</p>
                 {entry.selection ? <p className={styles.muted}>Highlighted: “{entry.selection}”</p> : entry.context ? <p className={styles.muted}>Context: {entry.context.label}</p> : null}
-                <p><strong>A</strong> {entry.answer.answer}</p>
+                <p>{entry.answer.answer}</p>
                 {entry.answer.paperEvidence.map((evidence) => (
                   <figure key={evidence.quote} className={styles.quote}>
                     <blockquote>“{evidence.quote}”</blockquote>
@@ -183,7 +180,7 @@ function SynthesisSection({ model }: { model: PaperSummaryModel }) {
   const { synthesis } = model;
   return (
     <section className={styles.block} aria-labelledby="summary-synthesis">
-      <h2 id="summary-synthesis">Synthesis</h2>
+      <h2 id="summary-synthesis">Paper test</h2>
       {synthesis.status === "not-started" ? <p className={styles.empty}>{SUMMARY_TEXT.synthesisNotStarted}</p> : (
         <>
           <p className={styles.muted}>{synthesisStatusLine(synthesis, formatDate)}</p>
@@ -205,7 +202,7 @@ function SynthesisPartView({ part }: { part: SynthesisPartSummary }) {
       {part.answer !== null && !grade && <p className={styles.empty}>{SUMMARY_TEXT.partNotGraded}</p>}
       {grade && (
         <div className={styles.grade}>
-          <p><strong>{grade.score} / {grade.maxScore}</strong>{part.gradedAt && <span className={styles.muted}> · graded {formatDate(part.gradedAt)}</span>}</p>
+          <p><strong>{grade.score} of {grade.maxScore}</strong>{part.gradedAt && <span className={styles.muted}>, graded {formatDate(part.gradedAt)}</span>}</p>
           {part.editedSinceGrading && <p className={styles.warn}>{SUMMARY_TEXT.editedSinceGrading}</p>}
           <p>{grade.feedback}</p>
           {grade.missingPoints.length > 0 && <><h4>Still missing</h4><ul>{grade.missingPoints.map((point) => <li key={point}>{point}</li>)}</ul></>}
@@ -241,7 +238,7 @@ function KeyTermsSection({ keyTerms, onRetry }: { keyTerms: SectionKeyTerms[]; o
             : <dl className={styles.terms}>{terms.map(({ term, definition }) => <div key={term}><dt>{term}</dt><dd>{definition}</dd></div>)}</dl>}
         </div>
       ))}
-      {onRetry && <button type="button" className={styles.secondary} onClick={onRetry}>Retry loading lessons</button>}
+      {onRetry && <button type="button" className={hx.quiet} onClick={onRetry}>Retry loading lessons</button>}
     </section>
   );
 }

@@ -53,9 +53,10 @@ function AccountMenu() {
         <div className="account-menu-theme" role="group" aria-label="Appearance">
           <span>Theme</span>
           <div>
-            {/* The workspace is dark unless you choose Light, so no saved choice ("system") reads as Dark. */}
+            {/* The workspace is dark unless you choose Light, so no saved choice ("system") reads as Dark. The server
+                can't read the saved choice, so it shows only once the menu opens. */}
             {WORKSPACE_THEMES.map((option) => (
-              <button key={option} type="button" aria-pressed={theme === option || (option === "dark" && theme === "system")} onClick={() => { setTheme(option); applyThemePreference(option); }}>
+              <button key={option} type="button" aria-pressed={open && (theme === option || (option === "dark" && theme === "system"))} onClick={() => { setTheme(option); applyThemePreference(option); }}>
                 {option === "light" ? "Light" : "Dark"}
               </button>
             ))}

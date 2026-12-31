@@ -9,17 +9,7 @@
 .fieldLabel { font-size: var(--ws-fs-meta); font-weight: 600; }
 .error { color: var(--ws-danger-text); font-size: var(--ws-fs-meta); }
 
-/* ---------- Floating "Ask about this" next to the highlighted text ---------- */
-.float { position: absolute; z-index: 5; display: inline-flex; align-items: center; min-height: 36px; padding: 6px 14px; border: 1px solid var(--ws-highlight); border-radius: 999px; background: var(--ws-highlight); color: var(--ws-highlight-contrast); font: inherit; font-size: var(--ws-fs-meta); font-weight: 600; line-height: 1.2; white-space: nowrap; box-shadow: var(--ws-shadow); cursor: pointer; animation: rise 140ms var(--ease); }
-.float:hover { background: var(--ws-highlight-hover); border-color: var(--ws-highlight-hover); }
-@keyframes rise { from { opacity: 0; transform: translateY(-4px); } }
-
 /* ---------- Question box ---------- */
-.attached { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-.selection { display: -webkit-box; padding: 2px 0 2px 12px; overflow: hidden; border-left: 2px solid var(--ws-highlight); color: var(--ws-text-2); font-size: var(--ws-fs-meta); line-height: 1.55; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; }
-.attached .selection { flex: 1; min-width: 0; }
-.chip { justify-self: start; min-height: 32px; padding: 4px 12px; border: 1px solid color-mix(in srgb, var(--ws-highlight) 45%, transparent); border-radius: 999px; background: var(--ws-highlight-soft); color: var(--ws-highlight); font: inherit; font-size: var(--ws-fs-meta); font-weight: 600; cursor: pointer; }
-.chip:hover { border-color: var(--ws-highlight); }
 .textarea { width: 100%; box-sizing: border-box; min-height: 72px; padding: 10px 12px; resize: vertical; border: 1px solid var(--ws-field-border); border-radius: 10px; background: var(--ws-bg); color: var(--ws-text); font: inherit; font-size: var(--ws-fs-body); line-height: 1.55; }
 .textarea::placeholder { color: var(--ws-text-3); }
 .textarea:read-only { opacity: .8; }
@@ -32,19 +22,10 @@
 .quiet { flex-shrink: 0; min-height: 32px; padding: 0; border: 0; background: none; color: var(--ws-highlight); font: inherit; font-size: var(--ws-fs-meta); font-weight: 600; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--ws-highlight) 40%, transparent); text-underline-offset: 4px; cursor: pointer; }
 .quiet:hover { color: var(--ws-highlight-hover); text-decoration-color: currentColor; }
 
-/* ---------- The conversation: your questions on the right, the tutor's answers on the left ---------- */
-.chat { gap: 0; overflow: hidden; border: 1px solid var(--ws-line-strong); border-radius: 14px; background: var(--ws-surface); box-shadow: var(--ws-shadow); }
-.chat .body { display: flex; flex-direction: column; gap: 0; min-height: 0; }
-.chatHead { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--ws-line); }
-.chatHead .note { margin-top: 1px; }
-.thread { display: grid; align-content: start; gap: 22px; max-height: 560px; min-height: 0; padding: 18px 16px 8px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
-.turn { display: grid; gap: 12px; min-width: 0; }
-.userTurn { display: grid; justify-items: end; gap: 6px; margin-left: 15%; }
-.turnNote { color: var(--ws-text-3); font-size: var(--ws-fs-caption); }
-.bubble { max-width: 100%; padding: 9px 14px; border-radius: 14px 14px 4px 14px; background: var(--ws-selected); color: var(--ws-text); font-size: var(--ws-fs-control); line-height: 1.5; white-space: pre-wrap; }
-.userTurn .selection { max-width: 100%; text-align: left; }
-.agentTurn { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 12px; align-items: start; }
-.agentBody { display: grid; gap: 8px; min-width: 0; }
+.turn { display: grid; gap: 20px; min-width: 0; }
+.turn :is(p, ol, blockquote, figure) { margin: 0; }
+/* One stretch of the lesson, then the questions asked there. */
+.part { display: grid; gap: 24px; min-width: 0; scroll-margin-top: 20px; }
 .answer { display: grid; gap: 12px; }
 .answerText { color: var(--ws-text); font-size: var(--ws-fs-body); line-height: 1.7; }
 .group { display: grid; gap: 6px; }
@@ -58,86 +39,25 @@
 .background { display: grid; gap: 2px; color: var(--ws-text-2); font-size: var(--ws-fs-control); line-height: 1.65; }
 .background .kicker { color: var(--ws-text-3); }
 .notice { color: var(--ws-warn-text); font-size: var(--ws-fs-meta); font-weight: 500; }
-.thinking { align-self: center; font-size: var(--ws-fs-control); }
 .flag { display: flex; }
-.earlierButton { justify-self: center; min-height: 32px; padding: 4px 12px; border: 1px solid var(--ws-line); border-radius: 999px; background: none; color: var(--ws-text-2); font: inherit; font-size: var(--ws-fs-meta); cursor: pointer; }
-.earlierButton:hover { border-color: var(--ws-line-strong); color: var(--ws-text); }
-.empty { display: grid; gap: 12px; padding: 8px 0 4px; color: var(--ws-text-2); font-size: var(--ws-fs-control); }
-.suggestions { display: flex; flex-wrap: wrap; gap: 8px; }
-.suggestion { min-height: 34px; padding: 6px 12px; border: 1px solid var(--ws-line-strong); border-radius: 999px; background: var(--ws-bg); color: var(--ws-text-2); font: inherit; font-size: var(--ws-fs-meta); text-align: left; cursor: pointer; transition: border-color 120ms ease, color 120ms ease; }
-.suggestion:hover { border-color: var(--ws-text-3); color: var(--ws-text); }
-
-/* ---------- Composer: docked at the foot of the conversation ---------- */
-.composer { display: grid; gap: 8px; margin: 8px 12px 12px; padding: 10px 10px 8px 14px; border: 1px solid var(--ws-field-border); border-radius: 12px; background: var(--ws-bg); transition: border-color 140ms ease, box-shadow 160ms ease; }
-.composer:focus-within { border-color: var(--ws-highlight); box-shadow: 0 0 0 3px var(--ws-mark-soft); }
-.composerInput { width: 100%; min-height: 24px; max-height: 160px; padding: 2px 0; resize: none; border: 0; background: transparent; color: var(--ws-text); font: inherit; font-size: var(--ws-fs-body); line-height: 1.5; field-sizing: content; }
-.composerInput::placeholder { color: var(--ws-text-3); }
-.composerInput:focus-visible { outline: none; }
-.composerInput:read-only { opacity: .7; }
-.composerFoot { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.hint { color: var(--ws-text-3); font-variant-numeric: tabular-nums; font-size: var(--ws-fs-caption); }
-.send { display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 8px; background: var(--ws-ink); color: var(--ws-ink-contrast); cursor: pointer; transition: background-color 120ms ease, transform 100ms ease, opacity 120ms ease; }
-.send svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.send:hover:not(:disabled) { background: var(--ws-ink-hover); }
-.send:active:not(:disabled) { transform: scale(.94); }
-.send:disabled { cursor: not-allowed; opacity: .35; }
-.chat > .float { z-index: 6; }
-
 /* Follow-up and figure answers reuse the turn layout outside the conversation box. */
 .followUp .turn, .root > div[role="status"] .turn { margin-top: 4px; }
 
-/* ---------- In the side-by-side pane: a compact bar that expands, capped so the passage keeps about 60% ---------- */
-.body { display: grid; gap: 16px; min-width: 0; }
-.inPane { display: flex; flex: 0 1 auto; flex-direction: column; gap: 0; min-height: 0; max-height: 40%; }
-.inPane[data-open] { flex: 0 0 55%; max-height: 55%; }
-.inPane .body { flex: 1 1 auto; min-height: 0; border-top: 1px solid var(--ws-line); }
-.inPane .thread { flex: 1 1 auto; min-height: 180px; max-height: none; }
-.bar { display: flex; flex-shrink: 0; align-items: center; flex-wrap: wrap; gap: 6px 12px; padding: 4px 8px 4px 8px; }
-.barToggle { display: flex; flex: 1 1 auto; align-items: center; gap: 10px; min-height: 40px; padding: 0; border: 0; background: none; color: var(--ws-text); font: inherit; font-size: var(--ws-fs-control); font-weight: 600; text-align: left; cursor: pointer; }
-.barCount { color: var(--ws-text-3); font-variant-numeric: tabular-nums; font-size: var(--ws-fs-caption); font-weight: 400; }
-.chevron { width: 7px; height: 7px; margin: -3px 4px 0 auto; border-right: 2px solid var(--ws-text-3); border-bottom: 2px solid var(--ws-text-3); transform: rotate(45deg); transition: transform 160ms var(--ease); }
-.inPane[data-open] .chevron { margin-top: 3px; transform: rotate(-135deg); }
-.barToggle:hover .chevron { border-color: var(--ws-highlight); }
-
 /* ---------- Follow-up after a wrong answer ---------- */
 .followUp { gap: 10px; padding: 14px 16px; border: 1px solid var(--ws-line); border-left: 3px solid var(--ws-highlight); border-radius: 4px 12px 12px 4px; background: var(--ws-bg); }
-.followUp .entry { background: var(--ws-surface); }
 
 .root :is(button, summary, textarea):focus-visible { outline: 2px solid var(--ws-highlight); outline-offset: 3px; border-radius: 6px; }
-.root .float:focus-visible, .root .chip:focus-visible { border-radius: 999px; }
 
 @media (max-width: 600px) {
   .card, .followUp { padding: 14px; }
   .primary { width: 100%; min-height: 44px; }
-  .userTurn { margin-left: 8%; }
-  .hint { display: none; }
-  .send { width: 40px; height: 40px; }
-  .float { min-height: 40px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .float { animation: none; }
   .root *, .root *::before, .root *::after { transition-duration: 0ms !important; }
 }
-
-.visuallyHidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; border: 0; clip-path: inset(50%); white-space: nowrap; }
 
 /* ---------- Figure questions: the cropped region preview ---------- */
 .figurePreview { display: block; width: auto; max-width: 100%; height: auto; max-height: 220px; justify-self: start; border: 1px solid var(--ws-line); border-radius: 6px; background: #fff; }
 
-/* While asking, the arrow crossfades into a spinner: both blur and shrink through the swap, so it reads as one icon
-   turning into another rather than a jump cut. */
-.send { position: relative; }
-.send > svg, .sendSpin { transition: opacity 160ms ease, filter 160ms ease, transform 160ms cubic-bezier(.22, 1, .36, 1); }
-.sendSpin { position: absolute; inset: 0; display: grid; place-items: center; opacity: 0; filter: blur(4px); transform: scale(.6); pointer-events: none; }
-.sendSpin > i { width: 14px; height: 14px; border: 1.5px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: send-spin 800ms linear infinite; }
-.send[data-pending] > svg { opacity: 0; filter: blur(4px); transform: scale(.6); }
-.send[data-pending] .sendSpin { opacity: 1; filter: none; transform: none; }
-.send[data-pending]:disabled { opacity: 1; cursor: progress; }
-@keyframes send-spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .sendSpin > i { animation: none; } }
-
 /* Streaming: the answer's sources and notes appear after its text has written out. */
 .answerRest { display: grid; gap: 12px; }
-/* "Show all" while a reopened conversation replays; it floats at the top of the thread. */
-.skipReplay { position: sticky; z-index: 2; top: 0; justify-self: end; min-height: 28px; margin-bottom: -16px; padding: 2px 10px; border: 1px solid var(--ws-line-strong); border-radius: 999px; background: var(--ws-surface); color: var(--ws-text-2); font: inherit; font-size: var(--ws-fs-caption); cursor: pointer; }
-.skipReplay:hover { color: var(--ws-text); border-color: var(--ws-text-3); }

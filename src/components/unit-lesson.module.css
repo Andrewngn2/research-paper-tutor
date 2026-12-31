@@ -1,41 +1,48 @@
-.unit { display: grid; gap: 20px; min-width: 0; max-width: 780px; color: var(--ws-text); font-size: var(--ws-fs-body); line-height: 1.6; }
-.unit :is(h2,h3,h4,p,blockquote,ol) { margin: 0; }
-/* The "Nothing to practice" heading became an h2 in T0105 (h1 → h2); it keeps the size it had as an h3. */
-.card > h2 { font-size: var(--ws-fs-lead); }
-.progress { overflow-x: auto; }
-.progress ol { display: grid; grid-template-columns: repeat(5,minmax(105px,1fr)); gap: 4px; min-width: 570px; padding: 0; list-style: none; }
-.progress li { border-top: 3px solid var(--ws-line); }
-.progress li[data-current] { border-color: var(--ws-highlight); }
-.progress button { display: flex; gap: 8px; width: 100%; padding: 10px 2px; border: 0; background: none; color: var(--ws-text-2); font: inherit; font-size: var(--ws-fs-meta); text-align: left; cursor: pointer; }
-.progress li[data-current] button { color: var(--ws-text); font-weight: 700; }
-.stepNumber { color: var(--ws-text-3); font-variant-numeric: tabular-nums; }
-.card { display: grid; gap: 20px; padding: 28px; border: 1px solid var(--ws-line); border-radius: var(--ws-radius-m); background: var(--ws-surface); }
-.intro { display: grid; gap: 8px; padding-bottom: 18px; border-bottom: 1px solid var(--ws-line); }
-.intro h2 { max-width: 24ch; font-family: var(--font-display); font-size: var(--ws-fs-page-title); font-weight: 500; line-height: 1.15; letter-spacing: -.025em; }
-.intro > p:last-child,.note { color: var(--ws-text-2); }
-.eyebrow,.sourceLabel { color: var(--ws-text-3); font-size: var(--ws-fs-caption); font-weight: 700; }
-.topic,.term { display: grid; gap: 12px; padding: 18px; border: 1px solid var(--ws-line); border-radius: var(--ws-radius-s); background: var(--ws-bg); }
-.topicHead { display: flex; justify-content: space-between; gap: 12px; }
-.topicHead h3,.term h3 { font-family: var(--font-display); font-size: var(--ws-fs-lead); font-weight: 500; }
-.topicHead span { color: var(--ws-text-3); font-size: var(--ws-fs-caption); white-space: nowrap; }
-.topic blockquote,.term blockquote,.mainIdea { padding-left: 14px; border-left: 3px solid var(--ws-mark); font-family: var(--font-reading); white-space: pre-wrap; }
-/* The main idea is the lesson speaking, not a quote from the paper, so it is set in the interface face. */
-.mainIdea { font-family: var(--font-display); }
-.teaching { display: grid; gap: 12px; padding: 16px; border-radius: var(--ws-radius-s); background: var(--ws-highlight-soft); }
-.check { display: grid; gap: 12px; }
-.check fieldset { display: grid; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
-.check legend { margin-bottom: 10px; font-weight: 600; }
-.check label { display: flex; gap: 10px; padding: 12px; border: 1px solid var(--ws-line-strong); border-radius: var(--ws-radius-s); background: var(--ws-surface); cursor: pointer; }
-.check label[data-result="correct"] { border-color: var(--ws-success); }
-.check label[data-result="chosen"] { border-color: var(--ws-warn); }
-.check label small { display: block; color: var(--ws-text-2); font-size: var(--ws-fs-meta); }
-.check input { flex: none; margin-top: 5px; accent-color: var(--ws-highlight); }
+/* A lesson inside the session thread: plain text from the tutor, the paper's words in the reading face, and
+   multiple-choice checks as numbered options. */
+.lesson { font-size: var(--ws-fs-body); line-height: 1.7; }
+.lesson :is(h3, p, blockquote, dl, dd) { margin: 0; }
+.topic { display: grid; gap: 14px; min-width: 0; padding-top: 6px; }
+.topic h3 { font-size: var(--ws-fs-lead); font-weight: 600; line-height: 1.35; letter-spacing: -.01em; }
+.quoted { display: grid; gap: 4px; }
+.sourceLabel { color: var(--ws-text-3); font-size: var(--ws-fs-meta); line-height: 1.5; }
+.lesson blockquote { padding-left: 14px; border-left: 2px solid var(--ws-mark); color: var(--ws-text); font-family: var(--font-reading); font-size: var(--ws-fs-reading); line-height: 1.55; white-space: pre-wrap; }
+.mainIdea { font-weight: 600; }
+
+/* ---------- Checks ---------- */
+.check { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--ws-line-strong); border-radius: 14px; background: var(--ws-surface); }
+.check fieldset { display: grid; gap: 4px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.check legend { display: grid; gap: 4px; margin-bottom: 10px; padding: 0; font-weight: 600; line-height: 1.5; }
+.checkLabel { color: var(--ws-text-3); font-size: var(--ws-fs-meta); font-weight: 400; }
+.check label { position: relative; display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 10px; align-items: start; padding: 8px 10px; border-radius: 9px; font-size: var(--ws-fs-control); line-height: 1.55; cursor: pointer; transition: background-color 120ms ease; }
+.check label:hover { background: var(--ws-hover); }
+.check label:has(input:checked) { background: var(--ws-selected); }
+.check input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
+.optionNumber { display: grid; place-items: center; width: 22px; height: 22px; border: 1px solid var(--ws-line-strong); border-radius: 6px; color: var(--ws-text-2); font-family: var(--font-mono), monospace; font-size: var(--ws-fs-caption); }
+.check label:has(input:checked) .optionNumber { border-color: var(--ws-ink); background: var(--ws-ink); color: var(--ws-ink-contrast); }
+.check label:has(input:focus-visible) { outline: 2px solid var(--ws-highlight); outline-offset: -1px; }
+.check label[data-result="correct"] .optionNumber { border-color: var(--ws-success); background: var(--ws-success); color: var(--ws-bg); }
+.check label[data-result="chosen"] .optionNumber { border-color: var(--ws-warn); background: var(--ws-warn); color: var(--ws-bg); }
+.check label small { display: block; margin-top: 2px; color: var(--ws-text-2); font-size: var(--ws-fs-meta); }
 .check fieldset:disabled label { cursor: default; }
-.result { font-weight: 600; }
-.warning { color: var(--ws-danger-text); }
-.primary { justify-self: end; min-height: 44px; padding: 10px 18px; border: 1px solid var(--ws-ink); border-radius: var(--ws-radius-s); background: var(--ws-ink); color: var(--ws-ink-contrast); font: inherit; font-weight: 600; cursor: pointer; }
-.primary:hover { background: var(--ws-ink-hover); }
-.passage { max-height: 34rem; overflow: auto; padding: 18px; background: var(--ws-bg); font-family: var(--font-reading); white-space: pre-wrap; }
-.term details summary { cursor: pointer; }
-.unit :is(button,input,summary,[tabindex]):focus-visible,.progress button:focus-visible { outline: 2px solid var(--ws-highlight); outline-offset: 3px; }
-@media (max-width:600px) { .card { padding: 20px 16px; } .primary { justify-self: stretch; } .topicHead { flex-direction: column; } }
+.check fieldset:disabled label:hover:not(:has(input:checked)) { background: transparent; }
+.result { color: var(--ws-text); font-size: var(--ws-fs-control); font-weight: 600; }
+.warning { color: var(--ws-danger-text); font-size: var(--ws-fs-meta); }
+
+/* ---------- Vocabulary ---------- */
+.terms { display: grid; gap: 0; }
+.term { display: grid; grid-template-columns: minmax(120px, 28%) minmax(0, 1fr); gap: 4px 20px; padding: 14px 0; border-top: 1px solid var(--ws-line); }
+.term:last-child { border-bottom: 1px solid var(--ws-line); }
+.term dt { font-weight: 600; overflow-wrap: anywhere; }
+.term dd { display: grid; gap: 8px; min-width: 0; }
+.example { color: var(--ws-text-2); font-size: var(--ws-fs-control); }
+.term summary { color: var(--ws-text-3); font-size: var(--ws-fs-meta); cursor: pointer; }
+.term summary:hover { color: var(--ws-text); }
+.term details[open] summary { margin-bottom: 8px; }
+
+/* ---------- The paper ---------- */
+.passage { max-height: min(60dvh, 40rem); overflow: auto; padding: 18px 20px; border: 1px solid var(--ws-line); border-radius: 14px; background: var(--ws-sunken); font-family: var(--font-reading); font-size: var(--ws-fs-reading); line-height: 1.7; white-space: pre-wrap; scrollbar-width: thin; }
+.lesson :is(summary, .passage):focus-visible { outline: 2px solid var(--ws-highlight); outline-offset: 2px; }
+
+@media (max-width: 600px) { .term { grid-template-columns: minmax(0, 1fr); } .check { padding: 14px 10px; } }
+@media (forced-colors: active) { .check label:has(input:checked) { outline: 2px solid Highlight; } }

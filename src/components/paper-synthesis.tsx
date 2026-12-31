@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { Fragment, useEffect, useId, useRef, useState } from "react";
 import {
   SYNTHESIS_ANSWER_MAX, SYNTHESIS_PARTS, SYNTHESIS_PROMPTS, SynthesisGradeResponseSchema, SynthesisRubricSchema,
   emptySynthesisProgress, isSynthesisAnswerGraded, recordSynthesisGrade, setSynthesisDraft, startSynthesis, synthesisGradeOfRecord, synthesisScore,
@@ -10,6 +10,10 @@ import { SynthesisChallengeResponseSchema, applySynthesisChallenge } from "../li
 import { GradeChallenge, SynthesisRubricEvidence, challengeErrorMessage, challengeView } from "./grade-challenge";
 import { notifyAiUsageChanged } from "../lib/usage-events";
 import { requireSignedInResponse } from "./use-paper-workspace";
+import Composer from "./harness/composer";
+import hx from "./harness/harness.module.css";
+import { ToolRow, UserTurn } from "./harness/turns";
+import { useFollowTurn } from "./harness/use-follow-turn";
 import styles from "./paper-synthesis.module.css";
 import PassageText from "./passage-text";
 
@@ -28,7 +32,6 @@ type PartStatus = { kind: "error" | "limited"; message: string };
 
 const FALLBACK_ERROR = "Grading could not be completed. Your answer is kept; try again.";
 const GRADING_STATUS = "Grading against the paper… The first grade also prepares this paper’s rubric, which can take a little longer.";
-const ROLE_LABELS = { abstract: "abstract", introduction: "introduction", conclusion: "conclusion" } as const;
 
 function errorMessage(body: unknown): string {
   return typeof body === "object" && body !== null && "error" in body && typeof body.error === "string" ? body.error : FALLBACK_ERROR;
@@ -40,12 +43,24 @@ function formatTime(iso: string | null): string {
   return Number.isNaN(date.getTime()) ? "" : date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 }
 
-/** The four-part paper synthesis: an unlock gate with "Start synthesis early", then four separately graded answers. */
+/** The paper test as a session: an unlock gate with "Start early", then four questions, asked and graded one at a time. */
 export default function PaperSynthesis({ paperId, synthesis, unlock, onChange, ensureSaved, onClose }: Props) {
   const id = useId();
   const [pendingPart, setPendingPart] = useState<SynthesisPart | null>(null);
   const [statuses, setStatuses] = useState<Partial<Record<SynthesisPart, PartStatus>>>({});
+  const [editing, setEditing] = useState<SynthesisPart | null>(null);
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const started = synthesis?.startedAt != null;
+  // "Start" and "Edit answer" both lead to the answer box, which may only appear with the next render.
+  const focusAnswer = useRef(false);
+  useEffect(() => {
+    if (!started || !focusAnswer.current) return;
+    focusAnswer.current = false;
+    const input = inputRef.current;
+    input?.focus();
+    input?.setSelectionRange(input.value.length, input.value.length);
+  }, [started, editing]);
   const total = synthesisScore(synthesis);
 
   function setStatus(part: SynthesisPart, status: PartStatus | null) {
@@ -81,6 +96,7 @@ export default function PaperSynthesis({ paperId, synthesis, unlock, onChange, e
       const parsed = SynthesisGradeResponseSchema.safeParse(body);
       if (!parsed.success) { setStatus(part, { kind: "error", message: FALLBACK_ERROR }); return; }
       onChange((current) => recordSynthesisGrade(current, part, { submitted, response: parsed.data }), paperId);
+      setEditing(null);
     } catch (error: unknown) {
       setStatus(part, { kind: "error", message: error instanceof Error && error.message.startsWith("Log in") ? error.message : FALLBACK_ERROR });
     } finally {
@@ -113,97 +129,112 @@ export default function PaperSynthesis({ paperId, synthesis, unlock, onChange, e
     }
   }
 
-  if (!started) {
-    return <section className={styles.synthesis} aria-labelledby={`${id}-heading`}>
-      <header className={styles.header}>
-        <h2 id={`${id}-heading`}>Paper synthesis</h2>
-        <p>Explain the whole paper in four short answers: the problem, the approach, the main result, and one limitation or open question. Each answer is graded against the paper’s abstract, introduction and conclusion.</p>
-      </header>
-      {unlock.unlocked
-        ? <p className={styles.gate}>You’ve completed every section’s checkpoint, so the synthesis is unlocked.</p>
-        : <p className={styles.gate}>The synthesis unlocks when every included section’s checkpoint is complete. <strong>{unlock.completed} of {unlock.total}</strong> done. You can start early; your results will note that you did.</p>}
-      <div className={styles.footer}>
-        <button type="button" className={styles.secondary} onClick={onClose}>Back to lessons</button>
-        <button type="button" className={styles.primary} onClick={() => onChange((current) => startSynthesis(current, unlock.unlocked, new Date()), paperId)}>
-          {unlock.unlocked ? "Start synthesis" : "Start synthesis early"}
-        </button>
-      </div>
-    </section>;
+  const isGraded = (part: SynthesisPart) => isSynthesisAnswerGraded(synthesis?.answers[part]);
+  // One question at a time: the first without a grade for its current text, or the one being edited.
+  const active = !started ? null : pendingPart ?? editing ?? SYNTHESIS_PARTS.find((part) => !isGraded(part)) ?? null;
+  const shown = SYNTHESIS_PARTS.filter((part, index) => synthesis?.answers[part]?.grade || (active !== null && index <= SYNTHESIS_PARTS.indexOf(active)));
+  const editedAnswer = active ? synthesis?.answers[active]?.gradedAnswer ?? null : null;
+  const draft = active ? synthesis?.answers[active]?.draft ?? "" : "";
+  useFollowTurn(scrollerRef, !started ? null : pendingPart ? `answer-${pendingPart}` : active ? `question-${active}` : "finished");
+
+  /** Puts the graded answer back, so its grade counts again. */
+  function cancelEdit(gradedAnswer: string) {
+    if (active) onChange((current) => setSynthesisDraft(current, active, gradedAnswer, new Date()), paperId);
+    setEditing(null);
   }
 
-  return <section className={styles.synthesis} aria-labelledby={`${id}-heading`}>
-    <header className={styles.header}>
-      <div className={styles.titleRow}>
-        <h2 id={`${id}-heading`}>Paper synthesis</h2>
-        {synthesis?.startedEarly && <span className={styles.badge}>Started early</span>}
+  return <section className={hx.session} aria-labelledby={`${id}-heading`}>
+    <div ref={scrollerRef} className={hx.scroller}><div className={hx.column}>
+      <div className={`${hx.agentTurn} ${styles.text}`}>
+        <h2 id={`${id}-heading`} className={hx.visuallyHidden}>Paper test</h2>
+        <ToolRow state="done" name="Open paper test" arg="4 questions" result={unlock.unlocked ? "Every unit’s questions are done" : `${unlock.completed} of ${unlock.total} units done${synthesis?.startedEarly ? ", started early" : ""}`} />
+        <p>Explain the whole paper in four short answers: the problem, the approach, the main result, and one limitation or open question. I’ll grade each one against the abstract, introduction and conclusion.</p>
+        {!started && !unlock.unlocked && <p>It’s meant for after you finish every unit. You can start early; your results will note that you did.</p>}
       </div>
-      <p>Answer each part in your own words, then grade it. Grades use the paper’s abstract, introduction and conclusion; quotes shown are copied from the paper.</p>
-      {/* Stays mounted, so the first grade's total is announced as well as later ones. */}
-      <p className={total.graded > 0 ? styles.total : styles.visuallyHidden} aria-live="polite">{total.graded > 0 ? `${total.graded} of ${SYNTHESIS_PARTS.length} parts graded · ${total.score} / ${total.maxScore} points${synthesis?.completedAt ? ` · completed ${formatTime(synthesis.completedAt)}` : ""}` : ""}</p>
-    </header>
+      {!started && <div className={hx.actions}>
+        <button type="button" className={hx.next} onClick={() => { focusAnswer.current = true; onChange((current) => startSynthesis(current, unlock.unlocked, new Date()), paperId); }}>{unlock.unlocked ? "Start the paper test" : "Start early"}</button>
+        <button type="button" className={hx.quiet} onClick={onClose}>Back to lessons</button>
+      </div>}
 
-    <ol className={styles.parts}>
-      {SYNTHESIS_PARTS.map((part) => {
+      {started && shown.map((part) => {
         const answer = synthesis?.answers[part];
-        const draft = answer?.draft ?? "";
-        const graded = isSynthesisAnswerGraded(answer);
-        const status = statuses[part];
         const grading = pendingPart === part;
-        const fieldId = `${id}-${part}`;
-        return <li key={part} className={styles.part}>
-          <label htmlFor={fieldId} className={styles.prompt}>
-            <span className={styles.partLabel}>{SYNTHESIS_PROMPTS[part].label}</span>
-            <span>{SYNTHESIS_PROMPTS[part].prompt}</span>
-          </label>
-          <textarea
-            id={fieldId}
-            className={styles.answer}
-            value={draft}
-            rows={4}
-            maxLength={SYNTHESIS_ANSWER_MAX}
-            disabled={grading}
-            onChange={(event) => { const value = event.currentTarget.value; onChange((current) => setSynthesisDraft(current, part, value, new Date()), paperId); }}
-          />
-          <div className={styles.actions}>
-            <span className={styles.count}>{draft.length.toLocaleString("en-US")} / {SYNTHESIS_ANSWER_MAX.toLocaleString("en-US")}</span>
-            <button type="button" className={styles.primary} disabled={!draft.trim() || pendingPart !== null || graded} onClick={() => void grade(part)}>
-              {grading ? "Grading…" : graded ? "Graded" : answer?.grade ? "Grade again" : "Grade answer"}
-            </button>
+        const graded = isGraded(part);
+        const status = statuses[part];
+        const text = grading ? answer?.draft : answer?.gradedAnswer;
+        return <Fragment key={part}>
+          <div className={`${hx.agentTurn} ${styles.text}`} data-turn={`question-${part}`}>
+            <p className={styles.label}>Question {SYNTHESIS_PARTS.indexOf(part) + 1} of {SYNTHESIS_PARTS.length}, {SYNTHESIS_PROMPTS[part].label.toLowerCase()}</p>
+            <h3 className={styles.question}>{SYNTHESIS_PROMPTS[part].prompt}</h3>
           </div>
+          {text && <UserTurn turn={`answer-${part}`} note={!grading && !graded ? "You’re revising this answer" : null}
+            actions={!grading && editing !== part && <button type="button" className={hx.link} onClick={() => { focusAnswer.current = true; setEditing(part); }}>Edit answer</button>}>{text}</UserTurn>}
           {/* One status region per part stays mounted, so the start of grading is announced; the visible copy is hidden from it. */}
-          <p role="status" className={styles.visuallyHidden}>{grading ? GRADING_STATUS : ""}</p>
-          {grading && <p className={styles.pending} aria-hidden="true">{GRADING_STATUS}</p>}
-          {status && <div className={status.kind === "limited" ? styles.limited : styles.error} role="alert">
-            <p>{status.kind === "limited" ? `You’ve reached the AI limit for now. ${status.message} Your answer is kept.` : status.message}</p>
-            <button type="button" className={styles.secondary} disabled={pendingPart !== null} onClick={() => void grade(part)}>Retry grading</button>
-          </div>}
-          {answer?.grade && <GradeView grade={synthesisGradeOfRecord(answer) ?? answer.grade} original={answer.challenge?.status === "complete" ? answer.grade : null} gradedAt={answer.gradedAt} stale={!graded} />}
-          {answer?.grade && synthesis?.rubric && synthesis.rubric.id === answer.rubricId && <SynthesisRubricEvidence criteria={synthesis.rubric.parts[part]} />}
-          {answer?.grade && graded && answer.gradedAt && <GradeChallenge
+          <p role="status" className={hx.visuallyHidden}>{grading ? GRADING_STATUS : ""}</p>
+          {grading && <div aria-hidden="true"><ToolRow state="running" name="Grade answer" arg={SYNTHESIS_PROMPTS[part].label.toLowerCase()} result={GRADING_STATUS} /></div>}
+          {status && <div role="alert"><ToolRow state="failed" name="Grade answer" result={status.kind === "limited" ? `You’ve reached the AI limit for now. ${status.message} Your answer is kept.` : status.message}>
+            <button type="button" className={hx.quiet} disabled={pendingPart !== null} onClick={() => void grade(part)}>Retry grading</button>
+          </ToolRow></div>}
+          {answer?.grade && !grading && <GradeView
+            label={SYNTHESIS_PROMPTS[part].label.toLowerCase()}
+            grade={synthesisGradeOfRecord(answer) ?? answer.grade}
+            original={answer.challenge?.status === "complete" ? answer.grade : null}
+            gradedAt={answer.gradedAt}
+            stale={!graded}
+            rubric={synthesis?.rubric && synthesis.rubric.id === answer.rubricId ? synthesis.rubric.parts[part] : null}
+          />}
+          {answer?.grade && graded && !grading && answer.gradedAt && <GradeChallenge
             key={`${part}:${answer.gradedAt}`}
             challenge={challengeView(answer.challenge, answer.grade)}
             unavailable={null}
             onSubmit={(reason) => challenge(part, answer.gradedAt ?? "", reason)}
           />}
-        </li>;
+        </Fragment>;
       })}
-    </ol>
 
-    <div className={styles.footer}>
-      <button type="button" className={styles.secondary} onClick={onClose}>Back to lessons</button>
-    </div>
+      {/* Stays mounted, so the first grade's total is announced as well as later ones. */}
+      <p className={hx.visuallyHidden} aria-live="polite">{total.graded > 0 ? `${total.graded} of ${SYNTHESIS_PARTS.length} questions graded, ${total.score} of ${total.maxScore} points` : ""}</p>
+      {started && active === null && <div className={`${hx.agentTurn} ${styles.text}`} data-turn="finished">
+        <ToolRow state="done" name="Finish paper test" arg={`${total.graded} of ${SYNTHESIS_PARTS.length} graded`} result={<strong>{total.score} of {total.maxScore}{synthesis?.completedAt ? `, ${formatTime(synthesis.completedAt)}` : ""}</strong>} />
+        <p>You’ve explained the whole paper. In a few days I’ll ask one of these again, to see what stuck.</p>
+        <div className={hx.actions}><button type="button" className={hx.next} onClick={onClose}>Back to lessons</button></div>
+      </div>}
+    </div></div>
+    {active && <div className={hx.dock}>
+      <Composer
+        id={`${id}-answer`}
+        inputRef={inputRef}
+        label={SYNTHESIS_PROMPTS[active].prompt}
+        value={pendingPart ? "" : draft}
+        onChange={(value) => { setEditing(active); onChange((current) => setSynthesisDraft(current, active, value, new Date()), paperId); }}
+        onSubmit={() => void grade(active)}
+        placeholder={pendingPart ? "Grading your answer…" : "Answer in your own words"}
+        sendLabel="Submit answer for grading"
+        maxLength={SYNTHESIS_ANSWER_MAX}
+        busy={pendingPart !== null}
+        readOnly={pendingPart !== null}
+        canSend={draft.trim().length > 0 && !isGraded(active)}
+        tone="answer"
+        controls={editedAnswer !== null && pendingPart === null ? <button type="button" className={hx.chip} onClick={() => cancelEdit(editedAnswer)}>Cancel edit</button> : undefined}
+      />
+    </div>}
   </section>;
 }
 
-/** A synthesis grade; with `original`, `grade` is the re-grade after a challenge and the original is kept below it. */
-export function GradeView({ grade, original, gradedAt, stale }: { grade: SynthesisGrade; original: SynthesisGrade | null; gradedAt: string | null; stale: boolean }) {
-  return <div className={styles.grade} data-stale={stale || undefined}>
-    <p className={styles.score}><strong>{grade.score} / {grade.maxScore}</strong>{original ? " · re-graded after your challenge" : ""}{gradedAt ? ` · graded ${formatTime(gradedAt)}` : ""}</p>
-    {stale && <p className={styles.staleNote}>You’ve edited this answer since it was graded. Grade it again to update the score.</p>}
+/** A paper-test grade as a tool call and its feedback; with `original`, `grade` is the re-grade after a challenge. */
+export function GradeView({ label, grade, original, gradedAt, stale, rubric = null }: {
+  label: string; grade: SynthesisGrade; original: SynthesisGrade | null; gradedAt: string | null; stale: boolean;
+  rubric?: readonly { criterion: string; sourceQuote: string }[] | null;
+}) {
+  return <div className={`${hx.agentTurn} ${styles.text}`} data-stale={stale || undefined}>
+    <ToolRow state="done" name="Grade answer" arg={label}
+      result={<><strong>{grade.score} of {grade.maxScore}</strong>{original ? ", graded again after your challenge" : ""}{gradedAt ? `, ${formatTime(gradedAt)}` : ""}</>}
+      more={rubric ? { label: "How it was graded", body: <SynthesisRubricEvidence criteria={rubric} /> } : undefined} />
+    {stale && <p className={styles.staleNote}>You’ve edited this answer since it was graded. Send it again to update the score.</p>}
     <GradeDetails grade={grade} />
     {original && <details className={styles.original}>
-      <summary>Original grade · {original.score} / {original.maxScore}</summary>
-      <GradeDetails grade={original} />
+      <summary>Original grade: {original.score} of {original.maxScore}</summary>
+      <div className={hx.agentTurn}><GradeDetails grade={original} /></div>
     </details>}
   </div>;
 }
@@ -211,15 +242,15 @@ export function GradeView({ grade, original, gradedAt, stale }: { grade: Synthes
 function GradeDetails({ grade }: { grade: SynthesisGrade }) {
   return <>
     <p><PassageText text={grade.feedback} /></p>
-    {grade.missingPoints.length > 0 && <div><h3>Still missing</h3><ul>{grade.missingPoints.map((item) => <li key={item}><PassageText text={item} /></li>)}</ul></div>}
-    {grade.misconceptions.length > 0 && <div><h3>Check this</h3><ul>{grade.misconceptions.map((item) => <li key={item}><PassageText text={item} /></li>)}</ul></div>}
+    {grade.missingPoints.length > 0 && <div><h4>Still missing</h4><ul>{grade.missingPoints.map((item) => <li key={item}><PassageText text={item} /></li>)}</ul></div>}
+    {grade.misconceptions.length > 0 && <div><h4>Check this</h4><ul>{grade.misconceptions.map((item) => <li key={item}><PassageText text={item} /></li>)}</ul></div>}
     {grade.supportingQuotes.length > 0 && <div className={styles.quotes}>
-      <h3>From the paper</h3>
+      <h4>From the paper</h4>
       {grade.supportingQuotes.map(({ quote, explanation, source }) => <figure key={quote}>
         <blockquote><PassageText text={quote} /></blockquote>
-        <figcaption>{source.title} ({ROLE_LABELS[source.role]}){explanation ? <> · <PassageText text={explanation} /></> : ""}</figcaption>
+        <figcaption>{source.title}{explanation ? <>: <PassageText text={explanation} /></> : ""}</figcaption>
       </figure>)}
     </div>}
-    {grade.generalKnowledge && <p className={styles.background}><strong>General knowledge, not from the paper:</strong> <PassageText text={grade.generalKnowledge} /></p>}
+    {grade.generalKnowledge && <p className={styles.background}><strong>General background, not from the paper:</strong> <PassageText text={grade.generalKnowledge} /></p>}
   </>;
 }

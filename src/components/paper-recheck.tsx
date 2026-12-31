@@ -13,6 +13,9 @@ import { notifyAiUsageChanged } from "../lib/usage-events";
 import { paperHref } from "./paper-library-sidebar";
 import { GradeView } from "./paper-synthesis";
 import { requireSignedInResponse } from "./use-paper-workspace";
+import Composer from "./harness/composer";
+import hx from "./harness/harness.module.css";
+import { ToolRow, UserTurn } from "./harness/turns";
 import synthesisStyles from "./paper-synthesis.module.css";
 import styles from "./paper-recheck.module.css";
 
@@ -50,14 +53,14 @@ export default function PaperRecheck({ paperId, status, onChange, ensureSaved, o
   const [pending, setPending] = useState(false);
   const [gradeStatus, setGradeStatus] = useState<GradeStatus | null>(null);
   if (status.kind === "not-due" || status.kind === "dismissed") return null;
-  const back = onClose && <button type="button" className={synthesisStyles.secondary} onClick={onClose}>Back to lessons</button>;
+  const back = onClose && <button type="button" className={hx.quiet} onClick={onClose}>Back to lessons</button>;
 
   if (status.kind === "answered") return <Comparison recheck={status.recheck} onDone={onDone} />;
 
   const { part } = status;
   const draft = status.recheck?.draft ?? "";
-  const later = <button type="button" className={synthesisStyles.secondary} disabled={pending} onClick={() => onChange((current) => postponeRecheck(current, new Date()), paperId)}>Remind me tomorrow</button>;
-  const dismiss = <button type="button" className={synthesisStyles.secondary} disabled={pending} onClick={() => onChange((current) => dismissRecheck(current, new Date()), paperId)}>Don’t re-check this paper</button>;
+  const later = <button type="button" className={hx.quiet} disabled={pending} onClick={() => onChange((current) => postponeRecheck(current, new Date()), paperId)}>Remind me tomorrow</button>;
+  const dismiss = <button type="button" className={hx.quiet} disabled={pending} onClick={() => onChange((current) => dismissRecheck(current, new Date()), paperId)}>Don’t re-check this paper</button>;
 
   async function grade() {
     const submitted = draft;
@@ -95,69 +98,57 @@ export default function PaperRecheck({ paperId, status, onChange, ensureSaved, o
     }
   }
 
-  const heading = <header className={synthesisStyles.header}>
-    <div className={synthesisStyles.titleRow}>
-      <h2 id={`${id}-heading`}>Synthesis re-check</h2>
-      <span className={synthesisStyles.badge}>One question</span>
-    </div>
-    <p>A few days have passed since you finished this paper’s synthesis. Answer one of its questions again from memory. Your earlier answer stays hidden until this one is graded, then you’ll see both side by side.</p>
-  </header>;
+  const heading = <>
+    <h2 id={`${id}-heading`} className={hx.visuallyHidden}>Paper re-check</h2>
+    <ToolRow state="done" name="Schedule re-check" arg="1 question" result={status.kind === "postponed" ? `Postponed until ${formatDate(status.recheck?.postponedUntil ?? null)}` : "Due now"} />
+  </>;
 
   if (status.kind === "postponed") {
-    return <section className={`${synthesisStyles.synthesis} ${styles.recheck}`} aria-labelledby={`${id}-heading`}>
+    return <section className={`${hx.agentTurn} ${synthesisStyles.text}`} aria-labelledby={`${id}-heading`}>
       {heading}
-      <p className={synthesisStyles.gate}>You postponed this re-check until {formatDate(status.recheck?.postponedUntil ?? null)}. Your earlier synthesis answers stay hidden until you take it or choose not to.</p>
-      <div className={synthesisStyles.footer}>
-        {back}
-        <div className={styles.buttons}>
-          {dismiss}
-          <button type="button" className={synthesisStyles.primary} onClick={() => onChange((current) => resumeRecheck(current, new Date()), paperId)}>Take it now</button>
-        </div>
+      <p>Your earlier paper-test answers stay hidden until you take the re-check or choose not to.</p>
+      <div className={hx.actions}>
+        <button type="button" className={hx.next} onClick={() => onChange((current) => resumeRecheck(current, new Date()), paperId)}>Take it now</button>
+        {dismiss}{back}
       </div>
     </section>;
   }
 
   if (!started && !draft) {
-    return <section className={`${synthesisStyles.synthesis} ${styles.recheck}`} aria-labelledby={`${id}-heading`}>
+    return <section className={`${hx.agentTurn} ${synthesisStyles.text}`} aria-labelledby={`${id}-heading`}>
       {heading}
-      <div className={synthesisStyles.footer}>
-        <div className={styles.buttons}>{back}{later}{dismiss}</div>
-        <button type="button" className={synthesisStyles.primary} onClick={() => { setStarted(true); onChange((current) => beginRecheck(current, new Date()), paperId); }}>Start re-check</button>
+      <p>It’s been a few days since your paper test. Answer one of its questions again from memory. Your earlier answer stays hidden until this one is graded, then you’ll see both.</p>
+      <div className={hx.actions}>
+        <button type="button" className={hx.next} onClick={() => { setStarted(true); onChange((current) => beginRecheck(current, new Date()), paperId); }}>Start re-check</button>
+        {later}{dismiss}{back}
       </div>
     </section>;
   }
 
-  const fieldId = `${id}-answer`;
-  return <section className={`${synthesisStyles.synthesis} ${styles.recheck}`} aria-labelledby={`${id}-heading`}>
+  return <section className={`${hx.agentTurn} ${synthesisStyles.text}`} aria-labelledby={`${id}-heading`}>
     {heading}
-    <div className={styles.field}>
-      <label htmlFor={fieldId} className={synthesisStyles.prompt}>
-        <span className={synthesisStyles.partLabel}>{SYNTHESIS_PROMPTS[part].label}</span>
-        <span>{SYNTHESIS_PROMPTS[part].prompt}</span>
-      </label>
-      <textarea
-        id={fieldId}
-        className={synthesisStyles.answer}
-        value={draft}
-        rows={4}
-        maxLength={SYNTHESIS_ANSWER_MAX}
-        disabled={pending}
-        onChange={(event) => { const value = event.currentTarget.value; onChange((current) => setRecheckDraft(current, value, new Date()), paperId); }}
-      />
-      <div className={synthesisStyles.actions}>
-        <span className={synthesisStyles.count}>{draft.length.toLocaleString("en-US")} / {SYNTHESIS_ANSWER_MAX.toLocaleString("en-US")}</span>
-        <button type="button" className={synthesisStyles.primary} disabled={!draft.trim() || pending} onClick={() => void grade()}>{pending ? "Grading…" : "Grade answer"}</button>
-      </div>
-      {pending && <p className={synthesisStyles.pending} role="status">Grading against the paper with the same rubric as before…</p>}
-      {gradeStatus && <div className={gradeStatus.kind === "limited" ? synthesisStyles.limited : synthesisStyles.error} role="alert">
-        <p>{gradeStatus.kind === "limited" ? `You’ve reached the AI limit for now. ${gradeStatus.message} Your answer is kept.` : gradeStatus.message}</p>
-        <button type="button" className={synthesisStyles.secondary} disabled={pending} onClick={() => void grade()}>Retry grading</button>
-      </div>}
-    </div>
-    <div className={synthesisStyles.footer}>
-      {back ?? <span />}
-      <div className={styles.buttons}>{later}{dismiss}</div>
-    </div>
+    <p className={synthesisStyles.label}>From memory, {SYNTHESIS_PROMPTS[part].label.toLowerCase()}</p>
+    <h3 className={synthesisStyles.question}>{SYNTHESIS_PROMPTS[part].prompt}</h3>
+    {pending && <>
+      <UserTurn>{draft}</UserTurn>
+      <div role="status"><ToolRow state="running" name="Grade answer" arg={SYNTHESIS_PROMPTS[part].label.toLowerCase()} result="Using the same rubric as before…" /></div>
+    </>}
+    {gradeStatus && <div role="alert"><ToolRow state="failed" name="Grade answer" result={gradeStatus.kind === "limited" ? `You’ve reached the AI limit for now. ${gradeStatus.message} Your answer is kept.` : gradeStatus.message}>
+      <button type="button" className={hx.quiet} disabled={pending} onClick={() => void grade()}>Retry grading</button>
+    </ToolRow></div>}
+    {!pending && <Composer
+      id={`${id}-answer`}
+      label={SYNTHESIS_PROMPTS[part].prompt}
+      value={draft}
+      onChange={(value) => onChange((current) => setRecheckDraft(current, value, new Date()), paperId)}
+      onSubmit={() => void grade()}
+      placeholder="Answer from memory"
+      sendLabel="Submit answer for grading"
+      maxLength={SYNTHESIS_ANSWER_MAX}
+      canSend={draft.trim().length > 0}
+      tone="answer"
+    />}
+    <div className={hx.actions}>{later}{dismiss}{back}</div>
   </section>;
 }
 
@@ -168,7 +159,7 @@ function AnswerColumns({ previous, recheck }: { previous: ComparedAnswer; rechec
   return <div className={styles.comparison}>
     {([["Earlier answer", previous], ["Re-check answer", recheck]] as const).map(([title, { answer, score, maxScore, gradedAt }]) => <div key={title} className={styles.column}>
       <h3>{title}</h3>
-      <p className={styles.columnScore}><strong>{score} / {maxScore}</strong>{gradedAt ? ` · ${formatDate(gradedAt)}` : ""}</p>
+      <p className={styles.columnScore}><strong>{score} of {maxScore}</strong>{gradedAt ? `, ${formatDate(gradedAt)}` : ""}</p>
       <p className={styles.answerText}>{answer}</p>
     </div>)}
   </div>;
@@ -177,20 +168,17 @@ function AnswerColumns({ previous, recheck }: { previous: ComparedAnswer; rechec
 function Comparison({ recheck, onDone }: { recheck: SynthesisRecheck; onDone: () => void }) {
   const id = useId();
   if (!recheck.grade || !recheck.previous) return null;
-  return <section className={`${synthesisStyles.synthesis} ${styles.recheck}`} aria-labelledby={`${id}-heading`}>
-    <header className={synthesisStyles.header}>
-      <h2 id={`${id}-heading`}>Re-check: {SYNTHESIS_PROMPTS[recheck.part].label.toLowerCase()}</h2>
-      <p>{SYNTHESIS_PROMPTS[recheck.part].prompt}</p>
-    </header>
+  const label = SYNTHESIS_PROMPTS[recheck.part].label.toLowerCase();
+  return <section className={`${hx.agentTurn} ${synthesisStyles.text}`} aria-labelledby={`${id}-heading`}>
+    <h2 id={`${id}-heading`} className={hx.visuallyHidden}>Paper re-check: {label}</h2>
+    <h3 className={synthesisStyles.question}>{SYNTHESIS_PROMPTS[recheck.part].prompt}</h3>
     <AnswerColumns
       previous={{ answer: recheck.previous.answer, score: recheck.previous.grade.score, maxScore: recheck.previous.grade.maxScore, gradedAt: recheck.previous.gradedAt }}
       recheck={{ answer: recheck.answer ?? "", score: recheck.grade.score, maxScore: recheck.grade.maxScore, gradedAt: recheck.gradedAt }}
     />
-    <GradeView grade={recheck.grade} original={null} gradedAt={recheck.gradedAt} stale={false} />
-    <div className={synthesisStyles.footer}>
-      <span>This was the paper’s only re-check. You can see it again on the Results page.</span>
-      <button type="button" className={synthesisStyles.primary} onClick={onDone}>Done</button>
-    </div>
+    <GradeView label={label} grade={recheck.grade} original={null} gradedAt={recheck.gradedAt} stale={false} />
+    <p className={synthesisStyles.label}>That was the paper’s only re-check. You can see it again in Results.</p>
+    <div className={hx.actions}><button type="button" className={hx.next} onClick={onDone}>Done</button></div>
   </section>;
 }
 
@@ -200,10 +188,10 @@ export function RecheckHomePrompt({ papers }: { papers: readonly PaperSummary[] 
   if (due.length === 0) return null;
   return <section className={styles.home} aria-labelledby="recheck-home-heading">
     <h2 id="recheck-home-heading">Ready for a re-check</h2>
-    <p>A few days have passed since you finished {due.length === 1 ? "this paper’s synthesis" : "these papers’ syntheses"}. Answer one question again from memory and compare it with your earlier answer.</p>
+    <p>A few days have passed since you finished {due.length === 1 ? "this paper’s test" : "these papers’ tests"}. Answer one question again from memory and compare it with your earlier answer.</p>
     <ul>
       {due.map((paper) => <li key={paper.id}>
-        <Link href={paperHref(paper.id)}>{paperDisplayName(paper.filename).title}<span aria-hidden="true"> →</span></Link>
+        <Link href={paperHref(paper.id)}>{paperDisplayName(paper.filename).title}</Link>
       </li>)}
     </ul>
   </section>;
@@ -216,7 +204,7 @@ export function RecheckResults({ papers }: { papers: readonly PaperSummary[] }) 
   const finished = papers.flatMap((paper) => paper.recheck?.result ? [{ paper, result: paper.recheck.result }] : []);
   if (finished.length === 0) return null;
   return <section className={styles.results} aria-labelledby="recheck-results-heading">
-    <h2 id="recheck-results-heading">Synthesis re-checks</h2>
+    <h2 id="recheck-results-heading">Paper re-checks</h2>
     {finished.map(({ paper, result }) => <RecheckResultRow key={paper.id} paper={paper} result={result} />)}
   </section>;
 }
@@ -226,7 +214,7 @@ function RecheckResultRow({ paper, result }: { paper: PaperSummary; result: Rech
   const trend = change > 0 ? "Improved" : change < 0 ? "Lower than before" : "Same as before";
   return <article className={styles.resultRow}>
     <h3><Link href={paperHref(paper.id)}>{paperDisplayName(paper.filename).title}</Link></h3>
-    <p className={styles.resultMeta}>{SYNTHESIS_PROMPTS[result.part].label} · {trend}</p>
+    <p className={styles.resultMeta}>{SYNTHESIS_PROMPTS[result.part].label}: {trend.toLowerCase()}</p>
     <AnswerColumns previous={result.previous} recheck={result.recheck} />
   </article>;
 }

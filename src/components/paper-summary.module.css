@@ -1,34 +1,27 @@
-.summary { display: grid; gap: 28px; max-width: 820px; color: var(--ws-text); font-size: var(--ws-fs-body); line-height: 1.6; }
-.header { display: grid; gap: 8px; }
-.header h1 { margin: 0; color: var(--ws-text); font-family: var(--font-display); font-size: var(--ws-fs-hero); font-weight: 500; line-height: 1.12; letter-spacing: -.025em; }
-.breadcrumb { display: flex; align-items: center; gap: 8px; color: var(--ws-text-3); font-size: var(--ws-fs-meta); }
-.breadcrumb a { color: var(--ws-text-2); }
-.breadcrumb a:hover { color: var(--ws-text); }
-.eyebrow { margin: 0; color: var(--ws-text-3); font-size: var(--ws-fs-caption); font-weight: 600; }
-.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; }
+/* The printable summary: plain headings and lists, one column. */
+.header { display: grid; gap: 14px; }
 .summary p { margin: 0; }
 .muted { color: var(--ws-text-2); font-size: var(--ws-fs-control); }
 .note { color: var(--ws-text-3); font-size: var(--ws-fs-meta); }
-.empty { color: var(--ws-text-2); font-size: var(--ws-fs-control); font-style: italic; }
+.empty { color: var(--ws-text-2); font-size: var(--ws-fs-control); }
 .empty p { margin: 0; }
 .errorText { color: var(--ws-danger-text); font-size: var(--ws-fs-control); }
 .error { display: grid; justify-items: start; gap: 8px; padding-left: 14px; border-left: 2px solid var(--ws-danger); color: var(--ws-danger-text); font-size: var(--ws-fs-control); }
 .warn { color: var(--ws-warn-text); font-size: var(--ws-fs-meta); }
 
 .block { display: grid; gap: 12px; padding-top: 20px; border-top: 1px solid var(--ws-line); }
-.block h2 { margin: 0; color: var(--ws-text); font-family: var(--font-display); font-size: var(--ws-fs-heading); font-weight: 500; letter-spacing: -.01em; }
 .group { display: grid; gap: 8px; padding: 10px 0; }
 .group h3 { margin: 0; color: var(--ws-text); font-size: var(--ws-fs-input); font-weight: 600; }
-.prompt { color: var(--ws-text-2); font-style: italic; }
-.answer { margin: 0; padding: 10px 14px; border-left: 3px solid var(--ws-line-strong); background: var(--ws-sunken); white-space: pre-wrap; }
-.grade { display: grid; gap: 8px; padding: 12px 16px; border: 1px solid var(--ws-line); border-radius: 10px; background: var(--ws-surface); font-size: var(--ws-fs-control); }
+.prompt { color: var(--ws-text-2); }
+.answer { margin: 0; padding: 10px 16px; border-radius: 18px; background: var(--ws-selected); white-space: pre-wrap; }
+.grade { display: grid; gap: 8px; }
 .grade h4 { margin: 4px 0 0; color: var(--ws-text-2); font-size: var(--ws-fs-caption); font-weight: 600; }
 .grade ul, .list { margin: 0; padding-left: 20px; }
 .list { display: grid; gap: 8px; }
 .quote { margin: 0; }
-.quote blockquote { margin: 0; padding-left: 12px; border-left: 2px solid var(--ws-highlight); font-style: italic; }
+.quote blockquote { margin: 0; padding-left: 12px; border-left: 2px solid var(--ws-highlight); font-family: var(--font-reading); font-size: var(--ws-fs-reading); }
 .quote figcaption { color: var(--ws-text-3); font-size: var(--ws-fs-caption); }
-.background { padding-left: 12px; border-left: 2px dashed var(--ws-line-strong); color: var(--ws-text-2); font-size: var(--ws-fs-meta); }
+.background { color: var(--ws-text-2); font-size: var(--ws-fs-meta); }
 .terms { display: grid; gap: 6px; margin: 0; }
 .terms div { display: grid; grid-template-columns: minmax(120px, 200px) 1fr; gap: 12px; }
 .terms dt { font-weight: 600; }
@@ -36,11 +29,6 @@
 .qa { display: grid; gap: 6px; padding: 10px 0; border-bottom: 1px solid var(--ws-line); }
 .qa:last-child { border-bottom: 0; }
 
-.primary, .secondary { display: inline-flex; align-items: center; min-height: 38px; padding: 6px 16px; border-radius: 10px; font: inherit; font-size: var(--ws-fs-control); font-weight: 600; text-decoration: none; cursor: pointer; }
-.primary { border: 1px solid var(--ws-ink); background: var(--ws-ink); color: var(--ws-ink-contrast); }
-.primary:hover { border-color: var(--ws-ink-hover); background: var(--ws-ink-hover); }
-.secondary { justify-self: start; border: 1px solid var(--ws-line-strong); background: transparent; color: var(--ws-text); }
-.secondary:hover { background: var(--ws-hover); }
 .summary :is(a, button):focus-visible { outline: 2px solid var(--ws-highlight); outline-offset: 2px; }
 
 @media (max-width: 600px) {
@@ -49,9 +37,9 @@
 
 /* Printing shows only the summary, always in light colors; the app chrome is hidden in globals.css. */
 @media print {
-  .summary { max-width: none; gap: 18px; color: #000; font-size: 11pt; }
+  .summary { width: auto; max-width: none; gap: 18px; color: #000; font-size: 11pt; }
   .summary * { color: #000 !important; background: transparent !important; box-shadow: none !important; }
-  .breadcrumb, .actions, .summary button, .summary [role="status"], .summary [role="alert"] { display: none !important; }
+  .header a, .summary button, .summary [role="status"], .summary [role="alert"] { display: none !important; }
   .block, .qa { border-color: #bbb !important; }
   .answer, .quote blockquote, .background, .grade { border-color: #999 !important; }
   .group, .qa, .grade, .quote { break-inside: avoid; }

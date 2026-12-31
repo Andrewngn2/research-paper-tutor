@@ -86,7 +86,7 @@ export function ContentFlagsProvider({ paperId, sectionId, children }: { paperId
 }
 
 /**
- * A small 👎 control that flags one AI-generated item as wrong or confusing, with an optional note. It stores only a
+ * A small thumbs-down control that flags one AI-generated item as wrong or confusing, with an optional note. It stores only a
  * reference to the item. Renders nothing outside a ContentFlagsProvider.
  */
 export function ContentFlag({ itemKind, sourceId, itemIndex = 0, label }: { itemKind: FlagItemKind; sourceId: string; itemIndex?: number; label: string }) {
@@ -133,9 +133,9 @@ export function ContentFlag({ itemKind, sourceId, itemIndex = 0, label }: { item
   }
 
   return <div className={styles.root} data-open={open || undefined}>
-    <button ref={triggerRef} type="button" className={styles.trigger} data-flagged={existing ? "" : undefined} aria-expanded={open} aria-controls={open ? `${id}-panel` : undefined} onClick={() => open ? close() : show()}>
-      <span aria-hidden="true">👎</span>
-      <span>{existing ? `${label[0].toUpperCase()}${label.slice(1)} flagged ${existing.reason}` : `Flag ${label}`}<span className={styles.visuallyHidden}>{existing ? ", edit flag" : " as wrong or confusing"}</span></span>
+    <button ref={triggerRef} type="button" className={styles.trigger} data-flagged={existing ? "" : undefined} aria-expanded={open} aria-controls={open ? `${id}-panel` : undefined} title={existing ? undefined : `Flag ${label} as wrong or confusing`} onClick={() => open ? close() : show()}>
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 2.5v7M5 9.5l2.6 4.2c.9 0 1.6-.8 1.6-1.7V10h3.1c.9 0 1.5-.8 1.3-1.6l-1.1-4.7c-.2-.7-.8-1.2-1.5-1.2H5M5 2.5H2.5v7H5" /></svg>
+      <span className={existing ? undefined : styles.visuallyHidden}>{existing ? `Flagged as ${existing.reason}` : `Flag ${label}`}<span className={styles.visuallyHidden}>{existing ? ", edit flag" : " as wrong or confusing"}</span></span>
     </button>
     <span role="status" className={styles.status}>{message}</span>
     {open && <div id={`${id}-panel`} role="group" aria-labelledby={`${id}-title`} className={styles.panel} onKeyDown={onPanelKeyDown}>

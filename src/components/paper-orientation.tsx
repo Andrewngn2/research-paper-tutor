@@ -5,6 +5,8 @@ import { z } from "zod";
 import { SavedPaperOrientationSchema, difficultyLabel, type PaperOrientationRequest, type SavedPaperOrientation } from "../lib/paper-orientation";
 import { notifyAiUsageChanged } from "../lib/usage-events";
 import { requireSignedInResponse } from "./use-paper-workspace";
+import hx from "./harness/harness.module.css";
+import { ToolRow } from "./harness/turns";
 import styles from "./paper-orientation.module.css";
 
 type Props = {
@@ -80,25 +82,27 @@ export default function PaperOrientationCard({ paperId, orientation, onSave, onC
   const busy = disabled || pending !== null;
 
   return <section className={styles.card} aria-labelledby={`${id}-heading`} aria-busy={pending !== null}>
-    <header className={styles.header}>
-      <p className={styles.kicker}>Before you read</p>
-      <h3 id={`${id}-heading`}>{content ? content.field : "Get the big picture first"}</h3>
-      {!content && <p>A short orientation from the abstract and introduction: the question the paper asks, the background you may need, and how hard it is likely to feel. It uses one AI request.</p>}
-    </header>
+    <h2 id={`${id}-heading`} className={hx.visuallyHidden}>Before you read</h2>
+    {!content && !pending && !failure && <p>Want the big picture first? I’ll read the abstract and introduction and tell you what the paper asks, what background helps, and how hard it is. It uses one AI request.</p>}
+
+    <div className={styles.status} aria-live="polite">
+      {pending ? <ToolRow state="running" name="Read introduction" arg="abstract, introduction" result={pending === "regenerate" ? "Writing a new orientation…" : "Writing your orientation…"} />
+        : failure ? <ToolRow state="failed" name="Read introduction" result={<>{failure.limited && <strong>AI limit reached. </strong>}{failure.message}{content && " Your saved orientation is unchanged."}</>} />
+          : content && <ToolRow state="done" name="Read introduction" arg={content.field} result={difficultyLabel(content.difficulty)} />}
+    </div>
 
     {content && <>
       <div className={styles.block}>
-        <h4>The question this paper tries to answer</h4>
-        <p className={styles.question}>{content.question}</p>
+        <h3>The question this paper tries to answer</h3>
+        <p>{content.question}</p>
         <figure className={styles.quote}>
           <blockquote>{content.questionQuote}</blockquote>
           <figcaption>From the paper</figcaption>
         </figure>
       </div>
-
       <div className={styles.block}>
-        <h4>Background you may need</h4>
-        <p className={styles.label}>General background — not from the paper</p>
+        <h3>Background that helps</h3>
+        <p className={styles.label}>General background, not from the paper</p>
         <dl className={styles.concepts}>
           {content.prerequisites.map((item) => <div key={item.concept}>
             <dt>{item.concept}</dt>
@@ -106,28 +110,16 @@ export default function PaperOrientationCard({ paperId, orientation, onSave, onC
           </div>)}
         </dl>
       </div>
-
       <div className={styles.block}>
-        <h4>Difficulty</h4>
-        <p><span className={styles.difficulty} data-level={content.difficulty}>{difficultyLabel(content.difficulty)}</span> {content.difficultyReason}</p>
+        <h3>How hard it is</h3>
+        <p>{content.difficultyReason}</p>
       </div>
     </>}
 
-    <div aria-live="polite">
-      {pending && <p className={styles.status}>{pending === "regenerate" ? "Preparing a new orientation…" : "Preparing your orientation…"}</p>}
-      {failure && <div className={failure.limited ? styles.limited : styles.error} role="alert">
-        {failure.limited && <strong>AI limit reached. </strong>}{failure.message}{content && " Your saved orientation is unchanged."}
-      </div>}
+    <div className={hx.actions}>
+      {onClose && <button type="button" className={hx.next} onClick={onClose}>Back to the lesson</button>}
+      {!content && <button type="button" className={hx.quiet} disabled={busy} onClick={() => void run(false)}>{pending === "generate" ? "Reading…" : failure ? "Try again" : "Give me the big picture"}</button>}
+      {content && <button type="button" className={hx.link} disabled={busy} onClick={() => void run(true)}>{pending === "regenerate" ? "Regenerating…" : failure ? "Try regenerating again" : "Regenerate"}</button>}
     </div>
-
-    <footer className={styles.footer}>
-      {!content && <button type="button" className={styles.primary} disabled={busy} onClick={() => void run(false)}>
-        {pending === "generate" ? "Preparing…" : failure ? "Try again" : "Show orientation"}
-      </button>}
-      {content && <button type="button" className={styles.secondary} disabled={busy} onClick={() => void run(true)}>
-        {pending === "regenerate" ? "Regenerating…" : failure ? "Try regenerating again" : "Regenerate"}
-      </button>}
-      {onClose && <button type="button" className={styles.primary} onClick={onClose}>Back to the lesson</button>}
-    </footer>
   </section>;
 }

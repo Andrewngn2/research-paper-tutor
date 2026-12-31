@@ -66,7 +66,7 @@ function formatRange({ min, max }: CallRange): string {
  * for example when `GET /api/usage` failed.
  */
 export function describeAiCallEstimate(estimate: AiCallEstimate, dailyLimit: number | null): string {
-  const calls = `About ${formatRange({ min: estimate.minCalls, max: estimate.maxCalls })} AI requests for ${estimate.sections} section${estimate.sections === 1 ? "" : "s"} and the final synthesis`;
+  const calls = `About ${formatRange({ min: estimate.minCalls, max: estimate.maxCalls })} AI requests for ${estimate.sections} section${estimate.sections === 1 ? "" : "s"} and the paper test`;
   const days = estimateDays(estimate, dailyLimit);
   if (!days || dailyLimit === null) return `${calls}.`;
   return `${calls}, roughly ${formatRange(days)} day${days.max === 1 ? "" : "s"} at your daily limit of ${dailyLimit.toLocaleString("en-US")}.`;

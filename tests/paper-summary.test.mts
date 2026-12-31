@@ -260,7 +260,7 @@ test("the Markdown copy contains every section of a completed paper's page", () 
   const headings = markdown.split("\n").filter((line) => line.startsWith("#"));
   assert.deepEqual(headings, [
     "# Learning \\*from\\* papers",
-    "## Synthesis",
+    "## Paper test",
     "### The problem", "### The approach", "### The main result", "### A limitation or open question",
     "## Key terms",
     "### Introduction", "### Methods", "### Results",
@@ -270,7 +270,7 @@ test("the Markdown copy contains every section of a completed paper's page", () 
   ]);
   for (const expected of [
     "3 of 3 sections with a completed checkpoint",
-    "Completed 2026-11-02 · 7 / 12 points",
+    "Completed 2026-11-02, 7 of 12 points",
     "> My answer.",
     "**Grade:** 2 / 3 (graded 2026-11-01)",
     "**Feedback:** Clear statement of the problem.",
@@ -297,7 +297,7 @@ test("the Markdown copy of a barely started paper shows each section's empty sta
   assert.equal(markdown, [
     "# Fresh paper", "",
     "Your paper summary · 0 of 4 sections with a completed checkpoint", "",
-    "## Synthesis", "", `_${SUMMARY_TEXT.synthesisNotStarted}_`, "",
+    "## Paper test", "", `_${SUMMARY_TEXT.synthesisNotStarted}_`, "",
     "## Key terms", "", `_${SUMMARY_TEXT.noKeyTermsAtAll}_`, "",
     "## Weak spots", "", `_${SUMMARY_TEXT.noCheckpointAnswers}_`, "",
     "## Your questions", "", `_${SUMMARY_TEXT.noReaderQuestions}_`, "",
@@ -314,7 +314,7 @@ test("the Markdown copy of a partial synthesis marks unanswered, ungraded and ed
   input.guides = { [GUIDE_1]: { status: "loading" } };
   const markdown = paperSummaryMarkdown(buildPaperSummary(input), (iso) => `day ${iso.slice(8, 10)}`);
   for (const expected of [
-    "1 of 4 parts graded · 2 / 3 points · Started early",
+    "1 of 4 parts graded, 2 of 3 points, started early",
     `_${SUMMARY_TEXT.editedSinceGrading}_`,
     "> Ungraded draft.\n\n_Not graded yet._",
     `### A limitation or open question\n\n*Describe one limitation of the work, or one question it leaves open.*\n\n_${SUMMARY_TEXT.partNotAnswered}_`,
@@ -353,7 +353,7 @@ test("earlier synthesis answers are hidden on the summary while a re-check is du
     assert.equal(model.synthesis.hiddenForRecheck, true, label);
     assert.deepEqual(model.synthesis.parts, [], label);
     assert.ok(markdown.includes(`_${SUMMARY_TEXT.hiddenForRecheck}_`), label);
-    assert.ok(markdown.includes("Completed 2026-11-02 · 7 / 12 points"), label);
+    assert.ok(markdown.includes("Completed 2026-11-02, 7 of 12 points"), label);
     for (const leaked of ["My answer.", "Small samples limit generalization.", "### The problem", "Half-written re-check."]) {
       assert.ok(!markdown.includes(leaked), `${label}: ${leaked}`);
     }

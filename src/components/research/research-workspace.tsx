@@ -1,10 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { mathToPlainText } from "../../lib/math-segments";
 import type { ApiError, IngestionStatus, PaperPdfDelivery, PaperVersionDetail } from "../../lib/research/contracts";
-import { SplitReader, useWideContainer } from "../split-reader";
+import hx from "../harness/harness.module.css";
+import { PanelToggle, SessionBar, SessionMenu, barStyles } from "../harness/session-bar";
+import { SessionBody, type PanelTab } from "../harness/side-panel";
+import { ToolRow } from "../harness/turns";
+import { useWideContainer } from "../split-reader";
 import IngestionProgress from "./ingestion-progress";
 import { isJobFinished, readinessText, shouldStopPolling } from "./ingestion-view";
 import PdfDocumentViewer, { type PdfDocumentViewerHandle, type ScrollToAnchorResult, type ViewerStatus } from "./pdf-document-viewer";
@@ -15,6 +19,7 @@ import { DOCUMENT_VISIBILITY, INGESTION_POLL_LIMIT_MS, isAbortError, pollUntil }
 import { NETWORK_ERROR, ResearchRequestError, fetchIngestion, fetchPaper, fetchPdfDelivery, submitPaper } from "./research-api";
 import styles from "./research-workspace.module.css";
 
+type PanelName = "pdf" | "details";
 type DetailState = { status: "loading" } | { status: "error"; error: ApiError; notFound: boolean } | { status: "ready"; detail: PaperVersionDetail };
 type DeliveryState = { status: "idle" } | { status: "loading" } | { status: "error"; message: string } | { status: "ready"; delivery: PaperPdfDelivery };
 
@@ -53,7 +58,7 @@ function Attribution({ delivery }: { delivery: PaperPdfDelivery }) {
 }
 
 /**
- * `/dashboard/research/[pvId]` (T0053): the paper's PDF beside the chat, in the shared `SplitReader`. While the job
+ * `/dashboard/research/[pvId]` (T0053): a session about one paper, its thread beside the PDF. While the job
  * runs, its status is polled (plan §5.4 cadence): the PDF opens once `readable`, and questions once `askable`
  * (§10.2). A verified citation chip scrolls the viewer to its anchor and flashes it (R5).
  */
@@ -74,11 +79,15 @@ export default function ResearchWorkspace({ paperVersionId, initialConversationI
   const viewerRef = useRef<PdfDocumentViewerHandle>(null);
   // The passage opened last stays highlighted after its flash, so it can still be found after reading the answer.
   const [openedPassage, setOpenedPassage] = useState<readonly JumpChip["anchor"][]>([]);
-  const viewerPanelRef = useRef<HTMLElement>(null);
+  // A citation chosen while the PDF is closed waits here until the viewer has loaded.
+  const waitingJump = useRef<JumpChip | null>(null);
+  const [panelChoice, setPanelChoice] = useState<PanelName | null | undefined>(undefined);
+  const panelId = useId();
   const layoutRef = useRef<HTMLDivElement>(null);
   // Side by side from 800px: with the app sidebar open, a 1280px laptop leaves about 914px here, and the 50/50 split
-  // (each side at least 30%) still gives the chat and the PDF a readable width. Narrower windows stack.
+  // (each side at least 30%) still gives the chat and the PDF a readable width. Narrower, the PDF opens over the thread.
   const wide = useWideContainer(layoutRef, 800);
+  const panel = panelChoice === undefined ? (wide ? "pdf" : null) : panelChoice;
 
   const detail = detailState.status === "ready" ? detailState.detail : null;
   const paper = detail?.paperVersion ?? null;
@@ -174,25 +183,48 @@ export default function ResearchWorkspace({ paperVersionId, initialConversationI
     }
   }
 
-  function jump(chip: JumpChip) {
-    if (!wide) viewerPanelRef.current?.scrollIntoView({ block: "start" });
+  function place(chip: JumpChip, status: ViewerStatus) {
     const result = viewerRef.current?.scrollToAnchor(chip.anchor) ?? "not_ready";
     setOpenedPassage(result === "shown" ? [chip.anchor] : []);
-    setJumpMessage(jumpFeedback(result, viewerStatus));
+    setJumpMessage(jumpFeedback(result, status));
   }
 
-  if (detailState.status === "loading") {
-    return <main id="main-content" tabIndex={-1} className={styles.page}><p className={styles.working} role="status">Opening the paper…</p></main>;
+  function openPanel(name: PanelName | null) {
+    // The PDF loads again when its tab reopens.
+    if (name !== panel) setViewerStatus({ kind: "loading" });
+    if (name !== "pdf") waitingJump.current = null;
+    setPanelChoice(name);
   }
-  if (detailState.status === "error") {
+
+  function jump(chip: JumpChip) {
+    if (panel === "pdf") { place(chip, viewerStatus); return; }
+    setJumpMessage(null);
+    openPanel("pdf");
+    waitingJump.current = chip;
+  }
+
+  function onViewerStatus(status: ViewerStatus) {
+    setViewerStatus(status);
+    const chip = waitingJump.current;
+    if (!chip || status.kind === "loading") return;
+    waitingJump.current = null;
+    place(chip, status);
+  }
+
+  if (detailState.status !== "ready") {
+    const failed = detailState.status === "error" ? detailState : null;
     return (
-      <main id="main-content" tabIndex={-1} className={styles.page}>
-        <div className={styles.narrow}>
-          <h1 className={styles.title}>{detailState.notFound ? "Paper not found" : "The paper couldn't be opened"}</h1>
-          <p className={styles.error} role="alert">{detailState.notFound ? "This paper isn't in your research library." : detailState.error.error}</p>
-          {!detailState.notFound && <button type="button" className={styles.secondary} onClick={() => { setDetailState({ status: "loading" }); setDetailAttempt((count) => count + 1); }}>Try again</button>}
-          <p><Link className={styles.textButton} href="/dashboard/research">Back to your research papers</Link></p>
-        </div>
+      <main id="main-content" tabIndex={-1} className={styles.workspace}>
+        <SessionBar parent={{ href: "/dashboard/research", label: "Research" }} title={<h1 className={barStyles.title}>{failed ? failed.notFound ? "Paper not found" : "Paper not opened" : "Opening…"}</h1>} />
+        <div className={hx.scroller}><div className={hx.column}>
+          {!failed && <div role="status"><ToolRow state="running" name="Open paper" result="Loading the paper…" /></div>}
+          {failed && <div role="alert"><ToolRow state="failed" name="Open paper" result={failed.notFound ? "This paper isn’t in your research library." : failed.error.error}>
+            <div className={hx.actions}>
+              {!failed.notFound && <button type="button" className={hx.quiet} onClick={() => { setDetailState({ status: "loading" }); setDetailAttempt((count) => count + 1); }}>Try again</button>}
+              <Link className={hx.quiet} href="/dashboard/research">Your research papers</Link>
+            </div>
+          </ToolRow></div>}
+        </div></div>
       </main>
     );
   }
@@ -202,14 +234,17 @@ export default function ResearchWorkspace({ paperVersionId, initialConversationI
   const jobFailed = ingestion !== null && (ingestion.status === "failed" || ingestion.status === "dead");
   const processingStopped = version.status === "pending" && !version.askable && !loaded.job && (ingestion === null || isJobFinished(ingestion));
 
-  const viewerPanel = (
-    <section ref={viewerPanelRef} className={styles.viewerPanel} data-pdf={delivery.status === "ready" ? "ready" : undefined} aria-label="Paper PDF">
-      <p className={styles.paneTab}><span>{version.arxivId}v{version.version}.pdf</span></p>
+  const versioned = `${version.arxivId}v${version.version}`;
+  const absUrl = `https://arxiv.org/abs/${versioned}`;
+  const title = mathToPlainText(version.title);
+
+  const tabs: PanelTab<PanelName>[] = [
+    { name: "pdf", label: "PDF", flush: true, content: <section className={styles.viewerPanel} aria-label="Paper PDF">
       {!readable && <div className={styles.placeholder}><p>The PDF appears here once it has been downloaded and stored.</p></div>}
-      {readable && (delivery.status === "idle" || delivery.status === "loading") && <div className={styles.placeholder}><p className={styles.working} role="status">Getting the PDF…</p></div>}
-      {delivery.status === "error" && <div className={styles.error} role="alert">
+      {readable && (delivery.status === "idle" || delivery.status === "loading") && <div className={styles.placeholder}><p role="status">Getting the PDF…</p></div>}
+      {delivery.status === "error" && <div className={styles.placeholder} role="alert">
         <p>{delivery.message}</p>
-        <button type="button" className={styles.secondary} onClick={reloadPdf}>Try again</button>
+        <button type="button" className={hx.quiet} onClick={reloadPdf}>Try again</button>
       </div>}
       {delivery.status === "ready" && <div className={styles.viewerFrame}>
         <PdfDocumentViewer
@@ -217,57 +252,57 @@ export default function ResearchWorkspace({ paperVersionId, initialConversationI
           ref={viewerRef}
           url={delivery.delivery.url}
           expectedSha256={delivery.delivery.sha256}
-          label={mathToPlainText(version.title)}
-          onStatusChange={setViewerStatus}
+          label={title}
+          onStatusChange={onViewerStatus}
         />
       </div>}
-      {delivery.status === "ready" && <Attribution delivery={delivery.delivery} />}
-      {delivery.status === "ready" && viewerStatus.kind === "error" && delivery.delivery.delivery === "stored" && <p className={styles.hint}>
-        The stored PDF could not be loaded. <button type="button" className={styles.textButton} onClick={reloadPdf}>Try again</button>
+      {delivery.status === "ready" && viewerStatus.kind === "error" && delivery.delivery.delivery === "stored" && <p className={styles.attribution}>
+        The stored PDF could not be loaded. <button type="button" className={hx.link} onClick={reloadPdf}>Try again</button>
       </p>}
-    </section>
-  );
+      {delivery.status === "ready" && <Attribution delivery={delivery.delivery} />}
+    </section> },
+    { name: "details", label: "Details", content: <div className={styles.details}>
+      <h2><MathText text={version.title} /></h2>
+      {loaded.authors.length > 0 && <p>{loaded.authors.join(", ")}</p>}
+      <p><a href={absUrl} target="_blank" rel="noopener noreferrer">arXiv:{versioned}</a></p>
+    </div> },
+  ];
 
-  const chat = <ResearchChat paperVersionId={paperVersionId} initialConversationId={initialConversationId} askable={askable} readable={readable} onJump={jump} />;
+  const intro = <div className={styles.intro}>
+    <ToolRow state="done" name="Open paper" arg={`arXiv:${versioned}`} result={readinessText({ readable, askable })} />
+    {loaded.newerVersionAvailable && loaded.latestKnownVersion !== null && <p className={styles.aside}>A newer version (v{loaded.latestKnownVersion}) exists on arXiv. This session and its answers stay on v{version.version}.</p>}
+    {version.status === "unavailable" && <ToolRow state="failed" name="Import paper" result="This version is unavailable on arXiv (for example, withdrawn), so it can’t be read or asked about." />}
+    {version.status === "failed" && !jobFailed && <ToolRow state="failed" name="Import paper" result="This version couldn’t be processed, so it can’t be asked about." />}
+    {ingestion && !askable && !jobFailed && <IngestionProgress status={ingestion} />}
+    {jobId && !ingestion && <div role="status"><ToolRow state="running" name="Import paper" result="Checking how far it has got…" /></div>}
+    {pollTrouble && !pollStopped && <p className={styles.aside}>The processing status couldn’t be checked. Still trying…</p>}
+    {pollStopped && <div role="status"><ToolRow state="stopped" name="Check progress" result="Still importing. This page stopped checking after 15 minutes.">
+      <button type="button" className={hx.quiet} onClick={() => setPollRound((round) => round + 1)}>Check again</button>
+    </ToolRow></div>}
+    {(jobFailed || processingStopped) && <div role="alert"><ToolRow state="failed" name="Import paper" result={jobFailed ? ingestion?.error?.error : "Processing for this paper isn’t running."}>
+      {version.status === "pending" && <button type="button" className={hx.quiet} disabled={resubmitting} onClick={() => void resubmit()}>{resubmitting ? "Restarting…" : "Try processing again"}</button>}
+      {resubmitError && <p className={styles.aside}>{resubmitError}</p>}
+    </ToolRow></div>}
+    {viewerStatus.kind === "hash_mismatch" && <div role="alert"><ToolRow state="failed" name="Match PDF" result="The PDF that loaded is not the copy this paper was processed from (arXiv may have regenerated it). Answers still quote the processed version, but citations can’t be placed on this file." /></div>}
+  </div>;
 
   return (
-    <main id="main-content" tabIndex={-1} className={styles.page} data-view="harness">
-      <header className={styles.paperHeader}>
-        <div className={styles.statusLine}>
-          <nav className={styles.breadcrumb} aria-label="Breadcrumb"><Link href="/dashboard/research">Research</Link><span aria-hidden="true">/</span></nav>
-          <h1 className={styles.title} title={mathToPlainText(version.title)}>{mathToPlainText(version.title)}</h1>
-          <p className={styles.meta}>
-            <span className={styles.readiness} data-askable={askable || undefined}>{readinessText({ readable, askable })}</span>
-            <a href={`https://arxiv.org/abs/${version.arxivId}v${version.version}`} target="_blank" rel="noopener noreferrer">arXiv:{version.arxivId}v{version.version}</a>
-            {loaded.authors.length > 0 && <span className={styles.authors}>{loaded.authors.join(", ")}</span>}
-          </p>
-        </div>
-        {loaded.newerVersionAvailable && loaded.latestKnownVersion !== null && <p className={styles.notice}>A newer version (v{loaded.latestKnownVersion}) exists on arXiv. This page and its answers stay on v{version.version}.</p>}
-        {version.status === "unavailable" && <p className={styles.warning}>This version is unavailable on arXiv (for example, withdrawn), so it can&apos;t be read or asked about.</p>}
-        {version.status === "failed" && !jobFailed && <p className={styles.error}>This version couldn&apos;t be processed, so it can&apos;t be asked about.</p>}
-        {ingestion && !askable && !jobFailed && <IngestionProgress status={ingestion} />}
-        {jobId && !ingestion && <p className={styles.working} role="status">Checking processing status…</p>}
-        {pollTrouble && !pollStopped && <p className={styles.warning}>The processing status couldn&apos;t be checked. Still trying…</p>}
-        {pollStopped && <div className={styles.notice} role="status">
-          <p>Still importing. This page stopped checking after 15 minutes.</p>
-          <button type="button" className={styles.secondary} onClick={() => setPollRound((round) => round + 1)}>Check again</button>
-        </div>}
-        {(jobFailed || processingStopped) && <div className={styles.error} role="alert">
-          <p>{jobFailed ? ingestion?.error?.error : "Processing for this paper isn't running."}</p>
-          {version.status === "pending" && <button type="button" className={styles.secondary} disabled={resubmitting} onClick={() => void resubmit()}>{resubmitting ? "Restarting…" : "Try processing again"}</button>}
-          {resubmitError && <p>{resubmitError}</p>}
-        </div>}
-        {viewerStatus.kind === "hash_mismatch" && <p className={styles.warning} role="alert">
-          The PDF that loaded is not the copy this paper was processed from (arXiv may have regenerated it). Answers still quote the processed version, but citations can&apos;t be placed on this file.
-        </p>}
-      </header>
-      <p className={styles.visuallyHidden} role="status" aria-live="polite">{jumpMessage ?? ""}</p>
-      {jumpMessage && <p className={styles.warning}>{jumpMessage} <button type="button" className={styles.textButton} onClick={() => setJumpMessage(null)}>Dismiss</button></p>}
-      <div ref={layoutRef} className={styles.split} data-layout={wide ? "wide" : "stacked"}>
-        {/* The conversation sits in the middle, beside the sidebar; the PDF is on the right. */}
-        <SplitReader pane={wide ? viewerPanel : null} paneSide="end" storageKey="rpt.researchSplitWidth" dividerLabel="Resize the chat and PDF panels">
-          {wide ? chat : <>{chat}{viewerPanel}</>}
-        </SplitReader>
+    <main id="main-content" tabIndex={-1} className={styles.workspace}>
+      <SessionBar parent={{ href: "/dashboard/research", label: "Research" }} title={<h1 className={barStyles.title} title={title}>{title}</h1>}>
+        <span className={barStyles.saved}>{askable ? "ready" : readable ? "indexing" : "importing"}</span>
+        <PanelToggle open={panel !== null} controls={panelId} onToggle={() => openPanel(panel === null ? "pdf" : null)} />
+        <SessionMenu label="Paper menu">
+          <button type="button" className={barStyles.item} data-menu-item="" onClick={() => openPanel("details")}>Paper details</button>
+          <a className={barStyles.item} data-menu-item="" href={absUrl} target="_blank" rel="noopener noreferrer">Open on arXiv</a>
+          <Link className={barStyles.item} data-menu-item="" href="/dashboard/research">All research papers</Link>
+        </SessionMenu>
+      </SessionBar>
+      <p className={hx.visuallyHidden} role="status" aria-live="polite">{jumpMessage ?? ""}</p>
+      {jumpMessage && <p className={styles.jumpMessage}>{jumpMessage} <button type="button" className={hx.link} onClick={() => setJumpMessage(null)}>Dismiss</button></p>}
+      <div ref={layoutRef} className={styles.layout}>
+        <SessionBody id={panelId} wide={wide} tabs={tabs} active={panel} onSelect={openPanel} onClose={() => openPanel(null)} storageKey="rpt.researchSplitWidth">
+          <ResearchChat paperVersionId={paperVersionId} initialConversationId={initialConversationId} askable={askable} readable={readable} onJump={jump} intro={intro} />
+        </SessionBody>
       </div>
     </main>
   );

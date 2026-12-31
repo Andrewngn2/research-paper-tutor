@@ -96,12 +96,12 @@ describe("days at the daily limit", () => {
 
 describe("estimate text", () => {
   it("includes the days figure at the configured limit", () => {
-    assert.equal(describeAiCallEstimate(estimateAiCalls(sections(12)), 40), "About 76–113 AI requests for 12 sections and the final synthesis, roughly 2–3 days at your daily limit of 40.");
-    assert.equal(describeAiCallEstimate(estimateAiCalls(sections(12)), 60), "About 76–113 AI requests for 12 sections and the final synthesis, roughly 2 days at your daily limit of 60.");
-    assert.equal(describeAiCallEstimate(estimateAiCalls(sections(1)), 60), "About 10–14 AI requests for 1 section and the final synthesis, roughly 1 day at your daily limit of 60.");
+    assert.equal(describeAiCallEstimate(estimateAiCalls(sections(12)), 40), "About 76–113 AI requests for 12 sections and the paper test, roughly 2–3 days at your daily limit of 40.");
+    assert.equal(describeAiCallEstimate(estimateAiCalls(sections(12)), 60), "About 76–113 AI requests for 12 sections and the paper test, roughly 2 days at your daily limit of 60.");
+    assert.equal(describeAiCallEstimate(estimateAiCalls(sections(1)), 60), "About 10–14 AI requests for 1 section and the paper test, roughly 1 day at your daily limit of 60.");
   });
 
   it("hides the days figure when usage data is missing", () => {
-    assert.equal(describeAiCallEstimate(estimateAiCalls(sections(5)), null), "About 34–50 AI requests for 5 sections and the final synthesis.");
+    assert.equal(describeAiCallEstimate(estimateAiCalls(sections(5)), null), "About 34–50 AI requests for 5 sections and the paper test.");
   });
 });

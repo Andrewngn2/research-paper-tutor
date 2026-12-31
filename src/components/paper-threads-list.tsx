@@ -91,7 +91,7 @@ export default function PaperThreadsList({ paperId, paperTitle, id, cached, onLo
                 ) : (
                   <div className={styles.threadLink} data-static>
                     <span className={styles.threadQuestion}>{item.question}</span>
-                    <span className={styles.treeMeta}>{item.sectionTitle} · section hidden in your outline</span>
+                    <span className={styles.treeMeta}>{item.sectionTitle}, not in your plan</span>
                   </div>
                 )}
               </li>

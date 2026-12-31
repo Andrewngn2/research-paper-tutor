@@ -8,7 +8,7 @@ import { formatRelativeTime, paperDisplayLabel, paperDisplayName } from "../lib/
 import type { PaperThreads } from "../lib/paper-threads";
 import type { PaperSummary } from "../lib/paper-workspaces";
 import { usePaperFolders } from "./use-paper-folders";
-import { DocumentIcon, paperHref } from "./paper-library-sidebar";
+import { paperHref } from "./paper-library-sidebar";
 import PaperThreadsList from "./paper-threads-list";
 import styles from "./paper-upload.module.css";
 
@@ -224,7 +224,6 @@ export default function FolderTree({ papers, activePaperId, onViewPaper, collaps
           )}
           <Link href={paperHref(paperId)} className={styles.treeLabel} aria-current={current ? "page" : undefined} title={paperDisplayLabel(paper.filename)}
             draggable onDragStart={(event) => dragStart(event, { kind: "paper", id: paperId })} onDragEnd={dragEnd}>
-            <DocumentIcon />
             <span className={styles.treeText}>
               <span className={styles.treeName}>{name.title}</span>
               <span className={styles.treeMeta}>{formatRelativeTime(paper.updatedAt)}</span>

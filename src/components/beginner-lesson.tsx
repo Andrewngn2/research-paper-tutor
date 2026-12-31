@@ -9,7 +9,6 @@ import { notifyAiUsageChanged } from "../lib/usage-events";
 import { ContentFlag } from "./content-flag";
 import { readApiResponse } from "./use-paper-workspace";
 import styles from "./beginner-lesson.module.css";
-import UnitLesson from "./unit-lesson";
 import PassageText from "./passage-text";
 
 const STEPS: { key: BeginnerProgress["step"]; label: string }[] = [
@@ -56,7 +55,7 @@ function Check({ question, answer, onSubmit, children }: { question: BeginnerCho
           <span className={styles.optionBody}>
             <span><PassageText text={option.text} /></span>
             {answer !== null && <>
-              <span className={styles.optionTag}>{index === question.correctIndex ? "Supported by the passage" : index === answer ? "Your choice · not supported" : "Not supported"}</span>
+              <span className={styles.optionTag}>{index === question.correctIndex ? "Supported by the passage" : index === answer ? "Your choice, not supported" : "Not supported"}</span>
               <span className={styles.optionExplanation}><PassageText text={option.explanation} /></span>
             </>}
           </span>
@@ -75,18 +74,16 @@ function Check({ question, answer, onSubmit, children }: { question: BeginnerCho
   </div>;
 }
 
-type Props = { lesson: Lesson; section: SelectedSection; progress: BeginnerProgress; onChange: (update: (current: BeginnerProgress) => BeginnerProgress) => void; onContinue: () => void; onApply: (finishedReading: boolean) => void; hasNext: boolean; onFinish: () => Promise<void>;
+type Props = { lesson: Lesson; section: SelectedSection; progress: BeginnerProgress; onChange: (update: (current: BeginnerProgress) => BeginnerProgress) => void; onContinue: () => void; hasNext: boolean; onFinish: () => Promise<void>;
   /** True when the passage is already shown in the side-by-side pane, so the lesson does not repeat it. */
   passageInPane: boolean;
   /** Attached to the Read step's passage, so highlighted text there can be asked about. */
   passageRef?: RefObject<HTMLDivElement | null>;
-  /** Rendered directly under the Read step's passage. */
-  passageExtras?: ReactNode;
   /** Rendered inside a practice question's card after a wrong choice. Never changes the outcome. */
   renderFollowUp?: (context: { kind: "lesson-choice"; label: string }) => ReactNode;
   /** The lesson's saved generation version ID. With it, each term and practice question can be flagged as wrong or confusing. */
   flagSourceId?: string };
-export default function BeginnerLesson({ lesson, section, progress, onChange, onContinue, onApply, hasNext, onFinish, passageInPane, passageRef, passageExtras, renderFollowUp, flagSourceId }: Props) {
+export default function BeginnerLesson({ lesson, section, progress, onChange, onContinue, hasNext, onFinish, passageInPane, passageRef, renderFollowUp, flagSourceId }: Props) {
   const id = useId();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -137,8 +134,6 @@ export default function BeginnerLesson({ lesson, section, progress, onChange, on
   const helpLink = (label = "Need a simpler explanation?") => lesson.help ? <button type="button" className={styles.quiet} aria-expanded={helpOpen} aria-controls={`${id}-help`} onClick={help}>{label}</button> : null;
   const passageElement = (ref?: RefObject<HTMLDivElement | null>) => <div ref={ref} className={styles.passage} tabIndex={0} aria-label={`Passage: ${section.title}`}><PassageText text={section.content} /></div>;
   const passage = passageElement();
-
-  if (lesson.version === 2) return <UnitLesson lesson={lesson} section={section} progress={progress} onChange={onChange} onApply={onApply} onContinue={onContinue} passageInPane={passageInPane} passageRef={passageRef} passageExtras={passageExtras} flagSourceId={flagSourceId} />;
 
   if (!lesson.suitable) {
     return <section className={styles.lesson} aria-labelledby={`${id}-heading`}>
@@ -208,7 +203,7 @@ export default function BeginnerLesson({ lesson, section, progress, onChange, on
     {progress.step === "reading" && <div className={styles.card}>
       <h4 className={styles.stepTitle}>Read the passage</h4>
       <p className={styles.lead}>Take your time. The words you just learned are below if you need them.</p>
-      {passageInPane ? <p className={styles.note}>The passage is open on the left.</p> : <>{passageElement(passageRef)}{passageExtras}</>}
+      {passageInPane ? <p className={styles.note}>The passage is open in the side panel.</p> : passageElement(passageRef)}
       {lesson.essentialTerms.length > 0 && <details className={styles.more}><summary>Key words</summary>{termList(lesson.essentialTerms, false)}</details>}
       <div className={styles.actions}><div className={styles.quietActions}>{helpLink()}</div><button type="button" className={styles.primary} onClick={() => setStep("practice")}>Answer two questions</button></div>
     </div>}

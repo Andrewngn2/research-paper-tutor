@@ -4,6 +4,8 @@ import { useEffect, useId, useState } from "react";
 import { describeAiCallEstimate, estimateAiCalls } from "../lib/ai-usage-estimate";
 import { approximateLength, badSplitMessage, canMergeIntoPrevious, type BadSplitWarning, type OutlineEntry } from "../lib/section-outline";
 import { MAX_SELECTED_SECTION_LENGTH } from "../lib/questions";
+import hx from "./harness/harness.module.css";
+import { ToolRow } from "./harness/turns";
 import styles from "./section-outline.module.css";
 import { fetchDailyUsage } from "./usage-meter";
 
@@ -24,7 +26,7 @@ type Props = {
 
 function formatLength(content: string): string {
   const { words, minutes } = approximateLength(content);
-  return `~${words.toLocaleString("en-US")} words · ${minutes} min read`;
+  return `~${words.toLocaleString("en-US")} words, ${minutes} min`;
 }
 
 /** The account's daily AI limit from `GET /api/usage`, or null while loading or when it cannot be read. */
@@ -48,16 +50,11 @@ export default function SectionOutline({ entries, warning, isPdfUpload, reviewed
   const dailyLimit = useAccountDailyLimit();
   const estimate = estimateAiCalls(included.map(({ section }) => section));
 
-  const doneButton = <button type="button" className={styles.done} disabled={disabled || included.length === 0} onClick={onDone}>{reviewed ? "Done" : "Start learning"}</button>;
-
   return <section className={styles.outline} aria-labelledby={`${id}-heading`}>
+    <ToolRow state="done" name="Read paper" arg={`${entries.length} ${entries.length === 1 ? "section" : "sections"}`} result={`${included.length} selected to learn, about ${includedWords.toLocaleString("en-US")} words`} />
     <header className={styles.header}>
-      <div className={styles.headingRow}>
-        <h3 id={`${id}-heading`}>Paper outline</h3>
-        {/* Also here, so the defaults can be accepted without scrolling past every section. */}
-        {doneButton}
-      </div>
-      <p>Choose the sections you want to learn. Skipped sections are left out of lessons, navigation and progress. The title page, references, acknowledgments and appendices start skipped.</p>
+      <h2 id={`${id}-heading`}>{reviewed ? "Edit the plan" : "Here’s the plan. Untick anything you want to skip."}</h2>
+      <p>Skipped sections are left out of lessons and progress. The title page, references, acknowledgments and appendices start skipped.</p>
     </header>
 
     {warning && <div className={styles.warning} role="status">
@@ -69,32 +66,25 @@ export default function SectionOutline({ entries, warning, isPdfUpload, reviewed
       {entries.map((entry, index) => {
         const { section } = entry;
         const lastIncluded = !entry.skipped && included.length <= 1;
+        const mergeable = index > 0 && canMergeIntoPrevious(entries, index);
+        const notes = [formatLength(section.content), entry.merged ? `merged from ${entry.memberIds.length} sections` : null, section.content.length > MAX_SELECTED_SECTION_LENGTH ? "too long for a lesson" : null].filter(Boolean).join(", ");
         return <li key={section.id} className={styles.row} data-skipped={entry.skipped || undefined}>
-          <div className={styles.rowText}>
+          <label className={styles.pick} title={lastIncluded ? "At least one section must stay included" : undefined}>
+            <input type="checkbox" checked={!entry.skipped} disabled={disabled || lastIncluded} onChange={(event) => onSkip(section.id, !event.currentTarget.checked)} />
             <span className={styles.title}>{section.title}</span>
-            <span className={styles.meta}>
-              {formatLength(section.content)}
-              {entry.merged && <> · merged from {entry.memberIds.length} sections</>}
-              {section.content.length > MAX_SELECTED_SECTION_LENGTH && <> · too long for a lesson</>}
-              {entry.skipped && <> · <strong>Skipped</strong></>}
-            </span>
-          </div>
-          <div className={styles.actions}>
-            {entry.merged && <button type="button" className={styles.action} disabled={disabled} aria-label={`Unmerge ${section.title}`} onClick={() => onUnmerge(section.id)}>Unmerge</button>}
-            {index > 0 && <button type="button" className={styles.action} disabled={disabled || !canMergeIntoPrevious(entries, index)} aria-label={`Merge ${section.title} into ${entries[index - 1].section.title}`} title={canMergeIntoPrevious(entries, index) ? undefined : "Include both sections to merge them"} onClick={() => onMerge(section.id)}>Merge into previous</button>}
-            <button type="button" className={styles.action} disabled={disabled || lastIncluded} aria-label={`${entry.skipped ? "Include" : "Skip"} ${section.title}`} title={lastIncluded ? "At least one section must stay included" : undefined} onClick={() => onSkip(section.id, !entry.skipped)}>{entry.skipped ? "Include" : "Skip"}</button>
-          </div>
+          </label>
+          <span className={styles.meta}>{notes}</span>
+          <span className={styles.rowActions}>
+            {entry.merged && <button type="button" className={hx.link} disabled={disabled} aria-label={`Unmerge ${section.title}`} onClick={() => onUnmerge(section.id)}>Unmerge</button>}
+            {mergeable && <button type="button" className={hx.link} disabled={disabled} aria-label={`Merge ${section.title} into ${entries[index - 1].section.title}`} onClick={() => onMerge(section.id)}>Merge up</button>}
+          </span>
         </li>;
       })}
     </ol>
 
-    {estimate.sections > 0 && <p className={styles.estimate} aria-live="polite">
-      <strong>Estimated AI use (approximate):</strong> {describeAiCallEstimate(estimate, dailyLimit)} Retries, regrading and reader questions can add more; saved lessons cost nothing to reopen.
-    </p>}
-
     <footer className={styles.footer}>
-      <p className={styles.summary}>{included.length} of {entries.length} section{entries.length === 1 ? "" : "s"} included · ~{includedWords.toLocaleString("en-US")} words</p>
-      {doneButton}
+      <button type="button" className={hx.next} disabled={disabled || included.length === 0} onClick={onDone}>{reviewed ? "Done" : "Start learning"}</button>
+      {estimate.sections > 0 && <p className={styles.estimate} aria-live="polite">{describeAiCallEstimate(estimate, dailyLimit)} Retries, regrading and your own questions can add more.</p>}
     </footer>
   </section>;
 }
