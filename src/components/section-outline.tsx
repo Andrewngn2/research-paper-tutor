@@ -48,9 +48,15 @@ export default function SectionOutline({ entries, warning, isPdfUpload, reviewed
   const dailyLimit = useAccountDailyLimit();
   const estimate = estimateAiCalls(included.map(({ section }) => section));
 
+  const doneButton = <button type="button" className={styles.done} disabled={disabled || included.length === 0} onClick={onDone}>{reviewed ? "Done" : "Start learning"}</button>;
+
   return <section className={styles.outline} aria-labelledby={`${id}-heading`}>
     <header className={styles.header}>
-      <h3 id={`${id}-heading`}>Paper outline</h3>
+      <div className={styles.headingRow}>
+        <h3 id={`${id}-heading`}>Paper outline</h3>
+        {/* Also here, so the defaults can be accepted without scrolling past every section. */}
+        {doneButton}
+      </div>
       <p>Choose the sections you want to learn. Skipped sections are left out of lessons, navigation and progress. The title page, references, acknowledgments and appendices start skipped.</p>
     </header>
 
@@ -88,7 +94,7 @@ export default function SectionOutline({ entries, warning, isPdfUpload, reviewed
 
     <footer className={styles.footer}>
       <p className={styles.summary}>{included.length} of {entries.length} section{entries.length === 1 ? "" : "s"} included · ~{includedWords.toLocaleString("en-US")} words</p>
-      <button type="button" className={styles.done} disabled={disabled || included.length === 0} onClick={onDone}>{reviewed ? "Done" : "Start learning"}</button>
+      {doneButton}
     </footer>
   </section>;
 }
