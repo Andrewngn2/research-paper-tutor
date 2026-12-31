@@ -8,7 +8,7 @@ HUGRPT is a single-user app for your own computer. It has **no sign-in**: anyone
 - Requests whose `Host` is not a loopback name (`localhost`, `127.0.0.1`, `[::1]`, `*.localhost`) are refused with 421, which blocks DNS-rebinding pages.
 - State-changing API requests from other websites (by `Sec-Fetch-Site` or `Origin`) are refused with 403.
 - The Gemini key and database credentials stay on the server and are never sent to the browser.
-- The bundled database listens on `127.0.0.1:54329` only.
+- The built-in database runs inside the app and opens no port. The optional Docker database listens on `127.0.0.1:54329` only.
 
 **Do not expose HUGRPT to a network or the internet.** Don't bind it to `0.0.0.0`, forward its port, or put it behind a public reverse proxy. `HUGRPT_ALLOWED_HOSTS` exists for unusual local setups (for example a hostname in `/etc/hosts`), not for public hosting.
 

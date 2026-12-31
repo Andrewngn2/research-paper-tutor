@@ -1,14 +1,14 @@
 # Retrieval benchmark v0 (T0041)
 
-Gold data for the research workspace's retrieval and answer evaluation (plan §12). The items are model drafts that the
-owner has **not yet verified**. Every line has `"verified": false` until the owner checks it (see
-[Owner verification](#owner-verification)).
+Gold data for the research workspace's retrieval and answer evaluation: 195 items. A model drafted every item and a
+model reviewed it on the owner's behalf, which is what `"verified": true` means here. No independent human has checked
+them (see [the verification record](#verification-record-2026-11-19)).
 
 ```
 fixtures/research/benchmark/
   pages/<arxivId>v<version>.json   page text of each PDF (the offsets of every span point into this text)
   v0/dev.jsonl                     114 items on the 4 dev papers
-  v0/test.jsonl                    82 items on the 2 test papers
+  v0/test.jsonl                    81 items on the 2 test papers
 ```
 
 `tests/research-benchmark.test.mts` checks the files. Each line must validate with `BenchmarkItemSchema`
@@ -124,9 +124,9 @@ How some categories were built:
 
 ### Annotator status
 
-All 196 items are `"annotator": "claude-draft"` and `"verified": false`. Claude drafted them on 2026-11-17 from the
-page text. Every span was located with an exact search or `findNormalized`, and its resolved text was read back
-against the question. None of them has been checked by the owner.
+Claude drafted the original 196 items on 2026-11-17 from the page text. Every span was located with an exact search or
+`findNormalized`, and its resolved text was read back against the question. A later review, also by Claude, fixed 59
+items and deleted one: see [the verification record](#verification-record-2026-11-19).
 
 ## Owner verification
 

@@ -24,4 +24,4 @@ Before posting either log, remove API keys, connection strings, private paper te
 (paste here)
 ```
 
-**Environment:** operating system, Node version (`node -v`), Docker or your own PostgreSQL, browser.
+**Environment:** operating system, Node version (`node -v`), built-in database or `DATABASE_URL`, browser.

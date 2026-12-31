@@ -4,7 +4,7 @@ Thanks for helping. Bug reports, fixes and focused improvements are all welcome.
 
 ## Getting set up
 
-For local checks, use Node 24 (`nvm use` reads `.nvmrc`) and run `npm ci`. You can run a single test file without Docker or a Gemini key. For example, to check the setup diagnostics, run
+For local checks, use Node 24 (`nvm use` reads `.nvmrc`) and run `npm ci`. The tests need no database server, network or Gemini key. You can run a single file. For example, to check the setup diagnostics, run
 
 ```bash
 node --import ./tests/support/register.mts --test tests/doctor-checks.test.mts
@@ -26,7 +26,7 @@ It runs ESLint (any warning fails), strict TypeScript, the unit tests and a prod
 TEST_DATABASE_URL=postgres://hugrpt:hugrpt@127.0.0.1:54329/hugrpt npm test
 ```
 
-The example uses the bundled database after setup. CI uses a fresh pgvector service container, runs migrations twice, checks that the second run has nothing to apply, and verifies that only the missing Gemini key fails diagnostics.
+That address is the Docker database from `docker-compose.yml`. CI uses a fresh pgvector service container, runs migrations twice, checks that the second run has nothing to apply, and verifies that only the missing Gemini key fails diagnostics.
 
 ## What a good change looks like
 

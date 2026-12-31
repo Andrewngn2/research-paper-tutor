@@ -1,6 +1,6 @@
-# Runs `npm run check` (lint, typecheck, tests, production build) and a database job on every push and on pull
-# requests from forks. Pull requests from branches in this repository are covered by the push run on the same commit,
-# so the checks are not run twice.
+# Runs `npm run check` (lint, typecheck, tests, production build), a database job and the README quickstart on Linux,
+# macOS and Windows, on every push and on pull requests from forks. Pull requests from branches in this repository
+# are covered by the push run on the same commit, so the checks are not run twice.
 #
 # No secrets are used: tests stub every network call, and nothing needs a Gemini key.
 name: CI
@@ -120,3 +120,56 @@ jobs:
 
       - name: The db layer on a real server (postgres.js)
         run: node --import ./tests/support/register.mts --test tests/db-postgres.test.mts
+
+  quickstart:
+    name: README quickstart (${{ matrix.os }})
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v5
+
+      - name: Set up Node 24
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: npm ci
+        run: npm ci
+
+      - name: npm run setup, with no DATABASE_URL, Docker or key
+        run: |
+          npm run setup | tee setup.txt
+          grep -q 'Using the built-in PostgreSQL' setup.txt
+          test -d data/db
+
+      - name: npm run setup again changes nothing
+        run: npm run setup | grep -E 'Up to date \([1-9][0-9]* applied\)'
+
+      - name: npm run build
+        run: npm run build
+
+      - name: The app starts, reads its database and refuses writes from other websites
+        run: |
+          npm start > server.txt 2>&1 &
+          for attempt in $(seq 1 60); do
+            if curl -fsS -o page.html http://localhost:3000/dashboard; then break; fi
+            sleep 1
+          done
+          cat server.txt
+          curl -fsS -o page.html http://localhost:3000/dashboard
+          grep -q 'HUGRPT' page.html
+          curl -fsS http://localhost:3000/api/papers
+          status=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Origin: https://evil.example' http://localhost:3000/api/papers)
+          test "$status" = "403"
