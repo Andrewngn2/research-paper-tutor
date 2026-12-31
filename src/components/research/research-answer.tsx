@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import StreamText from "../motion/stream-text";
-import { hasMath } from "../../lib/math-render";
+import { hasMath, mathToPlainText } from "../../lib/math-render";
 import { chipLabel, chipText, type AnswerView, type CitationChip } from "./answer-view";
 import MathText from "./math-text";
 import hx from "../harness/harness.module.css";
@@ -40,7 +40,7 @@ function quoteLocation(chip: CitationChip): string {
 export default function ResearchAnswer({ view, onJump, streaming = false, checking = false }: {
   view: AnswerView; onJump: (chip: JumpChip) => void;
   /** Write the answer out piece by piece: each block in turn, each block's citations once
-   * its text is out, then what the paper does not cover, then the quotes. Math renders when its block finishes (half-written formulas would not parse). */
+   * its text is out, then what the paper does not cover, then the quotes. Math renders when its block finishes (half-written formulas would not parse), and shows as plain characters until then. */
   streaming?: boolean;
   /** The answer is in, and its citations are still being checked. */
   checking?: boolean;
@@ -57,7 +57,6 @@ export default function ResearchAnswer({ view, onJump, streaming = false, checki
     <div className={styles.answer} data-outcome={view.outcome}>
       {view.heading && <p className={styles.answerHeading}>{view.heading}</p>}
       {view.warning && <p className={styles.warning}>{view.warning}</p>}
-      {math && settled && <button type="button" className={hx.quiet} aria-pressed={showSource} onClick={() => setShowSource((shown) => !shown)}>Show LaTeX source</button>}
       {view.blocks.map((block, index) => {
         if (index > written) return null;
         const writing = index === written;
@@ -66,7 +65,7 @@ export default function ResearchAnswer({ view, onJump, streaming = false, checki
           <div key={block.key} className={styles.block} data-kind={block.kind} data-writing={writing || undefined}>
             <p className={sameKind ? hx.visuallyHidden : styles.blockLabel}>{block.label}</p>
             {writing
-              ? <StreamText className={styles.blockText} text={block.text} play onDone={nextPiece} />
+              ? <StreamText className={styles.blockText} text={mathToPlainText(block.text)} play onDone={nextPiece} />
               : <p className={styles.blockText}>
                 <MathText text={block.text} showSource={showSource} />
                 {block.chips.length > 0 && <span className={styles.chips}>{block.chips.map((chip) => <Chip key={chip.key} chip={chip} onJump={onJump} />)}</span>}
@@ -77,7 +76,7 @@ export default function ResearchAnswer({ view, onJump, streaming = false, checki
       })}
       {view.notAddressed && written >= view.blocks.length && (settled
         ? <p className={styles.notAddressed}><strong>Not in the paper:</strong> <MathText text={view.notAddressed} showSource={showSource} /></p>
-        : <StreamText className={styles.notAddressed} text={`Not in the paper: ${view.notAddressed}`} play onDone={nextPiece} />)}
+        : <StreamText className={styles.notAddressed} text={`Not in the paper: ${mathToPlainText(view.notAddressed)}`} play onDone={nextPiece} />)}
       {settled && view.relatedPassages.length > 0 && <div>
         <p className={styles.blockLabel}>Closest passages the search found</p>
         <ul className={styles.related}>{view.relatedPassages.map((passage) => <li key={passage.key}>{passage.text}</li>)}</ul>
@@ -87,6 +86,7 @@ export default function ResearchAnswer({ view, onJump, streaming = false, checki
         : <ToolRow state="done" name="Check citations" result={checkResult(chips)} more={chips.length > 0 ? { label: `${chips.length} ${chips.length === 1 ? "quote" : "quotes"}`, body: <ol className={styles.quotes}>
           {chips.map((chip) => <li key={chip.key} value={chip.number}><q>{chip.quote}</q> <span>{[quoteLocation(chip), chip.source].filter(Boolean).join(", ")}</span></li>)}
         </ol> } : undefined} />)}
+      {math && settled && !checking && <div><button type="button" className={hx.link} onClick={() => setShowSource((shown) => !shown)}>{showSource ? "Show formulas" : "Show LaTeX source"}</button></div>}
     </div>
   );
 }

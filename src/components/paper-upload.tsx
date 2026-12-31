@@ -258,12 +258,12 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
     progress, selectedSectionId, ready: !busy && !historyLoading, selectSection,
     reveal: () => { setOutlinePaperId(null); setSynthesisPaperId(null); setOrientationPaperId(null); setPanelChoice(undefined); },
   });
-  // With room beside the thread, the passage opens for the Read step, the questions and a linked question; older
+  // With room beside the thread, the passage opens for the Read step, the questions (also while they are written) and a linked question; older
   // reading guides open the original paper instead.
   const legacyGuideOpen = activeView === "guide" && Boolean(guide) && !guide?.beginner && stage !== "PREVIEW";
   const defaultPanel: PanelName | null = !wideLayout ? null
     : !learningReady || legacyGuideOpen ? "original"
-    : lessonStep === "reading" || lessonStep === "practice" || questionsShown || lessonFocusId !== null ? "passage" : null;
+    : lessonStep === "reading" || lessonStep === "practice" || questionsShown || (unitFlowEnabled && activeView === "questions") || lessonFocusId !== null ? "passage" : null;
   const panelName = panelOpen || (panelChoice === "passage" && !selectedSection) ? null : panelChoice === undefined ? defaultPanel : panelChoice;
   if (panelName !== null && panelName !== lastPanel) setLastPanel(panelName);
   // Where the thread is; once it moves on, an earlier jump no longer applies.
@@ -1255,6 +1255,7 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
     const lesson = guide?.beginner ?? null;
     const showsQuestions = questionsShown && questionSet !== null && questionArtifact !== undefined;
     const showsLesson = unitFlowEnabled || activeView === "guide";
+    const askMe = unitFlowEnabled ? "I’ve read it. Ask me about it" : "Start the checkpoint";
     const opening = <>
       <ToolRow state="done" name="Open unit" arg={`${sectionIndex + 1} of ${sections.length}, ${section.title}`} result={`${section.content.trim().split(/\s+/).length.toLocaleString("en-US")} words`} />
       {historyLoading && <ToolRow state="running" name="Load saved work" result={HISTORY_LOADING} />}
@@ -1326,7 +1327,7 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
       const graded = currentGrade(answer) !== null;
       parts.push({ place: `question-${index + 1}`, content: <>
         {index === 0 && <>
-          <UserTurn>{unitFlowEnabled ? "I’ve read it. Ask me about it" : "Start the checkpoint"}</UserTurn>
+          <UserTurn>{askMe}</UserTurn>
           <ToolRow state="done" name="Write questions" arg={section.title} result={`${total} open questions. Answer in your own words; each one is graded against the paper.`} />
         </>}
         <CheckpointTurn
@@ -1399,7 +1400,9 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
     }
 
     const end = <div className={hx.agentTurn} data-turn="next">
-      {generating && <div data-turn="generating"><ToolRow state="running" name={isGeneratingGuide ? "Prepare lesson" : "Write questions"} arg={section.title} result={isGeneratingGuide ? GUIDE_THINKING : QUESTIONS_THINKING}><button type="button" className={hx.quiet} onClick={stopGeneration}>Stop</button></ToolRow></div>}
+      {/* The learner's turn shows as soon as it is sent, not once the questions are in. */}
+      {!showsQuestions && (isGenerating || questionError || stoppedGeneration?.kind === "questions") && <UserTurn>{askMe}</UserTurn>}
+      {generating && <div><ToolRow state="running" name={isGeneratingGuide ? "Prepare lesson" : "Write questions"} arg={section.title} result={isGeneratingGuide ? GUIDE_THINKING : QUESTIONS_THINKING}><button type="button" className={hx.quiet} onClick={stopGeneration}>Stop</button></ToolRow></div>}
       {/* Announced by the workspace status region; this is the visible copy (T0111, F153). */}
       {!generating && stoppedGeneration && <div aria-hidden="true"><ToolRow state="stopped" name={stoppedGeneration.kind === "guide" ? "Prepare lesson" : "Write questions"} result={stoppedMessage(stoppedGeneration.kind, stoppedGeneration.regenerate)} /></div>}
       {questionError && <div role="alert" data-generation-error=""><ToolRow state="failed" name="Write questions" arg={section.title} result={questionError}>{!generationErrorFinal && <button type="button" className={hx.quiet} aria-disabled={blocked} onClick={() => void handleQuestionGeneration()}>Retry</button>}</ToolRow></div>}
@@ -1437,7 +1440,7 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
       },
     } : null;
     const planStep: UnitStep = showsQuestions ? unitAllGraded ? "feedback" : "apply" : activeView === "questions" ? "apply" : reachedStep;
-    const defaultTurn = generating ? "generating"
+    const defaultTurn = generating || questionError || guideError || stoppedGeneration ? "next"
       : showsQuestions && (activeView === "questions") ? activeAnswer?.submitted != null ? `answer-${questionIndex + 1}` : `question-${questionIndex + 1}`
       : unitFlowEnabled ? reachedStep : null;
     return <UnitSession

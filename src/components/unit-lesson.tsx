@@ -28,9 +28,9 @@ export function UnitPlan({ step, onSelect, disabled }: { step: UnitStep; onSelec
     <ol>{UNIT_STEPS.map((item, index) => {
       const state = index < current ? "done" : index === current ? "current" : "todo";
       return <li key={item} data-state={state}>
-        <button type="button" disabled={disabled} aria-current={state === "current" ? "step" : undefined} onClick={() => onSelect(item)}>
+        <button type="button" title={STEP_LABELS[item]} disabled={disabled} aria-current={state === "current" ? "step" : undefined} onClick={() => onSelect(item)}>
           <span className={hx.mark} aria-hidden="true">{state === "done" && <svg viewBox="0 0 12 12"><path d="m2.5 6.5 2.5 2.5 4.5-6" /></svg>}</span>
-          {STEP_LABELS[item]}{state === "done" && <span className={hx.visuallyHidden}>, done</span>}
+          <span className={hx.planLabel}>{STEP_LABELS[item]}</span>{state === "done" && <span className={hx.visuallyHidden}>, done</span>}
         </button>
       </li>;
     })}</ol>
