@@ -63,7 +63,9 @@ describe("default and legacy outlines", () => {
       section(1, "Front matter", "Permission notice."), section(2, "Attention Is All You Need", "Ashish Vaswani Google Brain ".repeat(40)),
       section(3, "Abstract", "We propose the Transformer."), section(4, "1 Introduction", "Recurrent networks."), section(5, "References", "[1]"),
     ];
-    assert.deepEqual(defaultSectionOutline(titled).skipped, [titled[0].id, titled[1].id, titled[4].id]);
+    const outline = defaultSectionOutline(titled);
+    assert.deepEqual(outline.skipped, [titled[0].id, titled[1].id, titled[4].id]);
+    assert.equal(selectNavigableSectionId(buildSectionOutline(titled, outline), null), titled[2].id, "a new paper starts at its abstract");
     const late = [section(1, "Overview", "a"), section(2, "Data", "b"), section(3, "Model", "c"), section(4, "Results", "d"), section(5, "Abstract of the survey", "e")];
     assert.deepEqual(defaultSectionOutline(late).skipped, [], "an abstract deep in the document marks no title page");
   });

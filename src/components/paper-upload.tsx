@@ -583,12 +583,8 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
       pendingMainFocus.current = true;
       router.push(paperHref(saved.paper.id));
       setNotice(saved.paper.metadata?.fullTextAvailable ? null : "Only the abstract was available. Upload the PDF for full coverage.");
-      // The outline opens first, so no lesson is generated until the learner has chosen their sections.
-      if (!saved.duplicate) {
-        const section = researchSection(saved.paper);
-        if (section) updateProgress((current) => ({ ...current, sectionId: section.id }));
-        else setError("No section is short enough for question generation. The extracted text is available for reading.");
-      }
+      // No section is selected, so the course starts at the first unit the outline includes.
+      if (!saved.duplicate && !hasTeachableSection(saved.paper)) setError("No section is short enough for question generation. The extracted text is available for reading.");
     } catch (reason) {
       if (controller.signal.aborted) setNotice("Import cancelled.");
       else setArxivError(reason instanceof Error ? reason.message : "The arXiv paper could not be retrieved.");
@@ -1628,11 +1624,8 @@ function StageSteps({ stage }: { stage: LearningStage }) {
   );
 }
 
-function researchSection(paper: PaperWorkspace) {
-  const eligible = paper.sections.filter((section) => section.content.trim().length > 0 && section.content.length <= 100_000 && !isBackMatterTitle(section.title));
-  return eligible.find((section) => /limitation|discussion|conclusion|future/i.test(section.title))
-    ?? eligible.find((section) => /introduction/i.test(section.title))
-    ?? eligible.find((section) => !/front matter|reference|bibliography/i.test(section.title));
+function hasTeachableSection(paper: PaperWorkspace): boolean {
+  return paper.sections.some(({ title, content }) => content.trim().length > 0 && content.length <= 100_000 && !isBackMatterTitle(title));
 }
 
 /** The grade's feedback. A new grade's feedback writes itself out first; the concept lists follow once it has. */
