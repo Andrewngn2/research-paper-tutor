@@ -197,6 +197,11 @@
 .dataDisclosure a { color: var(--ws-text-2); text-decoration: underline; text-decoration-color: var(--ws-line-strong); text-underline-offset: 3px; }
 .importStatus { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 16px; margin-top: 14px; color: var(--ws-text-2); font-size: var(--ws-fs-control); }
 
+.starterPapers { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 16px; color: var(--ws-text-3); font-size: var(--ws-fs-control); }
+.starterPapers span { margin-right: 4px; }
+.starterPapers button { min-height: 36px; padding: 0 14px; border: 1px solid var(--ws-line-strong); border-radius: 999px; background: transparent; color: var(--ws-text-2); font: inherit; }
+.starterPapers button:hover:not(:disabled) { border-color: var(--ws-text-3); color: var(--ws-text); }
+
 .pdfFallback { margin-top: 16px; }
 .pdfFallback > summary { display: flex; align-items: center; gap: 8px; width: fit-content; min-height: 36px; color: var(--ws-text-2); font-size: var(--ws-fs-control); list-style: none; }
 .pdfFallback > summary:hover { color: var(--ws-text); }

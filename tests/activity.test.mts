@@ -42,6 +42,13 @@ test("calendar has 13 Sunday-first weeks ending this week and counts answers per
   assert.ok(calendar.months.some(({ label }) => label === "Nov"));
 });
 
+test("month labels never sit close enough to overlap", () => {
+  for (let day = 0; day < 366; day += 1) {
+    const { months } = buildActivityCalendar([], new Date(2026, 0, 1 + day), 53);
+    for (let index = 1; index < months.length; index += 1) assert.ok(months[index].column - months[index - 1].column >= 3, `day ${day}`);
+  }
+});
+
 test("a streak survives an empty today, and an empty history has no average", () => {
   const today = new Date(2026, 10, 5, 9);
   const waiting = buildActivityCalendar([attemptOn(2026, 11, 4), attemptOn(2026, 11, 3)], today);

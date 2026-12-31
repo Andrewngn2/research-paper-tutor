@@ -17,12 +17,15 @@ export type ActivityCalendar = {
   averageScorePercent: number | null;
 };
 
-/** Answers are kept for 90 days, so 13 weeks covers everything the server can return. */
+/** The default window: about one quarter. */
 export const ACTIVITY_WEEKS = 13;
-/** The calendar shows a full year, GitHub-style. Days past the 90-day retention simply show as empty. */
+/** The calendar shows a full year, GitHub-style. */
 export const ACTIVITY_DISPLAY_WEEKS = 53;
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** A label needs this many week columns before the next one, or the two overlap. */
+const MIN_LABEL_COLUMNS = 3;
 
 /** Local-day key, so "today" matches the student's own calendar rather than UTC. */
 export function dayKey(date: Date): string {
@@ -60,6 +63,9 @@ export function buildActivityCalendar(attempts: SavedAttempt[], today: Date = ne
       const count = counts.get(key) ?? 0;
       column.push({ key, date, count, level: activityLevel(count), future: date > end });
       if (weekday === 0 && date.getMonth() !== lastMonth) {
+        // The first column is usually the tail of a month; its label gives way to the next month's.
+        const previous = months.at(-1);
+        if (previous && week - previous.column < MIN_LABEL_COLUMNS) months.pop();
         months.push({ label: MONTHS[date.getMonth()], column: week });
         lastMonth = date.getMonth();
       }

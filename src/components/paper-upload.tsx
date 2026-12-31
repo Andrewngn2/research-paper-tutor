@@ -80,6 +80,13 @@ const ARXIV_PROGRESS: Record<ArxivProgress, string> = {
   metadata: "Retrieving paper metadata…", html: "Extracting arXiv HTML…", latex: "Checking LaTeX source…", pdf: "Extracting the PDF fallback…", saving: "Saving your paper…",
 };
 
+/** Papers offered on an empty home page. Each one splits into clean sections when imported. */
+const STARTER_PAPERS = [
+  { arxivId: "1706.03762", title: "Attention Is All You Need" },
+  { arxivId: "2106.09685", title: "LoRA" },
+  { arxivId: "1512.03385", title: "Deep Residual Learning" },
+];
+
 /**
  * The signed-in workspace. It lives in the dashboard layout so drafts, in-flight AI requests, and a selected PDF
  * survive moving between pages; the URL decides which page (home, library, paper, results) is shown.
@@ -547,9 +554,9 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
     finally { if (request === extractionRequest.current) setIsExtracting(false); }
   }
 
-  async function handleArxivImport() {
+  async function handleArxivImport(input = arxivUrl) {
     if (busy || arxivController.current) return;
-    const url = normalizeArxivInput(arxivUrl);
+    const url = normalizeArxivInput(input);
     try { parseArxivUrl(url); } catch {
       setArxivError(url ? "That doesn’t look like an arXiv paper. Paste a link such as https://arxiv.org/abs/2401.12345, or an ID such as 2401.12345." : "Paste an arXiv link or ID to get started.");
       arxivInputRef.current?.focus();
@@ -993,6 +1000,14 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
             </div>
             {arxivError && <p id={`${id}-arxiv-error`} className={styles.error} role="alert">{arxivError}</p>}
           </form>
+          {!isImporting && !paper && !selectedFile && !workspace.libraryLoading && workspace.papers.length === 0 && (
+            <div className={styles.starterPapers} role="group" aria-labelledby={`${id}-starters`}>
+              <span id={`${id}-starters`}>Or start with</span>
+              {STARTER_PAPERS.map(({ arxivId, title }) => (
+                <button key={arxivId} type="button" disabled={busy} onClick={() => void handleArxivImport(arxivId)}>{title}</button>
+              ))}
+            </div>
+          )}
           {/* Stays mounted so each import or extraction step is announced; the lines below are the visible copy. */}
           <p role="status" className={styles.visuallyHidden}>{isImporting ? arxivStatus : isExtracting && selectedFile ? "Extracting text…" : ""}</p>
           {isImporting && (

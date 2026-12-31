@@ -66,13 +66,27 @@ export function isShortFrontMatter({ title, content }: Pick<OutlineSourceSection
   return title.trim().toLowerCase() === "front matter" && text.length < SHORT_FRONT_MATTER_CHARACTERS && !/\babstract\b/i.test(text);
 }
 
+const ABSTRACT_TITLE = /^(?:\d+[.):]?\s+)?abstract\b/i;
+
 /**
- * The outline a newly saved paper starts with, not yet reviewed by the learner: back matter skipped, and a short front
- * matter too while something else is left to learn. The learner can include either again from the outline.
+ * The titled sections above a paper's "Abstract" heading: its title, authors and affiliations. Text labelled "Front
+ * matter" had no heading of its own, so {@link isShortFrontMatter} decides about that.
+ */
+function titlePageSections(sections: readonly OutlineSourceSection[]): OutlineSourceSection[] {
+  const ordered = byOrder(sections);
+  const abstract = ordered.findIndex(({ title }) => ABSTRACT_TITLE.test(title.trim()));
+  // An "Abstract" deep in the document is not this paper's own.
+  return abstract > 0 && abstract <= 3 ? ordered.slice(0, abstract).filter(({ title }) => title.trim().toLowerCase() !== "front matter") : [];
+}
+
+/**
+ * The outline a newly saved paper starts with, not yet reviewed by the learner: back matter skipped, and the title
+ * page and a short front matter too while something else is left to learn. The learner can include any of them again.
  */
 export function defaultSectionOutline(sections: readonly OutlineSourceSection[]): SectionOutline {
   const skipped = new Set(sections.filter(({ title }) => isBackMatterTitle(title)).map(({ id }) => id));
-  const frontMatter = sections.filter((section) => !skipped.has(section.id) && isShortFrontMatter(section));
+  const titlePage = new Set(titlePageSections(sections).map(({ id }) => id));
+  const frontMatter = sections.filter((section) => !skipped.has(section.id) && (titlePage.has(section.id) || isShortFrontMatter(section)));
   const leftToLearn = sections.filter(({ id }) => !skipped.has(id)).length - frontMatter.length;
   if (leftToLearn > 0) for (const { id } of frontMatter) skipped.add(id);
   return { reviewed: false, skipped: sortedIds(sections, skipped), mergedWithPrevious: [] };

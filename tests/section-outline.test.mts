@@ -58,6 +58,16 @@ describe("default and legacy outlines", () => {
     assert.deepEqual(navigableSections(buildSectionOutline(withLicence, outline))[0].title, "Abstract");
   });
 
+  it("skips the title page above the abstract, whose text is authors and affiliations", () => {
+    const titled = [
+      section(1, "Front matter", "Permission notice."), section(2, "Attention Is All You Need", "Ashish Vaswani Google Brain ".repeat(40)),
+      section(3, "Abstract", "We propose the Transformer."), section(4, "1 Introduction", "Recurrent networks."), section(5, "References", "[1]"),
+    ];
+    assert.deepEqual(defaultSectionOutline(titled).skipped, [titled[0].id, titled[1].id, titled[4].id]);
+    const late = [section(1, "Overview", "a"), section(2, "Data", "b"), section(3, "Model", "c"), section(4, "Results", "d"), section(5, "Abstract of the survey", "e")];
+    assert.deepEqual(defaultSectionOutline(late).skipped, [], "an abstract deep in the document marks no title page");
+  });
+
   it("keeps front matter that is long, mentions an abstract, or is all there is to learn (T0113)", () => {
     const long = section(0, "Front matter", "We study filters. ".repeat(40));
     assert.equal(defaultSectionOutline([long, ...paper]).skipped.includes(long.id), false);

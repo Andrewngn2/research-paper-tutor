@@ -51,7 +51,7 @@ export default function SectionOutline({ entries, warning, isPdfUpload, reviewed
   return <section className={styles.outline} aria-labelledby={`${id}-heading`}>
     <header className={styles.header}>
       <h3 id={`${id}-heading`}>Paper outline</h3>
-      <p>Choose the sections you want to learn. Skipped sections are left out of lessons, navigation and progress. References, acknowledgments and appendices start skipped.</p>
+      <p>Choose the sections you want to learn. Skipped sections are left out of lessons, navigation and progress. The title page, references, acknowledgments and appendices start skipped.</p>
     </header>
 
     {warning && <div className={styles.warning} role="status">

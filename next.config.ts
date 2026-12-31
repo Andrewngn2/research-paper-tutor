@@ -16,6 +16,8 @@ const nextConfig: NextConfig = {
   async headers() {
     return [{ source: "/:path*", headers: SECURITY_HEADERS }];
   },
+  // The dev badge's default corner covers the sidebar's Settings button.
+  devIndicators: { position: "bottom-right" },
   // Keep the repository's maintained AGENTS.md unchanged during development.
   agentRules: false,
   // Both load files relative to their installed package at runtime: PDF.js its Node worker, PGlite its WebAssembly.
