@@ -38,7 +38,7 @@ Notes:
 - On the abstract page, `2609.00693v1` lists "Anna Ferre-Mateu Aaron J. Romanowsky" as one name. The PDF lists them as
   two authors, which is how they appear above.
 - The T0039 report lists `2609.00622v1` as quant-ph. Its primary category on the abstract page is cond-mat.stat-mech.
-- These are the six CC BY papers among the twelve in the T0039 spike corpus (`docs/evaluation/T0039-spike.md`). The
+- These are the six CC BY papers among the twelve in the T0039 spike corpus. The
   plan's full 12-paper corpus (§12.1) is a follow-up.
 
 Attribution: each fixture in `pages/` contains text from the paper named in its file, by the authors listed above,
@@ -56,8 +56,7 @@ text stream of plan §7.3: `buildPageText(content.items).text` from `src/lib/anc
 - `extractorVersion = "pdfjs-6.5.438/pt-v1"`.
 
 The fixtures were extracted with 6.4.299 on 2026-11-17. T0122 re-extracted them with 6.5.438 from PDFs with the SHA-256
-values above and found every page text and `view` byte-identical, so only `extractorVersion` changed
-(`docs/verification/T0122.md`). Two extraction runs gave byte-identical output. T0039 (6.4.299) and T0122 (6.5.438)
+values above and found every page text and `view` byte-identical, so only `extractorVersion` changed. Two extraction runs gave byte-identical output. T0039 (6.4.299) and T0122 (6.5.438)
 found the browser text layer produces the same stream (255 of 255 pages), so the offsets also hold for browser
 selections. The text keeps pdf.js artefacts as they are: spaces
 between items (`"0 . 259"`), split diacritics (`"F´ ısica"`), table cells in content order, and axis tick labels mixed

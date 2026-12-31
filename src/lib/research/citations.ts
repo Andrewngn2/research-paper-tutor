@@ -4,8 +4,7 @@
  * Each generated citation `{ evidenceId, quote }` goes through, in order:
  * 1. Shape: {@link CitationShapeSchema} (a known ID form, a 12–400 character quote), else `rejected:malformed`.
  * 2. Identity: the ID is in the pack and is not a user note, else `rejected:unknown_id`. Notes are referred to only by
- *    `user_note_ref` blocks, so a `U` ID is rejected in every citation, not only in `paper_claim` (decision recorded
- *    in `docs/history/verification/T0050.md`).
+ *    `user_note_ref` blocks, so a `U` ID is rejected in every citation, not only in `paper_claim`.
  * 3. Authorized: the item's paper version is in the authorized set, else `rejected:unauthorized` plus a security
  *    event for the caller to log.
  * 4. Verbatim: `normForMatch(quote)` is a non-empty substring of `normForMatch(item.text)` at an occurrence that starts

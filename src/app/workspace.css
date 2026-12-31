@@ -21,7 +21,7 @@
   --ws-bg: #141414; --ws-sidebar: #181818; --ws-surface: #1d1d1d; --ws-sunken: #0f0f0f;
   --ws-text: #ecebe6; --ws-text-2: #b9b8b2; --ws-text-3: #8e8d88;
   --ws-line: #2a2a2a; --ws-line-strong: #3b3b3b; --ws-hover: #212121; --ws-selected: #262626;
-  /* Form field borders: at least 3:1 against every workspace surface (WCAG 1.4.11; ratios in docs/history/verification/T0097.md). */
+  /* Form field borders: at least 3:1 against every workspace surface (WCAG 1.4.11). */
   --ws-field-border: #706f6a;
   --ws-ink: #ecebe6; --ws-ink-hover: #ffffff; --ws-ink-contrast: #141414;
   --ws-accent: #f0c94a; --ws-accent-soft: #2e2814;

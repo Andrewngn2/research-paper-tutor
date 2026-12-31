@@ -30,8 +30,7 @@ export const DEPTH_LIMITS: Record<ResearchAnswerDepth, { blocks: number; maxOutp
 export const RESEARCH_ANSWER_TEMPERATURE = 0.2;
 
 /**
- * The `responseJsonSchema` sent to Gemini. It is the T0040 schema unchanged: a live call on 2026-11-17 accepted it
- * (`docs/history/verification/T0050.md`).
+ * The `responseJsonSchema` sent to Gemini. It is the T0040 schema unchanged: a live call on 2026-11-17 accepted it.
  */
 export const RESEARCH_ANSWER_RESPONSE_SCHEMA = RESEARCH_ANSWER_JSON_SCHEMA;
 

@@ -4,7 +4,7 @@ import test from "node:test";
 
 /*
  * T0099: the root layout's fonts are preloaded on every page, so it must stay light, and the public nav must not pull
- * the Supabase client into the first JavaScript. Measured sizes are in docs/history/verification/T0099.md.
+ * the Supabase client into the first JavaScript.
  */
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
