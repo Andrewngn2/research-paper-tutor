@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { flushSync } from "react-dom";
-import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type MouseEvent } from "react";
 import type { PaperSummary } from "../lib/paper-workspaces";
 import StreakCounter from "./streak-counter";
 import FolderTree from "./folder-tree";
@@ -20,10 +20,10 @@ export function byRecentActivity(papers: PaperSummary[]): PaperSummary[] {
 }
 
 /** "New session" is the home page, so the pages here are the rest: the profile lives behind the streak and the account menu (fewer choices up top). */
-const RESEARCH_ITEM = { name: "research" as const, href: "/dashboard/research", label: "Research", icon: "M7 2.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9ZM10.3 10.3l3.2 3.2M5 7h4M7 5v4" };
+const RESEARCH_ITEM = { name: "research" as const, href: "/dashboard/research", label: "Research", icon: "M6 2.5h4M6.75 2.5v4L3 12.1a.95.95 0 0 0 .8 1.4h8.4a.95.95 0 0 0 .8-1.4L9.25 6.5v-4M4.9 9.75h6.2" };
 const NAV_ITEMS: { name: WorkspaceView["name"]; href: string; label: string; icon: string }[] = [
-  { name: "library", href: "/dashboard/papers", label: "Library", icon: "M3 2.5h3v11H3zM7 2.5h3v11H7zM11 3.2l2.6-.7 2 10.4-2.6.6z" },
-  { name: "results", href: "/dashboard/results", label: "Results", icon: "M2.5 13.5h11M4 11V8M7 11V5M10 11V7M13 11V3.5" },
+  { name: "library", href: "/dashboard/papers", label: "Library", icon: "M8 4.25C6.6 3.2 4.7 2.9 2.25 3v9.25c2.45-.1 4.35.2 5.75 1.25 1.4-1.05 3.3-1.35 5.75-1.25V3C11.3 2.9 9.4 3.2 8 4.25ZM8 4.25v9.25" },
+  { name: "results", href: "/dashboard/results", label: "Results", icon: "M3 13.25V9M8 13.25V2.75M13 13.25V6" },
 ];
 
 /* The collapsed choice is shared by every mount and survives reloads. Reading it through an external store keeps the
@@ -139,27 +139,6 @@ export default function WorkspaceNav({ view, papers, loading, error, activePaper
   const searchInput = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const mod = useModifierLabel();
-  const navList = useRef<HTMLUListElement>(null);
-  const navIndicator = useRef<HTMLSpanElement>(null);
-  const [markerReady, setMarkerReady] = useState(false);
-
-  // The yellow marker is one element that slides to the current page (like a shared layout id), so moving between
-  // pages reads as one thing travelling rather than one marker vanishing and another appearing. It is placed without
-  // a transition first; once `markerReady` is set the CSS transition (ease-in-out) slides it.
-  useLayoutEffect(() => {
-    const list = navList.current;
-    const marker = navIndicator.current;
-    const nav = list?.parentElement;
-    if (!list || !marker || !nav) return;
-    const active = list.querySelector<HTMLElement>("a[data-active]");
-    if (!active) { marker.style.opacity = "0"; return; }
-    marker.style.opacity = "";
-    const y = active.getBoundingClientRect().top - nav.getBoundingClientRect().top + (active.offsetHeight - 18) / 2;
-    marker.style.transform = `translateY(${y}px)`;
-    if (markerReady) return;
-    const frame = window.requestAnimationFrame(() => setMarkerReady(true));
-    return () => window.cancelAnimationFrame(frame);
-  }, [view.name, researchEnabled, markerReady]);
 
   // The open drawer is modal: focus moves in, the page behind is inert, and closing it (Escape, the backdrop, the close
   // button, a link) hands focus back to the menu button unless something else already took it. A passive effect: React
@@ -243,9 +222,8 @@ export default function WorkspaceNav({ view, papers, loading, error, activePaper
           New session
         </button>
 
-        <nav className={styles.navWrap} aria-label="Workspace pages">
-          <span ref={navIndicator} className={styles.navIndicator} data-ready={markerReady || undefined} aria-hidden="true" />
-          <ul ref={navList} className={styles.navList}>
+        <nav aria-label="Workspace pages">
+          <ul className={styles.navList}>
             {(researchEnabled ? [...NAV_ITEMS, RESEARCH_ITEM] : NAV_ITEMS).map((item) => {
               const current = view.name === item.name;
               return (

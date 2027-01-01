@@ -82,7 +82,7 @@ export default function CoursePage({ paperId, title, detail, orientation, outlin
       <div>
         <ToolRow state="done" name="Plan paper" arg={`${course.units.length} ${course.units.length === 1 ? "unit" : "units"}`} result={proficientLine(course.summary.units)} />
       </div>
-      <div className={styles.actions}>
+      <div className={hx.actions}>
         <UpNext paperId={paperId} step={upNext} units={course.units} paperTestHref={paperTestHref} />
         <Link className={hx.quiet} href={paperSummaryHref(paperId)}>Summary</Link>
         {!outlineReviewed && firstUnit && <Link className={hx.quiet} href={unitHref(paperId, firstUnit.sectionId)}>Review the sections first</Link>}
@@ -90,10 +90,9 @@ export default function CoursePage({ paperId, title, detail, orientation, outlin
       <section aria-labelledby={`${headingId}-plan`}>
         <div className={styles.planHead}>
           <h2 id={`${headingId}-plan`}>Plan</h2>
-          <label htmlFor={filterId}>Show</label>
-          <select id={filterId} value={filter} onChange={(event) => { const next = COURSE_UNIT_FILTERS.find((option) => option === event.currentTarget.value); if (next) setFilter(next); }}>
+          <div className={styles.filter}><label className={hx.visuallyHidden} htmlFor={filterId}>Show</label><select id={filterId} value={filter} onChange={(event) => { const next = COURSE_UNIT_FILTERS.find((option) => option === event.currentTarget.value); if (next) setFilter(next); }}>
             {COURSE_UNIT_FILTERS.map((option) => <option key={option} value={option}>{FILTER_LABELS[option]} ({filterCourseUnits(course.units, option).length})</option>)}
-          </select>
+          </select><svg viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3" /></svg></div>
         </div>
         <p role="status" className={hx.visuallyHidden}>{filter === "all" ? "" : `${filteredUnits.length} ${filteredUnits.length === 1 ? "unit" : "units"} shown`}</p>
         <ol className={styles.plan}>
@@ -136,7 +135,7 @@ function UnitRow({ paperId, unit, current, open, onToggle, preview }: { paperId:
   return <li className={styles.row} data-state={done ? "done" : current ? "current" : "todo"}>
     <Mark done={done} />
     <Link className={styles.rowTitle} href={unitHref(paperId, unit.sectionId, { part })} aria-current={current ? "step" : undefined}>{unit.title}</Link>
-    <span className={styles.rowStatus} data-level={unit.mastery}>{MASTERY_LABELS[unit.mastery]}{unit.check.graded > 0 && !done ? `, ${unit.check.graded}/${unit.check.total}` : ""}</span>
+    <span className={unit.mastery === "not-started" && unit.check.graded === 0 ? hx.visuallyHidden : styles.rowStatus} data-level={unit.mastery}>{MASTERY_LABELS[unit.mastery]}{unit.check.graded > 0 && !done ? `, ${unit.check.graded}/${unit.check.total}` : ""}</span>
     {unit.guideId && <button type="button" className={styles.toggle} aria-expanded={open} aria-controls={open ? detailId : undefined} aria-label={`What is in ${unit.title}`} onClick={onToggle}>
       <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 2.5 8 6l-3.5 3.5" /></svg>
     </button>}

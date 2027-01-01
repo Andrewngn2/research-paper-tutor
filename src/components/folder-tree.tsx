@@ -38,6 +38,10 @@ function FolderIcon({ open }: { open: boolean }) {
   );
 }
 
+function DotsIcon() {
+  return <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h.01M8 8h.01M12.5 8h.01" strokeWidth="2" /></svg>;
+}
+
 /** The sidebar's file system: nested folders and the papers filed in them, with drag-and-drop and a menu fallback. */
 export default function FolderTree({ papers, activePaperId, onViewPaper, collapsed = false }: Props) {
   const tree = usePaperFolders();
@@ -222,15 +226,12 @@ export default function FolderTree({ papers, activePaperId, onViewPaper, collaps
               <svg className={styles.threadChevron} data-open={threadsOpen.has(paperId) || undefined} viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 2.5 8 6l-3.5 3.5" /></svg>
             </button>
           )}
-          <Link href={paperHref(paperId)} className={styles.treeLabel} aria-current={current ? "page" : undefined} title={paperDisplayLabel(paper.filename)}
+          <Link href={paperHref(paperId)} className={styles.treeLabel} aria-current={current ? "page" : undefined} title={`${paperDisplayLabel(paper.filename)}, ${formatRelativeTime(paper.updatedAt)}`}
             draggable onDragStart={(event) => dragStart(event, { kind: "paper", id: paperId })} onDragEnd={dragEnd}>
-            <span className={styles.treeText}>
-              <span className={styles.treeName}>{name.title}</span>
-              <span className={styles.treeMeta}>{formatRelativeTime(paper.updatedAt)}</span>
-            </span>
+            <span className={styles.treeText}><span className={styles.treeName}>{name.title}</span></span>
           </Link>
           <button type="button" className={styles.treeMore} data-focus-key={menuTriggerKey("paper", paperId)} aria-label={`Actions for ${name.title}`} aria-expanded={menu?.kind === "paper" && menu.id === paperId}
-            onKeyDown={(event) => onMenuKey(event, "paper", paperId)} onClick={() => setMenu(menu?.id === paperId ? null : { kind: "paper", id: paperId })}>⋯</button>
+            onKeyDown={(event) => onMenuKey(event, "paper", paperId)} onClick={() => setMenu(menu?.id === paperId ? null : { kind: "paper", id: paperId })}><DotsIcon /></button>
         </div>
         {!collapsed && threadsOpen.has(paperId) && <PaperThreadsList id={threadsId} paperId={paperId} paperTitle={name.title} cached={threadsCache.get(paperId) ?? null} onLoaded={rememberThreads} />}
         {menu?.kind === "paper" && menu.id === paperId && (
@@ -257,13 +258,12 @@ export default function FolderTree({ papers, activePaperId, onViewPaper, collaps
           onDragOver={(event) => dragOver(event, folder.id)} onDragLeave={() => setDropTarget(null)} onDrop={(event) => drop(event, folder.id)}>
           <button type="button" className={styles.treeLabel} data-focus-key={folderKey(folder.id)} aria-expanded={expanded} onClick={() => toggle(folder.id)}
             draggable onDragStart={(event) => dragStart(event, { kind: "folder", id: folder.id })} onDragEnd={dragEnd}>
-            <span className={styles.treeChevron} data-open={expanded || undefined} aria-hidden="true">▸</span>
             <FolderIcon open={expanded} />
             <span className={styles.treeName}>{folder.name}</span>
             {count > 0 && <span className={styles.treeCount}>{count}</span>}
           </button>
           <button type="button" className={styles.treeMore} data-focus-key={menuTriggerKey("folder", folder.id)} aria-label={`Actions for folder ${folder.name}`} aria-expanded={menu?.kind === "folder" && menu.id === folder.id}
-            onKeyDown={(event) => onMenuKey(event, "folder", folder.id)} onClick={() => setMenu(menu?.id === folder.id ? null : { kind: "folder", id: folder.id })}>⋯</button>
+            onKeyDown={(event) => onMenuKey(event, "folder", folder.id)} onClick={() => setMenu(menu?.id === folder.id ? null : { kind: "folder", id: folder.id })}><DotsIcon /></button>
         </div>
         {menu?.kind === "folder" && menu.id === folder.id && (
           <div ref={menuRef} className={styles.treeMenu} role="group" aria-label={`Folder ${folder.name}`} onKeyDown={(event) => onMenuKey(event, "folder", folder.id)}>

@@ -24,7 +24,7 @@ export default function ProfilePanel({ calendar, papersSaved, attemptsLoading, a
     { label: "Average score", value: calendar.averageScorePercent, suffix: "%" },
     { label: "Active days", value: calendar.activeDays },
     { label: "Current streak", value: calendar.currentStreak, suffix: plural(calendar.currentStreak) },
-    { label: "Longest streak", value: calendar.longestStreak, suffix: plural(calendar.longestStreak) },
+    { label: "Best streak", value: calendar.longestStreak, suffix: plural(calendar.longestStreak) },
     { label: "Papers saved", value: papersSaved },
   ];
 

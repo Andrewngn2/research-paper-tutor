@@ -26,7 +26,9 @@
 .opening, .older { margin: 0; }
 .aside { margin: 0; color: var(--ws-text-2); font-size: var(--ws-fs-control); }
 .jumpMessage { flex: none; margin: 0; padding: 8px 20px; border-bottom: 1px solid var(--ws-line); color: var(--ws-warn-text); font-size: var(--ws-fs-meta); }
-.conversations { max-width: min(26ch, 100%); margin-left: -10px; text-overflow: ellipsis; }
+.conversations { position: relative; display: inline-flex; align-items: center; min-width: 0; max-width: min(34ch, 100%); margin-left: -8px; }
+.conversations select { min-width: 0; padding-right: 28px; appearance: none; text-overflow: ellipsis; field-sizing: content; }
+.conversations svg { position: absolute; right: 10px; width: var(--ws-caret); height: var(--ws-caret); fill: none; stroke: var(--ws-text-3); stroke-width: var(--ws-icon-stroke); stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
 .conversations option { background: var(--ws-surface); color: var(--ws-text); }
 
 /* Processing, under the "Import paper" row */

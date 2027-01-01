@@ -6,7 +6,7 @@ import styles from "./session-bar.module.css";
 
 /** The slim bar over a session: where you are on the left, saved state and panels on the right. */
 export function SessionBar({ parent, title, children }: { parent?: { href: string; label: string } | null; title: ReactNode; children?: ReactNode }) {
-  return <header className={styles.bar}>
+  return <header className={styles.bar} data-session-bar="">
     <div className={styles.where}>
       {parent && <><Link className={styles.parent} href={parent.href} title={parent.label}>{parent.label}</Link><span className={styles.slash} aria-hidden="true">/</span></>}
       {title}
@@ -39,7 +39,7 @@ export function SessionMenu({ label, children }: { label: string; children: Reac
     return () => { document.removeEventListener("mousedown", close); document.removeEventListener("keydown", close); };
   }, []);
   return <details ref={ref} className={styles.menu}>
-    <summary className={styles.iconButton} aria-label={label} title={label}><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="3.5" cy="8" r="1" /><circle cx="8" cy="8" r="1" /><circle cx="12.5" cy="8" r="1" /></svg></summary>
+    <summary className={styles.iconButton} aria-label={label} title={label}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h.01M8 8h.01M12.5 8h.01" strokeWidth="2" /></svg></summary>
     <div className={styles.menuPanel} onClick={(event) => { if (ref.current && event.target instanceof Element && event.target.closest("[data-menu-item]")) ref.current.open = false; }}>{children}</div>
   </details>;
 }

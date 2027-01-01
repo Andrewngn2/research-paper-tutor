@@ -10,19 +10,19 @@
 .mainIdea { font-weight: 600; }
 
 /* ---------- Checks ---------- */
-.check { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--ws-line-strong); border-radius: 14px; background: var(--ws-surface); }
+.check { display: grid; gap: 12px; padding: 18px; border: 1px solid var(--ws-line); border-radius: 14px; background: var(--ws-surface); }
 .check fieldset { display: grid; gap: 4px; min-width: 0; margin: 0; padding: 0; border: 0; }
 .check legend { display: grid; gap: 4px; margin-bottom: 10px; padding: 0; font-weight: 600; line-height: 1.5; }
 .checkLabel { color: var(--ws-text-3); font-size: var(--ws-fs-meta); font-weight: 400; }
-.check label { position: relative; display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 10px; align-items: start; padding: 8px 10px; border-radius: 9px; font-size: var(--ws-fs-control); line-height: 1.55; cursor: pointer; transition: background-color 120ms ease; }
+.check label { position: relative; display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 10px; align-items: start; margin: 0 -10px; padding: 8px 10px; border-radius: 9px; font-size: var(--ws-fs-control); line-height: 1.55; cursor: pointer; transition: background-color 120ms ease; }
 .check label:hover { background: var(--ws-hover); }
 .check label:has(input:checked) { background: var(--ws-selected); }
 .check input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
-.optionNumber { display: grid; place-items: center; width: 22px; height: 22px; border: 1px solid var(--ws-line-strong); border-radius: 6px; color: var(--ws-text-2); font-family: var(--font-mono), monospace; font-size: var(--ws-fs-caption); }
-.check label:has(input:checked) .optionNumber { border-color: var(--ws-ink); background: var(--ws-ink); color: var(--ws-ink-contrast); }
+.optionNumber { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; background: var(--ws-fill); color: var(--ws-text-2); font-family: var(--font-mono), monospace; font-size: var(--ws-fs-caption); }
+.check label:has(input:checked) .optionNumber { background: var(--ws-ink); color: var(--ws-ink-contrast); }
 .check label:has(input:focus-visible) { outline: 2px solid var(--ws-highlight); outline-offset: -1px; }
-.check label[data-result="correct"] .optionNumber { border-color: var(--ws-success); background: var(--ws-success); color: var(--ws-bg); }
-.check label[data-result="chosen"] .optionNumber { border-color: var(--ws-warn); background: var(--ws-warn); color: var(--ws-bg); }
+.check label[data-result="correct"] .optionNumber { background: var(--ws-success); color: var(--ws-bg); }
+.check label[data-result="chosen"] .optionNumber { background: var(--ws-warn); color: var(--ws-bg); }
 .check label small { display: block; margin-top: 2px; color: var(--ws-text-2); font-size: var(--ws-fs-meta); }
 .check fieldset:disabled label { cursor: default; }
 .check fieldset:disabled label:hover:not(:has(input:checked)) { background: transparent; }

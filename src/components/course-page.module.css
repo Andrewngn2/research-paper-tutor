@@ -4,14 +4,15 @@
 .header { display: grid; gap: 8px; }
 .header h1 { font-family: var(--font-reading); font-size: var(--ws-fs-title); font-weight: 400; line-height: 1.18; letter-spacing: -.01em; overflow-wrap: anywhere; text-wrap: balance; }
 .muted { color: var(--ws-text-3); font-size: var(--ws-fs-control); }
-.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.actions > * { min-height: 40px; }
 .nextTitle { max-width: min(36ch, 70vw); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .planHead { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
 .planHead h2 { flex: 1; font-size: var(--ws-fs-body); font-weight: 600; }
-.planHead label { color: var(--ws-text-3); font-size: var(--ws-fs-meta); }
-.planHead select { min-height: 32px; padding: 4px 8px; border: 1px solid var(--ws-field-border); border-radius: 8px; background: var(--ws-surface); color: var(--ws-text); font: inherit; font-size: var(--ws-fs-meta); }
+.filter { position: relative; display: flex; align-items: center; margin-right: -8px; }
+.filter select { min-height: 30px; padding: 4px 26px 4px 8px; border: 0; border-radius: 8px; appearance: none; background: transparent; color: var(--ws-text-2); font: inherit; font-size: var(--ws-fs-meta); field-sizing: content; cursor: pointer; }
+.filter select:hover { background: var(--ws-hover); color: var(--ws-text); }
+.filter option { background: var(--ws-surface); color: var(--ws-text); }
+.filter svg { position: absolute; right: 8px; width: var(--ws-caret); height: var(--ws-caret); flex-shrink: 0; fill: none; stroke: var(--ws-text-3); stroke-width: var(--ws-icon-stroke); stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
 
 .plan { display: grid; margin: 0; padding: 0; list-style: none; }
 .row { position: relative; display: grid; grid-template-columns: 14px minmax(0, 1fr) auto auto; align-items: center; gap: 0 12px; margin: 0 -10px; padding: 9px 10px; border-radius: 10px; }
@@ -28,15 +29,13 @@ a.rowTitle:focus-visible::after { outline: 2px solid var(--ws-highlight); outlin
 .rowStatus[data-level="mastered"], .rowStatus[data-level="proficient"] { color: var(--ws-success-text); }
 .toggle { position: relative; z-index: 1; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 7px; background: none; color: var(--ws-text-3); cursor: pointer; }
 .toggle:hover { background: var(--ws-line); color: var(--ws-text); }
-.toggle svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; transition: transform 140ms ease; }
+.toggle svg { width: var(--ws-caret); height: var(--ws-caret); flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: var(--ws-icon-stroke); stroke-linecap: round; stroke-linejoin: round; transition: transform 140ms ease; }
 .toggle[aria-expanded="true"] svg { transform: rotate(90deg); }
 .rowNote, .preview { grid-column: 2 / -1; color: var(--ws-text-2); font-size: var(--ws-fs-control); }
 .preview { position: relative; z-index: 1; display: grid; gap: 8px; padding: 8px 0 6px; pointer-events: none; }
 .preview strong { margin-right: 6px; color: var(--ws-text); font-weight: 600; }
 .preview blockquote { padding-left: 12px; border-left: 2px solid var(--ws-mark); color: var(--ws-text); font-family: var(--font-reading); font-size: var(--ws-fs-body); }
 .none { padding: 12px 0; color: var(--ws-text-3); }
-
-/* Per-unit mastery, also used on the Library and Results pages. */
 
 .course :is(button, select):focus-visible { outline: 2px solid var(--ws-highlight); outline-offset: 2px; }
 @media (max-width: 600px) { .row { grid-template-columns: 14px minmax(0, 1fr) 28px; } .rowStatus { grid-column: 2; grid-row: 2; } .toggle { grid-column: 3; grid-row: 1; } }

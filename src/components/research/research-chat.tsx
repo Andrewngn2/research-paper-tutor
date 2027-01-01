@@ -385,10 +385,10 @@ export default function ResearchChat({ paperVersionId, initialConversationId = n
           formError={formError}
           controls={conversations.length > 0 && <>
             <label className={hx.visuallyHidden} htmlFor={`${id}-conversation`}>Conversation</label>
-            <select id={`${id}-conversation`} className={`${hx.chip} ${styles.conversations}`} disabled={active || switching} {...conversationSelect}>
+            <span className={styles.conversations}><select id={`${id}-conversation`} className={hx.chip} disabled={active || switching} {...conversationSelect}>
               <option value="">New conversation</option>
               {conversations.map((conversation) => <option key={conversation.id} value={conversation.id}>{conversationLabel(conversation)}</option>)}
-            </select>
+            </select><svg viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3" /></svg></span>
           </>}
           onClearError={() => setFormError(null)}
           onAsk={ask}

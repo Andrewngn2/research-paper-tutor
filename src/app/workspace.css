@@ -21,12 +21,17 @@
   --ws-bg: #141414; --ws-sidebar: #181818; --ws-surface: #1d1d1d; --ws-sunken: #0f0f0f;
   --ws-text: #ecebe6; --ws-text-2: #b9b8b2; --ws-text-3: #8e8d88;
   --ws-line: #2a2a2a; --ws-line-strong: #3b3b3b; --ws-hover: #212121; --ws-selected: #262626;
-  /* Form field borders: at least 3:1 against every workspace surface (WCAG 1.4.11). */
+  /* Soft fills for anything you press: secondary buttons, chips, fields, number keys. They replace outlines. */
+  --ws-fill: #ffffff0f; --ws-fill-hover: #ffffff1c;
+  /* Borders of write-in boxes: at least 3:1 against every workspace surface (WCAG 1.4.11). Search fields and menus show
+     their purpose with an icon, placeholder or value, so they use a fill and no border. */
   --ws-field-border: #706f6a;
+  /* One icon scale: 16px drawings and 12px carets, all with the same line weight. */
+  --ws-icon: 16px; --ws-caret: 12px; --ws-icon-stroke: 1.4;
   --ws-ink: #ecebe6; --ws-ink-hover: #ffffff; --ws-ink-contrast: #141414;
   --ws-accent: #f0c94a; --ws-accent-soft: #2e2814;
   --ws-danger: #ef7d6d; --ws-danger-text: #f4b2a8; --ws-danger-soft: #2b1715;
-  --ws-warn: #e2a74a; --ws-warn-text: #ecd2a4; --ws-success: #7ccf98;
+  --ws-warn: #e2a74a; --ws-warn-text: #ecd2a4; --ws-success: #7ccf98; --ws-success-text: #7ccf98;
   --ws-shadow: 0 0 0 1px #ffffff08, 0 24px 56px -16px #000000c0;
   /* The highlighter. --ws-highlight is readable as text and borders; --ws-mark is the swipe behind text. */
   --ws-highlight: #f0c94a; --ws-highlight-hover: #f6d978; --ws-highlight-contrast: #1a1606;
@@ -48,8 +53,8 @@
 /* Headings even out their lines; paragraphs never leave one word alone on the last line. */
 :is(.dashboard, .auth-page) :is(h1, h2, h3, h4) { text-wrap: balance; }
 :is(.dashboard, .auth-page) :is(p, li, dd, blockquote) { text-wrap: pretty; }
-/* iOS Safari zooms the page when a field's text is under 16px: fields grow to 16px on small screens only. */
-@media (max-width: 640px) {
+/* iOS Safari zooms the page when a field's text is under 16px: fields grow to 16px on small touch screens only. */
+@media (max-width: 640px) and (pointer: coarse) {
   :is(.dashboard, .auth-page) :is(input:not([type="checkbox"], [type="radio"], [type="range"]), textarea, select) { font-size: var(--ws-fs-input); }
 }
 :root[data-theme="light"] :is(.dashboard, .auth-page) {
@@ -57,11 +62,11 @@
   --ws-bg: #fbfbf9; --ws-sidebar: #f3f3ef; --ws-surface: #ffffff; --ws-sunken: #efefea;
   --ws-text: #1b1b19; --ws-text-2: #4a4a45; --ws-text-3: #6b6b65;
   --ws-line: #e4e3dd; --ws-line-strong: #cfcec6; --ws-hover: #efeee9; --ws-selected: #e9e8e1;
-  --ws-field-border: #86857e;
+  --ws-field-border: #86857e; --ws-fill: #1b1b190d; --ws-fill-hover: #1b1b191a;
   --ws-ink: #1b1b19; --ws-ink-hover: #3a3a36; --ws-ink-contrast: #fbfbf9;
   --ws-accent: #8f6a00; --ws-accent-soft: #fbf1c9;
   --ws-danger: #b4392c; --ws-danger-text: #8f2a20; --ws-danger-soft: #fbeae6;
-  --ws-warn: #b07d1a; --ws-warn-text: #6a4b0c; --ws-success: #2f7a4b;
+  --ws-warn: #b07d1a; --ws-warn-text: #6a4b0c; --ws-success: #2f7a4b; --ws-success-text: #2f7a4b;
   --ws-shadow: 0 1px 2px #1b1b190f, 0 16px 40px -12px #1b1b1929;
   --ws-highlight: #8f6a00; --ws-highlight-hover: #6f5200; --ws-highlight-contrast: #ffffff;
   --ws-highlight-soft: #fdf5d6;
@@ -84,12 +89,11 @@ body:has(:is(.dashboard, .auth-page)) { background: #141414; }
 
 /* ---------- Account menu (opens upward from the sidebar footer) ---------- */
 .account-menu { position: relative; min-width: 0; }
-.account-avatar { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 6px 8px; border: 0; border-radius: var(--ws-radius-m); background: none; color: var(--ws-text); text-align: left; transition: background-color 140ms ease; }
-.account-avatar:hover, .account-avatar[aria-expanded="true"] { background: var(--ws-hover); }
-.account-avatar > span:first-child { display: grid; flex-shrink: 0; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--ws-ink); color: var(--ws-ink-contrast); font-size: var(--ws-fs-meta); font-weight: 600; }
-.account-avatar > span:first-child svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
-.account-avatar-email { flex: 1; min-width: 0; overflow: hidden; color: var(--ws-text-2); font-size: var(--ws-fs-meta); text-overflow: ellipsis; white-space: nowrap; }
-.account-avatar > svg { width: 12px; height: 12px; flex-shrink: 0; fill: none; stroke: var(--ws-text-3); stroke-width: 1.5; transition: transform 200ms var(--ws-ease); }
+.account-avatar { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 34px; padding: 5px 10px; border: 0; border-radius: 8px; background: none; color: var(--ws-text-2); text-align: left; transition: background-color 140ms ease, color 140ms ease; }
+.account-avatar:hover, .account-avatar[aria-expanded="true"] { background: var(--ws-hover); color: var(--ws-text); }
+.account-avatar > span:first-child svg { width: var(--ws-icon); height: var(--ws-icon); flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: var(--ws-icon-stroke); stroke-linecap: round; stroke-linejoin: round; }
+.account-avatar-email { flex: 1; min-width: 0; overflow: hidden; font-size: var(--ws-fs-control); text-overflow: ellipsis; white-space: nowrap; }
+.account-avatar > svg { width: var(--ws-caret); height: var(--ws-caret); flex-shrink: 0; fill: none; stroke: var(--ws-text-3); stroke-width: var(--ws-icon-stroke); stroke-linecap: round; stroke-linejoin: round; transition: transform 200ms var(--ws-ease); }
 .account-avatar[aria-expanded="true"] > svg { transform: rotate(180deg); }
 .account-menu-panel { position: absolute; z-index: 60; bottom: calc(100% + 6px); left: 0; width: max(100%, 248px); padding: 6px 0; border: 1px solid var(--ws-line); border-radius: var(--ws-radius-l); background: var(--ws-surface); color: var(--ws-text); box-shadow: var(--ws-shadow); }
 .account-menu-panel[hidden] { display: none; }
@@ -110,9 +114,9 @@ body:has(:is(.dashboard, .auth-page)) { background: #141414; }
 .auth-nav-error { position: absolute; z-index: 40; bottom: calc(100% + 8px); left: 0; min-width: 230px; padding: 10px 13px; border-left: 2px solid var(--ws-danger); border-radius: var(--ws-radius-s); background: var(--ws-surface); color: var(--ws-danger-text); font-size: var(--ws-fs-caption); line-height: 1.5; box-shadow: var(--ws-shadow); }
 
 /* ---------- Beta notices ---------- */
-.beta-feedback-link { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 6px 8px; border-radius: var(--ws-radius-m); color: var(--ws-text-2); font-size: var(--ws-fs-meta); }
+.beta-feedback-link { display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 5px 10px; border-radius: 8px; color: var(--ws-text-2); font-size: var(--ws-fs-control); transition: background-color 140ms ease, color 140ms ease; }
 .beta-feedback-link:hover { background: var(--ws-hover); color: var(--ws-text); }
-.beta-feedback-link svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linejoin: round; }
+.beta-feedback-link svg { width: var(--ws-icon); height: var(--ws-icon); flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: var(--ws-icon-stroke); stroke-linecap: round; stroke-linejoin: round; }
 .beta-page { display: grid; min-height: 100svh; place-items: center; padding: 32px 16px; }
 .beta-page > header { position: fixed; top: 16px; right: 16px; left: 16px; display: flex; align-items: center; justify-content: space-between; }
 .beta-page .account-menu { width: 240px; }

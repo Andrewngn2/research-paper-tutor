@@ -304,14 +304,14 @@ export default function PdfDocumentViewer({ url, expectedSha256, label, highligh
     <section className={`${styles.viewer} ${className ?? ""}`} aria-label={label}>
       {(status.kind === "loading" || ready) && <div className={styles.toolbar} role="toolbar" aria-label="PDF view controls">
         <div className={styles.group}>
-          <button type="button" className={styles.button} disabled={!ready || currentIndex === 0} onClick={() => goToPage(currentIndex - 1)} aria-label="Previous page">‹</button>
+          <button type="button" className={styles.button} disabled={!ready || currentIndex === 0} onClick={() => goToPage(currentIndex - 1)} aria-label="Previous page"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m9.75 4-4 4 4 4" /></svg></button>
           <span className={styles.pageStatus}>{ready ? `Page ${currentIndex + 1} of ${pages.length}` : "Opening PDF…"}</span>
-          <button type="button" className={styles.button} disabled={!ready || currentIndex >= pages.length - 1} onClick={() => goToPage(currentIndex + 1)} aria-label="Next page">›</button>
+          <button type="button" className={styles.button} disabled={!ready || currentIndex >= pages.length - 1} onClick={() => goToPage(currentIndex + 1)} aria-label="Next page"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6.25 4 4 4-4 4" /></svg></button>
         </div>
         <div className={styles.group}>
-          <button type="button" className={styles.button} disabled={!ready || scale <= MIN_ZOOM} onClick={() => changeView({ scale: zoomOut(scale) })} aria-label="Zoom out">−</button>
+          <button type="button" className={styles.button} disabled={!ready || scale <= MIN_ZOOM} onClick={() => changeView({ scale: zoomOut(scale) })} aria-label="Zoom out"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10" /></svg></button>
           <span className={styles.zoomStatus} aria-label={`Zoom ${zoomPercent}`}>{zoomPercent}</span>
-          <button type="button" className={styles.button} disabled={!ready || scale >= MAX_ZOOM} onClick={() => changeView({ scale: zoomIn(scale) })} aria-label="Zoom in">+</button>
+          <button type="button" className={styles.button} disabled={!ready || scale >= MAX_ZOOM} onClick={() => changeView({ scale: zoomIn(scale) })} aria-label="Zoom in"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg></button>
           <button type="button" className={styles.button} disabled={!ready} onClick={() => changeView({ scale: fitScale })} aria-pressed={chosenScale === fitScale}>Fit width</button>
           <button type="button" className={styles.button} disabled={!ready} onClick={() => changeView({ rotateClockwise: true })} aria-label={`Rotate clockwise (now ${viewerRotation}°)`}>Rotate</button>
         </div>

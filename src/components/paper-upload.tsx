@@ -1155,7 +1155,7 @@ export default function PaperUpload({ feedbackUrl = null, researchEnabled = fals
             <select id={`${id}-unit`} disabled={busy || historyLoading} {...sectionSelect}>
               {sections.map((section) => <option key={section.id} value={section.id}>{section.title}</option>)}
             </select>
-            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg>
+            <svg viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3" /></svg>
           </div> : <p className={barStyles.title}>{paperTitle ?? "Untitled paper"}</p>}
         </>}>
           {/* One status region that stays mounted carries the full label; the short copy is for the eye. */}

@@ -123,7 +123,7 @@ fieldset:disabled .option:hover { border-color: var(--ws-line-strong); }
 .textarea { width: 100%; box-sizing: border-box; min-height: 96px; padding: 12px 14px; resize: vertical; border: 1px solid var(--ws-field-border); border-radius: 10px; background: var(--ws-bg); color: var(--ws-text); font: inherit; font-size: var(--ws-fs-body); line-height: 1.6; }
 .textarea::placeholder { color: var(--ws-text-3); }
 .textarea:disabled { opacity: .8; }
-.textarea:focus-visible { border-color: var(--ws-highlight); outline: none; box-shadow: 0 0 0 3px var(--ws-mark-soft); }
+.textarea:focus-visible { border-color: var(--ws-text-3); outline: none; }
 .writingFeedback { display: grid; gap: 8px; padding: 2px 0 2px 14px; border-left: 2px solid var(--ws-line-strong); }
 
 /* ---------- Recap ---------- */

@@ -5,7 +5,7 @@
 .visuallyHidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 .trigger { display: inline-flex; align-items: center; gap: 6px; min-width: 28px; min-height: 28px; padding: 4px 6px; margin-left: -6px; border: 0; border-radius: 7px; background: transparent; color: var(--ws-text-3); font: inherit; font-size: var(--ws-fs-caption); cursor: pointer; transition: background-color 120ms ease, color 120ms ease; }
-.trigger svg { flex: none; width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linejoin: round; stroke-linecap: round; }
+.trigger svg { width: var(--ws-icon); height: var(--ws-icon); flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: var(--ws-icon-stroke); stroke-linecap: round; stroke-linejoin: round; }
 .trigger:hover { background: var(--ws-hover); color: var(--ws-text); }
 .trigger[data-flagged] { color: var(--ws-warn-text); }
 .trigger:focus-visible, .panel :focus-visible { outline: 2px solid var(--ws-highlight); outline-offset: 2px; }
@@ -13,7 +13,7 @@
 .status { color: var(--ws-text-3); font-size: var(--ws-fs-caption); }
 .status:empty { display: none; }
 
-.panel { display: grid; flex-basis: 100%; gap: 10px; max-width: 460px; padding: 14px 16px; border: 1px solid var(--ws-line-strong); border-radius: 12px; background: var(--ws-surface); box-shadow: var(--ws-shadow); }
+.panel { display: grid; flex-basis: 100%; gap: 10px; max-width: 460px; padding: 14px 16px; border: 1px solid var(--ws-line); border-radius: 12px; background: var(--ws-surface); box-shadow: var(--ws-shadow); }
 .title { font-weight: 600; }
 .reasons { display: grid; gap: 6px; padding: 0; border: 0; }
 .reason { display: flex; align-items: flex-start; gap: 8px; cursor: pointer; }
@@ -27,7 +27,7 @@
 .primary, .secondary { min-height: 36px; padding: 6px 14px; border-radius: 8px; font: inherit; font-size: var(--ws-fs-meta); font-weight: 600; cursor: pointer; }
 .primary { border: 1px solid var(--ws-ink); background: var(--ws-ink); color: var(--ws-ink-contrast); }
 .primary:hover:not(:disabled) { background: var(--ws-ink-hover); border-color: var(--ws-ink-hover); }
-.secondary { border: 1px solid var(--ws-line-strong); background: transparent; color: var(--ws-text); }
-.secondary:hover:not(:disabled) { background: var(--ws-hover); }
+.secondary { border: 1px solid transparent; background: var(--ws-fill); color: var(--ws-text); }
+.secondary:hover:not(:disabled) { background: var(--ws-fill-hover); }
 .quiet { min-height: 32px; padding: 0; border: 0; background: none; color: var(--ws-danger-text); font: inherit; font-size: var(--ws-fs-meta); font-weight: 600; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
 .primary:disabled, .secondary:disabled, .quiet:disabled { cursor: not-allowed; opacity: .5; }
